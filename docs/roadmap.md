@@ -13,7 +13,16 @@
 | Licence | GPL-3.0-or-later | Maintainer's choice. Compatible with the Apache-2.0 Espressif SDKs |
 | Docs language | English; the website in English, 繁體中文, 日本語 | |
 | Device layer | Brand-neutral `kb_core` plus one component per integration (`kb_int_daikin` first), all in this repository. Extract later through the ESP-IDF Component Manager, never git submodules | Other brands and device kinds can be added without touching HomeKit, Matter or MQTT ([architecture.md](architecture.md#integrations)) |
-| Connection priority | Local network first. A cloud API only for devices that offer no usable local protocol | Local control keeps working without internet and without a vendor's servers; some brands leave no other way |
+| Connection priority | Local network first. A cloud API only for devices or functions with no usable local path, and as a fallback when a local request fails | Local control keeps working without internet and without a vendor's servers; some brands leave no other way |
+| Brands per bridge | One bridge serves several integrations at once. Official images include every integration, so nobody picks a brand when flashing or during setup | Homes mix brands, for example a Daikin air conditioner next to a Panasonic dehumidifier. A bridge limited to a brand chosen at setup would run the same image, so it would save no flash, and no RAM either, because an idle integration allocates nothing. Images per brand would multiply releases and the variants the OTA check must tell apart ([architecture.md](architecture.md#integrations)) |
+| Settings across versions | Settings and stored metadata survive upgrade and downgrade, back to the first release. JSON documents in NVS: unknown keys are ignored and kept when saving, keys are only added, never changed. Host tests in both directions | Updates roll back on their own and can be rolled back by hand, so an older version must run on data a newer one wrote without losing any of it ([architecture.md](architecture.md#compatibility-across-versions)) |
+| Settings backup | Tasmota-style backup and restore of every settings document, secrets included, as plain JSON behind the admin password | A safety net beyond the compatibility rules, and a way to move to a new bridge ([settings-page.md](settings-page.md#settings-backup)) |
+| First install | A web installer on the project's GitHub Pages site, modelled on [tasmota/install](https://github.com/tasmota/install): ESP Web Tools over Web Serial, and Improv Wi-Fi over serial in the firmware | Flashing from a browser with no toolchain or `esptool`, and Wi-Fi handed over in the same step; the friendly side of serial flashing, which stays open ([firmware-update.md](firmware-update.md#first-install-from-the-browser)) |
+| Erasing on install | The installer page says to remove the old accessory from the home apps and pair again with the new code | Erasing clears the pairings and the factory codes, and the bridge generates new codes ([firmware-update.md](firmware-update.md#first-install-from-the-browser)) |
+| Target chips | The ESP32 family, as far as each chip can run the firmware: classic ESP32, ESP32-S3, ESP32-C6. One build per chip, and the OTA asset name carries the chip from the first release | People use whichever board they have. Shipped firmware looks for its asset by name, so the per-chip naming can't be added later ([firmware-update.md](firmware-update.md#release-source), [architecture.md](architecture.md#flash-and-memory)) |
+| Unit tasks | One task per unit | A unit waiting out a timeout never delays another ([architecture.md](architecture.md#data-flow)) |
+| OTA self-test | Counts only units that answer on the local network | An internet or vendor outage must not roll back a working image ([firmware-update.md](firmware-update.md#self-test-after-an-update)) |
+| Panasonic path | Cloud and local together, as in the reference plugin: the cloud for the device list, names and command lists; the local module for status and commands, with the cloud as fallback | The local module reports no names or command lists ([architecture.md](architecture.md#integrations)) |
 | Repository | `tasict/KazeBridge32` on GitHub | Brand-neutral like the product. Fixed before the first release, because the OTA release check is built with this slug and a later rename would leave shipped firmware unable to find updates |
 | Bridge names | Every name carries the bridge ID, the last 4 hex digits of the base MAC: hotspot, `kazebridge32-xxxx.local`, platform name, MQTT | Several ESP32 devices can share one network ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)) |
 
@@ -21,31 +30,43 @@
 
 Each milestone ends with something runnable on hardware. The order puts the biggest unknowns first.
 
-0. **Toolchain and skeleton.** Pin the ESP-IDF and esp-matter versions, choose the target chip and flash size, add the project files and partition table, and set up a CI build. Measure the image size with both platform stacks linked in.
+0. **Toolchain and skeleton.** Pin the ESP-IDF and esp-matter versions, add the project files and partition table, and set up a CI build for the ESP32, ESP32-S3 and ESP32-C6. Measure the image size with both platform stacks linked in, and free heap with each stack running, on each chip. Drop a chip that can't run them, and choose the flash size.
 1. **Hardware spikes.** BRP072C over mbedTLS (TLS 1.2), dsiot and BRP069 polling from the ESP32, and AP+STA channel switching with real phones. These decide what the first release can promise.
-2. **Device core and Daikin integration.** `kb_core` (registry, climate kind, per-unit queue, health) and `kb_int_daikin` (discovery, dsiot and BRP069 drivers). Host tests run against anonymized fixtures. Keep the integration interface minimal; it is settled only when a second integration is written.
-3. **Setup flow.** `kb_net` and `kb_web` with the setup screens, all three languages and the size-budget build. A mock API for UI work.
+2. **Device core and Daikin integration.** `kb_core` (registry, climate kind, a task and queue per unit, health) and `kb_int_daikin` (discovery, dsiot and BRP069 drivers). Host tests run against anonymized fixtures. `kb_settings` with its JSON documents and the first settings fixtures, so the upgrade and downgrade tests exist before the first release ([architecture.md](architecture.md#compatibility-across-versions)). Keep the integration interface minimal; it is settled only when a second integration is written.
+3. **Setup flow.** `kb_net` and `kb_web` with the setup screens, all three languages and the size-budget build. Improv Wi-Fi over serial in `kb_net` ([setup-flow.md](setup-flow.md#wi-fi-from-the-installer)). A mock API for UI work.
 4. **Platform.** The HomeKit bridge, then the Matter aggregator, with pairing data in the factory partition. Test the experimental "Open in Home" link (`X-HM://` setup URI) in Safari on an iPhone and an iPad. Keep it only if it opens the Home app's add flow for this bridge ([setup-flow.md](setup-flow.md#pair)).
-5. **Settings pages.** Admin password, Status, unit detail, Logs.
-6. **Firmware updates.** Signed OTA, upload, self-test, rollback, GitHub Releases.
+5. **Settings pages.** Admin password, Status, unit detail, Bridge information, Logs, settings backup and restore.
+6. **Firmware updates.** Signed OTA, upload, self-test, rollback, GitHub Releases. Release CI builds every chip and also attaches the web installer's other parts for each: bootloader, partition table, initial `otadata`.
 7. **MQTT.** Topics, Home Assistant discovery.
-8. **Release.** User guide in `docs/guide/`, website in `site/`, first tagged release.
+8. **Release.** User guide in `docs/guide/`, website in `site/` with the web installer, and the Pages workflow that copies each release's parts into the site ([firmware-update.md](firmware-update.md#first-install-from-the-browser)). First tagged release.
 
 After the Daikin release, the next integrations are planned:
 
-9. **Panasonic (Taiwan).** Through the CZ-T006/T007 Wi-Fi module's local TaiSEIA endpoint: SSDP discovery, `/device.xml` for identity, commands over HTTP on TCP 57223. It brings the first new device kinds, dehumidifier and air purifier, with their HomeKit, Matter and MQTT mappings, and is where the integration interface gets settled. Reference: [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app) (its local path).
-10. **Hitachi (Taiwan).** No local protocol is known, so under the local-first rule it goes through Hitachi's cloud: AWS Cognito sign-in, AWS IoT Core MQTT over WebSocket. It is the first cloud integration and settles how those work (below). If a local path turns up, it takes precedence. Reference: [homebridge-jci-hitachi-platform](https://github.com/tasict/homebridge-jci-hitachi-platform).
+9. **Panasonic (Taiwan).** Cloud and local together, as in the reference plugin.
+   - **Cloud:** a Panasonic account provides the device list, the names and each model's command list.
+   - **Local:** status and commands go to the CZ-T006/T007 Wi-Fi module's TaiSEIA endpoint. The module is found by SSDP, matched to its cloud device by MAC through `/device.xml`, and spoken to over HTTP on TCP 57223.
+   - **Fallback:** the cloud, when a local request fails or the module can't be reached.
+
+   It brings the first new device kinds, dehumidifier and air purifier, with their HomeKit, Matter and MQTT mappings. It is also the first integration with an account. So it is where the integration interface gets settled, account credentials included, and the first time discovery shows two integrations side by side ([setup-flow.md](setup-flow.md#discover)). Reference: [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app).
+10. **Hitachi (Taiwan).** No local protocol is known, so under the local-first rule it goes through Hitachi's cloud: AWS Cognito sign-in, AWS IoT Core MQTT over WebSocket. It is the first cloud-only integration, and the first whose state the cloud pushes (below). If a local path turns up, it takes precedence. Reference: [homebridge-jci-hitachi-platform](https://github.com/tasict/homebridge-jci-hitachi-platform).
 
 BRP072C, AirBase and SkyFi can follow in later releases if a spike shows they need more work.
 
 ## Open questions
 
-- **Target chip and module**: ESP32, ESP32-S3 or ESP32-C6, and 4 MB or 8 MB flash. Depends on the measured image size and free heap with each stack.
-- **Cloud integrations** (allowed only where no local path exists):
-  - how the setup page and Status mark cloud-connected units;
-  - how account sign-in fits the credential sheet;
+- **Chips, modules and flash size**: which of the ESP32, ESP32-S3 and ESP32-C6 pass the Milestone 0 measurements; 4 MB or 8 MB flash; and per chip, whether a module with PSRAM is needed or recommended. Check that `esp-matter` and `esp-homekit-sdk` both support each chip on the pinned versions.
+- **Signing scheme across chips**: one scheme for every chip, which may exclude ESP32 revisions before 3, or a scheme per chip. Fixed before the first release ([firmware-update.md](firmware-update.md#mechanism-esp-idf)).
+- **Cloud accounts** (Panasonic first, then Hitachi):
+  - how the setup page and Status show whether a unit is reached locally or through the cloud;
+  - how account sign-in fits the credential sheet, given that an account belongs to the integration while an adapter key belongs to one unit;
   - where the account tokens are stored;
-  - whether a permanent TLS session plus MQTT over WebSocket fits in RAM next to HomeKit or Matter.
+  - how the Panasonic fallback stays within the cloud's rate limit;
+  - whether Hitachi's permanent TLS session plus MQTT over WebSocket fits in RAM on each chip, next to HomeKit or Matter, BRP072C polling and the MQTT client ([architecture.md](architecture.md#flash-and-memory)).
+- **Units per bridge and the TLS limit** ([architecture.md](architecture.md#flash-and-memory)):
+  - the unit limit per chip, set from measurements once a platform stack runs; each unit's task stack is the largest cost;
+  - whether a bridge-wide TLS limit in `kb_core` is needed, and how large;
+  - what the setup page shows when the unit limit is reached.
+- **One integration failing**: a crash or heap fragmentation in one integration restarts the bridge and takes every brand offline with it. Host tests and health per integration help. Should an integration also be possible to switch off in settings?
 - **Daikin cloud-only adapters** are listed but can't be added today. Under the local-first rule, Daikin's cloud API could serve them later as a separate, cloud-marked path.
 - **Switching platform**: where it lives in the settings pages, and whether the other platform's pairing data is kept.
 - **Setup handoff**: what starts the 5-minute hotspot timer, how long to wait for a handoff that never happens, and how the handoff behaves with Android's "no internet" prompts and with routers that isolate clients ([setup-flow.md](setup-flow.md#open-questions)).

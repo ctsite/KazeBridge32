@@ -1,6 +1,6 @@
 # Settings pages
 
-After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network. `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details open from Status.
+After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network. `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details and Bridge information open from Status.
 
 ## Admin password
 
@@ -30,6 +30,27 @@ Title "Status" with a pulsing **Live** indicator: the page receives updates with
 | Free memory | 180 KB (lowest 141 KB) |
 | Platform | Apple Home, 2 controllers / Matter, 2 ecosystems |
 | MQTT | Connected / Connecting… / Off |
+
+The section ends with **Bridge Information**, which opens the page below.
+
+## Bridge information
+
+Everything about the bridge itself on one page, for troubleshooting and bug reports, modelled on Tasmota's Information page. It updates live like Status.
+
+| Group | Rows |
+|---|---|
+| Firmware | Version and running slot (`0.4.1`, slot `ota_0`). Build date and time. ESP-IDF version. `esp-matter` and `esp-homekit-sdk` versions. Image size against the app slot size, so the room left for future versions shows |
+| Running | Uptime (2 d 4 h 13 min). Started: date and time of the last start, or "clock not synced" before SNTP has synced. Last restart reason. Boot count. Clock: synced or not |
+| Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. MAC address (the base MAC), with the bridge ID taken from it |
+| Memory | Free heap, lowest since start, largest free block. Free PSRAM, when there is PSRAM |
+| Network | Wi-Fi network, signal (dBm and level), channel, BSSID. Hostname, as the bridge actually got it. IP address, subnet mask, gateway, DNS server. Setup hotspot: on or off |
+| Services | Platform, with controllers or ecosystems. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
+
+**Last restart reason.** Power on, reset button, firmware update, rollback, platform switch, watchdog, crash, or power supply too weak (brownout). The chip reports every deliberate restart only as a software restart, so the firmware records its own reason just before restarting and shows that.
+
+**Copy Information** copies the page as English text for bug reports. The copy leaves out the Wi-Fi network name, the BSSID, the IP addresses, the MAC address and the MQTT broker's host, and keeps the bridge ID. It shows "Copied" briefly.
+
+Labels are translated like the rest of the UI. Versions, chip names and addresses are shown as they are. At every start, the `boot` log lines record the version, the chip and the restart reason, so copied logs carry them too.
 
 ## Unit detail
 
@@ -95,8 +116,22 @@ Rejected files produce an alert and change nothing:
 
 - Unsigned: "This firmware isn't signed. KazeBridge32 only installs signed releases. Nothing was changed."
 - Bad signature: "Signature check failed. The file may have been modified or damaged. Nothing was changed."
+- Wrong chip: "This firmware is for the <chip>, but this bridge is an <chip>. Nothing was changed."
 
-Both end with "X is still running." A permanent footnote says that only firmware signed by the KazeBridge32 project can be installed, with no override. How that is enforced is in [firmware-update.md](firmware-update.md).
+All end with "X is still running." A permanent footnote says that only firmware signed by the KazeBridge32 project can be installed, with no override. How that is enforced is in [firmware-update.md](firmware-update.md).
+
+## Settings backup
+
+Tasmota-style backup and restore, on the Firmware tab below the firmware actions.
+
+- **Back Up Settings** asks for the admin password again, then downloads `kazebridge32-<id>-<date>.json`. The file holds every settings document as stored, keys unknown to this version included ([architecture.md](architecture.md#compatibility-across-versions)). It also records the bridge ID and the firmware version that wrote it.
+- **Secrets are included:** the Wi-Fi password, adapter keys, the MQTT password, cloud account sign-ins and the admin password hash. The file is plain JSON, so the button says so: "This file contains your Wi-Fi password and device keys. Keep it private." Access tokens are left out, because the bridge gets new ones by signing in.
+- **Not included:** the pairing codes in `fctry`, and the HomeKit pairings and Matter fabrics, which belong to the platform SDKs. Restoring onto the same bridge leaves its pairing alone. Restoring onto another bridge, or onto one that was erased, works like a fresh bridge: remove the old accessory from the home apps and pair again.
+- **Restore Settings** takes such a file and shows what it holds before changing anything: bridge ID, firmware version, network name, number of units. "Restore and Restart" replaces the settings and restarts the bridge. The admin password is then the one stored in the backup, and the page says so.
+  - A backup from another bridge is accepted, with a note that the bridge ID differs. Names follow this bridge's own ID.
+  - A backup from a newer version is accepted. Keys this version doesn't know are stored and kept.
+  - A backup from an older version gets the defaults for its missing keys.
+- A file that isn't a KazeBridge32 backup changes nothing: "This isn't a KazeBridge32 settings backup. Nothing was changed."
 
 ## Switching platform
 

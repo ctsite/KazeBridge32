@@ -10,6 +10,15 @@ This is the specification for what a person sees between unboxing the bridge and
 - **Handoff to the home network.** Once the bridge has joined and has an IP address, the page shows that address. The person switches the phone back to the home network and continues setup there, by tapping the address or by being moved there automatically. Tasmota uses the same pattern. Everything after joining (finding air conditioners, choosing a platform, pairing) runs on the home network, where the phone has to be anyway for HomeKit and Matter pairing, and in a normal browser instead of the captive portal mini-browser.
 - The hotspot stays up after the handoff, so a person who can't reach the new address can rejoin it and read the address again. It switches itself off 5 minutes after setup finishes.
 
+### Wi-Fi from the installer
+
+A bridge flashed from the [web installer](firmware-update.md#first-install-from-the-browser) can get its Wi-Fi network over USB instead, through Improv Wi-Fi over serial:
+
+- Right after flashing, the installer asks for the network and password and sends them to the bridge. The bridge joins in station mode, as it would from the `pw` screen, and reports the same three failure kinds: wrong password, network not found, no IP.
+- On success the bridge reports `http://<ip>/` as its address, and the installer's link opens it. The computer is on the home network already, so setup continues there at `discover`. The screens `welcome` to `joined` are skipped, and nobody needs to join the hotspot.
+- On failure the person can try again in the installer, or close it and use the hotspot as usual.
+- Improv over USB also works after setup, to move the bridge to another network. Physical access already allows reflashing, so this exposes nothing new.
+
 ## Screens
 
 Progress dots at the top show four steps. The welcome screen shows none of them filled.
@@ -96,6 +105,8 @@ The automatic move only works where the page survives the network switch: a norm
 - Under the list: "Don't see yours? Search Again".
 - The bottom button reads "Add N Air Conditioners", "Add 1 Air Conditioner", or "Select at Least One" (disabled when nothing is selected), and goes to `choose`.
 
+**Several integrations.** The first release has only Daikin's. Once the image carries more, discovery runs every local integration at once, and the list groups the rows by brand. An integration that needs an account finds nothing until it is signed in, so it appears below the list as an optional sign-in row, for example "Add a Panasonic account". After sign-in its units join the list. Panasonic units whose Wi-Fi module answers on the network are shown as local, and the rest are marked as reached through the cloud. Hitachi units are always marked as reached through the cloud. The search line, the name hint and the button then name no brand or device kind, for example "Looking for devices on your network…".
+
 ### key (bottom sheet)
 
 This is the generic credential sheet, configured by the integration's declared credential type ([architecture.md](architecture.md#integrations)). For Daikin's secure adapters it is a 13-digit key:
@@ -128,7 +139,7 @@ Lead line: the bridge supports both, and the choice can be changed later in the 
   - Shown only on iOS and iPadOS. iPadOS Safari reports itself as a Mac, so detect it by touch support too.
   - Matter has no known link that opens a pairing flow, so the button is HomeKit only.
   - It stays only once it is confirmed on real iPhones and iPads ([roadmap.md](roadmap.md)). If Safari doesn't open the Home app's add flow, the button is removed. The copy-code steps remain the path that always works.
-- The QR code sits below, for scanning from another device, with "Save QR Code Image". A line notes that the QR code is also printed on the bottom of the bridge.
+- The QR code sits below, for scanning from another device, with "Save QR Code Image". A line notes that the QR code is also printed on the bottom of the bridge. It appears only when the codes come from the factory data, not when the bridge generated them itself after an erase or a self-flash.
 - Numbered steps specific to the chosen platform:
   - HomeKit: in the Home app, + → Add Accessory → more options → pick the bridge → enter the code.
   - Matter: in Apple Home, Google Home or Alexa, Add Device → Matter → enter the pairing code.

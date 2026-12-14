@@ -6,7 +6,7 @@ The brand-neutral device layer and the only owner of unit state. It holds:
 - the device kinds with their state and capabilities (`climate` first);
 - the integration interface that `kb_int_*` components implement;
 - the polling schedule, with each integration's minimum request gap;
-- the per-unit command queue, with merging;
+- one task per unit, with its command queue and merging;
 - per-unit health and state-change events.
 
 HomeKit, Matter, MQTT and the web UI talk only to this component, never to an integration.

@@ -13,7 +13,7 @@ What the product does, screen by screen and behaviour by behaviour.
 - [Web UI](web-ui.md): constraints, languages, look and feel
 - [HomeKit and Matter](homekit-matter.md)
 - [MQTT](mqtt.md)
-- [Firmware updates](firmware-update.md)
+- [Firmware install and updates](firmware-update.md)
 
 ## Developer documentation
 
