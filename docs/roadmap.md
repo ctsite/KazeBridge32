@@ -13,6 +13,7 @@
 | Licence | GPL-3.0-or-later | Maintainer's choice. Compatible with the Apache-2.0 Espressif SDKs |
 | Docs language | English; the website in English, 繁體中文, 日本語 | |
 | Device layer | Brand-neutral `kb_core` plus one component per integration (`kb_int_daikin` first), all in this repository. Extract later through the ESP-IDF Component Manager, never git submodules | Other brands and device kinds can be added without touching HomeKit, Matter or MQTT ([architecture.md](architecture.md#integrations)) |
+| Connection priority | Local network first. A cloud API only for devices that offer no usable local protocol | Local control keeps working without internet and without a vendor's servers; some brands leave no other way |
 | Bridge names | Every name carries the bridge ID, the last 4 hex digits of the base MAC: hotspot, `kazebridge32-xxxx.local`, platform name, MQTT | Several ESP32 devices can share one network ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)) |
 
 ## Milestones (proposed)
@@ -29,13 +30,23 @@ Each milestone ends with something runnable on hardware. The order puts the bigg
 7. **MQTT.** Topics, Home Assistant discovery.
 8. **Release.** User guide in `docs/guide/`, website in `site/`, first tagged release.
 
+After the Daikin release, the next integrations are planned:
+
+9. **Panasonic (Taiwan).** Through the CZ-T006/T007 Wi-Fi module's local TaiSEIA endpoint: SSDP discovery, `/device.xml` for identity, commands over HTTP on TCP 57223. It brings the first new device kinds, dehumidifier and air purifier, with their HomeKit, Matter and MQTT mappings, and is where the integration interface gets settled. Reference: [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app) (its local path).
+10. **Hitachi (Taiwan).** No local protocol is known, so under the local-first rule it goes through Hitachi's cloud: AWS Cognito sign-in, AWS IoT Core MQTT over WebSocket. It is the first cloud integration and settles how those work (below). If a local path turns up, it takes precedence. Reference: [homebridge-jci-hitachi-platform](https://github.com/tasict/homebridge-jci-hitachi-platform).
+
 BRP072C, AirBase and SkyFi can follow in later releases if a spike shows they need more work.
 
 ## Open questions
 
 - **Target chip and module**: ESP32, ESP32-S3 or ESP32-C6, and 4 MB or 8 MB flash. Depends on the measured image size and free heap with each stack.
-- **Repository name** on GitHub. The product name KazeBridge32 is already brand-neutral; with more integrations planned, `KazeBridge32` fits better than `KazeBridge32Daikin`. Decide before the first release: the OTA release check is built with the repository slug, so renaming later would leave shipped firmware unable to find updates.
-- **Cloud integrations**: the README promises local control only, but some brands offer only a cloud API. Are cloud integrations allowed at all, and if so, how are they marked and opted into? They also cost RAM, because they keep a TLS session open.
+- **Repository name** on GitHub. The product name KazeBridge32 is already brand-neutral; with Panasonic and Hitachi planned, `KazeBridge32` fits better than `KazeBridge32Daikin`. Decide before the first release: the OTA release check is built with the repository slug, so renaming later would leave shipped firmware unable to find updates.
+- **Cloud integrations** (allowed only where no local path exists):
+  - how the setup page and Status mark cloud-connected units;
+  - how account sign-in fits the credential sheet;
+  - where the account tokens are stored;
+  - whether a permanent TLS session plus MQTT over WebSocket fits in RAM next to HomeKit or Matter.
+- **Daikin cloud-only adapters** are listed but can't be added today. Under the local-first rule, Daikin's cloud API could serve them later as a separate, cloud-marked path.
 - **Switching platform**: where it lives in the settings pages, and whether the other platform's pairing data is kept.
 - **Setup handoff**: what starts the 5-minute hotspot timer, how long to wait for a handoff that never happens, and how the handoff behaves with Android's "no internet" prompts and with routers that isolate clients ([setup-flow.md](setup-flow.md#open-questions)).
 - **Setup hotspot**: open or protected by a printed password, and when it returns after the saved network is lost.

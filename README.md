@@ -1,6 +1,6 @@
 # KazeBridge32
 
-ESP32 firmware that brings Daikin air conditioners into Apple Home (HomeKit) or any Matter app, over your local network only. No Homebridge server, no cloud account.
+ESP32 firmware that brings Daikin air conditioners into Apple Home (HomeKit) or any Matter app, over your local network. No Homebridge server, no cloud account.
 
 > **Status: early development.** This repository holds the specifications and project layout. There is no firmware to flash yet. Progress is tracked in the [roadmap](docs/roadmap.md).
 
@@ -15,6 +15,8 @@ Planned for the first releases:
 - **MQTT** with Tasmota-style topics and Home Assistant discovery.
 - **Safe firmware updates** from GitHub Releases or an uploaded file. Only signed releases are installed, and a bad update rolls itself back.
 - **English, 繁體中文 and 日本語**, picked from your phone's language.
+
+Daikin comes first. The device layer is brand-neutral, and Panasonic and Hitachi (Taiwan models) are planned next; see the [roadmap](docs/roadmap.md). The rule for every brand: the local network first, and a vendor's cloud only where a device offers no local way in, clearly marked as such.
 
 ## Repository layout
 

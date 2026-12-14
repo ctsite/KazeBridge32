@@ -54,8 +54,9 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 
 ## Integrations
 
-An integration is one family of local protocols together with its discovery, for example every Daikin Wi-Fi adapter (`kb_int_daikin`). The boundary is the protocol family, not the brand: Daikin alone speaks five protocols, while a cross-brand standard such as TaiSEIA would cover several brands with one integration.
+An integration is one family of protocols together with its discovery, for example every Daikin Wi-Fi adapter (`kb_int_daikin`). The boundary is the protocol family, not the brand: Daikin alone speaks five protocols, while a cross-brand standard such as TaiSEIA would cover several brands with one integration.
 
+- **Local network first.** An integration talks to the device over the local network whenever the device offers a usable local protocol. A cloud API is used only for devices or functions with no local path. Units reached through a cloud are marked as such in the UI, because they stop working when the internet or the vendor's servers do.
 - **Dependencies point inwards.** An integration depends only on `kb_core`'s public headers and ESP-IDF. HomeKit, Matter, MQTT and the web UI depend only on `kb_core`. Only `main/` knows which integrations exist, and it registers them at boot. Adding another air conditioner brand changes no platform code.
 - **Selected at build time.** Each integration has a Kconfig switch (for example `CONFIG_KB_INT_DAIKIN`), so a build carries only what it needs.
 - **Unit IDs are `<integration>:<id>`**, for example `daikin:a45b2c107f41`. HomeKit accessory IDs, Matter endpoints and MQTT topics are derived from it, so a unit's ID never changes.
@@ -64,7 +65,9 @@ An integration is one family of local protocols together with its discovery, for
 - **Declared credentials.** An integration declares what a candidate needs before it can be added: nothing, a key of N digits, a password, or an account login. The setup page draws one generic credential sheet from that declaration, and Daikin's 13-digit adapter key is one case of it.
 - **Scheduling stays in `kb_core`.** The integration states its minimum gap between requests per unit. `kb_core` serializes, merges and tracks health the same way for every integration.
 
-Interface sketch (draft; settle it once a second integration exists):
+Planned integrations after Daikin: Panasonic (Taiwan) over its Wi-Fi module's local TaiSEIA endpoint, then Hitachi (Taiwan), which has no known local protocol and so goes through its cloud ([roadmap.md](roadmap.md)). Panasonic adds the dehumidifier and air purifier kinds.
+
+Interface sketch (draft; settle it with the Panasonic integration):
 
 ```c
 typedef struct {
