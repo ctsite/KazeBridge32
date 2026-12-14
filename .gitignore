@@ -1,0 +1,14 @@
+# ESP-IDF build output and local configuration
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+
+# Web UI build output
+web/dist/
+
+# Firmware signing keys must never be committed
+/keys/
+
+# macOS
+.DS_Store

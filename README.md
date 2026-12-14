@@ -1,0 +1,44 @@
+# KazeBridge32
+
+ESP32 firmware that brings Daikin air conditioners into Apple Home (HomeKit) or any Matter app, over your local network only. No Homebridge server, no cloud account.
+
+> **Status: early development.** This repository holds the specifications and project layout. There is no firmware to flash yet. Progress is tracked in the [roadmap](docs/roadmap.md).
+
+## What it will do
+
+Planned for the first releases:
+
+- **Setup from your phone.** Join the bridge's `KazeBridge32-XXXX` hotspot, pick your 2.4 GHz Wi-Fi, choose from the air conditioners it finds, and scan a QR code. The hotspot stays up while the bridge joins your network, so you see each result as it happens.
+- **HomeKit or Matter.** Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again.
+- **Local Daikin protocols.** Newer adapters (firmware 2.8.0 and later) and BRP069-era adapters. Secure BRP072C adapters (with their 13-digit key), AirBase and SkyFi ducted systems are planned once they are confirmed on ESP32 hardware ([why](docs/daikin-protocols.md#esp32-specific-risks)). Cloud-only adapters are recognised and explained rather than silently missing.
+- **Settings pages** at `kazebridge32.local`: live status of every unit and of the bridge, per-unit connection details, and a live log for troubleshooting. They are protected by an admin password, which the bridge's button can reset.
+- **MQTT** with Tasmota-style topics and Home Assistant discovery.
+- **Safe firmware updates** from GitHub Releases or an uploaded file. Only signed releases are installed, and a bad update rolls itself back.
+- **English, 繁體中文 and 日本語**, picked from your phone's language.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `main/`, `components/` | ESP-IDF firmware: one component per responsibility ([architecture](docs/architecture.md)) |
+| `web/` | Source of the setup and settings UI, built into one gzipped HTML file |
+| `tools/` | Build and release helpers |
+| `test/` | Host-side tests and anonymized device fixtures |
+| `docs/` | Specifications, developer docs and the user guide ([index](docs/README.md)) |
+| `site/` | Project website in English, 繁體中文 and 日本語 |
+
+## Building
+
+The firmware will build with [ESP-IDF](https://docs.espressif.com/projects/esp-idf/), using [esp-matter](https://github.com/espressif/esp-matter) and [esp-homekit-sdk](https://github.com/espressif/esp-homekit-sdk). Pinned versions, the target chip, and the build steps arrive with the first milestone of the [roadmap](docs/roadmap.md).
+
+## Related projects
+
+- [homebridge-daikin-local-platform](https://github.com/tasict/homebridge-daikin-local-platform): the Homebridge plugin this firmware's Daikin support is ported from.
+
+## License
+
+KazeBridge32 is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
+
+SPDX-License-Identifier: `GPL-3.0-or-later`
+
+KazeBridge32 is an independent project and is not affiliated with or endorsed by Daikin Industries. Daikin, Apple Home, HomeKit and Matter are trademarks of their respective owners.

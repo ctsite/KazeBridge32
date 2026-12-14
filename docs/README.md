@@ -1,0 +1,23 @@
+# KazeBridge32 documentation
+
+## User guide
+
+The user guide is written as features ship: [guide/](guide/README.md).
+
+## Specifications
+
+What the product does, screen by screen and behaviour by behaviour.
+
+- [First-time setup flow](setup-flow.md)
+- [Settings pages](settings-page.md)
+- [Web UI](web-ui.md): constraints, languages, look and feel
+- [HomeKit and Matter](homekit-matter.md)
+- [MQTT](mqtt.md)
+- [Firmware updates](firmware-update.md)
+
+## Developer documentation
+
+- [Architecture](architecture.md): components, data flow, boot sequence, memory
+- [Daikin local protocols](daikin-protocols.md)
+- [HTTP API (draft)](http-api.md)
+- [Roadmap](roadmap.md): decisions, milestones, open questions

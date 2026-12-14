@@ -1,0 +1,96 @@
+# Architecture
+
+KazeBridge32 is ESP-IDF firmware for an ESP32 that sits on the home Wi-Fi network. It talks to Daikin Wi-Fi adapters over their local HTTP(S) protocols and exposes them to Apple Home (HomeKit) or Matter, and optionally to MQTT. A web UI served by the bridge handles first-time setup and later settings.
+
+This page describes the **planned** design. Code does not exist yet, so update this page whenever the code diverges from it.
+
+## Repository layout
+
+```
+CMakeLists.txt, sdkconfig.defaults, partitions.csv   ESP-IDF project root (to be added)
+main/            app_main: boot sequence and wiring between components
+components/      one ESP-IDF component per responsibility (below)
+web/             web UI source, built into one gzipped HTML file
+tools/           build and release helpers (web bundle, signing, factory data)
+test/            host-side tests and anonymized device fixtures
+docs/            specifications, developer docs, and the user guide
+site/            project website (GitHub Pages; English, 繁體中文, 日本語)
+```
+
+## Components
+
+| Component | Owns | Depends on |
+|---|---|---|
+| `kb_settings` | Typed settings in NVS: Wi-Fi, units and keys, platform, UI language, admin password hash, MQTT; schema version and migrations | NVS |
+| `kb_log` | 64 KB RAM ring buffer of log lines, hook on the ESP-IDF log output, live subscribers | none |
+| `kb_net` | Wi-Fi AP+STA, scan, join with failure classification, setup hotspot lifecycle, captive DNS, mDNS hostname, SNTP | `kb_settings`, `kb_log` |
+| `kb_daikin` | UDP discovery, protocol drivers, the shared climate model, polling schedule, command queue, per-unit health | `kb_settings`, `kb_log` |
+| `kb_homekit` | HAP bridge: one bridged accessory per unit | `kb_daikin`, `kb_settings` |
+| `kb_matter` | Matter Aggregator: one bridged endpoint per unit | `kb_daikin`, `kb_settings` |
+| `kb_mqtt` | Tasmota-style topics, Home Assistant discovery | `kb_daikin`, `kb_settings` |
+| `kb_ota` | Release check, download and upload into the OTA slot, signature result, post-update self-test, rollback | `kb_net`, `kb_daikin` |
+| `kb_web` | HTTP server on port 80, the embedded UI, REST API, WebSocket push, admin sessions | all of the above |
+| `kb_button` | Button handling: 10-second hold clears the admin password | `kb_settings` |
+
+Each component directory has a README with its scope. Specs: [setup-flow.md](setup-flow.md), [settings-page.md](settings-page.md), [daikin-protocols.md](daikin-protocols.md), [homekit-matter.md](homekit-matter.md), [mqtt.md](mqtt.md), [firmware-update.md](firmware-update.md), [http-api.md](http-api.md).
+
+## Data flow
+
+```
+               commands                    state changes
+ HomeKit ─┐                       ┌──────────────────────────► HomeKit
+ Matter  ─┼──► kb_daikin queue ──►│ drivers ── HTTP(S) ──► adapters
+ MQTT    ─┤    (per unit, merged) │                             │
+ Web UI  ─┘                       └──── shared climate model ◄──┘ polls
+                                         │
+                                         └──► Matter, MQTT, Web UI (WebSocket)
+```
+
+- **`kb_daikin` is the only owner of unit state.** Platform adapters never talk to a Daikin adapter themselves. They send commands to `kb_daikin` and subscribe to its state-change events.
+- **Per-unit serialization.** Requests to one unit go strictly one at a time, with the protocol's minimum gap. Commands that arrive while a request runs are merged into the next write. Units don't wait for each other: a slow or dead unit must not delay a command to another one.
+- **Adapters are thin.** They translate between the shared climate model and their own data model. Everything protocol-specific stays in the drivers.
+- **Health is part of the model.** Each unit tracks its last success, response time, errors today and last error. The Status page, the unit detail, MQTT LWT and the OTA self-test all read it.
+
+## Boot sequence
+
+1. Init NVS and `kb_settings` (migrate the schema when needed), then `kb_log`.
+2. When a new image is pending verification, arm the OTA self-test timer.
+3. `kb_net`: with no saved network, start the setup hotspot and captive DNS. Otherwise join as a station, and start mDNS (`kazebridge32.local`) and SNTP.
+4. `kb_web` starts in both cases. Setup endpoints are available only while setup mode is on.
+5. With units configured: `kb_daikin` starts polling, then the chosen platform starts (`kb_homekit` or `kb_matter`, never both), then `kb_mqtt` when enabled.
+6. The OTA self-test passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
+
+## Wi-Fi and setup (`kb_net`)
+
+- **AP+STA.** During setup the hotspot stays up while the station joins the chosen network. The page then shows the outcome live instead of losing the phone.
+- **Channel constraint.** An ESP32 has one radio, so in AP+STA mode the SoftAP follows the station's channel. When the station joins a network on a different channel, the hotspot moves and the phone may drop off briefly. Either restart the AP on the target network's channel (known from the scan) before joining, or make the page reconnect and re-read the status. Probably both. Test with real iOS and Android phones.
+- **Failure classification.** Map disconnect reasons and timeouts to the three outcomes the UI distinguishes: wrong password (authentication failure or handshake timeout), network not found (no AP found), no IP (associated, but DHCP timed out).
+- **2.4 GHz only.** Say so in the UI. Mixed-band SSIDs work through their 2.4 GHz side.
+- **Hotspot lifecycle.** It turns off 5 minutes after setup finishes. When it comes back after a saved network stops working is an open question ([setup-flow.md](setup-flow.md#open-questions)).
+- **mDNS.** The hostname is `kazebridge32.local`. With two bridges on one network, the second needs a unique name (for example a `-xxxx` suffix); decide before the first release.
+
+## Settings (`kb_settings`)
+
+- One NVS namespace per area, each with a schema version. Readers get typed structs, never raw NVS keys.
+- Secrets: the Wi-Fi password, adapter keys and the MQTT password are stored, but the API never returns them. The admin password is stored only as a salted PBKDF2-SHA256 hash (mbedTLS).
+- Factory data (HomeKit setup code and ID, Matter passcode, discriminator and attestation data) lives in its own `fctry` partition. Settings resets never touch it.
+
+## Logging (`kb_log`)
+
+- ESP-IDF log output is hooked (`esp_log_set_vprintf`) into a 64 KB ring buffer of complete lines.
+- Lines carry a timestamp (wall clock once SNTP has synced, uptime before that), a level `I/W/E`, a short tag, and an English message.
+- The web UI receives new lines over WebSocket and can fetch the buffer when the page opens.
+
+## Flash and memory
+
+- Both platform stacks are in the image, so an app slot must hold esp-matter, esp-homekit-sdk, TLS and the web UI. Assume **8 MB flash** until measured. Measure the image size in the first milestone, before committing to a module.
+- Draft partition table: `nvs`, `otadata`, `phy_init`, `ota_0`, `ota_1` (equal size), `fctry`, plus room for NVS growth. No `factory` app partition, so both slots can be as large as possible.
+- RAM: only one platform stack is running. Keep TLS sessions short-lived and avoid running several at once. Report current and lowest free heap on the Status page, so regressions show up in bug reports.
+- Target chip (ESP32, ESP32-S3 or ESP32-C6) is not decided yet; see [roadmap.md](roadmap.md#open-questions).
+
+## Security model
+
+- **Setup mode** exposes only setup endpoints, on a hotspot that exists for a limited time.
+- **After setup**, everything that changes state needs an admin session. A visitor on the LAN without the password sees only the password prompt.
+- The admin password can be reset only with physical access (the 10-second button hold), and only the password is cleared.
+- Network firmware updates are signature-checked. Serial flashing stays open (see the licence note in [firmware-update.md](firmware-update.md#licence-note-gpl-30)).
