@@ -34,7 +34,7 @@ BRP072C, AirBase and SkyFi can follow in later releases if a spike shows they ne
 - **Target chip and module**: ESP32, ESP32-S3 or ESP32-C6, and 4 MB or 8 MB flash. Depends on the measured image size and free heap with each stack.
 - **Repository slug** on GitHub, which the OTA release check is built with.
 - **Switching platform**: where it lives in the settings pages, and whether the other platform's pairing data is kept.
-- **Setup end**: how the person reaches the Done screen after leaving the hotspot, and what starts the 5-minute timer ([setup-flow.md](setup-flow.md#open-questions)).
+- **Setup handoff**: what starts the 5-minute hotspot timer, how long to wait for a handoff that never happens, and how the handoff behaves with Android's "no internet" prompts and with routers that isolate clients ([setup-flow.md](setup-flow.md#open-questions)).
 - **Setup hotspot**: open or protected by a printed password, and when it returns after the saved network is lost.
 - **Factory reset**: the 10-second hold clears only the admin password. Is there also a full reset (for example a longer hold), and what does it clear?
 - **Two bridges on one network**: unique mDNS names.

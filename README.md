@@ -8,7 +8,7 @@ ESP32 firmware that brings Daikin air conditioners into Apple Home (HomeKit) or 
 
 Planned for the first releases:
 
-- **Setup from your phone.** Join the bridge's `KazeBridge32-XXXX` hotspot, pick your 2.4 GHz Wi-Fi, choose from the air conditioners it finds, and scan a QR code. The hotspot stays up while the bridge joins your network, so you see each result as it happens.
+- **Setup from your phone.** Join the bridge's `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. The hotspot stays up while the bridge joins your network, so you see the result as it happens, along with the bridge's new address. Switch your phone back to your network and continue at that address: choose from the air conditioners it finds, then pair with the code shown.
 - **HomeKit or Matter.** Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again.
 - **Local Daikin protocols.** Newer adapters (firmware 2.8.0 and later) and BRP069-era adapters. Secure BRP072C adapters (with their 13-digit key), AirBase and SkyFi ducted systems are planned once they are confirmed on ESP32 hardware ([why](docs/daikin-protocols.md#esp32-specific-risks)). Cloud-only adapters are recognised and explained rather than silently missing.
 - **Settings pages** at `kazebridge32.local`: live status of every unit and of the bridge, per-unit connection details, and a live log for troubleshooting. They are protected by an admin password, which the bridge's button can reset.

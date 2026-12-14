@@ -56,17 +56,18 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 1. Init NVS and `kb_settings` (migrate the schema when needed), then `kb_log`.
 2. When a new image is pending verification, arm the OTA self-test timer.
 3. `kb_net`: with no saved network, start the setup hotspot and captive DNS. Otherwise join as a station, and start mDNS (`kazebridge32.local`) and SNTP.
-4. `kb_web` starts in both cases. Setup endpoints are available only while setup mode is on.
+4. `kb_web` starts in both cases and answers on both interfaces. Setup endpoints exist only until setup finishes (see [http-api.md](http-api.md#setup) for which side serves which).
 5. With units configured: `kb_daikin` starts polling, then the chosen platform starts (`kb_homekit` or `kb_matter`, never both), then `kb_mqtt` when enabled.
 6. The OTA self-test passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
 
 ## Wi-Fi and setup (`kb_net`)
 
 - **AP+STA.** During setup the hotspot stays up while the station joins the chosen network. The page then shows the outcome live instead of losing the phone.
+- **Handoff.** After joining, the page shows the station's IP address, and the rest of setup continues on the home network (Tasmota's pattern; [setup-flow.md](setup-flow.md#joined)). The web server tells the two sides apart by the client's address. `/api/reach` reports which side a request came from, so the hotspot page moves only once the phone is really on the home network.
 - **Channel constraint.** An ESP32 has one radio, so in AP+STA mode the SoftAP follows the station's channel. When the station joins a network on a different channel, the hotspot moves and the phone may drop off briefly. Either restart the AP on the target network's channel (known from the scan) before joining, or make the page reconnect and re-read the status. Probably both. Test with real iOS and Android phones.
 - **Failure classification.** Map disconnect reasons and timeouts to the three outcomes the UI distinguishes: wrong password (authentication failure or handshake timeout), network not found (no AP found), no IP (associated, but DHCP timed out).
 - **2.4 GHz only.** Say so in the UI. Mixed-band SSIDs work through their 2.4 GHz side.
-- **Hotspot lifecycle.** It turns off 5 minutes after setup finishes. When it comes back after a saved network stops working is an open question ([setup-flow.md](setup-flow.md#open-questions)).
+- **Hotspot lifecycle.** It stays up through the handoff, so the person can come back for the address, and turns off 5 minutes after setup finishes. When it comes back after a saved network stops working is an open question ([setup-flow.md](setup-flow.md#open-questions)).
 - **mDNS.** The hostname is `kazebridge32.local`. With two bridges on one network, the second needs a unique name (for example a `-xxxx` suffix); decide before the first release.
 
 ## Settings (`kb_settings`)
@@ -90,7 +91,7 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 
 ## Security model
 
-- **Setup mode** exposes only setup endpoints, on a hotspot that exists for a limited time.
+- **Setup mode** exposes only setup endpoints: on the hotspot, and after the handoff also on the home network, until setup finishes. Anyone on the home network could add units or pair during that window. It is short and ends at `done`.
 - **After setup**, everything that changes state needs an admin session. A visitor on the LAN without the password sees only the password prompt.
 - The admin password can be reset only with physical access (the 10-second button hold), and only the password is cleared.
 - Network firmware updates are signature-checked. Serial flashing stays open (see the licence note in [firmware-update.md](firmware-update.md#licence-note-gpl-30)).

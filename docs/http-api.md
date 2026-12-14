@@ -18,16 +18,29 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 | `PUT` | `/api/lang` | `{"lang": "en" \| "zh-Hant" \| "ja" \| null}`. `null` goes back to auto-detection |
 | `GET` | `/api/ws` | WebSocket: log lines, unit state changes, Wi-Fi and OTA progress events |
 
-## Setup mode only
+## Setup
 
-Available while the setup hotspot is active. They return `403` otherwise.
+Setup endpoints exist only until setup finishes. After that they return `403`. The Wi-Fi endpoints answer only to clients on the hotspot. The others also answer on the home network, where setup continues after the [handoff](setup-flow.md#joined).
+
+**On the hotspot:**
 
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/wifi/scan` | Start a scan (`202`) |
 | `GET` | `/api/wifi/scan` | `{"scanning": bool, "networks": [{"ssid", "rssi", "level": 1-3, "secure", "channel"}]}` |
 | `POST` | `/api/wifi/connect` | `{"ssid", "password"}`, starts joining (`202`) |
-| `GET` | `/api/wifi/status` | `{"phase": "joining" \| "dhcp" \| "discovering" \| "done" \| "failed", "error": "wrong_password" \| "not_found" \| "no_ip" \| null, "ip"}` |
+| `GET` | `/api/wifi/status` | `{"phase": "joining" \| "dhcp" \| "joined" \| "failed", "error": "wrong_password" \| "not_found" \| "no_ip" \| null, "ip", "hostname"}` |
+
+**On the hotspot and the home network:**
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/reach` | `{"via": "hotspot" \| "home"}`: which side the request came from, judged by the client's address. Sends `Access-Control-Allow-Origin: *`, because the `joined` page on `192.168.4.1` calls it on the bridge's home address to decide when to move there. Answers in every mode, not only during setup |
+
+**On the home network:**
+
+| Method | Path | Purpose |
+|---|---|---|
 | `POST` | `/api/units/discover` | Start UDP discovery (`202`) |
 | `GET` | `/api/units/discovered` | `[{"id", "name", "protocol", "ip", "kind": "ready" \| "needs_key" \| "cloud_only", "key_ok"}]` |
 | `POST` | `/api/units/{id}/key` | `{"key": "<13 digits>"}` → `200`, or `403 {"error": "key_rejected"}` |

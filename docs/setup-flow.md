@@ -6,25 +6,29 @@ This is the specification for what a person sees between unboxing the bridge and
 
 - On first boot, or whenever no Wi-Fi network is saved, the bridge starts a setup hotspot named `KazeBridge32-XXXX`. `XXXX` is the last four hex digits of the bridge's MAC address, so several bridges in one home can be told apart.
 - Joining the hotspot opens the setup page through the phone's captive portal. The page is the same single HTML file as the settings pages (see [web-ui.md](web-ui.md)).
-- The bridge runs in AP+STA mode while it joins the home network. The hotspot stays up, so the result of every step is shown on the page the person already has open. They never have to guess whether it worked.
-- The hotspot switches itself off 5 minutes after setup finishes.
+- The bridge runs in AP+STA mode while it joins the home network. The hotspot stays up, so the result of joining is shown on the page the person already has open. They never have to guess whether it worked.
+- **Handoff to the home network.** Once the bridge has joined and has an IP address, the page shows that address. The person switches the phone back to the home network and continues setup there, by tapping the address or by being moved there automatically. Tasmota uses the same pattern. Everything after joining (finding air conditioners, choosing a platform, pairing) runs on the home network, where the phone has to be anyway for HomeKit and Matter pairing, and in a normal browser instead of the captive portal mini-browser.
+- The hotspot stays up after the handoff, so a person who can't reach the new address can rejoin it and read the address again. It switches itself off 5 minutes after setup finishes.
 
 ## Screens
 
 Progress dots at the top show four steps. The welcome screen shows none of them filled.
 
-| Screen | Step | Back goes to | Purpose |
-|---|---|---|---|
-| `welcome` | 0 | none | Explains the three steps; shows which hotspot the phone is on |
-| `wifi` | 1 | `welcome` | Pick the home network from a scan |
-| `pw` | 1 | `wifi` | Enter the Wi-Fi password |
-| `connecting` | 1 | none | Live progress of joining the network |
-| `error` | 1 | `pw` | Why joining failed and what to try |
-| `discover` | 2 | `wifi` | Choose which air conditioners to add |
-| `key` (sheet over `discover`) | 2 | `discover` | Enter a secure adapter's 13-digit key |
-| `choose` | 3 | `discover` | Pick Apple Home (HomeKit) or Matter |
-| `pair` | 3 | `choose` | Show the pairing QR code and code |
-| `done` | 4 | `pair` | Summary, link to the settings page |
+| Screen | Served on | Step | Back goes to | Purpose |
+|---|---|---|---|---|
+| `welcome` | hotspot | 0 | none | Explains the three steps; shows which hotspot the phone is on |
+| `wifi` | hotspot | 1 | `welcome` | Pick the home network from a scan |
+| `pw` | hotspot | 1 | `wifi` | Enter the Wi-Fi password |
+| `connecting` | hotspot | 1 | none | Live progress of joining the network |
+| `error` | hotspot | 1 | `pw` | Why joining failed and what to try |
+| `joined` | hotspot | 1 | none | The bridge's new address, and the handoff to it |
+| `discover` | home network | 2 | none | Choose which air conditioners to add |
+| `key` (sheet over `discover`) | home network | 2 | `discover` | Enter a secure adapter's 13-digit key |
+| `choose` | home network | 3 | `discover` | Pick Apple Home (HomeKit) or Matter |
+| `pair` | home network | 3 | `choose` | Show the pairing code and QR code |
+| `done` | home network | 4 | `pair` | Summary, link to the settings page |
+
+Opening the bridge's address on the home network while setup is unfinished continues at `discover`, or at the screen the person last reached there.
 
 A language button sits in the top-right corner of every screen (see [Language](web-ui.md#language)).
 
@@ -50,13 +54,12 @@ A language button sits in the top-right corner of every screen (see [Language](w
 
 ### connecting
 
-Three rows, each shown as not started, in progress, done or failed:
+Two rows, each shown as not started, in progress, done or failed:
 
 1. Join "<network>" (checking the Wi-Fi password)
 2. Get an IP address (assigned by the router)
-3. Look for air conditioners (broadcasting Daikin's discovery packet)
 
-When all three finish, the page moves on to `discover` by itself. When a row fails it turns red, and after a short pause the page moves to `error`.
+When both finish, the page moves on to `joined` by itself. When a row fails it turns red, and after a short pause the page moves to `error`.
 
 ### error
 
@@ -69,6 +72,18 @@ Each failure has its own title, explanation, tips, and primary action. A seconda
 | No IP address | row 2 | "Try Again" → `connecting` | DHCP pool may be full; check MAC address filtering; restart the router |
 
 The firmware must report which of the three happened, not a generic failure (see [architecture.md](architecture.md#wi-fi-and-setup-kb_net)).
+
+### joined
+
+- Title "Connected to "<network>"".
+- The bridge's new address, large and tappable: `http://<ip>`. Below it the alternative `kazebridge32.local`, which is easier to type on iPhones but doesn't resolve on every Android phone.
+- Two numbered steps: switch this phone to "<network>"; then tap the address. If this page is still open, it moves there by itself.
+- Reassurance: the setup hotspot stays on until you get there, so you can come back to this page.
+- Secondary button "Choose Another Network" goes back to `wifi`, for when the wrong network was picked.
+
+**Automatic move.** While `joined` is open, the page asks `http://<ip>/api/reach` every 2 seconds. It moves to `http://<ip>/` as soon as the bridge answers that the request came from the home network, not from the hotspot (see [http-api.md](http-api.md#setup)). Without that check, the page would move while the phone is still on the hotspot, because the bridge can answer on its home address through the hotspot too, and then lose the page when the phone switches networks.
+
+The automatic move only works where the page survives the network switch: a normal browser tab opened on `192.168.4.1`. iOS and Android close their captive portal mini-browser when the phone leaves the hotspot. There, the person opens the address in their browser by hand, which is why the address has to be easy to read and type.
 
 ### discover
 
@@ -103,23 +118,29 @@ Lead line: the bridge supports both, and the choice can be changed later in the 
 ### pair
 
 - Title "Add to Apple Home" or "Add to Your Smart Home App".
-- Warning banner: switch the phone back to "<network>" before scanning. The page closes when you do. The QR code is also printed on the bottom of the bridge.
-- QR code, the code beneath it ("HomeKit Setup Code" `XXX-XX-XXX`, or "Matter Manual Pairing Code", 11 digits shown as `XXXX-XXX-XXXX`), and "Save QR Code Image".
-- Three numbered steps specific to the chosen platform (Home app → + → Add Accessory; or Add Device → Matter in any Matter app; each air conditioner appears separately so rooms can be assigned).
+- The phone is already on the home network, which pairing needs. The page is usually open on the same phone that does the pairing, which can't scan its own screen. So the **code** comes first:
+  - "HomeKit Setup Code" `XXX-XX-XXX`, or "Matter Manual Pairing Code", 11 digits shown as `XXXX-XXX-XXXX`;
+  - a "Copy Code" button.
+- The QR code sits below, for scanning from another device, with "Save QR Code Image". A line notes that the QR code is also printed on the bottom of the bridge.
+- Numbered steps specific to the chosen platform:
+  - HomeKit: in the Home app, + → Add Accessory → more options → pick the bridge → enter the code.
+  - Matter: in Apple Home, Google Home or Alexa, Add Device → Matter → enter the pairing code.
+  - Each air conditioner appears separately, so rooms can be assigned.
 - "I've Added It" goes to `done`.
 
 ### done
 
 - Title "You're All Set", and "N air conditioners can now be controlled in <app>."
-- Summary rows: Wi-Fi network, the names of the added air conditioners, platform, settings page address (`kazebridge32.local`), and "Setup hotspot: turns off in 5 minutes".
-- Note: to add units or update firmware later, open `kazebridge32.local` in a browser on the same network.
+- Summary rows: Wi-Fi network, the names of the added air conditioners, platform, settings page address (`kazebridge32.local` and the IP address), and "Setup hotspot: turns off in 5 minutes".
+- Note: to add units or update firmware later, open `kazebridge32.local` or the IP address in a browser on the same network. Suggest reserving the address in the router's DHCP settings, so the IP stays the same.
 - "Open Settings Page" goes to the admin password screen ([settings-page.md](settings-page.md#admin-password)). "Done" ends setup.
 
 ## Open questions
 
-- **Reaching `done`.** The pair screen tells people to leave the hotspot, which closes the captive portal page. How does the person get to `done` afterwards? Options: the page on `kazebridge32.local` shows the summary until it is dismissed; or setup is marked finished when the first controller pairs (HomeKit controller count or Matter fabric count goes above zero).
-- **Hotspot timer.** Does the 5 minutes start at "I've Added It", at the first successful pairing, or both?
-- **Saving the QR image** from inside the iOS and Android captive portal browsers may not be possible. Check on real phones, and fall back to the printed label.
+- **Hotspot timer.** Does the 5 minutes start at "I've Added It", at the first successful pairing, or both? And how long does the hotspot wait for the handoff when nobody ever arrives on the home network?
+- **Unreachable new address.** Routers with client isolation or a guest network block the phone from reaching the bridge. `joined` should say what to check when the address doesn't open.
+- **Android "no internet" behaviour.** Some Android phones stay on, or switch back to, a network without internet only after asking. Check that the handoff instructions match what Android shows.
+- **Copying from the captive portal browser.** Copy buttons and long-press on the address may not work inside the captive portal browser. Check on real phones.
 - **AP channel.** In AP+STA mode the hotspot has to move to the home network's channel when the station connects, and that can drop the phone for a moment. The page must survive this (reconnect and re-read the status), or the bridge can restart the AP on the target channel before joining. See [architecture.md](architecture.md#wi-fi-and-setup-kb_net).
 - **Losing the network later.** When should the bridge bring the setup hotspot back after a saved network stops working (router replaced, password changed)?
 - **Hotspot security.** Should the setup hotspot be open, or protected by a password printed on the label?
