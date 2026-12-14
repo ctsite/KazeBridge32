@@ -40,13 +40,13 @@ Probe order per unit: dsiot first, then BRP069. When a key is stored for the uni
 - **Memory.** Each TLS session costs tens of KB. Do not hold a BRP072C session, an MQTT TLS session and a GitHub download open at the same time unless the RAM budget allows it.
 - **Clock.** Some BRP069 features (energy history) depend on the adapter's clock. The bridge needs SNTP before it can set it.
 
-## Shared model
+## Climate kind
 
-All drivers translate to and from one protocol-independent model at their boundary, as the reference implementation does with its shared mode and fan-speed codes:
+This integration is the `kb_int_daikin` component ([architecture.md](architecture.md#integrations)). Its drivers translate, at their boundary, to and from the brand-neutral `climate` kind defined by `kb_core`, as the reference implementation does with its shared mode and fan-speed codes:
 
 - power, mode (auto, cool, heat, dry, fan), setpoint per mode, fan speed (auto, quiet, levels), swing per axis;
 - room temperature, outdoor temperature, humidity where present;
 - compressor activity (running, stopped, unknown), which drives "heating", "cooling" and "idle" in HomeKit and Matter;
 - capabilities: which modes, fan speeds, swing axes and optional features the unit has.
 
-The HomeKit, Matter, MQTT and web layers only ever see this model.
+The HomeKit, Matter, MQTT and web layers only ever see this kind, never a Daikin protocol. Unit IDs are `daikin:<adapter MAC>`, or `daikin:skyfi-<ip>` for SkyFi, which has no MAC.

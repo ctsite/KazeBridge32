@@ -98,6 +98,8 @@ The automatic move only works where the page survives the network switch: a norm
 
 ### key (bottom sheet)
 
+This is the generic credential sheet, configured by the integration's declared credential type ([architecture.md](architecture.md#integrations)). For Daikin's secure adapters it is a 13-digit key:
+
 - Title "Enter the Key for <unit>". Lead: the 13-digit number marked KEY on the adapter or indoor unit label.
 - Numeric input that accepts digits only, capped at 13, with a "n / 13" counter.
 - "Verify" is enabled only at exactly 13 digits and shows "Verifying…" while the bridge registers with the adapter.

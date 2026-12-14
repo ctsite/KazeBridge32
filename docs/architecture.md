@@ -24,11 +24,12 @@ site/            project website (GitHub Pages; English, 繁體中文, 日本語
 | `kb_settings` | Typed settings in NVS: Wi-Fi, units and keys, platform, UI language, admin password hash, MQTT; schema version and migrations | NVS |
 | `kb_log` | 64 KB RAM ring buffer of log lines, hook on the ESP-IDF log output, live subscribers | none |
 | `kb_net` | Wi-Fi AP+STA, scan, join with failure classification, setup hotspot lifecycle, captive DNS, mDNS hostname, SNTP | `kb_settings`, `kb_log` |
-| `kb_daikin` | UDP discovery, protocol drivers, the shared climate model, polling schedule, command queue, per-unit health | `kb_settings`, `kb_log` |
-| `kb_homekit` | HAP bridge: one bridged accessory per unit | `kb_daikin`, `kb_settings` |
-| `kb_matter` | Matter Aggregator: one bridged endpoint per unit | `kb_daikin`, `kb_settings` |
-| `kb_mqtt` | Tasmota-style topics, Home Assistant discovery | `kb_daikin`, `kb_settings` |
-| `kb_ota` | Release check, download and upload into the OTA slot, signature result, post-update self-test, rollback | `kb_net`, `kb_daikin` |
+| `kb_core` | Brand-neutral device layer: unit registry, device kinds and their state models (climate first), polling schedule and rate limits, per-unit command queue with merging, health, state events | `kb_settings`, `kb_log` |
+| `kb_int_daikin` | Daikin integration: UDP discovery and the dsiot, BRP069, AirBase, BRP072C and SkyFi protocols, translated into the climate kind | `kb_core` |
+| `kb_homekit` | HAP bridge: one bridged accessory per unit | `kb_core`, `kb_settings` |
+| `kb_matter` | Matter Aggregator: one bridged endpoint per unit | `kb_core`, `kb_settings` |
+| `kb_mqtt` | Tasmota-style topics, Home Assistant discovery | `kb_core`, `kb_settings` |
+| `kb_ota` | Release check, download and upload into the OTA slot, signature result, post-update self-test, rollback | `kb_net`, `kb_core` |
 | `kb_web` | HTTP server on port 80, the embedded UI, REST API, WebSocket push, admin sessions | all of the above |
 | `kb_button` | Button handling: 10-second hold clears the admin password | `kb_settings` |
 
@@ -37,19 +38,47 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 ## Data flow
 
 ```
-               commands                    state changes
- HomeKit ─┐                       ┌──────────────────────────► HomeKit
- Matter  ─┼──► kb_daikin queue ──►│ drivers ── HTTP(S) ──► adapters
- MQTT    ─┤    (per unit, merged) │                             │
- Web UI  ─┘                       └──── shared climate model ◄──┘ polls
-                                         │
-                                         └──► Matter, MQTT, Web UI (WebSocket)
+               commands                        state changes
+ HomeKit ─┐                      ┌──────────────────────────────► HomeKit
+ Matter  ─┼──► kb_core queue ───►│ integration ── LAN ──► devices
+ MQTT    ─┤   (per unit, merged) │  (kb_int_*)               │
+ Web UI  ─┘                      └──── device state ◄────────┘ polls
+                                        │
+                                        └──► Matter, MQTT, Web UI (WebSocket)
 ```
 
-- **`kb_daikin` is the only owner of unit state.** Platform adapters never talk to a Daikin adapter themselves. They send commands to `kb_daikin` and subscribe to its state-change events.
-- **Per-unit serialization.** Requests to one unit go strictly one at a time, with the protocol's minimum gap. Commands that arrive while a request runs are merged into the next write. Units don't wait for each other: a slow or dead unit must not delay a command to another one.
-- **Adapters are thin.** They translate between the shared climate model and their own data model. Everything protocol-specific stays in the drivers.
+- **`kb_core` is the only owner of unit state.** HomeKit, Matter, MQTT and the web UI never talk to a device themselves. They send commands to `kb_core` and subscribe to its state-change events.
+- **Per-unit serialization.** Requests to one unit go strictly one at a time, with the minimum gap its integration asks for. Commands that arrive while a request runs are merged into the next write. Units don't wait for each other: a slow or dead unit must not delay a command to another one.
+- **Platform layers are thin.** They translate between `kb_core`'s device kinds and their own data model. Everything protocol-specific stays in the integrations.
 - **Health is part of the model.** Each unit tracks its last success, response time, errors today and last error. The Status page, the unit detail, MQTT LWT and the OTA self-test all read it.
+
+## Integrations
+
+An integration is one family of local protocols together with its discovery, for example every Daikin Wi-Fi adapter (`kb_int_daikin`). The boundary is the protocol family, not the brand: Daikin alone speaks five protocols, while a cross-brand standard such as TaiSEIA would cover several brands with one integration.
+
+- **Dependencies point inwards.** An integration depends only on `kb_core`'s public headers and ESP-IDF. HomeKit, Matter, MQTT and the web UI depend only on `kb_core`. Only `main/` knows which integrations exist, and it registers them at boot. Adding another air conditioner brand changes no platform code.
+- **Selected at build time.** Each integration has a Kconfig switch (for example `CONFIG_KB_INT_DAIKIN`), so a build carries only what it needs.
+- **Unit IDs are `<integration>:<id>`**, for example `daikin:a45b2c107f41`. HomeKit accessory IDs, Matter endpoints and MQTT topics are derived from it, so a unit's ID never changes.
+- **Device kinds instead of one climate model.** `kb_core` defines kinds, each with its state and capabilities. The first release implements only `climate`. A kind such as dehumidifier or air purifier arrives with the integration that needs it, together with its HomeKit, Matter and MQTT mappings.
+- **Integration-owned settings.** `kb_settings` stores each unit as its integration ID plus a versioned blob that only that integration reads.
+- **Declared credentials.** An integration declares what a candidate needs before it can be added: nothing, a key of N digits, a password, or an account login. The setup page draws one generic credential sheet from that declaration, and Daikin's 13-digit adapter key is one case of it.
+- **Scheduling stays in `kb_core`.** The integration states its minimum gap between requests per unit. `kb_core` serializes, merges and tracks health the same way for every integration.
+
+Interface sketch (draft; settle it once a second integration exists):
+
+```c
+typedef struct {
+    const char *id;                                         // "daikin"
+    esp_err_t (*discover)(kb_discover_cb cb, void *ctx);
+    esp_err_t (*verify_credential)(const kb_candidate *c, const char *secret);
+    esp_err_t (*open)(const kb_unit_cfg *cfg, kb_unit **out);
+    esp_err_t (*poll)(kb_unit *u, kb_state *out);            // kb_core schedules and rate-limits
+    esp_err_t (*apply)(kb_unit *u, const kb_change *change);
+    void      (*close)(kb_unit *u);
+} kb_integration_t;
+```
+
+**Where integrations live.** In this repository, as ESP-IDF components. If an integration ever needs its own release cycle or a second consumer, move it to its own repository with `git subtree split`, which keeps its history, and pull it in through the ESP-IDF Component Manager (a git dependency in `idf_component.yml`, or the component registry). Don't use git submodules.
 
 ## Boot sequence
 
@@ -57,7 +86,7 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 2. When a new image is pending verification, arm the OTA self-test timer.
 3. `kb_net`: with no saved network, start the setup hotspot and captive DNS. Otherwise join as a station, and start mDNS (`kazebridge32-xxxx.local`) and SNTP.
 4. `kb_web` starts in both cases and answers on both interfaces. Setup endpoints exist only until setup finishes (see [http-api.md](http-api.md#setup) for which side serves which).
-5. With units configured: `kb_daikin` starts polling, then the chosen platform starts (`kb_homekit` or `kb_matter`, never both), then `kb_mqtt` when enabled.
+5. With units configured: `main` registers the built-in integrations with `kb_core`, which starts polling, then the chosen platform starts (`kb_homekit` or `kb_matter`, never both), then `kb_mqtt` when enabled.
 6. The OTA self-test passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
 
 ## Wi-Fi and setup (`kb_net`)

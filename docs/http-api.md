@@ -6,9 +6,9 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 
 ## Conventions
 
-- Errors return a 4xx/5xx status with `{"error": "<code>"}`. The `<code>` values are stable strings the UI maps to translated text, for example `wrong_password`, `key_rejected` or `unsigned`.
+- Errors return a 4xx/5xx status with `{"error": "<code>"}`. The `<code>` values are stable strings the UI maps to translated text, for example `wrong_password`, `credential_rejected` or `unsigned`.
 - Secrets (the Wi-Fi password, adapter keys, the MQTT password) are write-only. `GET` responses never include them; they report `"set": true` instead.
-- Units are identified by their adapter's MAC address in lowercase hex without separators. SkyFi adapters have no MAC and use `skyfi-<ip>`.
+- Units are identified as `<integration>:<id>` ([architecture.md](architecture.md#integrations)), for example `daikin:a45b2c107f41` (adapter MAC in lowercase hex without separators). In paths the ID is URL-encoded.
 
 ## Common
 
@@ -42,8 +42,8 @@ Setup endpoints exist only until setup finishes. After that they return `403`. T
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/units/discover` | Start UDP discovery (`202`) |
-| `GET` | `/api/units/discovered` | `[{"id", "name", "protocol", "ip", "kind": "ready" \| "needs_key" \| "cloud_only", "key_ok"}]` |
-| `POST` | `/api/units/{id}/key` | `{"key": "<13 digits>"}` → `200`, or `403 {"error": "key_rejected"}` |
+| `GET` | `/api/units/discovered` | `[{"id", "integration", "name", "protocol", "ip", "status": "ready" \| "needs_credential" \| "unsupported", "credential": {"type": "digits", "length": 13} \| null, "credential_ok", "reason": "cloud_only" \| null}]`. The integration declares the credential type; the page draws the matching sheet |
+| `POST` | `/api/units/{id}/credential` | `{"secret"}` → `200`, or `403 {"error": "credential_rejected"}` |
 | `PUT` | `/api/units` | `{"ids": [...]}`: the units to add |
 | `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}` |
 | `GET` | `/api/pairing` | `{"platform", "code", "qr": {"size": n, "modules": "<base64 bitmap>"}}`. The page draws the QR code from the module matrix |

@@ -20,7 +20,7 @@ Planned for the first releases:
 
 | Path | Contents |
 |---|---|
-| `main/`, `components/` | ESP-IDF firmware: one component per responsibility ([architecture](docs/architecture.md)) |
+| `main/`, `components/` | ESP-IDF firmware: a brand-neutral device core, one component per device integration (Daikin first), and one per platform or service ([architecture](docs/architecture.md)) |
 | `web/` | Source of the setup and settings UI, built into one gzipped HTML file |
 | `tools/` | Build and release helpers |
 | `test/` | Host-side tests and anonymized device fixtures |
