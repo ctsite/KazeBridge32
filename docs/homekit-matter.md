@@ -2,6 +2,8 @@
 
 The bridge exposes its air conditioners either to Apple Home over HomeKit (HAP over IP), or to any Matter controller. **Only one platform is active at a time.** The person picks it in the setup flow and can switch later, which means pairing again.
 
+On either platform the bridge appears as `KazeBridge32 XXXX`, with its [bridge ID](architecture.md#wi-fi-and-setup-kb_net), so the nearby-accessories list in the Home app can tell several bridges apart.
+
 ## Why one at a time
 
 - Both stacks advertise over mDNS and need their own sockets, tasks and RAM. Running only one keeps the heap within budget on an ESP32.

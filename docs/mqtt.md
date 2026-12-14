@@ -4,7 +4,7 @@ MQTT is optional and runs alongside HomeKit or Matter. It publishes each air con
 
 ## Topic names
 
-Each air conditioner gets a device topic `<prefix>_<unit>`, and the bridge itself gets `<prefix>_<XXXX>`, where `XXXX` is the same 4-hex-digit suffix as the setup hotspot. The default prefix is `kaze`.
+Each air conditioner gets a device topic `<prefix>_<unit>`, and the bridge itself gets `<prefix>_<XXXX>`, where `XXXX` is the [bridge ID](architecture.md#wi-fi-and-setup-kb_net), the same as in the hotspot name. The default prefix is `kaze`.
 
 | Topic | Direction | Payload |
 |---|---|---|

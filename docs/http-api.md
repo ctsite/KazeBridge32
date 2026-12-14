@@ -14,7 +14,7 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/info` | Bridge ID (MAC suffix), firmware version, `mode` (`setup` or `normal`), saved UI language or `null`, platform, whether an admin password is set |
+| `GET` | `/api/info` | Bridge ID (last 4 MAC hex digits), mDNS hostname, firmware version, `mode` (`setup` or `normal`), saved UI language or `null`, platform, whether an admin password is set |
 | `PUT` | `/api/lang` | `{"lang": "en" \| "zh-Hant" \| "ja" \| null}`. `null` goes back to auto-detection |
 | `GET` | `/api/ws` | WebSocket: log lines, unit state changes, Wi-Fi and OTA progress events |
 

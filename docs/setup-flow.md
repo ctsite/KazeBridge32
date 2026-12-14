@@ -4,7 +4,7 @@ This is the specification for what a person sees between unboxing the bridge and
 
 ## Where it runs
 
-- On first boot, or whenever no Wi-Fi network is saved, the bridge starts a setup hotspot named `KazeBridge32-XXXX`. `XXXX` is the last four hex digits of the bridge's MAC address, so several bridges in one home can be told apart.
+- On first boot, or whenever no Wi-Fi network is saved, the bridge starts a setup hotspot named `KazeBridge32-XXXX`. `XXXX` is the bridge ID, the last 4 hex digits of its MAC address. The same ID appears in its hostname and on its label, so several bridges in one home can be told apart ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)).
 - Joining the hotspot opens the setup page through the phone's captive portal. The page is the same single HTML file as the settings pages (see [web-ui.md](web-ui.md)).
 - The bridge runs in AP+STA mode while it joins the home network. The hotspot stays up, so the result of joining is shown on the page the person already has open. They never have to guess whether it worked.
 - **Handoff to the home network.** Once the bridge has joined and has an IP address, the page shows that address. The person switches the phone back to the home network and continues setup there, by tapping the address or by being moved there automatically. Tasmota uses the same pattern. Everything after joining (finding air conditioners, choosing a platform, pairing) runs on the home network, where the phone has to be anyway for HomeKit and Matter pairing, and in a normal browser instead of the captive portal mini-browser.
@@ -76,7 +76,7 @@ The firmware must report which of the three happened, not a generic failure (see
 ### joined
 
 - Title "Connected to "<network>"".
-- The bridge's new address, large and tappable: `http://<ip>`. Below it the alternative `kazebridge32.local`, which is easier to type on iPhones but doesn't resolve on every Android phone.
+- The bridge's new address, large and tappable: `http://<ip>`. Below it the alternative `kazebridge32-xxxx.local` (this bridge's ID, matching the hotspot name), which is easier to type on iPhones but doesn't resolve on every Android phone.
 - Two numbered steps: switch this phone to "<network>"; then tap the address. If this page is still open, it moves there by itself.
 - Reassurance: the setup hotspot stays on until you get there, so you can come back to this page.
 - Secondary button "Choose Another Network" goes back to `wifi`, for when the wrong network was picked.
@@ -131,8 +131,8 @@ Lead line: the bridge supports both, and the choice can be changed later in the 
 ### done
 
 - Title "You're All Set", and "N air conditioners can now be controlled in <app>."
-- Summary rows: Wi-Fi network, the names of the added air conditioners, platform, settings page address (`kazebridge32.local` and the IP address), and "Setup hotspot: turns off in 5 minutes".
-- Note: to add units or update firmware later, open `kazebridge32.local` or the IP address in a browser on the same network. Suggest reserving the address in the router's DHCP settings, so the IP stays the same.
+- Summary rows: Wi-Fi network, the names of the added air conditioners, platform, settings page address (`kazebridge32-xxxx.local` and the IP address), and "Setup hotspot: turns off in 5 minutes".
+- Note: to add units or update firmware later, open `kazebridge32-xxxx.local` or the IP address in a browser on the same network. Suggest reserving the address in the router's DHCP settings, so the IP stays the same.
 - "Open Settings Page" goes to the admin password screen ([settings-page.md](settings-page.md#admin-password)). "Done" ends setup.
 
 ## Open questions

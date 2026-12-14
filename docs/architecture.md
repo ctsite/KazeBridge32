@@ -55,7 +55,7 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 
 1. Init NVS and `kb_settings` (migrate the schema when needed), then `kb_log`.
 2. When a new image is pending verification, arm the OTA self-test timer.
-3. `kb_net`: with no saved network, start the setup hotspot and captive DNS. Otherwise join as a station, and start mDNS (`kazebridge32.local`) and SNTP.
+3. `kb_net`: with no saved network, start the setup hotspot and captive DNS. Otherwise join as a station, and start mDNS (`kazebridge32-xxxx.local`) and SNTP.
 4. `kb_web` starts in both cases and answers on both interfaces. Setup endpoints exist only until setup finishes (see [http-api.md](http-api.md#setup) for which side serves which).
 5. With units configured: `kb_daikin` starts polling, then the chosen platform starts (`kb_homekit` or `kb_matter`, never both), then `kb_mqtt` when enabled.
 6. The OTA self-test passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
@@ -68,7 +68,13 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 - **Failure classification.** Map disconnect reasons and timeouts to the three outcomes the UI distinguishes: wrong password (authentication failure or handshake timeout), network not found (no AP found), no IP (associated, but DHCP timed out).
 - **2.4 GHz only.** Say so in the UI. Mixed-band SSIDs work through their 2.4 GHz side.
 - **Hotspot lifecycle.** It stays up through the handoff, so the person can come back for the address, and turns off 5 minutes after setup finishes. When it comes back after a saved network stops working is an open question ([setup-flow.md](setup-flow.md#open-questions)).
-- **mDNS.** The hostname is `kazebridge32.local`. With two bridges on one network, the second needs a unique name (for example a `-xxxx` suffix); decide before the first release.
+- **Bridge ID.** The last 4 hex digits of the bridge's base MAC address (the Wi-Fi station MAC). Several bridges, and other ESP32 devices, can share one network, so every name the bridge shows or advertises carries this ID. ESP-IDF derives the SoftAP MAC as base + 1 by default, so always take the ID from the base MAC; otherwise the hotspot name and the hostname would differ by one digit. The ID is used in:
+  - the hotspot SSID: `KazeBridge32-7F3A`;
+  - the mDNS hostname: `kazebridge32-7f3a.local`;
+  - the bridge name shown in Apple Home and Matter apps: `KazeBridge32 7F3A`;
+  - the MQTT bridge topic: `<prefix>_7F3A`;
+  - the label printed on the bridge.
+- **mDNS.** The hostname is `kazebridge32-xxxx.local`, with no unsuffixed alias. Two bridges with the same last 4 MAC digits are unlikely. If mDNS probing still finds the name taken, the bridge takes the next free one, and the UI always shows the name the bridge actually got (`hostname` in [http-api.md](http-api.md)), never a name built from the ID.
 
 ## Settings (`kb_settings`)
 

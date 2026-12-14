@@ -1,6 +1,6 @@
 # Settings pages
 
-After setup, the bridge serves its settings pages at `http://kazebridge32.local` on the home network. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details open from Status.
+After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network. `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details open from Status.
 
 ## Admin password
 

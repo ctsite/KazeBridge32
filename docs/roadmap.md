@@ -12,6 +12,7 @@
 | Network updates | Project-signed images only, automatic rollback | [firmware-update.md](firmware-update.md) |
 | Licence | GPL-3.0-or-later | Maintainer's choice. Compatible with the Apache-2.0 Espressif SDKs |
 | Docs language | English; the website in English, 繁體中文, 日本語 | |
+| Bridge names | Every name carries the bridge ID, the last 4 hex digits of the base MAC: hotspot, `kazebridge32-xxxx.local`, platform name, MQTT | Several ESP32 devices can share one network ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)) |
 
 ## Milestones (proposed)
 
@@ -37,6 +38,5 @@ BRP072C, AirBase and SkyFi can follow in later releases if a spike shows they ne
 - **Setup handoff**: what starts the 5-minute hotspot timer, how long to wait for a handoff that never happens, and how the handoff behaves with Android's "no internet" prompts and with routers that isolate clients ([setup-flow.md](setup-flow.md#open-questions)).
 - **Setup hotspot**: open or protected by a printed password, and when it returns after the saved network is lost.
 - **Factory reset**: the 10-second hold clears only the admin password. Is there also a full reset (for example a longer hold), and what does it clear?
-- **Two bridges on one network**: unique mDNS names.
 - **MQTT unit IDs** for non-ASCII unit names, and the full command set ([mqtt.md](mqtt.md#still-to-define)).
 - **Self-provisioned codes**: when someone flashes the firmware themselves there is no printed label, so the pairing codes must be generated on first boot and shown only in the UI.
