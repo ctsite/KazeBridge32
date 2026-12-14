@@ -123,6 +123,11 @@ Lead line: the bridge supports both, and the choice can be changed later in the 
 - The phone is already on the home network, which pairing needs. The page is usually open on the same phone that does the pairing, which can't scan its own screen. So the **code** comes first:
   - "HomeKit Setup Code" `XXX-XX-XXX`, or "Matter Manual Pairing Code", 11 digits shown as `XXXX-XXX-XXXX`;
   - a "Copy Code" button.
+- **"Open in Home" (experimental, HomeKit on iPhone and iPad only).** A button that links to the bridge's HomeKit setup URI, `X-HM://…`, which is the same payload as the QR code. The Home app handles that URI scheme when the camera reads a HomeKit QR code. The hope is that Safari hands the link over the same way, so the Home app goes straight to adding this bridge with no code to type.
+  - Copy: "Open in Home", 「在「家庭」App 中開啟」, 「「ホーム」App で開く」.
+  - Shown only on iOS and iPadOS. iPadOS Safari reports itself as a Mac, so detect it by touch support too.
+  - Matter has no known link that opens a pairing flow, so the button is HomeKit only.
+  - It stays only once it is confirmed on real iPhones and iPads ([roadmap.md](roadmap.md)). If Safari doesn't open the Home app's add flow, the button is removed. The copy-code steps remain the path that always works.
 - The QR code sits below, for scanning from another device, with "Save QR Code Image". A line notes that the QR code is also printed on the bottom of the bridge.
 - Numbered steps specific to the chosen platform:
   - HomeKit: in the Home app, + → Add Accessory → more options → pick the bridge → enter the code.

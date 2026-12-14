@@ -46,7 +46,7 @@ Setup endpoints exist only until setup finishes. After that they return `403`. T
 | `POST` | `/api/units/{id}/credential` | `{"secret"}` → `200`, or `403 {"error": "credential_rejected"}` |
 | `PUT` | `/api/units` | `{"ids": [...]}`: the units to add |
 | `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}` |
-| `GET` | `/api/pairing` | `{"platform", "code", "qr": {"size": n, "modules": "<base64 bitmap>"}}`. The page draws the QR code from the module matrix |
+| `GET` | `/api/pairing` | `{"platform", "code", "setup_uri", "qr": {"size": n, "modules": "<base64 bitmap>"}}`. `setup_uri` is the QR payload (`X-HM://…` for HomeKit, `MT:…` for Matter); the page uses it for the "Open in Home" link. The page draws the QR code from the module matrix |
 | `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown |
 
 ## Admin

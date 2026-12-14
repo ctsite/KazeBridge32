@@ -25,7 +25,7 @@ Each milestone ends with something runnable on hardware. The order puts the bigg
 1. **Hardware spikes.** BRP072C over mbedTLS (TLS 1.2), dsiot and BRP069 polling from the ESP32, and AP+STA channel switching with real phones. These decide what the first release can promise.
 2. **Device core and Daikin integration.** `kb_core` (registry, climate kind, per-unit queue, health) and `kb_int_daikin` (discovery, dsiot and BRP069 drivers). Host tests run against anonymized fixtures. Keep the integration interface minimal; it is settled only when a second integration is written.
 3. **Setup flow.** `kb_net` and `kb_web` with the setup screens, all three languages and the size-budget build. A mock API for UI work.
-4. **Platform.** The HomeKit bridge, then the Matter aggregator, with pairing data in the factory partition.
+4. **Platform.** The HomeKit bridge, then the Matter aggregator, with pairing data in the factory partition. Test the experimental "Open in Home" link (`X-HM://` setup URI) in Safari on an iPhone and an iPad. Keep it only if it opens the Home app's add flow for this bridge ([setup-flow.md](setup-flow.md#pair)).
 5. **Settings pages.** Admin password, Status, unit detail, Logs.
 6. **Firmware updates.** Signed OTA, upload, self-test, rollback, GitHub Releases.
 7. **MQTT.** Topics, Home Assistant discovery.
