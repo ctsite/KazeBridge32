@@ -26,7 +26,7 @@ The phases shown on the Firmware tab map to: Downloading/Uploading (writing the 
 
 ## Release source
 
-- The bridge checks the latest GitHub release of the project repository. The repository slug is a build-time setting.
+- The bridge checks the latest GitHub release of the project repository, `tasict/KazeBridge32`. The slug is a build-time setting, so forks point it at their own repository. The project's own slug must never change after the first release.
 - Asset naming: `kazebridge32-<version>.bin`, signed. Release notes come from the release body and are shown as bullets.
 - Versions use semantic versioning (`0.4.1`). A release is a tagged commit named after the version.
 

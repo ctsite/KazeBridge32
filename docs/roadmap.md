@@ -14,6 +14,7 @@
 | Docs language | English; the website in English, 繁體中文, 日本語 | |
 | Device layer | Brand-neutral `kb_core` plus one component per integration (`kb_int_daikin` first), all in this repository. Extract later through the ESP-IDF Component Manager, never git submodules | Other brands and device kinds can be added without touching HomeKit, Matter or MQTT ([architecture.md](architecture.md#integrations)) |
 | Connection priority | Local network first. A cloud API only for devices that offer no usable local protocol | Local control keeps working without internet and without a vendor's servers; some brands leave no other way |
+| Repository | `tasict/KazeBridge32` on GitHub | Brand-neutral like the product. Fixed before the first release, because the OTA release check is built with this slug and a later rename would leave shipped firmware unable to find updates |
 | Bridge names | Every name carries the bridge ID, the last 4 hex digits of the base MAC: hotspot, `kazebridge32-xxxx.local`, platform name, MQTT | Several ESP32 devices can share one network ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)) |
 
 ## Milestones (proposed)
@@ -40,7 +41,6 @@ BRP072C, AirBase and SkyFi can follow in later releases if a spike shows they ne
 ## Open questions
 
 - **Target chip and module**: ESP32, ESP32-S3 or ESP32-C6, and 4 MB or 8 MB flash. Depends on the measured image size and free heap with each stack.
-- **Repository name** on GitHub. The product name KazeBridge32 is already brand-neutral; with Panasonic and Hitachi planned, `KazeBridge32` fits better than `KazeBridge32Daikin`. Decide before the first release: the OTA release check is built with the repository slug, so renaming later would leave shipped firmware unable to find updates.
 - **Cloud integrations** (allowed only where no local path exists):
   - how the setup page and Status mark cloud-connected units;
   - how account sign-in fits the credential sheet;
