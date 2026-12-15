@@ -30,7 +30,7 @@ Payloads follow Tasmota: commands are case-insensitive, `ON`, `OFF` and `TOGGLE`
 | `SetTemp` | °C, rounded to the unit's step and limits | climate |
 | `Mode` | `auto`, `cool`, `heat`, `dry`, `fan` | climate |
 | `HAMode` | Home Assistant's `off`, `auto`, `cool`, `heat`, `dry`, `fan_only`; anything but `off` also turns the unit on | climate |
-| `ModeName` | one of the unit's mode names, as `STATE` shows them | dehumidifier, air purifier, ventilator |
+| `ModeName` | one of the unit's mode names, as `STATE` shows them | dehumidifier, air purifier, ventilator, fan |
 | `FanSpeed` | `auto`, `quiet`, `1` to `5` | units whose fan speed can be set |
 | `SwingV`, `SwingH` | `ON`, `OFF`, `TOGGLE` | units with that swing |
 | `TargetHumidity` | % | dehumidifier |
@@ -49,7 +49,7 @@ Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifi
 
 ## Home Assistant discovery (proposed)
 
-When enabled, each unit publishes one retained discovery config: a `climate` entity for air conditioners, `humidifier` (device class `dehumidifier`) for dehumidifiers and `fan` for air purifiers and ventilators, plus `sensor` entities for indoor temperature (kinds other than climate, whose entity shows it), outdoor temperature and PM2.5 when the unit has them. A `fan` entity offers the unit's mode names as preset modes and, when the fan speed can be set, a speed range from 1 to the unit's number of speeds, sent as `FanSpeed`; automatic speed shows as no percentage. Every entity uses the unit's `LWT` for availability, reads `STATE`, and sends the commands above. Removing a unit clears its retained configs.
+When enabled, each unit publishes one retained discovery config: a `climate` entity for air conditioners, `humidifier` (device class `dehumidifier`) for dehumidifiers and `fan` for air purifiers, ventilators and fans, plus `sensor` entities for indoor temperature (kinds other than climate, whose entity shows it), outdoor temperature and PM2.5 when the unit has them. A `fan` entity offers the unit's mode names as preset modes and, when the fan speed can be set, a speed range from 1 to the unit's number of speeds, sent as `FanSpeed`; automatic speed shows as no percentage. A unit that oscillates gets the fan entity's oscillation switch, sent as `SwingH` (or `SwingV` when it only swings up and down). Every entity uses the unit's `LWT` for availability, reads `STATE`, and sends the commands above. Removing a unit clears its retained configs.
 
 ## Connection
 

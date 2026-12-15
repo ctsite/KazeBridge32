@@ -1264,6 +1264,13 @@ esp_err_t hi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
 
     for (int i = 0; i < n; i++) {
         const hi_snapshot_t *s = &snap[i];
+        if (!hi_type_supported(s->type)) {
+            // Dehumidifiers and air purifiers are on the account too, but
+            // their payloads are not known yet. Devices the bridge can't
+            // control are left out of the list.
+            ESP_LOGI(TAG, "Hitachi: skipping a device of type %d, not supported", s->type);
+            continue;
+        }
         kb_candidate_t c;
         memset(&c, 0, sizeof(c));
         char local[HI_LOCAL_ID_MAX + 1];
@@ -1274,9 +1281,7 @@ esp_err_t hi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
         snprintf(c.model, sizeof(c.model), "%s", s->model);
         snprintf(c.firmware, sizeof(c.firmware), "%s", s->firmware);
         c.kind = hi_kind_for_type(s->type);
-        // Dehumidifiers and air purifiers are on the account too, but their
-        // payloads are not known yet.
-        c.status = hi_type_supported(s->type) ? KB_CAND_READY : KB_CAND_UNSUPPORTED;
+        c.status = KB_CAND_READY;
         c.cloud = true;
         c.cfg = cJSON_CreateObject();
         if (c.cfg) {

@@ -10,8 +10,9 @@
 //   dehumidifier  HumidifierDehumidifier (dehumidify only).
 //   air_purifier  AirPurifier, and an AirQualitySensor with PM2.5.
 //   ventilator    Fanv2 (Active, speed 1..levels, Auto/Manual when the unit
-//                 has an automatic speed), and indoor and outdoor
-//                 TemperatureSensors when the unit reports them.
+//   fan           has an automatic speed, SwingMode when it oscillates), and
+//                 indoor and outdoor TemperatureSensors when the unit
+//                 reports them.
 //
 // Accessories are built from the unit's capabilities, kept between runs;
 // a unit never seen gets the full climate set until its first answer.
@@ -397,9 +398,9 @@ static int write_other(hap_write_data_t w[], int count, void *serv_priv, void *w
     return finish_writes(w, count, err);
 }
 
-// A ventilator's speed on HomeKit's scale: 1..levels. Automatic shows the
-// last manual speed, or the slowest.
-static uint8_t vent_speed(const hk_unit_t *h, uint8_t fan)
+// A Fanv2 speed on HomeKit's scale: 1..levels. Automatic shows the last
+// manual speed, or the slowest.
+static uint8_t fanv2_speed(const hk_unit_t *h, uint8_t fan)
 {
     if (fan >= KB_FAN_L1) {
         return (uint8_t)(fan - KB_FAN_L1 + 1);
@@ -410,7 +411,7 @@ static uint8_t vent_speed(const hk_unit_t *h, uint8_t fan)
     return h->last_fan >= KB_FAN_L1 ? (uint8_t)(h->last_fan - KB_FAN_L1 + 1) : 1;
 }
 
-static int write_vent(hap_write_data_t w[], int count, void *serv_priv, void *write_priv)
+static int write_fanv2(hap_write_data_t w[], int count, void *serv_priv, void *write_priv)
 {
     (void)write_priv;
     hk_unit_t *h = serv_priv;
@@ -432,6 +433,16 @@ static int write_vent(hap_write_data_t w[], int count, void *serv_priv, void *wr
             speed = (int)lroundf(w[i].val.f);
         } else if (!strcmp(uuid, HAP_CHAR_UUID_TARGET_FAN_STATE)) {
             target = (int)w[i].val.u;
+        } else if (!strcmp(uuid, HAP_CHAR_UUID_SWING_MODE)) {
+            bool on = w[i].val.u == 1;
+            if (u->caps.swing_h) {
+                c.mask |= KB_CHG_SWING_H;
+                c.swing_h = on;
+            }
+            if (u->caps.swing_v) {
+                c.mask |= KB_CHG_SWING_V;
+                c.swing_v = on;
+            }
         }
     }
     const kb_caps_t *cp = &u->caps;
@@ -445,7 +456,7 @@ static int write_vent(hap_write_data_t w[], int count, void *serv_priv, void *wr
         c.fan = KB_FAN_AUTO;
     } else if (target == 0 && levels && u->state.fan == KB_FAN_AUTO) {
         // Manual: the speed shown in the Home app.
-        int shown = vent_speed(h, KB_FAN_AUTO);
+        int shown = fanv2_speed(h, KB_FAN_AUTO);
         c.mask |= KB_CHG_FAN;
         c.fan = KB_FAN_LEVEL(shown > levels ? levels : shown);
     }
@@ -643,21 +654,24 @@ static hap_serv_t *temp_sensor(hk_unit_t *h, const char *name, float v)
     return s;
 }
 
-static void build_ventilator(hk_unit_t *h, const kb_unit_info_t *u)
+static void build_fanv2(hk_unit_t *h, const kb_unit_info_t *u)
 {
     const kb_caps_t *c = &u->caps;
     bool known = u->caps_known;
     h->main = hap_serv_fan_v2_create(u->state.power);
     hap_serv_add_char(h->main, hap_char_name_create((char *)u->name));
     if (known && c->fan_control && c->fan_levels) {
-        hap_char_t *rs = hap_char_rotation_speed_create(vent_speed(h, u->state.fan));
+        hap_char_t *rs = hap_char_rotation_speed_create(fanv2_speed(h, u->state.fan));
         hap_char_float_set_constraints(rs, 0, c->fan_levels, 1);
         hap_serv_add_char(h->main, rs);
         if (c->fan_auto) {
             hap_serv_add_char(h->main, hap_char_target_fan_state_create(u->state.fan == KB_FAN_AUTO));
         }
     }
-    hap_serv_set_write_cb(h->main, write_vent);
+    if (known && (c->swing_h || c->swing_v)) {
+        hap_serv_add_char(h->main, hap_char_swing_mode_create(u->state.swing_h || u->state.swing_v));
+    }
+    hap_serv_set_write_cb(h->main, write_fanv2);
     hap_serv_set_read_cb(h->main, read_any);
     hap_serv_set_priv(h->main, h);
     hap_acc_add_serv(h->acc, h->main);
@@ -673,6 +687,7 @@ static hap_cid_t cid_for(kb_kind_t k)
 {
     switch (k) {
     case KB_KIND_VENTILATOR:
+    case KB_KIND_FAN:
         return HAP_CID_FAN;
     case KB_KIND_DEHUMIDIFIER:
         return HAP_CID_DEHUMIDIFIER;
@@ -712,7 +727,8 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
         build_purifier(h, u);
         break;
     case KB_KIND_VENTILATOR:
-        build_ventilator(h, u);
+    case KB_KIND_FAN:
+        build_fanv2(h, u);
         break;
     default:
         build_climate(h, u);
@@ -795,12 +811,14 @@ static void push_state(hk_unit_t *h, const kb_unit_info_t *u)
         }
         break;
     case KB_KIND_VENTILATOR:
+    case KB_KIND_FAN:
         set_u8(h->main, HAP_CHAR_UUID_ACTIVE, st->power);
         if (st->fan >= KB_FAN_L1) {
             h->last_fan = st->fan;
         }
-        set_float(h->main, HAP_CHAR_UUID_ROTATION_SPEED, vent_speed(h, st->fan));
+        set_float(h->main, HAP_CHAR_UUID_ROTATION_SPEED, fanv2_speed(h, st->fan));
         set_u8(h->main, HAP_CHAR_UUID_TARGET_FAN_STATE, st->fan == KB_FAN_AUTO);
+        set_u8(h->main, HAP_CHAR_UUID_SWING_MODE, st->swing_h || st->swing_v);
         if (h->indoor && !isnan(st->room_temp)) {
             set_float(h->indoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE, st->room_temp);
         }

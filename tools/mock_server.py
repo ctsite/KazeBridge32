@@ -213,12 +213,14 @@ class Bridge:
                 ("panasonic:mock-dh-01", "Dehumidifier", "TaiSEIA", "192.0.2.61", "ready", None, False),
                 ("panasonic:mock-ap-01", "Air Purifier", "Cloud", None, "ready", None, True),
                 ("panasonic:mock-erv-01", "全熱交換器", "TaiSEIA", "192.0.2.62", "ready", None, False),
+                ("panasonic:mock-fan-01", "電扇", "TaiSEIA", "192.0.2.63", "ready", None, False),
             ],
             "hitachi": [
                 ("hitachi:mock-ac-01", "Study", "Cloud", None, "ready", None, True),
             ],
         }[integration]
-        kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator"}
+        kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
+                 "mock-fan-01": "fan"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi"}[integration]
         out = []
         for cid, name, proto, ip, status, cred, cloud in base:
@@ -248,6 +250,11 @@ class Bridge:
                      "humidity": None, "target_humidity": None, "tank_full": False, "setpoint": None,
                      "swing_v": False, "swing_h": False, "activity": "fan", "pm25": None, "power_w": None,
                      "features": {}}
+        elif kind == "fan":
+            state = {"power": True, "mode": None, "mode_name": "自然風", "fan": "3", "room": None, "outdoor": None,
+                     "humidity": None, "target_humidity": None, "tank_full": False, "setpoint": None,
+                     "swing_v": False, "swing_h": True, "activity": "fan", "pm25": None, "power_w": None,
+                     "features": {"nanoe": True}}
         else:
             modes = ["cool", "heat", "cool", "dry"]
             state = {"power": n != 1, "mode": modes[n % 4], "setpoint": 26 - n, "room": 27.5 - n * 0.5,
@@ -288,6 +295,9 @@ class Bridge:
                      "room": True, "outdoor": True, "humidity": False, "setpoint_min": 18, "setpoint_max": 32,
                      "setpoint_step": 0.5, "features": ["econo"], "pm25": False},
         })
+        if u.get("kind") == "fan":
+            d["caps"].update({"modes": [], "mode_names": ["一般", "自然風", "睡眠風"], "swing_v": False,
+                              "swing_h": True, "room": False, "outdoor": False, "features": ["nanoe"]})
         return d
 
     def unit(self, uid):

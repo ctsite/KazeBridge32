@@ -5,12 +5,26 @@
 // model's command list by name where the reference does so, and fall back
 // to the reference's fixed codes for models without a list.
 //
+// Command and value names are the vendor's labels, mostly in Traditional
+// Chinese. The labels matched are kept as data in the LABEL_* tables below;
+// comments refer to them by what they mean.
+//
 // Heat exchangers (ERV, type 14) follow the reference's accessory: the fan
-// speed is the enum named 風量 or 風速, else the one at 0x56 (the FY-ZY
-// series) or 0x02 (TaiSEIA's generic register); the ventilation mode is the
-// enum named 換氣 or 模式, else the one at 0x15 or 0x01, and never the fan
-// speed; 0x04 and 0x05 are temperatures when listed as readings named 溫.
+// speed is the enum named for air volume (LABEL_SPEED), else the one at
+// 0x56 (the FY-ZY series) or 0x02 (TaiSEIA's generic register); the
+// ventilation mode is the enum named for a mode (LABEL_MODE), else the one
+// at 0x15 or 0x01, and never the fan speed; 0x04 and 0x05 are temperatures
+// when listed as readings named for temperature (LABEL_TEMPERATURE).
 // Without a command list only power is known.
+//
+// Fans (type 15) have no reference accessory. They are resolved the same
+// way, with TaiSEIA's fan registers as the fallback codes: the speed is the
+// command named for air volume, an enum or a range, else the one at 0x02;
+// the oscillation is an on/off enum named for oscillation
+// (LABEL_OSCILLATION; LABEL_VERTICAL means up and down), else the one at
+// 0x05; the mode is the enum named for a mode, else the one at 0x01, and
+// never the speed or the oscillation. nanoe is found by name. Without a
+// command list only power is known.
 
 #include <ctype.h>
 #include <stdio.h>
@@ -93,6 +107,8 @@ kb_kind_t pn_kind_for_type(int type)
         return KB_KIND_AIR_PURIFIER;
     case PN_TYPE_ERV:
         return KB_KIND_VENTILATOR;
+    case PN_TYPE_FAN:
+        return KB_KIND_FAN;
     default:
         return KB_KIND_UNKNOWN;
     }
@@ -231,19 +247,73 @@ static bool names_pm25(const char *s)
     return false;
 }
 
+// ---- Vendor labels ----------------------------------------------------------
+//
+// Parts of names that mark what a command or value is. Most models label in
+// Traditional Chinese; a few use Japanese or Simplified Chinese forms, which
+// are listed next to them. Latin words are matched without case elsewhere.
+
+static const char *const LABEL_SPEED[] = {"風量", "風速", NULL};              // air volume, wind speed
+static const char *const LABEL_MODE[] = {"換氣", "換気", "模式", NULL};       // ventilation, mode
+static const char *const LABEL_TEMPERATURE[] = {"溫", "温", NULL};            // temperature
+static const char *const LABEL_OUTDOOR[] = {"外", NULL};                      // outside
+static const char *const LABEL_INDOOR[] = {"內", "内", NULL};                 // inside
+static const char *const LABEL_AUTO[] = {"自動", NULL};                       // automatic
+static const char *const LABEL_SWINGING[] = {"擺動", NULL};                   // swinging
+static const char *const LABEL_TIMER[] = {"時", "时", NULL};                  // hour, time
+static const char *const LABEL_OSCILLATION[] = {"擺頭", "擺動", "摆头", "首振", NULL}; // head swing
+static const char *const LABEL_VERTICAL[] = {"上下", NULL};                   // up and down
+static const char *const LABEL_OFF[] = {"關", "关", "停", "固定", NULL};      // off, stop, fixed
+static const char *const LABEL_ON[] = {"開", "开", "啟", "擺", NULL};         // on, start, swing
+
+static bool has_label(const char *s, const char *const *labels)
+{
+    for (; *labels; labels++) {
+        if (contains(s, *labels)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool names_temperature(const char *s)
 {
-    return contains(s, "溫") || contains(s, "温");
+    return has_label(s, LABEL_TEMPERATURE);
 }
 
 static bool names_mode(const char *s)
 {
-    return contains(s, "換氣") || contains(s, "換気") || contains(s, "模式");
+    return has_label(s, LABEL_MODE);
+}
+
+static bool names_speed(const char *s)
+{
+    return has_label(s, LABEL_SPEED);
 }
 
 static bool names_auto(const char *s)
 {
-    return contains(s, "自動") || contains_ci(s, "auto");
+    return has_label(s, LABEL_AUTO) || contains_ci(s, "auto");
+}
+
+static bool names_timer(const char *s)
+{
+    return has_label(s, LABEL_TIMER) || contains_ci(s, "timer");
+}
+
+static bool names_oscillation(const char *s)
+{
+    return has_label(s, LABEL_OSCILLATION) || contains_ci(s, "oscillat") || contains_ci(s, "swing");
+}
+
+static bool names_off(const char *s)
+{
+    return has_label(s, LABEL_OFF) || strcasecmp(s, "off") == 0;
+}
+
+static bool names_on(const char *s)
+{
+    return has_label(s, LABEL_ON) || strcasecmp(s, "on") == 0;
 }
 
 // Trim ASCII white space and the ideographic space (U+3000).
@@ -283,9 +353,10 @@ static bool param_at(const cJSON *pair, char *name, size_t cap, int *value)
     return int_of(cJSON_GetArrayItem(pair, 1), value);
 }
 
-// How fast each speed name found in command lists is, relative to the
-// others. The enum values are not ordered consistently: one dehumidifier
-// model lists 急速/標準/靜音 as 1/2/3 and most others list 靜音/標準/急速.
+// How fast each speed label found in command lists is, relative to the
+// others, from quiet (10) through standard (50) to the fastest (100). The
+// enum values are not ordered consistently: one dehumidifier model lists its
+// speeds fastest first, most others slowest first.
 static const struct {
     const char *name;
     int rank;
@@ -310,6 +381,58 @@ static int speed_rank(const char *name)
         return atoi(name);
     }
     return -1;
+}
+
+// Which of n steps the i-th of k kept steps is: the slowest, the fastest
+// and evenly spaced ones between.
+static int kept_step(int i, int k, int n)
+{
+    return k > 1 ? (int)((long)i * (n - 1) * 2 / (k - 1) + 1) / 2 : 0;
+}
+
+// The Min and Max of a range command.
+static bool range_of(const cJSON *command, int *lo, int *hi)
+{
+    if (strcmp(str_of(command, "ParameterType"), "range") != 0) {
+        return false;
+    }
+    *lo = *hi = -1000;
+    const cJSON *pair;
+    cJSON_ArrayForEach(pair, params_of(command))
+    {
+        char pname[16];
+        int value;
+        if (param_at(pair, pname, sizeof(pname), &value)) {
+            if (strcasecmp(pname, "Min") == 0) {
+                *lo = value;
+            } else if (strcasecmp(pname, "Max") == 0) {
+                *hi = value;
+            }
+        }
+    }
+    return *lo > -1000 && *hi > -1000;
+}
+
+// A speed listed as a range: every whole step from Min, but at least 1
+// (0 would be off), to Max.
+static bool fan_from_range(const cJSON *command, pn_fan_t *out)
+{
+    int lo, hi;
+    if (!range_of(command, &lo, &hi)) {
+        return false;
+    }
+    lo = lo < 1 ? 1 : lo;
+    if (hi < lo || hi - lo > 99 || code_of(command) == PN_NONE) {
+        return false;
+    }
+    int n = hi - lo + 1;
+    out->code = code_of(command);
+    out->auto_value = -1;
+    out->n = (uint8_t)(n < PN_MAX_STEPS ? n : PN_MAX_STEPS);
+    for (int i = 0; i < out->n; i++) {
+        out->steps[i] = (int16_t)(lo + kept_step(i, out->n, n));
+    }
+    return true;
 }
 
 bool pn_fan_from_command(const cJSON *command, pn_fan_t *out)
@@ -364,7 +487,7 @@ bool pn_fan_from_command(const cJSON *command, pn_fan_t *out)
     out->auto_value = (int16_t)auto_value;
     out->n = (uint8_t)(n < PN_MAX_STEPS ? n : PN_MAX_STEPS);
     for (int i = 0; i < out->n; i++) {
-        out->steps[i] = (int16_t)manual[i].value;
+        out->steps[i] = (int16_t)manual[kept_step(i, out->n, n)].value;
     }
     return out->code != PN_NONE;
 }
@@ -384,7 +507,7 @@ static void swing_from_command(const cJSON *command, pn_swing_t *out)
         if (!param_at(pair, name, sizeof(name), &value)) {
             continue;
         }
-        bool swings = names_auto(name) || contains(name, "擺動") || contains_ci(name, "swing");
+        bool swings = names_auto(name) || has_label(name, LABEL_SWINGING) || contains_ci(name, "swing");
         if (swings && auto_value < 0) {
             auto_value = value;
         } else if (!swings && fixed < 0) {
@@ -395,6 +518,47 @@ static void swing_from_command(const cJSON *command, pn_swing_t *out)
         out->code = code_of(command);
         out->auto_value = (int16_t)auto_value;
         out->fixed_value = (int16_t)fixed;
+    }
+}
+
+// A fan's oscillation: an enum with an off value (named off, stop or fixed,
+// else 0) and an on value (the first named on or swing, else the first other
+// one).
+static void osc_from_command(const cJSON *command, pn_swing_t *out)
+{
+    out->code = PN_NONE;
+    if (!is_enum(command)) {
+        return;
+    }
+    int values[16], kinds[16], n = 0; // kind: 0 plain, 1 off, 2 on
+    const cJSON *pair;
+    cJSON_ArrayForEach(pair, params_of(command))
+    {
+        char name[32];
+        int value;
+        if (n < 16 && param_at(pair, name, sizeof(name), &value)) {
+            values[n] = value;
+            kinds[n] = names_off(name) ? 1 : names_on(name) ? 2 : 0;
+            n++;
+        }
+    }
+    int off = -1, on = -1;
+    for (int i = 0; i < n && off < 0; i++) {
+        off = kinds[i] == 1 ? values[i] : -1;
+    }
+    for (int i = 0; i < n && off < 0; i++) {
+        off = values[i] == 0 ? 0 : -1;
+    }
+    for (int i = 0; i < n && on < 0; i++) {
+        on = kinds[i] == 2 && values[i] != off ? values[i] : -1;
+    }
+    for (int i = 0; i < n && on < 0; i++) {
+        on = kinds[i] != 1 && values[i] != off ? values[i] : -1;
+    }
+    if (off >= 0 && on >= 0) {
+        out->code = code_of(command);
+        out->auto_value = (int16_t)on;
+        out->fixed_value = (int16_t)off;
     }
 }
 
@@ -420,6 +584,10 @@ void pn_acc_init(pn_model_acc_t *acc)
     acc->vmode15.code = PN_NONE;
     acc->temp_in = PN_NONE;
     acc->temp_out = PN_NONE;
+    fan_none(&acc->fanr);
+    acc->osc_h.code = PN_NONE;
+    acc->osc_v.code = PN_NONE;
+    acc->osc05.code = PN_NONE;
     acc->swv.code = PN_NONE;
     acc->swh.code = PN_NONE;
     acc->nanoe_named = PN_NONE;
@@ -457,7 +625,7 @@ static void enum_read(const cJSON *command, uint8_t code, pn_enum_t *out)
 // else 0x04 indoor and 0x05 outdoor, the order the reference lists them in.
 static void temp_add(pn_model_acc_t *acc, uint8_t code, const char *name)
 {
-    bool out = contains(name, "外") ? true : contains(name, "內") || contains(name, "内") ? false : code == 0x05;
+    bool out = has_label(name, LABEL_OUTDOOR) ? true : has_label(name, LABEL_INDOOR) ? false : code == 0x05;
     uint8_t *want = out ? &acc->temp_out : &acc->temp_in;
     uint8_t *other = out ? &acc->temp_in : &acc->temp_out;
     if (*want == PN_NONE) {
@@ -499,8 +667,26 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
     if ((code == 0x04 || code == 0x05) && is_reading(command) && names_temperature(name)) {
         temp_add(acc, code, name);
     }
-    if (!acc->fan_named_ok && en && (contains(name, "風量") || contains(name, "風速"))) {
+    bool speed_named = names_speed(name);
+    if (!acc->fan_named_ok && en && speed_named) {
         acc->fan_named_ok = pn_fan_from_command(command, &acc->fan_named);
+    }
+    if (!en && !acc->fanr_named && (speed_named || (code == 0x02 && !acc->fanr_ok && !names_timer(name)))) {
+        pn_fan_t f;
+        if (fan_from_range(command, &f)) {
+            acc->fanr = f;
+            acc->fanr_ok = true;
+            acc->fanr_named = speed_named;
+        }
+    }
+    if (en && names_oscillation(name)) {
+        pn_swing_t *o = has_label(name, LABEL_VERTICAL) ? &acc->osc_v : &acc->osc_h;
+        if (o->code == PN_NONE) {
+            osc_from_command(command, o);
+        }
+    }
+    if (code == 0x05 && en && acc->osc05.code == PN_NONE) {
+        osc_from_command(command, &acc->osc05);
     }
     if (acc->nanoe_named == PN_NONE && en && contains_ci(name, "nanoe")) {
         acc->nanoe_named = code;
@@ -525,21 +711,8 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
         }
         acc->modes_ok = acc->mode_n > 0;
     }
-    if (code == 0x03 && strcmp(str_of(command, "ParameterType"), "range") == 0) {
-        int lo = -1000, hi = -1000;
-        const cJSON *pair;
-        cJSON_ArrayForEach(pair, params_of(command))
-        {
-            char pname[16];
-            int value;
-            if (param_at(pair, pname, sizeof(pname), &value)) {
-                if (strcasecmp(pname, "Min") == 0) {
-                    lo = value;
-                } else if (strcasecmp(pname, "Max") == 0) {
-                    hi = value;
-                }
-            }
-        }
+    int lo, hi;
+    if (code == 0x03 && range_of(command, &lo, &hi)) {
         if (lo >= 8 && hi <= 40 && lo < hi) {
             acc->sp_ok = true;
             acc->sp_min = (int8_t)lo;
@@ -581,7 +754,7 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
         {
             char bname[24];
             int value;
-            if (param_at(pair, bname, sizeof(bname), &value) && (contains(bname, "開") || strcasecmp(bname, "on") == 0)) {
+            if (param_at(pair, bname, sizeof(bname), &value) && names_on(bname)) {
                 acc->buzzer_inverted = value == 0 ? 1 : 0;
                 break;
             }
@@ -663,6 +836,9 @@ void pn_profile_default(int type, pn_profile_t *p)
     case PN_TYPE_ERV:
         // As in the reference: without a command list, power only.
         break;
+    case PN_TYPE_FAN:
+        // No reference and no list: power only.
+        break;
     default:
         break;
     }
@@ -703,6 +879,40 @@ static void resolve_erv(const pn_model_acc_t *acc, pn_profile_t *p)
     }
     p->indoor = acc->temp_in;
     p->outdoor = acc->temp_out;
+}
+
+static void resolve_fan(const pn_model_acc_t *acc, pn_profile_t *p)
+{
+    if (acc->fan_named_ok) {
+        p->fan = acc->fan_named;
+    } else if (acc->fanr_ok && acc->fanr_named) {
+        p->fan = acc->fanr;
+    } else if (acc->fan02_ok) {
+        p->fan = acc->fan02;
+    } else if (acc->fanr_ok) {
+        p->fan = acc->fanr;
+    }
+    uint8_t fan = p->fan.code;
+    p->swing_v = acc->osc_v;
+    if (acc->osc_h.code != PN_NONE) {
+        p->swing_h = acc->osc_h;
+    } else if (acc->osc_v.code == PN_NONE && acc->osc05.code != fan) {
+        p->swing_h = acc->osc05;
+    }
+    uint8_t h = p->swing_h.code, v = p->swing_v.code;
+    const pn_enum_t *mode = NULL;
+    for (int i = 0; i < acc->vmode_named_n && !mode; i++) {
+        uint8_t c = acc->vmode_named[i].code;
+        if (c != fan && c != h && c != v) {
+            mode = &acc->vmode_named[i];
+        }
+    }
+    if (mode) {
+        use_modes(p, mode->code, mode->n, mode->values, mode->names);
+    } else if (acc->modes_ok && fan != 0x01 && h != 0x01 && v != 0x01) {
+        use_modes(p, 0x01, acc->mode_n, acc->mode_values, acc->mode_names);
+    }
+    p->nanoe = acc->nanoe_named;
 }
 
 void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
@@ -778,6 +988,9 @@ void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
         break;
     case PN_TYPE_ERV:
         resolve_erv(acc, p);
+        break;
+    case PN_TYPE_FAN:
+        resolve_fan(acc, p);
         break;
     default:
         break;

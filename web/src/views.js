@@ -207,7 +207,7 @@ function integration(id) {
 // More than one brand in this image: copy names no brand or device kind.
 function multi() { return integrations().length > 1; }
 function kindIcon(kind, n) {
-  return ic(kind === 'dehumidifier' ? 'drop' : kind === 'air_purifier' || kind === 'ventilator' ? 'fan' : 'ac', n || 24);
+  return ic(kind === 'dehumidifier' ? 'drop' : kind === 'air_purifier' || kind === 'ventilator' || kind === 'fan' ? 'fan' : 'ac', n || 24);
 }
 function cloudMark(on) {
   return on ? ' <span class="cl">' + ic('cloud', 14) + T('viaCloud') + '</span>' : '';

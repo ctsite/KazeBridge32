@@ -262,6 +262,13 @@ static void pn_close(kb_unit_t *unit, void *drv)
 static void report_device(const pn_devlist_t *dl, const pn_device_t *dev, kb_found_cb found, void *ctx)
 {
     char mac[13];
+    kb_kind_t kind = pn_kind_for_type(dev->type);
+    if (kind == KB_KIND_UNKNOWN) {
+        // Washers, dryers, fridges and other appliances the bridge can't
+        // control are left out of the list.
+        ESP_LOGI(TAG, "Panasonic: skipping a device of type %d, not supported", dev->type);
+        return;
+    }
     if (!pn_gwid_mac(dev->gwid, mac)) {
         // Built-in Wi-Fi models have ids that are no MAC address. No ID
         // rule covers them yet, so they are left out.
@@ -278,7 +285,6 @@ static void report_device(const pn_devlist_t *dl, const pn_device_t *dev, kb_fou
     pn_module_info_t info;
     char ip[PN_IP_LEN] = "";
     bool local = pn_lan_lookup(mac, ip, sizeof(ip), &info);
-    kb_kind_t kind = pn_kind_for_type(dev->type);
 
     snprintf(c->id, sizeof(c->id), PN_INTEGRATION_ID ":%s", mac);
     pn_copy_utf8(c->name, dev->name[0] ? dev->name : dev->model, sizeof(c->name));
@@ -291,23 +297,18 @@ static void report_device(const pn_devlist_t *dl, const pn_device_t *dev, kb_fou
     }
     c->kind = kind;
     c->cloud = !local;
-    if (kind == KB_KIND_UNKNOWN) {
-        c->status = KB_CAND_UNSUPPORTED;
-        strlcpy(c->reason, "unsupported_kind", sizeof(c->reason));
-    } else {
-        c->status = KB_CAND_READY;
-        strlcpy(u->gwid, dev->gwid, sizeof(u->gwid));
-        strlcpy(u->auth, dev->auth, sizeof(u->auth));
-        strlcpy(u->ip, ip, sizeof(u->ip));
-        pn_copy_utf8(u->model, dev->model, sizeof(u->model));
-        strlcpy(u->module, local && info.model[0] ? info.model : dev->module, sizeof(u->module));
-        strlcpy(u->fw, c->firmware, sizeof(u->fw));
-        u->type = dev->type;
-        if (!pn_devlist_profile(dl, dev, &u->prof)) {
-            ESP_LOGI(TAG, "Panasonic: no command list for model %s, using the default codes", dev->model_type);
-        }
-        c->cfg = pn_unit_cfg_json(u);
+    c->status = KB_CAND_READY;
+    strlcpy(u->gwid, dev->gwid, sizeof(u->gwid));
+    strlcpy(u->auth, dev->auth, sizeof(u->auth));
+    strlcpy(u->ip, ip, sizeof(u->ip));
+    pn_copy_utf8(u->model, dev->model, sizeof(u->model));
+    strlcpy(u->module, local && info.model[0] ? info.model : dev->module, sizeof(u->module));
+    strlcpy(u->fw, c->firmware, sizeof(u->fw));
+    u->type = dev->type;
+    if (!pn_devlist_profile(dl, dev, &u->prof)) {
+        ESP_LOGI(TAG, "Panasonic: no command list for model %s, using the default codes", dev->model_type);
     }
+    c->cfg = pn_unit_cfg_json(u);
     found(c, ctx); // kb_core takes c->cfg
     free(u);
     free(c);

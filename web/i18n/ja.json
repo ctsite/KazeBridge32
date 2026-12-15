@@ -338,6 +338,7 @@
  "st.fan": "風量",
  "st.room": "室温",
  "st.out": "外気温",
+ "st.osc": "首振り",
  "st.hum": "湿度",
  "st.target": "目標湿度",
  "st.tank": "タンク",

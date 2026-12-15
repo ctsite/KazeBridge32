@@ -40,8 +40,9 @@ Modes HomeKit has no state for (dry, fan) show as auto when the unit has auto, e
 | Dehumidifier | `HumidifierDehumidifier`, dehumidify only: `Active`, `CurrentRelativeHumidity`, `RelativeHumidityDehumidifierThreshold`, `WaterLevel` 100 when the tank is full |
 | Air purifier | `AirPurifier` (`Active`), and an `AirQualitySensor` with `PM2.5Density` when the unit measures it |
 | Ventilator (heat exchanger) | `Fanv2`: `Active`, `RotationSpeed` from 1 to the unit's number of speeds, and `TargetFanState` (auto or manual) when the unit has an automatic speed. A speed of 0 comes with `Active` off and only switches the unit off. While on auto the slider shows the last manual speed. `TemperatureSensor` services named Indoor and Outdoor for the readings the unit reports |
+| Fan | The same `Fanv2` service, plus `SwingMode` when the fan oscillates. Turning it on or off sets every oscillation the unit has (side to side and up and down); it shows as on while either is on |
 
-The ventilation modes of a ventilator, like a dehumidifier's modes, are not in HomeKit yet (proposed): the reference shows one switch per mode, which adds a row of switches to the accessory. They can be set over MQTT (`ModeName`).
+The modes of a ventilator or a fan, like a dehumidifier's modes, are not in HomeKit yet (proposed): the reference shows one switch per mode, which adds a row of switches to the accessory. They can be set over MQTT (`ModeName`).
 
 A unit that is not responding answers reads with an error, so Home shows "No Response".
 
@@ -54,7 +55,7 @@ A unit that is not responding answers reads with an error, so Home shows "No Res
 - The bridge has no certified device attestation, so controllers show it as uncertified. Apple Home needs a home hub (Apple TV or HomePod) for any Matter device.
 - Multi-admin: the same bridge can be added to Apple Home, Google Home and Alexa at once. The Status page shows the number of fabrics as "ecosystems".
 
-Device type: start with **Thermostat** on each bridged endpoint (system mode, setpoints, local temperature), as the reference plugin does. The first implementation does this: heating, cooling and, when the unit has auto, the Auto feature with a dead band of 0. Air purifiers are **Air Purifier** endpoints and ventilators **Fan** endpoints, both on and off only. Dehumidifiers are not exposed over Matter yet. Each endpoint's ID is kept in the unit's document, and its `Reachable` attribute follows the unit's health. That plugin moved away from Room Air Conditioner for a Homebridge-specific caching reason. Check whether Apple Home handles Room Air Conditioner and Fan Control well on a native endpoint before deciding.
+Device type: start with **Thermostat** on each bridged endpoint (system mode, setpoints, local temperature), as the reference plugin does. The first implementation does this: heating, cooling and, when the unit has auto, the Auto feature with a dead band of 0. Air purifiers are **Air Purifier** endpoints, and ventilators and fans **Fan** endpoints, all on and off only. Dehumidifiers are not exposed over Matter yet. Each endpoint's ID is kept in the unit's document, and its `Reachable` attribute follows the unit's health. That plugin moved away from Room Air Conditioner for a Homebridge-specific caching reason. Check whether Apple Home handles Room Air Conditioner and Fan Control well on a native endpoint before deciding.
 
 From the reference plugin's experience: Apple Home ignores the names of child endpoints under a bridged node, and shows a unit with outlet children as a power strip. Anything extra, such as a separate fan tile, an outdoor sensor or swing, must be its own bridged node, not a child endpoint.
 

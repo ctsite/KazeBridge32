@@ -338,6 +338,7 @@
  "st.fan": "風速",
  "st.room": "室內",
  "st.out": "室外",
+ "st.osc": "擺頭",
  "st.hum": "濕度",
  "st.target": "目標濕度",
  "st.tank": "水箱",

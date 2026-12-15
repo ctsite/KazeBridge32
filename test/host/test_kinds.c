@@ -50,10 +50,12 @@ static void test_apply_and_activity(void)
     CHECK_INT(kb_activity(KB_KIND_CLIMATE, &st), KB_ACT_HEATING);
     st.compressor = KB_COMPRESSOR_STOPPED;
     CHECK_INT(kb_activity(KB_KIND_CLIMATE, &st), KB_ACT_IDLE);
-    // A ventilator moves air whatever its mode index says.
+    // A ventilator or a fan moves air whatever its mode index says.
     CHECK_INT(kb_activity(KB_KIND_VENTILATOR, &st), KB_ACT_FAN);
+    CHECK_INT(kb_activity(KB_KIND_FAN, &st), KB_ACT_FAN);
     st.power = false;
     CHECK_INT(kb_activity(KB_KIND_VENTILATOR, &st), KB_ACT_OFF);
+    CHECK_INT(kb_activity(KB_KIND_FAN, &st), KB_ACT_OFF);
 }
 
 static void test_names(void)
@@ -62,6 +64,10 @@ static void test_names(void)
     CHECK_INT(kb_kind_from_name("dehumidifier"), KB_KIND_DEHUMIDIFIER);
     CHECK_STR(kb_kind_name(KB_KIND_VENTILATOR), "ventilator");
     CHECK_INT(kb_kind_from_name("ventilator"), KB_KIND_VENTILATOR);
+    // Stored names: a new kind is appended after the others.
+    CHECK_STR(kb_kind_name(KB_KIND_FAN), "fan");
+    CHECK_INT(kb_kind_from_name("fan"), KB_KIND_FAN);
+    CHECK_INT(KB_KIND_FAN, 5);
     CHECK_STR(kb_kind_name((kb_kind_t)99), "unknown");
     CHECK_INT(kb_mode_from_name("dry"), KB_MODE_DRY);
     CHECK_INT(kb_fan_from_name("3"), KB_FAN_L3);

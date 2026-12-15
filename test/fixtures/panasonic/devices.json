@@ -200,6 +200,33 @@
      "IsAvailable": 1
     }
    ]
+  },
+  {
+   "GWID": "00000000AB08",
+   "ModelID": "CZ-T006",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "00000000AB0800000000000000000000000000000000",
+   "NickName": "\u96fb\u6247",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "15",
+   "ModelType": "FNX",
+   "Model": "F-00F",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
   }
  ],
  "CommandList": [
@@ -1617,6 +1644,105 @@
        "ParameterType": "",
        "ParameterUnit": "",
        "Parameters": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ModelType": "FNX",
+   "JSON": [
+    {
+     "DeviceType": 15,
+     "DeviceName": "\u96fb\u6247",
+     "ModelType": "FNX",
+     "ProtocalType": "SAANET",
+     "ProtocalVersion": "4",
+     "Timestamp": "202301010000",
+     "list": [
+      {
+       "CommandType": "0x00",
+       "CommandName": "\u96fb\u6e90",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x01",
+       "CommandName": "\u904b\u8f49\u6a21\u5f0f",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u4e00\u822c",
+         0
+        ],
+        [
+         "\u81ea\u7136\u98a8",
+         1
+        ],
+        [
+         "\u7761\u7720\u98a8",
+         2
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x02",
+       "CommandName": "\u98a8\u91cf",
+       "ParameterType": "range",
+       "ParameterUnit": "\u6bb5",
+       "Parameters": [
+        [
+         "Min",
+         1
+        ],
+        [
+         "Max",
+         12
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x05",
+       "CommandName": "\u5de6\u53f3\u64fa\u982d",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x0c",
+       "CommandName": "\u95dc\u6a5f\u5b9a\u6642",
+       "ParameterType": "range",
+       "ParameterUnit": "\u5c0f\u6642",
+       "Parameters": [
+        [
+         "Min",
+         0
+        ],
+        [
+         "Max",
+         8
+        ]
+       ]
       }
      ]
     }

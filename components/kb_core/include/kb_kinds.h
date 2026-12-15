@@ -21,12 +21,13 @@ typedef enum {
     KB_KIND_CLIMATE,
     KB_KIND_DEHUMIDIFIER,
     KB_KIND_AIR_PURIFIER,
-    KB_KIND_VENTILATOR,                        // heat or energy recovery ventilator (全熱交換器)
+    KB_KIND_VENTILATOR,                        // heat or energy recovery ventilator (ERV)
+    KB_KIND_FAN,                               // electric fan
 } kb_kind_t;
 
 // Names are stored in unit documents and used in the API and MQTT: append
 // new kinds, never rename one.
-const char *kb_kind_name(kb_kind_t kind);      // "climate", "dehumidifier", "air_purifier", "ventilator"
+const char *kb_kind_name(kb_kind_t kind);      // "climate", "dehumidifier", "air_purifier", "ventilator", "fan"
 kb_kind_t kb_kind_from_name(const char *name); // KB_KIND_UNKNOWN when not known
 
 // Climate operating modes. Other kinds use `mode` as an index into

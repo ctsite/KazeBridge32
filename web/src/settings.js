@@ -126,7 +126,7 @@ function activity(u) {
   }
   if (u.kind === 'air_purifier') return join([on ? s.mode_name || t('actOn') : t('actOff'), s.pm25 != null ? t('pmV', {n: num(s.pm25)}) : '']);
   var room = s.room != null ? t('roomV', {t: num(s.room)}) : '';
-  if (u.kind === 'ventilator') return join([on ? s.mode_name || t('actOn') : t('actOff'), on && s.fan != null ? fanText(s.fan) : '', room]);
+  if (u.kind === 'ventilator' || u.kind === 'fan') return join([on ? s.mode_name || t('actOn') : t('actOff'), on && s.fan != null ? fanText(s.fan) : '', room]);
   if (!on || !s.mode) return join([t('actOff'), room]);
   var m = s.mode, sp = s.setpoint;
   var what = sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? t('to.' + m, {t: num(sp)}) : t('doing.' + m);
@@ -203,6 +203,10 @@ function stateRows(u) {
   if (u.kind === 'ventilator') {
     return r + row(t('st.mode'), s.mode_name) + row(t('st.fan'), fanText(s.fan)) + row(t('st.room'), s.room != null ? deg(s.room) : null) +
       row(t('st.out'), s.outdoor != null ? deg(s.outdoor) : null);
+  }
+  if (u.kind === 'fan') {
+    var osc = u.caps && (u.caps.swing_h || u.caps.swing_v) ? row(t('st.osc'), t(s.swing_h || s.swing_v ? 'onV' : 'offV')) : '';
+    return r + row(t('st.mode'), s.mode_name) + row(t('st.fan'), fanText(s.fan)) + osc;
   }
   var m = s.mode ? t('mode.' + s.mode) + (s.setpoint != null && s.mode !== 'fan' && s.mode !== 'dry' ? ' ' + deg(s.setpoint) : '') : s.mode_name;
   return r + row(t('st.mode'), m) + row(t('st.fan'), fanText(s.fan)) + row(t('st.room'), s.room != null ? deg(s.room) : null) +

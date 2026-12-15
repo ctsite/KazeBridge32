@@ -16,9 +16,10 @@ The code is split like the other integrations. `src/pn_proto.h` declares everyth
 | 1 | Air conditioner | climate |
 | 4 | Dehumidifier | dehumidifier |
 | 8 | Air purifier | air_purifier |
-| 14 | Heat exchanger (全熱交換器, ERV) | ventilator |
+| 14 | Heat exchanger (ERV) | ventilator |
+| 15 | Electric fan | fan |
 
-The bridge supports the air-handling types only. Other types (refrigerators, washers, dryers, fans, smart switches and so on) are listed during discovery as **unsupported** candidates with reason `unsupported_kind`, so people see that the bridge found them. They can't be added.
+The bridge supports these types only. Other types on the account (refrigerators, washers, dryers, smart switches and so on) are **not listed** during discovery: the bridge can't control them, so showing them would only add rows nobody can use. Each one skipped is logged (`Panasonic: skipping a device of type 6, not supported`), so a missing device can still be explained from the log.
 
 Unit IDs are `panasonic:<GWID>`, where the GWID is the module's MAC address as 12 lowercase hex digits. The cloud writes it with or without separators and in either case; the firmware normalizes it. Some models with built-in Wi-Fi have a GWID that is not a MAC address (base64-like text). They have no ID rule yet, so discovery skips them with a log line (proposed; see [Open points](#open-points)).
 
@@ -162,6 +163,18 @@ As the reference's accessory resolves it from the command list:
 
 Without a command list only power is known, as in the reference. The profile keeps the indoor reading under the key `indoor` and the outdoor one under `outdoor`. A profile stored before ventilators were supported has neither, which reads as no temperatures.
 
+### Electric fan (type 15)
+
+The reference has no fan accessory and no captured command list for one, so this mapping is a proposal. The fallback codes are TaiSEIA's generic fan registers (`0x00` power, `0x01` mode, `0x02` speed, `0x05` oscillation); names come first, as for the other types:
+
+| What | Code |
+|---|---|
+| Fan speed | The command named 風量 or 風速, an enum or a range (`Min`/`Max`); else the enum at `0x02`, then a range at `0x02` that is not a timer (a name with 時 or "timer"). An enum is ordered by speed name. A range becomes its steps from `max(Min, 1)` to `Max`; more than 8 steps keep the slowest, the fastest and evenly spaced ones between |
+| Oscillation | An enum named 擺頭 or 擺動 (首振 and "oscillation" also match): one with 上下 in its name is the vertical swing, any other the horizontal one; else the enum at `0x05` as the horizontal swing. The off value is the one named 關, 停 or 固定, else `0`; the on value is the first other one named 開 or 擺, else the first other one. An enum without both is no oscillation. Reading it, any value but the off one counts as oscillating, so lists of angles work |
+| Mode | The first enum named 模式 that is neither the speed nor an oscillation; else the enum at `0x01` when that is neither |
+| nanoe | By name, as for the other types |
+
+Ion, light, timers, temperature and humidity are ignored. Without a command list only power is known. The fan uses the `swing_v`/`swing_h` profile keys of the climate louvres, so no new key was needed.
 ### Writes
 
 One `kb_core` change can become several codes. They are sent in this order: power on, mode, setpoint, fan, louvres, features, target humidity, power off. Each write goes to the module first. A write the module refuses or can't receive is sent to the cloud. A climate setpoint is rounded to a whole degree and clamped to the model's range.
@@ -185,11 +198,11 @@ One `kb_core` change can become several codes. They are sent in this order: powe
 
 ## Fixtures
 
-`test/fixtures/panasonic/` holds synthesized replies: a device list with a dehumidifier, two purifiers, two air conditioners (one of them with a non-MAC GWID), a heat exchanger and a washer; a status reply; sign-in and error replies; a `/device.xml`; and SSDP answers. GWIDs and auth values are made up, and addresses are from the documentation range `192.0.2.0/24`. The command lists follow the structure of the reference's examples.
+`test/fixtures/panasonic/` holds synthesized replies: a device list with a dehumidifier, two purifiers, two air conditioners (one of them with a non-MAC GWID), a heat exchanger, a fan (12 speeds as a range, side-to-side oscillation, a timer) and a washer; a status reply; sign-in and error replies; a `/device.xml`; and SSDP answers. GWIDs and auth values are made up, and addresses are from the documentation range `192.0.2.0/24`. The command lists follow the structure of the reference's examples.
 
 ## Open points
 
-- **Unverified against real devices**: climate fan, louvre, nanoe X and powerful codes; the dehumidifier humidity setter; the purifier's current codes; everything about heat exchangers (the reference has no captured command list for one, so the tests use lists synthesized from its accessory); RefreshToken1; the reply to a wrong password; and whether SSDP answers reach the bridge on every network.
+- **Unverified against real devices**: climate fan, louvre, nanoe X and powerful codes; the dehumidifier humidity setter; the purifier's current codes; everything about heat exchangers (the reference has no captured command list for one, so the tests use lists synthesized from its accessory); everything about fans (no public command list exists, so the codes are TaiSEIA's generic registers and the tests use synthesized lists); RefreshToken1; the reply to a wrong password; and whether SSDP answers reach the bridge on every network.
 - **Non-MAC GWIDs** (built-in Wi-Fi models) need an ID rule, for example a hash of the GWID, before they can be added. They have no local module, so they would be cloud-only units.
 - **Profiles after a firmware update**: a unit keeps the profile resolved when it was added. A later discovery could refresh it, which needs a way for an integration to update an added unit's document.
 - **Local units after sign-out**: they keep working without the account. Signing out could instead stop them; that needs a decision.

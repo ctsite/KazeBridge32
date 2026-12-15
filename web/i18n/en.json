@@ -338,6 +338,7 @@
  "st.fan": "Fan",
  "st.room": "Room",
  "st.out": "Outdoor",
+ "st.osc": "Oscillation",
  "st.hum": "Humidity",
  "st.target": "Target humidity",
  "st.tank": "Water tank",

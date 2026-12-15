@@ -13,7 +13,7 @@
 //   tele/<bridge>/LWT     Online / Offline: the bridge (MQTT last will)
 //
 // Home Assistant discovery (optional) publishes a climate, humidifier or
-// fan entity per unit (fan for air purifiers and ventilators), and sensors
+// fan entity per unit (fan for air purifiers, ventilators and fans), and sensors
 // for indoor temperature (kinds other than climate), outdoor temperature
 // and PM2.5.
 
@@ -650,6 +650,18 @@ static void ha_fan(const kb_unit_info_t *u, const char *dt, cJSON *o)
         cJSON_AddNumberToObject(o, "speed_range_min", 1);
         cJSON_AddNumberToObject(o, "speed_range_max", c->fan_levels);
     }
+    if (c->swing_h || c->swing_v) {
+        // A fan entity has one oscillation switch: the side-to-side swing
+        // when the unit has one, else the up-and-down one.
+        const char *cmd = c->swing_h ? "SwingH" : "SwingV";
+        char tmpl[40];
+        snprintf(tmpl, sizeof(tmpl), "{{ value_json.%s }}", cmd);
+        topic_into(o, "oscillation_command_topic", "cmnd", dt, cmd);
+        topic_into(o, "oscillation_state_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "oscillation_value_template", tmpl);
+        cJSON_AddStringToObject(o, "payload_oscillation_on", "ON");
+        cJSON_AddStringToObject(o, "payload_oscillation_off", "OFF");
+    }
 }
 
 static const char *ha_component(kb_kind_t k)
@@ -659,6 +671,7 @@ static const char *ha_component(kb_kind_t k)
         return "humidifier";
     case KB_KIND_AIR_PURIFIER:
     case KB_KIND_VENTILATOR:
+    case KB_KIND_FAN:
         return "fan";
     default:
         return "climate";
@@ -691,6 +704,7 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
         break;
     case KB_KIND_AIR_PURIFIER:
     case KB_KIND_VENTILATOR:
+    case KB_KIND_FAN:
         ha_fan(u, dt, o);
         break;
     default:

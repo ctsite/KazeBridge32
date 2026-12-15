@@ -6,7 +6,7 @@ menu "KazeBridge32 Panasonic"
         bool "Panasonic (Taiwan) appliances: Smart App cloud and the local Wi-Fi module"
         default y
         help
-            Air conditioners, dehumidifiers, air purifiers and heat exchangers of a Panasonic
+            Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans of a Panasonic
             Smart App account. Official images include every integration.
             Turn this off only in a custom build, for example to save flash.
 

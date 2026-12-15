@@ -17,6 +17,8 @@
 //   heat exchanger  fan speed, ventilation mode and the indoor and outdoor
 //                   temperatures resolved from the command list (FY-ZY: 0x56,
 //                   0x15, 0x04, 0x05; TaiSEIA's generic 0x02 and 0x01)
+//   fan             speed, oscillation, mode and nanoe resolved from the
+//                   command list (TaiSEIA's fan registers: 0x02, 0x05, 0x01)
 
 #include <math.h>
 #include <string.h>
@@ -76,6 +78,13 @@ int pn_status_codes(const pn_profile_t *p, uint8_t *codes, int max)
         n = add_code(codes, n, max, p->fan.code);
         n = add_code(codes, n, max, p->indoor);
         n = add_code(codes, n, max, p->outdoor);
+        break;
+    case PN_TYPE_FAN:
+        n = add_code(codes, n, max, p->mode_code);
+        n = add_code(codes, n, max, p->fan.code);
+        n = add_code(codes, n, max, p->swing_h.code);
+        n = add_code(codes, n, max, p->swing_v.code);
+        n = add_code(codes, n, max, p->nanoe);
         break;
     default:
         break;
@@ -246,6 +255,18 @@ void pn_caps(const pn_profile_t *p, const pn_status_t *st, kb_caps_t *caps)
         caps->room_temp = p->indoor != PN_NONE;
         caps->outdoor_temp = p->outdoor != PN_NONE;
         break;
+    case PN_TYPE_FAN:
+        caps->modes = p->mode_n;
+        for (int i = 0; i < p->mode_n; i++) {
+            memcpy(caps->mode_names[i], p->mode_names[i], KB_MODE_NAME_LEN);
+        }
+        fan_caps(&p->fan, caps);
+        caps->swing_h = p->swing_h.code != PN_NONE;
+        caps->swing_v = p->swing_v.code != PN_NONE;
+        if (p->nanoe != PN_NONE) {
+            caps->features |= KB_FEAT_NANOE;
+        }
+        break;
     default:
         break;
     }
@@ -386,6 +407,21 @@ void pn_state(const pn_profile_t *p, const pn_status_t *st, kb_state_t *s)
         read_fan(p, st, s);
         read_temp(st, p->indoor, &s->room_temp);
         read_temp(st, p->outdoor, &s->outdoor_temp);
+        break;
+    case PN_TYPE_FAN:
+        read_mode_index(p, st, s);
+        read_fan(p, st, s);
+        // Oscillating is anything but the off value, which also covers
+        // models that list several angles.
+        if (has(p->swing_h.code, st)) {
+            s->swing_h = pn_status_get(st, p->swing_h.code) != (uint16_t)p->swing_h.fixed_value;
+        }
+        if (has(p->swing_v.code, st)) {
+            s->swing_v = pn_status_get(st, p->swing_v.code) != (uint16_t)p->swing_v.fixed_value;
+        }
+        if (has(p->nanoe, st)) {
+            set_feature(s, KB_FEAT_NANOE, pn_status_get(st, p->nanoe) == 1);
+        }
         break;
     default:
         break;

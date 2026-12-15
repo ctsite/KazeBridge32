@@ -23,7 +23,7 @@
 | Unit tasks | One task per unit | A unit waiting out a timeout never delays another ([architecture.md](architecture.md#data-flow)) |
 | OTA self-test | Counts only units that answer on the local network | An internet or vendor outage must not roll back a working image ([firmware-update.md](firmware-update.md#self-test-after-an-update)) |
 | Panasonic path | Cloud and local together, as in the reference plugin: the cloud for the device list, names and command lists; the local module for status and commands, with the cloud as fallback | The local module reports no names or command lists ([architecture.md](architecture.md#integrations)) |
-| Panasonic device types | The air-handling types only: air conditioners, dehumidifiers, air purifiers and heat exchangers (全熱交換器, ERV). Washers, dryers, refrigerators, fans and smart switches are shown in discovery as unsupported | Maintainer's choice: the bridge is for air conditioning and air handling ([panasonic-protocols.md](panasonic-protocols.md#supported-devices)) |
+| Panasonic device types | Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans (fans added 2026-12-15). Washers, dryers, refrigerators, smart switches and other types are not listed in discovery, only logged; the same goes for Hitachi's dehumidifiers and purifiers until their payloads are known | Maintainer's choice: the bridge is for air conditioning and air handling ([panasonic-protocols.md](panasonic-protocols.md#supported-devices)) |
 | Repository | `tasict/KazeBridge32` on GitHub | Brand-neutral like the product. Fixed before the first release, because the OTA release check is built with this slug and a later rename would leave shipped firmware unable to find updates |
 | Bridge names | Every name carries the bridge ID, the last 4 hex digits of the base MAC: hotspot, `kazebridge32-xxxx.local`, platform name, MQTT | Several ESP32 devices can share one network ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)) |
 
@@ -66,8 +66,8 @@ The first full implementation had to pick an answer for several open questions b
 | Capabilities cache | A unit's last known capabilities are kept in its document (`caps`), so HomeKit and Matter can build its accessory before it first answers after a restart |
 | Outdoor temperature in HomeKit | A Temperature Sensor service on the unit's own accessory, not a separate accessory |
 | Matter and mDNS | Matter names its mDNS host after the MAC; the bridge adds `kazebridge32-xxxx` as a delegated host so the documented name still answers |
-| Matter device types | Climate units are Thermostats, air purifiers are Air Purifiers and ventilators are Fans (both on and off only). Dehumidifiers are not exposed over Matter until controllers show a device type for them |
-| Modes in HomeKit | Dehumidifier and ventilator modes are not shown in HomeKit (the reference adds one switch per mode); they can be set over MQTT |
+| Matter device types | Climate units are Thermostats, air purifiers are Air Purifiers, and ventilators and fans are Fans (all on and off only). Dehumidifiers are not exposed over Matter until controllers show a device type for them |
+| Modes in HomeKit | Dehumidifier, ventilator and fan modes are not shown in HomeKit (the reference adds one switch per mode); they can be set over MQTT |
 | Matter vendor and product ID | The test IDs of the default device instance provider, until the project has its own |
 | Cloud-reached flag | Kept in RAM and shown live; only the way a unit was added is stored |
 | Panasonic cloud budget | At least 2 s between cloud requests across the bridge, and none for 60 s after an HTTP 429 ([panasonic-protocols.md](panasonic-protocols.md)) |

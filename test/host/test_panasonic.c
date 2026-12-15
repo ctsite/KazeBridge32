@@ -57,7 +57,7 @@ static void test_strings(void)
     char buf[8];
     pn_copy_utf8(buf, "abc", sizeof(buf));
     CHECK_STR(buf, "abc");
-    // 除濕機 is 9 bytes: only two characters (6 bytes) fit in 7 + NUL.
+    // The three-character name is 9 bytes: only two characters (6 bytes) fit in 7 + NUL.
     pn_copy_utf8(buf, "除濕機", sizeof(buf));
     CHECK_STR(buf, "除濕");
     pn_copy_utf8(buf, "ab除濕機", sizeof(buf));
@@ -82,11 +82,11 @@ static void test_strings(void)
     CHECK_INT(pn_kind_for_type(4), KB_KIND_DEHUMIDIFIER);
     CHECK_INT(pn_kind_for_type(8), KB_KIND_AIR_PURIFIER);
     CHECK_INT(pn_kind_for_type(14), KB_KIND_VENTILATOR);
-    // Washers, dryers, fridges, fans and smart switches stay unsupported.
+    CHECK_INT(pn_kind_for_type(15), KB_KIND_FAN);
+    // Washers, dryers, fridges and smart switches stay unsupported.
     CHECK_INT(pn_kind_for_type(2), KB_KIND_UNKNOWN);
     CHECK_INT(pn_kind_for_type(3), KB_KIND_UNKNOWN);
     CHECK_INT(pn_kind_for_type(6), KB_KIND_UNKNOWN);
-    CHECK_INT(pn_kind_for_type(15), KB_KIND_UNKNOWN);
     CHECK_INT(pn_kind_for_type(17), KB_KIND_UNKNOWN);
 }
 
@@ -322,7 +322,7 @@ static void check_devlist(pn_devlist_t *d)
     if (!d) {
         return;
     }
-    CHECK_INT(pn_devlist_count(d), 7);
+    CHECK_INT(pn_devlist_count(d), 8);
     const pn_device_t *dev = find_dev(d, "00000000AB01");
     CHECK(dev != NULL);
     if (dev) {
@@ -345,8 +345,8 @@ static void check_devlist(pn_devlist_t *d)
     CHECK_INT(p.fan.code, 0x0E);
     CHECK_INT(p.fan.auto_value, 0);
     CHECK_INT(p.fan.n, 3);
-    CHECK_INT(p.fan.steps[0], 3); // 靜音
-    CHECK_INT(p.fan.steps[2], 1); // 急速
+    CHECK_INT(p.fan.steps[0], 3); // quiet
+    CHECK_INT(p.fan.steps[2], 1); // fastest
     CHECK(p.buzzer_inverted);
 
     CHECK(pn_devlist_profile(d, find_dev(d, "00000000AB02"), &p));
@@ -374,11 +374,26 @@ static void check_devlist(pn_devlist_t *d)
     CHECK_INT(p.fan.code, 0x56);
     CHECK_INT(p.fan.auto_value, 0);
     CHECK_INT(p.fan.n, 3);
-    CHECK_INT(p.fan.steps[0], 1); // 弱
-    CHECK_INT(p.fan.steps[1], 2); // 中
-    CHECK_INT(p.fan.steps[2], 3); // 強
+    CHECK_INT(p.fan.steps[0], 1); // low
+    CHECK_INT(p.fan.steps[1], 2); // medium
+    CHECK_INT(p.fan.steps[2], 3); // high
     CHECK_INT(p.indoor, 0x04);
     CHECK_INT(p.outdoor, 0x05);
+
+    // A fan: 12 speeds as a range, side-to-side oscillation at 0x05, a timer that is no speed.
+    dev = find_dev(d, "00000000AB08");
+    CHECK(dev && dev->type == PN_TYPE_FAN);
+    CHECK(pn_kind_for_type(dev ? dev->type : 0) == KB_KIND_FAN);
+    CHECK(pn_devlist_profile(d, dev, &p));
+    CHECK_INT(p.fan.code, 0x02);
+    CHECK_INT(p.fan.n, PN_MAX_STEPS);
+    CHECK_INT(p.fan.steps[0], 1);
+    CHECK_INT(p.fan.steps[PN_MAX_STEPS - 1], 12);
+    CHECK_INT(p.swing_h.code, 0x05);
+    CHECK_INT(p.swing_h.auto_value, 1);
+    CHECK_INT(p.mode_code, 0x01);
+    CHECK_INT(p.mode_n, 3);
+    CHECK_STR(p.mode_names[2], "睡眠風");
 
     // No command list for this model: the reference's legacy codes.
     CHECK(!pn_devlist_profile(d, find_dev(d, "00000000AB06"), &p));
@@ -699,7 +714,7 @@ static void test_dehumidifier(void)
     CHECK_FLOAT(k.target_humidity, 55);
     CHECK_FLOAT(k.humidity, 62);
     CHECK(!k.tank_full);
-    CHECK_INT(k.fan, KB_FAN_L1); // 3 = 靜音, the slowest
+    CHECK_INT(k.fan, KB_FAN_L1); // 3 = quiet, the slowest
     CHECK_INT(k.features, KB_FEAT_BUZZER | KB_FEAT_NANOE); // buzzer 0 = on
     CHECK_INT(kb_activity(KB_KIND_DEHUMIDIFIER, &k), KB_ACT_DRYING);
 
@@ -794,7 +809,7 @@ static void test_purifier(void)
     int n = pn_writes(&p, &k, &c, w, 8);
     CHECK_INT(n, 2);
     CHECK_INT(w[0].code, 0x01);
-    CHECK_INT(w[0].value, 1); // 靜音
+    CHECK_INT(w[0].value, 1); // quiet
     CHECK_INT(w[1].code, 0x07);
     CHECK_INT(w[1].value, 0);
 
@@ -836,7 +851,7 @@ static cJSON *parse_q(const char *text)
     return j;
 }
 
-static void erv_profile(const char *list, pn_profile_t *p)
+static void list_profile(const char *list, int type, pn_profile_t *p)
 {
     pn_model_acc_t acc;
     pn_acc_init(&acc);
@@ -847,7 +862,12 @@ static void erv_profile(const char *list, pn_profile_t *p)
         pn_acc_add(&acc, it);
     }
     cJSON_Delete(a);
-    pn_profile_resolve(&acc, PN_TYPE_ERV, p);
+    pn_profile_resolve(&acc, type, p);
+}
+
+static void erv_profile(const char *list, pn_profile_t *p)
+{
+    list_profile(list, PN_TYPE_ERV, p);
 }
 
 #define ERV_POWER "{'CommandType':'0x00','CommandName':'電源','ParameterType':'enum','Parameters':[['關',0],['開',1]]}"
@@ -861,8 +881,8 @@ static void erv_profile(const char *list, pn_profile_t *p)
 static void test_ventilator(void)
 {
     pn_profile_t p;
-    // FY-ZY: no command named 風量, so the fan is the enum at 0x56, ordered
-    // by speed name; the mode is the one named 換氣.
+    // FY-ZY: no command named for air volume, so the fan is the enum at
+    // 0x56, ordered by speed name; the mode is the one named ventilation.
     erv_profile(ERV_FYZY, &p);
     CHECK(p.from_list);
     CHECK_INT(p.fan.code, 0x56);
@@ -928,7 +948,7 @@ static void test_ventilator(void)
     CHECK_INT(w[0].code, 0x15);
     CHECK_INT(w[0].value, 2);
     CHECK_INT(w[1].code, 0x56);
-    CHECK_INT(w[1].value, 1); // 弱
+    CHECK_INT(w[1].value, 1); // low
     kb_change_init(&c);
     c.mask = KB_CHG_FAN | KB_CHG_POWER;
     c.fan = KB_FAN_AUTO;
@@ -952,9 +972,9 @@ static void test_ventilator(void)
     CHECK_INT(q.outdoor, 0x05);
     cJSON_Delete(j);
 
-    // Generic registers. The command named 風量模式 is the fan speed, so it
-    // is not taken as the mode even though its name says 模式; a reading
-    // named only 溫度 at 0x04 is indoor.
+    // Generic registers. The command named "air volume mode" is the fan
+    // speed, so it is not taken as the mode even though its name says mode;
+    // a reading named only "temperature" at 0x04 is indoor.
     erv_profile("[" ERV_POWER ","
                 "{'CommandType':'0x02','CommandName':'風量模式','ParameterType':'enum','Parameters':[['低',0],['中',1],['高',2]]},"
                 "{'CommandType':'0x01','CommandName':'運轉模式','ParameterType':'enum','Parameters':[['熱交換',0],['普通',1]]},"
@@ -996,6 +1016,185 @@ static void test_ventilator(void)
     CHECK_INT(n, 1);
 }
 
+// ---- Fans --------------------------------------------------------------------------
+//
+// No real fan command list has been captured; these follow the structure of
+// the other models' lists and TaiSEIA's fan registers.
+
+#define FAN_SPEEDS12                                                                                          \
+    "[['1',1],['2',2],['3',3],['4',4],['5',5],['6',6],['7',7],['8',8],['9',9],['10',10],['11',11],['12',12]]"
+
+static void test_fan(void)
+{
+    pn_profile_t p;
+    // Named commands: 12 speeds, of which the slowest, the fastest and six
+    // evenly spaced ones are kept; the one named for oscillation is the
+    // oscillation, the operating mode the mode, nanoe by name. A timer is no
+    // speed.
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x01','CommandName':'運轉模式','ParameterType':'enum','Parameters':[['一般',0],['自然風',1],['睡眠風',2]]},"
+                 "{'CommandType':'0x02','CommandName':'風量','ParameterType':'enum','Parameters':" FAN_SPEEDS12 "},"
+                 "{'CommandType':'0x05','CommandName':'擺頭','ParameterType':'enum','Parameters':[['關',0],['開',1]]},"
+                 "{'CommandType':'0x06','CommandName':'nanoe X','ParameterType':'enum','Parameters':[['關',0],['開',1]]},"
+                 "{'CommandType':'0x07','CommandName':'關機定時','ParameterType':'range','Parameters':[['Min',0],['Max',8]]}]",
+                 PN_TYPE_FAN, &p);
+    CHECK(p.from_list);
+    CHECK_INT(p.fan.code, 0x02);
+    CHECK_INT(p.fan.auto_value, -1);
+    CHECK_INT(p.fan.n, PN_MAX_STEPS);
+    static const int kept[] = {1, 3, 4, 6, 7, 9, 10, 12};
+    for (int i = 0; i < PN_MAX_STEPS; i++) {
+        CHECK_INT(p.fan.steps[i], kept[i]);
+    }
+    CHECK_INT(p.mode_code, 0x01);
+    CHECK_INT(p.mode_n, 3);
+    CHECK_STR(p.mode_names[1], "自然風");
+    CHECK_INT(p.swing_h.code, 0x05);
+    CHECK_INT(p.swing_h.auto_value, 1);
+    CHECK_INT(p.swing_h.fixed_value, 0);
+    CHECK_INT(p.swing_v.code, PN_NONE);
+    CHECK_INT(p.nanoe, 0x06);
+
+    pn_status_t st;
+    pn_status_clear(&st);
+    pn_status_set(&st, 0x00, 1);
+    pn_status_set(&st, 0x01, 1);
+    pn_status_set(&st, 0x02, 12);
+    pn_status_set(&st, 0x05, 1);
+    pn_status_set(&st, 0x06, 1);
+    kb_caps_t caps;
+    kb_state_t k;
+    kb_state_init(&k);
+    pn_caps(&p, &st, &caps);
+    pn_state(&p, &st, &k);
+    CHECK_INT(caps.modes, 3);
+    CHECK_STR(caps.mode_names[2], "睡眠風");
+    CHECK(caps.fan_control);
+    CHECK(!caps.fan_auto);
+    CHECK_INT(caps.fan_levels, 5);
+    CHECK(caps.swing_h);
+    CHECK(!caps.swing_v);
+    CHECK(!caps.room_temp);
+    CHECK_INT(caps.features, KB_FEAT_NANOE);
+    CHECK(k.power);
+    CHECK_INT(k.mode, 1);
+    CHECK_INT(k.fan, KB_FAN_L5);
+    CHECK(k.swing_h);
+    CHECK(k.features & KB_FEAT_NANOE);
+    CHECK_INT(kb_activity(KB_KIND_FAN, &k), KB_ACT_FAN);
+    pn_status_set(&st, 0x05, 0);
+    pn_status_set(&st, 0x02, 1);
+    pn_state(&p, &st, &k);
+    CHECK(!k.swing_h);
+    CHECK_INT(k.fan, KB_FAN_L1);
+
+    uint8_t codes[16];
+    int n = pn_status_codes(&p, codes, 16);
+    CHECK_INT(n, 5);
+    CHECK_INT(codes[1], 0x01);
+    CHECK_INT(codes[2], 0x02);
+    CHECK_INT(codes[3], 0x05);
+    CHECK_INT(codes[4], 0x06);
+
+    kb_change_t c;
+    pn_write_t w[8];
+    kb_change_init(&c);
+    c.mask = KB_CHG_MODE | KB_CHG_FAN | KB_CHG_SWING_H | KB_CHG_FEATURES;
+    c.mode = 2;
+    c.fan = KB_FAN_L5;
+    c.swing_h = true;
+    c.feature_mask = KB_FEAT_NANOE;
+    c.feature_values = 0;
+    n = pn_writes(&p, &k, &c, w, 8);
+    CHECK_INT(n, 4);
+    CHECK_INT(w[0].code, 0x01);
+    CHECK_INT(w[0].value, 2);
+    CHECK_INT(w[1].code, 0x02);
+    CHECK_INT(w[1].value, 12);
+    CHECK_INT(w[2].code, 0x05);
+    CHECK_INT(w[2].value, 1);
+    CHECK_INT(w[3].code, 0x06);
+    CHECK_INT(w[3].value, 0);
+
+    // The profile survives the unit document without new keys.
+    pn_profile_t q;
+    cJSON *j = pn_profile_to_json(&p);
+    CHECK(pn_profile_from_json(j, PN_TYPE_FAN, &q));
+    CHECK(memcmp(&p, &q, sizeof(p)) == 0);
+    cJSON_Delete(j);
+
+    // A speed listed as a range, a timer at 0x02, vertical oscillation by
+    // angle (anything but stop oscillates; its name says mode but it is no
+    // mode) and horizontal ON/OFF; "wind type" is no mode name, so the mode
+    // is the enum at 0x01.
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x02','CommandName':'時間到關','ParameterType':'range','Parameters':[['Min',0],['Max',12]]},"
+                 "{'CommandType':'0x10','CommandName':'風速','ParameterType':'range','Parameters':[['Min',0],['Max',5]]},"
+                 "{'CommandType':'0x11','CommandName':'上下擺頭模式','ParameterType':'enum','Parameters':[['停止',0],['30度',1],['60度',2]]},"
+                 "{'CommandType':'0x12','CommandName':'左右擺頭','ParameterType':'enum','Parameters':[['ON',1],['OFF',0]]},"
+                 "{'CommandType':'0x01','CommandName':'風型','ParameterType':'enum','Parameters':[['一般',0],['自然',1]]}]",
+                 PN_TYPE_FAN, &p);
+    CHECK_INT(p.fan.code, 0x10);
+    CHECK_INT(p.fan.n, 5);
+    CHECK_INT(p.fan.steps[0], 1);
+    CHECK_INT(p.fan.steps[4], 5);
+    CHECK_INT(p.swing_v.code, 0x11);
+    CHECK_INT(p.swing_v.auto_value, 1);
+    CHECK_INT(p.swing_v.fixed_value, 0);
+    CHECK_INT(p.swing_h.code, 0x12);
+    CHECK_INT(p.swing_h.auto_value, 1);
+    CHECK_INT(p.swing_h.fixed_value, 0);
+    CHECK_INT(p.mode_code, 0x01);
+    CHECK_INT(p.mode_n, 2);
+    pn_status_clear(&st);
+    pn_status_set(&st, 0x11, 2);
+    kb_state_init(&k);
+    pn_state(&p, &st, &k);
+    CHECK(k.swing_v);
+    kb_change_init(&c);
+    c.mask = KB_CHG_SWING_V | KB_CHG_FAN;
+    c.swing_v = false;
+    c.fan = KB_FAN_L2;
+    n = pn_writes(&p, &k, &c, w, 8);
+    CHECK_INT(n, 2);
+    CHECK_INT(w[0].code, 0x10);
+    CHECK_INT(w[0].value, 2);
+    CHECK_INT(w[1].code, 0x11);
+    CHECK_INT(w[1].value, 0);
+
+    // TaiSEIA's registers when nothing is named: the enum at 0x02 is the
+    // speed and the one at 0x05 the oscillation.
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x02','CommandName':'段數','ParameterType':'enum','Parameters':[['強',3],['弱',1],['中',2]]},"
+                 "{'CommandType':'0x05','CommandName':'左右','ParameterType':'enum','Parameters':[['停',0],['動',1]]}]",
+                 PN_TYPE_FAN, &p);
+    CHECK_INT(p.fan.code, 0x02);
+    CHECK_INT(p.fan.n, 3);
+    CHECK_INT(p.fan.steps[0], 1);
+    CHECK_INT(p.fan.steps[2], 3);
+    CHECK_INT(p.swing_h.code, 0x05);
+    CHECK_INT(p.swing_h.auto_value, 1);
+    CHECK_INT(p.mode_code, PN_NONE);
+
+    // Only a timer: no speed. An enum with a single value can't oscillate.
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x02','CommandName':'定時','ParameterType':'range','Parameters':[['Min',1],['Max',8]]},"
+                 "{'CommandType':'0x05','CommandName':'擺頭','ParameterType':'enum','Parameters':[['關',0]]}]",
+                 PN_TYPE_FAN, &p);
+    CHECK_INT(p.fan.code, PN_NONE);
+    CHECK_INT(p.swing_h.code, PN_NONE);
+
+    // Without a command list, power only.
+    pn_profile_default(PN_TYPE_FAN, &p);
+    pn_caps(&p, NULL, &caps);
+    CHECK(!caps.fan_control);
+    CHECK(!caps.swing_h);
+    CHECK_INT(caps.modes, 0);
+    CHECK_INT(caps.features, 0);
+    n = pn_status_codes(&p, codes, 16);
+    CHECK_INT(n, 1);
+}
+
 int main(void)
 {
     test_strings();
@@ -1011,5 +1210,6 @@ int main(void)
     test_dehumidifier();
     test_purifier();
     test_ventilator();
+    test_fan();
     return check_done();
 }

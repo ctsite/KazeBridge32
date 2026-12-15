@@ -77,7 +77,8 @@ int pn_status_count(const pn_status_t *st);
 // ---- Command lists and per-unit profiles ---------------------------------
 
 // A fan speed command: the automatic value, if any, and the manual steps
-// ordered from slowest to fastest.
+// ordered from slowest to fastest. A command with more steps than are kept
+// keeps the slowest, the fastest and evenly spaced ones between.
 typedef struct {
     uint8_t code;               // PN_NONE: no fan speed
     int16_t auto_value;         // -1: no automatic speed
@@ -85,6 +86,7 @@ typedef struct {
     int16_t steps[PN_MAX_STEPS];
 } pn_fan_t;
 
+// Climate louvres, and a fan's oscillation (on and off values).
 typedef struct {
     uint8_t code;               // PN_NONE: no swing
     int16_t auto_value;         // the value that swings
@@ -147,13 +149,20 @@ typedef struct {
     uint8_t pm25_named;
     uint8_t pm25_37;            // climate 0x37 listed as a reading
     int8_t buzzer_inverted;     // -1 unknown
-    // Ventilator: the first two enums named like a mode (換氣, 模式), which
-    // may include the fan speed, and the enum at 0x15. The mode is chosen
-    // from them once the fan speed is known.
+    // Ventilator: the first two enums named for a mode (ventilation or
+    // operating mode), which may include the fan speed, and the enum at
+    // 0x15. The mode is chosen from them once the fan speed is known.
     uint8_t vmode_named_n;
     pn_enum_t vmode_named[2];
     pn_enum_t vmode15;
-    uint8_t temp_in, temp_out;  // readings at 0x04/0x05 named like a temperature (溫)
+    uint8_t temp_in, temp_out;  // readings at 0x04/0x05 named for a temperature
+    // Fan: a speed listed as a range (Min/Max), named for air volume, or at
+    // 0x02 when it is not a timer; and oscillation, from an on/off enum
+    // named for oscillation (up and down: vertical, else horizontal), else
+    // the one at 0x05. The labels are in pn_profile.c.
+    bool fanr_ok, fanr_named;
+    pn_fan_t fanr;
+    pn_swing_t osc_h, osc_v, osc05;
 } pn_model_acc_t;
 
 void pn_acc_init(pn_model_acc_t *acc);
@@ -165,7 +174,7 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command); // one entry of a co
 void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *out);
 void pn_profile_default(int type, pn_profile_t *out);
 
-// Fan speeds of an enum command, slowest first (names like 靜音 < 標準 < 急速).
+// Fan speeds of an enum command, slowest first (quiet < standard < fastest).
 bool pn_fan_from_command(const cJSON *command, pn_fan_t *out);
 
 cJSON *pn_profile_to_json(const pn_profile_t *p);

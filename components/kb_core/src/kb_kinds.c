@@ -8,7 +8,7 @@
 #include <math.h>
 #include <string.h>
 
-static const char *const KIND_NAMES[] = {"unknown", "climate", "dehumidifier", "air_purifier", "ventilator"};
+static const char *const KIND_NAMES[] = {"unknown", "climate", "dehumidifier", "air_purifier", "ventilator", "fan"};
 static const char *const MODE_NAMES[KB_MODE_COUNT] = {"auto", "cool", "heat", "dry", "fan"};
 static const char *const FAN_NAMES[] = {"auto", "quiet", "1", "2", "3", "4", "5"};
 static const char *const ACT_NAMES[] = {"off", "idle", "heating", "cooling", "drying", "fan"};
@@ -204,7 +204,7 @@ kb_activity_t kb_activity(kb_kind_t kind, const kb_state_t *st)
     if (kind == KB_KIND_DEHUMIDIFIER) {
         return KB_ACT_DRYING;
     }
-    if (kind == KB_KIND_AIR_PURIFIER || kind == KB_KIND_VENTILATOR) {
+    if (kind == KB_KIND_AIR_PURIFIER || kind == KB_KIND_VENTILATOR || kind == KB_KIND_FAN) {
         return KB_ACT_FAN;
     }
     switch (st->mode) {

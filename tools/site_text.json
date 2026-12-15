@@ -65,7 +65,7 @@
     ],
     "next_h3": "Panasonic and Hitachi (Taiwan)",
     "brands": [
-      ["Panasonic", "Written, untested", "Air conditioners, dehumidifiers, air purifiers and heat exchangers (ERV) with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances are not supported."],
+      ["Panasonic", "Written, untested", "Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances are not supported and don’t appear in the device list."],
       ["Hitachi", "Written, untested", "Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the AirCloud Go app are not supported."]
     ],
 
@@ -224,7 +224,7 @@
     ],
     "next_h3": "Panasonic 與日立（台灣）",
     "brands": [
-      ["Panasonic", "已寫好，待實機測試", "搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機和全熱交換器。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。洗衣機、乾衣機等其他家電不支援。"],
+      ["Panasonic", "已寫好，待實機測試", "搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。洗衣機、乾衣機等其他家電不支援，也不會出現在裝置清單裡。"],
       ["日立", "已寫好，待實機測試", "冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 AirCloud Go App 的機種不支援。"]
     ],
 
@@ -383,7 +383,7 @@
     ],
     "next_h3": "パナソニックと日立（台湾）",
     "brands": [
-      ["パナソニック", "実装済み・実機未検証", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器。状態の取得と操作はネットワーク上のモジュールに直接送ります。機器の一覧と名前はパナソニックのアカウントから取得し、ローカル通信に失敗したときはクラウドが代わります。洗濯機や衣類乾燥機など、その他の家電には対応しません。"],
+      ["パナソニック", "実装済み・実機未検証", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。状態の取得と操作はネットワーク上のモジュールに直接送ります。機器の一覧と名前はパナソニックのアカウントから取得し、ローカル通信に失敗したときはクラウドが代わります。洗濯機や衣類乾燥機など、その他の家電には対応せず、機器の一覧にも表示されません。"],
       ["日立", "実装済み・実機未検証", "エアコン。ローカルのインターフェースが知られていないため、アカウントを使って日立のクラウド経由で接続し、ブリッジはクラウド経由であることを表示します。ローカルで操作する方法が見つかれば、そちらを優先します。AirCloud Go アプリの機種には対応しません。"]
     ],
 

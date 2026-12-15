@@ -2,8 +2,8 @@
 //
 // The Matter bridge: an Aggregator with one bridged endpoint per unit,
 // commissioned over the network only. Climate units are Thermostats,
-// air purifiers are Air Purifiers and ventilators are Fans (both on and
-// off only). Dehumidifiers have no Matter device type that controllers
+// air purifiers are Air Purifiers, and ventilators and fans are Fans (all
+// on and off only). Dehumidifiers have no Matter device type that controllers
 // show yet, so they stay HomeKit and MQTT only.
 //
 // Endpoint IDs are kept in each unit's document, so a unit keeps its
@@ -343,7 +343,7 @@ static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u)
         pc.fan_control.fan_mode = u->state.power ? 3 : 0;
         pc.fan_control.fan_mode_sequence = 5; // off, high
         endpoint::air_purifier::add(ep, &pc);
-    } else if (u->kind == KB_KIND_VENTILATOR) {
+    } else if (u->kind == KB_KIND_VENTILATOR || u->kind == KB_KIND_FAN) {
         endpoint::fan::config_t fc;
         fc.fan_control.fan_mode = u->state.power ? 3 : 0;
         fc.fan_control.fan_mode_sequence = 5; // off, high
@@ -392,7 +392,8 @@ static void add_unit(const kb_unit_info_t *u)
     if (!u->supported || s_n >= CONFIG_KB_MAX_UNITS || find_unit(u->id)) {
         return;
     }
-    if (u->kind != KB_KIND_CLIMATE && u->kind != KB_KIND_AIR_PURIFIER && u->kind != KB_KIND_VENTILATOR) {
+    if (u->kind != KB_KIND_CLIMATE && u->kind != KB_KIND_AIR_PURIFIER && u->kind != KB_KIND_VENTILATOR &&
+        u->kind != KB_KIND_FAN) {
         ESP_LOGI(TAG, "%s: no Matter device type for this kind of unit", u->name);
         return;
     }
@@ -451,7 +452,7 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
     }
     m->state = u->state;
     const kb_state_t *st = &u->state;
-    if (m->kind == KB_KIND_AIR_PURIFIER || m->kind == KB_KIND_VENTILATOR) {
+    if (m->kind == KB_KIND_AIR_PURIFIER || m->kind == KB_KIND_VENTILATOR || m->kind == KB_KIND_FAN) {
         report(m->ep, FanControl::Id, FanControl::Attributes::FanMode::Id, esp_matter_enum8(st->power ? 3 : 0));
         report(m->ep, FanControl::Id, FanControl::Attributes::PercentCurrent::Id,
                esp_matter_uint8(st->power ? 100 : 0));

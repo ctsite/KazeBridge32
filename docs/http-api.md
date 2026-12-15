@@ -231,7 +231,7 @@ A unit summary (in `/api/status` and the `unit` event):
 }
 ```
 
-- `kind`: `climate`, `dehumidifier`, `air_purifier` or `ventilator` (a heat exchanger, whose `room` and `outdoor` are its indoor and outdoor air). A kind added by later firmware shows as `unknown` with `supported: false`.
+- `kind`: `climate`, `dehumidifier`, `air_purifier`, `ventilator` (a heat exchanger, whose `room` and `outdoor` are its indoor and outdoor air) or `fan` (an electric fan, whose `swing_h`/`swing_v` are its oscillation). A kind added by later firmware shows as `unknown` with `supported: false`.
 - `health`: `unknown` (not polled yet), `online`, `errors` (answering, with errors in the last hour) or `offline` (not responding).
 - `updated_s`: seconds since the last answer, or `null` (never).
 - `silent_s`: while offline, seconds since the last answer (or since start).
