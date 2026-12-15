@@ -61,3 +61,15 @@ Text the page shows comes from here, never from a literal in the scripts. That i
 ## site.json
 
 One block per language code, each with the default block's keys, shapes and placeholders. In copy, `` `code` ``, `**bold**` and `[text](url)` are the only markup, `{name}` fills in a value, and `\n` in a headline marks where it breaks. zh-Hant follows Taiwan usage (「家庭」, full-width punctuation), ja uses 「ホーム」, and both use the terms of the bridge's own UI.
+
+Where the site says what the web UI says, it uses the UI's words (owner's decision, 2026-12-15). The `@ui` block at the top maps such site keys to UI keys, for every language at once, and the language blocks leave those keys out:
+
+```json
+"@ui": {
+  "lang_menu": "langTitle",
+  "tile_status": {"key": "to.cool", "args": {"t": 26}},
+  "plats": ["optHome", "optMatter"]
+}
+```
+
+A value is a UI key, a list of them, or `{"key", "args"}` to fill a UI string's placeholders. `check` fails on a UI key that doesn't exist, on placeholders left unfilled, and on a key that is in both `@ui` and a language block. Change the wording in `ui/<code>.json`, and the site follows on its next build. Text only the site needs stays in the language blocks, so it doesn't add bytes to the page.

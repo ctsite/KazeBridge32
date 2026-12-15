@@ -264,11 +264,44 @@ def load_ui(reg, base=I18N_DIR):
 
 # ---------------------------------------------------------------- site text
 
+# site.json's "@ui" block: site keys whose text is the web UI's, by UI key,
+# so the site and the page say the same thing in the same words. A value is
+# a UI key, a list of them, or {"key": ..., "args": {...}} to fill the UI
+# string's placeholders.
+SHARED = "@ui"
+
+
+def shared_value(spec, table, where):
+    if isinstance(spec, str):
+        if spec not in table:
+            raise I18nError("site.json: %s: no UI key %r" % (where, spec))
+        value = table[spec]
+        if placeholders(value):
+            raise I18nError("site.json: %s: UI key %r has placeholders %s; give them as args"
+                            % (where, spec, placeholders(value)))
+        return value
+    if isinstance(spec, list):
+        return [shared_value(s, table, "%s[%d]" % (where, i)) for i, s in enumerate(spec)]
+    if isinstance(spec, dict) and set(spec) == {"key", "args"} and isinstance(spec["args"], dict):
+        value = table.get(spec["key"])
+        if not isinstance(value, str):
+            raise I18nError("site.json: %s: no UI string %r" % (where, spec["key"]))
+        missing = set(placeholders(value)) - set(spec["args"])
+        if missing:
+            raise I18nError("site.json: %s: args lack %s for %r" % (where, sorted(missing), spec["key"]))
+        return PLACEHOLDER.sub(lambda m: str(spec["args"].get(m.group(1), m.group(0))), value)
+    raise I18nError("site.json: %s: a shared value is a UI key, a list of them or {key, args}" % where)
+
+
 def load_site(reg, base=I18N_DIR):
     """Read site.json: one block per language, with the default language's
-    keys, shapes and placeholders."""
+    keys, shapes and placeholders, plus the keys of its "@ui" block, whose
+    text comes from each language's UI table."""
     text = read_json(Path(base) / "site.json")
     ref = reg["default"]
+    shared = text.pop(SHARED, {})
+    if not isinstance(shared, dict):
+        raise I18nError("site.json: %s must be an object" % SHARED)
 
     def walk(a, b, where):
         if type(a) is not type(b):
@@ -293,6 +326,14 @@ def load_site(reg, base=I18N_DIR):
         walk(text[ref], text[code], code)
     for code in sorted(set(text) - set(codes(reg))):
         raise I18nError("site.json: block %r is not a language in languages.json" % code)
+    if shared:
+        ui = load_ui(reg, base)
+        for code in codes(reg):
+            both = sorted(set(shared) & set(text[code]))
+            if both:
+                raise I18nError("site.json: %s: %s come from the UI (%s), not from this block" % (code, both, SHARED))
+            for key, spec in shared.items():
+                text[code][key] = shared_value(spec, ui[code], "%s.%s" % (SHARED, key))
     return text
 
 

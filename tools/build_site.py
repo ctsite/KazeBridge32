@@ -277,8 +277,8 @@ def home_page(t, lang, release):
                      for n, s, p in t["brands"])
     plats = "".join(
         '<li class="plat"><h3>%s</h3><p class="plat-sub">%s</p><ul>%s</ul></li>'
-        % (esc(n), esc(sub), "".join("<li>%s%s</li>" % (CHECK, rich(b)) for b in bullets))
-        for n, sub, bullets in t["plats"])
+        % (esc(p[0]), esc(p[1]), "".join("<li>%s%s</li>" % (CHECK, rich(b)) for b in p[2:]))
+        for p in t["plats"])
     docs = "".join('<li><a href="%s/blob/%s/%s">%s</a><small>%s</small></li>'
                    % (REPO, BRANCH, path, esc(label), esc(sub)) for label, path, sub in t["docs"])
     docs_lang = '<p class="fine">%s</p>' % esc(t["docs_lang"]) if t["docs_lang"] else ""

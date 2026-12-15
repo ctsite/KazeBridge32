@@ -9,6 +9,8 @@
 | Web UI | One HTML file, gzip ≤ 64 KB, no CDN, system fonts | Works offline in captive portals and fits in flash ([web-ui.md](web-ui.md)) |
 | UI languages | English (default), 繁體中文, 日本語 | Detected from the phone, overridable on the bridge |
 | Languages as data | Every language, its names, detection rules, fonts, plural forms and site folder live in `i18n/languages.json`; strings in `i18n/ui/` and `i18n/site.json`. No code names a language (`tools/i18n.py check`), the firmware stores any well-formed code, and CI adds a machine-made language to prove a new one needs no code change (decided 2026-12-15) | Adding a language must never mean editing code in several places ([i18n/README.md](../i18n/README.md)) |
+| Single-brand copy | The UI strings shown only by single-brand custom builds (such as "Looking for Daikin units on your network…") stay, and are translated with the rest (decided 2026-12-15) | Custom builds are supported, and the text costs little |
+| Site and UI copy | Where the site says what the UI says, it uses the UI's words, through the `@ui` block of `i18n/site.json` (decided 2026-12-15) | One wording to translate and keep right ([i18n/README.md](../i18n/README.md#sitejson)) |
 | Log language | English only | Easy to search and to share in issues |
 | Network updates | Project-signed images only, automatic rollback | [firmware-update.md](firmware-update.md) |
 | Licence | GPL-3.0-or-later | Maintainer's choice. Compatible with the Apache-2.0 Espressif SDKs |

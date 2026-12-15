@@ -15,6 +15,7 @@ on:
       - 'tools/i18n.py'
       - 'i18n/languages.json'
       - 'i18n/site.json'
+      - 'i18n/ui/**'
       - 'tools/make_manifest.py'
       - '.github/workflows/pages.yml'
   workflow_run:

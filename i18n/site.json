@@ -1,6 +1,11 @@
 {
+  "@ui": {
+    "lang_menu": "langTitle",
+    "tile_status": {"key": "to.cool", "args": {"t": 26}},
+    "tile_now": {"key": "roomV", "args": {"t": 28}},
+    "plats": ["optHome", "optMatter"]
+  },
   "en": {
-    "lang_menu": "Language",
     "skip": "Skip to content",
     "nav_install": "Install",
     "nav_docs": "Documentation",
@@ -21,8 +26,6 @@
     "fine_release": "Free and open source. Latest release: {version}.",
     "fine_dev": "Free and open source. In development: the first release isn’t out yet.",
     "tile_room": "Living Room",
-    "tile_status": "Cooling to 26°",
-    "tile_now": "Room 28°",
     "tile_via": "Through KazeBridge32, on your own network",
     "unit_alt": "A wall-mounted air conditioner blowing cool air, and its tile in a smart home app.",
 
@@ -81,10 +84,6 @@
 
     "plat_h2": "HomeKit or Matter",
     "plat_p": "Both are built in. Only one runs at a time, so nothing shows up twice. You can switch later in the settings pages and pair again.",
-    "plats": [
-      ["Apple Home", "HomeKit, Apple devices only", ["Simplest if everyone uses an iPhone, iPad or Mac", "Works at home without an Apple TV or HomePod", "Shows “Uncertified Accessory”. Tap Add Anyway."]],
-      ["Matter", "The cross-brand smart home standard", ["Works with Apple Home, Google Home and Alexa", "Can be added to several apps at once", "Apple Home needs an Apple TV or HomePod as a home hub"]]
-    ],
 
     "docs_h2": "Documentation",
     "docs_p": "The details live in the repository on GitHub.",
@@ -159,7 +158,6 @@
   },
 
   "zh-Hant": {
-    "lang_menu": "語言",
     "skip": "跳到主要內容",
     "nav_install": "安裝",
     "nav_docs": "文件",
@@ -180,8 +178,6 @@
     "fine_release": "免費、開放原始碼。最新版本：{version}。",
     "fine_dev": "免費、開放原始碼。開發中，第一個版本尚未發布。",
     "tile_room": "客廳",
-    "tile_status": "冷氣，設定 26°",
-    "tile_now": "室溫 28°",
     "tile_via": "透過 KazeBridge32，全程在你家的網路裡",
     "unit_alt": "一台吹出冷風的壁掛式空調，以及它在智慧家庭 App 裡的控制卡片。",
 
@@ -240,10 +236,6 @@
 
     "plat_h2": "HomeKit 或 Matter",
     "plat_p": "兩種都內建，但同一時間只會啟用一種，所以不會重複出現。之後可以在管理頁切換，再配對一次。",
-    "plats": [
-      ["Apple「家庭」", "HomeKit，只用 Apple 裝置", ["全家都用 iPhone、iPad 或 Mac 時最簡單", "沒有 Apple TV 或 HomePod 也能在家控制", "加入時會出現「未認證的配件」，點「仍要加入」即可"]],
-      ["Matter", "跨品牌的智慧家庭標準", ["「家庭」、Google Home、Alexa 都能用", "可以同時加入好幾個 App", "在「家庭」App 使用需要 Apple TV 或 HomePod 當家庭中樞"]]
-    ],
 
     "docs_h2": "文件",
     "docs_p": "詳細內容都在 GitHub 上的專案裡。",
@@ -318,7 +310,6 @@
   },
 
   "ja": {
-    "lang_menu": "言語",
     "skip": "本文へスキップ",
     "nav_install": "インストール",
     "nav_docs": "ドキュメント",
@@ -339,8 +330,6 @@
     "fine_release": "無料のオープンソース。最新リリース：{version}",
     "fine_dev": "無料のオープンソース。開発中のため、最初のリリースはまだです。",
     "tile_room": "リビング",
-    "tile_status": "冷房 26°",
-    "tile_now": "室温 28°",
     "tile_via": "KazeBridge32 経由、自宅のネットワークだけで",
     "unit_alt": "冷たい風を送る壁掛けエアコンと、スマートホームアプリでの操作パネル。",
 
@@ -399,10 +388,6 @@
 
     "plat_h2": "HomeKit か Matter",
     "plat_p": "どちらも内蔵していますが、同時に動くのは一方だけなので、二重に表示されることはありません。あとから設定ページで切り替えて、ペアリングし直せます。",
-    "plats": [
-      ["Apple「ホーム」", "HomeKit、Apple デバイス専用", ["家族全員が iPhone、iPad、Mac ならいちばん簡単", "Apple TV や HomePod がなくても自宅で操作できる", "「認定されていないアクセサリ」と出たら「このまま追加」をタップ"]],
-      ["Matter", "メーカーを問わないスマートホーム規格", ["Apple「ホーム」、Google Home、Alexa で使える", "複数のアプリに同時に追加できる", "Apple「ホーム」で使うには Apple TV か HomePod がホームハブとして必要"]]
-    ],
 
     "docs_h2": "ドキュメント",
     "docs_p": "詳しい内容は GitHub のリポジトリにあります。",
