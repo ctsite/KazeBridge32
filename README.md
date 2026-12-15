@@ -4,6 +4,8 @@ ESP32 firmware that brings air conditioners into Apple Home (HomeKit) or any Mat
 
 > **Status: early development.** The firmware is written and builds for every chip, but it has not run on real hardware yet and there is no release. To help test it, build and flash it as described under [Building](#building). Progress is tracked in the [roadmap](docs/roadmap.md).
 
+KazeBridge32 is free and open source. To help me test more devices and maintain the firmware, you can [buy me a boba](https://tasict.bobaboba.me) by card without a PayPal account or [tip with PayPal](https://paypal.me/tasict).
+
 ## What it will do
 
 Planned for the first releases:

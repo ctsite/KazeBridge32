@@ -206,6 +206,9 @@ def frame(reg, t, lang, page, body, title, desc, extra_head=""):
   <a class="nav" href="{install}"{cur_install}>{nav_install}</a>
   <a class="nav hide-s" href="{repo}/tree/{branch}/docs">{nav_docs}</a>
   <a class="nav hide-s" href="{repo}">{nav_source}</a>
+  <a class="tip" href="{boba}" aria-label="{support_boba}" title="{support_boba}">
+    <img src="{a}boba.png" width="24" height="24" alt=""><span>{support_boba}</span>
+  </a>
   <details class="lang">
     <summary aria-label="{lang_menu}">{globe}<span>{native}</span></summary>
     <ul>{menu}</ul>
@@ -214,6 +217,19 @@ def frame(reg, t, lang, page, body, title, desc, extra_head=""):
 
 <main id="main">
 {body}
+  <section class="wrap support" id="support" aria-labelledby="h-support">
+    <div class="intro">
+      <h2 id="h-support">{support_h2}</h2>
+      <p>{support_p}</p>
+    </div>
+    <div>
+      <div class="actions">
+        <a class="btn" href="{boba}"><img src="{a}boba.png" width="24" height="24" alt="">{support_boba}</a>
+        <a href="https://paypal.me/tasict">{support_paypal}</a>
+      </div>
+      <p class="fine">{support_note}</p>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -243,6 +259,9 @@ def frame(reg, t, lang, page, body, title, desc, extra_head=""):
         skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
         nav_install=esc(t["nav_install"]), nav_docs=esc(t["nav_docs"]), nav_source=esc(t["nav_source"]),
         repo=REPO, branch=BRANCH, lang_menu=esc(t["lang_menu"]), globe=GLOBE, native=esc(native), menu=menu,
+        boba="https://tasict.bobaboba.me", support_boba=esc(t["support_boba"]),
+        support_h2=esc(t["support_h2"]), support_p=esc(t["support_p"]),
+        support_paypal=esc(t["support_paypal"]), support_note=esc(t["support_note"]),
         body=body.strip("\n"), foot_made=esc(t["foot_made"]), foot_releases=esc(t["foot_releases"]),
         foot_roadmap=esc(t["foot_roadmap"]), foot_issues=esc(t["foot_issues"]),
         foot_license=esc(t["foot_license"]), tm=esc(t["tm"]))

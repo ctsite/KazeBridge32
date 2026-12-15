@@ -292,8 +292,34 @@ esp-web-install-button:not(:defined) > * { display: none; }
 /* The installer's dialog (ESP Web Tools) follows the site's accent */
 ewt-install-dialog { --md-sys-color-primary: #0b7f93; --md-sys-color-on-primary: #ffffff; }
 
+/* ---------- Project support ---------- */
+.tip { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.tip:hover { text-decoration: underline; }
+.tip img { flex: none; }
+.support {
+  display: grid; grid-template-columns: 1.4fr 1fr; gap: 36px; align-items: center;
+  margin-top: 72px; padding: clamp(20px, 4vw, 44px); border-radius: 22px; background: var(--room);
+}
+.support h2 { font-size: clamp(24px, 3vw, 32px); }
+.support .intro p { font-size: 17px; }
+.support .actions { margin-top: 0; }
+.support .btn { gap: 8px; }
+.support .fine { margin-top: 12px; }
+@media (max-width: 960px) {
+  .tip span { display: none; }
+  .tip { min-height: 40px; min-width: 36px; justify-content: center; }
+  .support { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 48px; }
+}
+@media (max-width: 800px) {
+  .masthead { gap: 8px; }
+  .hide-s { display: none; }
+}
+@media (max-width: 480px) {
+  .lang summary span { display: none; }
+}
+
 /* ---------- Footer ---------- */
-footer { margin-top: 112px; padding-block: 40px 56px; border-top: 1px solid var(--rule); font-size: 15px; color: var(--muted); }
+footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(--rule); font-size: 15px; color: var(--muted); }
 .foot { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; }
 .foot ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; padding: 0; list-style: none; }
 .foot .langs { justify-content: flex-end; }
