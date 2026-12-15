@@ -15,9 +15,9 @@ These are product requirements, not preferences. A change that breaks one needs 
 
 ## Language
 
-Three UI languages: `en`, `zh-Hant`, `ja`.
+Three UI languages: `en`, `zh-Hant`, `ja`. They are data, not code: the list, the names, the detection rules and the fonts live in [`i18n/languages.json`](../i18n/README.md), and adding a language changes no code (CI proves it with a machine-made language).
 
-Detection, from the browser's language tag, case-insensitive:
+Detection, from the browser's first language tag, case-insensitive:
 
 | Tag | Language |
 |---|---|
@@ -28,6 +28,8 @@ Detection, from the browser's language tag, case-insensitive:
 A globe button in the top-right corner opens a menu (English, 繁體中文, 日本語). A manual choice is **saved on the bridge**, not in the browser, and overrides detection for every visitor from then on. The button label shows the current language (`EN`, `繁中`, `日本語`).
 
 Set `lang` on the root element (`en`, `zh-Hant-TW`, `ja`) so the browser picks the right CJK glyphs. Give SSIDs and other user-supplied text their own `lang` when it is known.
+
+The bridge stores any well-formed language code (a language tag of at most 15 characters) and never needs the list of languages. A page that doesn't know the stored code, for example after a downgrade from a version with more languages, follows the browser instead and keeps the stored choice for later.
 
 Log lines stay in English in every language (see [settings-page.md](settings-page.md#logs)).
 
@@ -53,12 +55,15 @@ Log lines stay in English in every language (see [settings-page.md](settings-pag
 web/
   src/            index.html template, style.css, and the scripts in load order:
                   core.js, views.js, setup.js, settings.js, main.js
-  i18n/           en.json, zh-Hant.json, ja.json
+i18n/
+  languages.json  the language registry
+  ui/             one string table per language (en.json, zh-Hant.json, ja.json)
 tools/build_web.py
+tools/i18n.py
 tools/mock_server.py
 ```
 
-`tools/build_web.py` inlines the CSS, the scripts and the three string tables into one HTML file, minifies it conservatively (indentation, blank lines and whole-line comments), gzips it reproducibly, and fails when the result is over 64 KB. It also fails when the three string tables differ in keys, in shape or in `{placeholders}`, or when a script asks for a key `en.json` lacks. The output goes to `web/dist/` (`index.html` and `index.html.gz`), which is not committed. The `kb_web` component embeds the gzipped file at firmware build time and serves it with `Content-Encoding: gzip`.
+`tools/build_web.py` inlines the CSS, the scripts, every language's string table and what the page needs from the registry (codes, names, detection rules, fonts) into one HTML file, minifies it conservatively (indentation, blank lines and whole-line comments), gzips it reproducibly, and fails when the result is over 64 KB. It also fails when a table differs from the default language's in keys, in shape or in `{placeholders}` (count strings have the plural forms each language lists instead), when a script asks for a key the default table lacks, or when no script mentions a key. `tools/i18n.py check` also fails when code names a language itself. The format of the tables and how to add a language are in [i18n/README.md](../i18n/README.md). The output goes to `web/dist/` (`index.html` and `index.html.gz`), which is not committed. The `kb_web` component embeds the gzipped file at firmware build time and serves it with `Content-Encoding: gzip`.
 
 The tool is written in Python with the standard library only, because ESP-IDF already provides Python. Building the firmware then needs no Node.js.
 
@@ -66,6 +71,6 @@ For UI work without hardware, `tools/mock_server.py` serves the page in a deskto
 
 ## Size budget notes
 
-- Ship all three string tables inside the one file. 64 KB gzip is plenty for text, and fetching a language later would break offline captive portals.
+- Ship every string table inside the one file: fetching a language later would break offline captive portals. Each language costs about 6–7 KB gzipped (`python3 tools/i18n.py stats`), so the budget, not the code, limits how many languages the page can carry: with three, about two more fit. Going beyond that needs a decision recorded in [roadmap.md](roadmap.md), such as serving extra tables as separate files from the bridge.
 - Draw QR codes as one SVG path computed from a module matrix. Do not ship a QR library if the firmware can send the matrix (see [http-api.md](http-api.md)).
 - No framework. Plain DOM code with a small state-to-screen renderer is enough for about 15 screens.

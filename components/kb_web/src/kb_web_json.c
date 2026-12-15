@@ -300,7 +300,7 @@ cJSON *json_info(const web_ctx_t *ctx)
     char screen[16] = "";
     kb_settings_get_str("setup", "screen", screen, sizeof(screen));
     add_str_or_null(o, "setup_screen", ctx->setup ? screen : NULL);
-    char lang[12] = "";
+    char lang[KB_LANG_MAX + 1] = "";
     kb_settings_get_str("ui", "lang", lang, sizeof(lang));
     add_str_or_null(o, "lang", lang);
     add_str_or_null(o, "platform", kb_platform_chosen());

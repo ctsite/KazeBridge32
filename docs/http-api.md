@@ -36,8 +36,8 @@ Setup endpoints need no session in setup mode: the Wi-Fi endpoints, discovery, p
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/info` | Bridge summary, below. Never needs a session |
-| `GET` | `/api/lang` | `{"lang": "en" \| "zh-Hant" \| "ja" \| null}`: the stored choice, `null` while the page follows the browser |
-| `PUT` | `/api/lang` | `{"lang": "en" \| "zh-Hant" \| "ja" \| null}`. `null` goes back to detection. Needs a session after setup |
+| `GET` | `/api/lang` | `{"lang": "<code>" \| null}`: the stored choice, `null` while the page follows the browser |
+| `PUT` | `/api/lang` | `{"lang": "<code>" \| null}`. `null` goes back to detection. Any language tag of at most 15 characters (`en`, `zh-Hant`, `pt-BR`) is stored, else `400`: the list of languages belongs to the page ([i18n/README.md](../i18n/README.md)), so a new one needs no firmware change. Needs a session after setup |
 | `GET` | `/api/reach` | `{"via": "hotspot" \| "home"}`: which side the request came from, judged by the client's address. Sends `Access-Control-Allow-Origin: *`, because the `joined` page on `192.168.4.1` calls it on the bridge's home address. Answers in every mode |
 | `PUT` | `/api/time` | `{"tz_offset_min", "now"}`: the browser's UTC offset in minutes east (-840 to 840), stored for log times and "errors today", and its clock as a Unix time, used only while the bridge has no time from the network. Needs a session after setup |
 | `GET` | `/api/ws` | WebSocket, below. Needs a session after setup |

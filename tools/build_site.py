@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the project website from tools/site_text.json (standard library only).
+"""Build the project website from i18n/site.json (standard library only).
 
   python3 tools/build_site.py
       Regenerate the committed pages in site/: index.html and install/index.html
-      in English, plus zh-TW/ and ja/.
+      for every language in i18n/languages.json, the default language at the
+      top and each other one in its own folder (site.dir).
   python3 tools/build_site.py --check
       Fail if the committed pages are out of date (CI runs this).
   python3 tools/build_site.py --out _site [--esp-web-tools]
@@ -12,13 +13,16 @@
       --esp-web-tools, also download the pinned ESP Web Tools release from the
       npm registry, check it against its pinned sha512, and unpack its web
       bundle and licence into _site/assets/esp-web-tools/.
+  python3 tools/build_site.py --i18n DIR --out _site
+      Use another copy of the language data (tools/i18n.py selftest does).
 
 The install pages offer the release found in <out>/firmware/manifest.json and
 manifest-4mb.json, which tools/make_manifest.py writes. Without them they say
 that no release is out yet; that is the state of the committed pages.
 
-All copy lives in tools/site_text.json, one object per language with the same
-keys. In copy, `code`, **bold** and [text](url) are the only markup, and
+All copy lives in i18n/site.json, one object per language code with the same
+keys (tools/i18n.py checks them); the languages themselves, their names and
+folders come from i18n/languages.json. In copy, `code`, **bold** and [text](url) are the only markup, and
 {name} fills in a value. A \\n in a headline marks where it breaks. Shared
 styles and scripts in site/assets/ are edited directly.
 """
@@ -36,9 +40,13 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
+# The shared language module; no bytecode cache in the source tree.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import i18n  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-TEXT = ROOT / "tools" / "site_text.json"
 
 REPO = "https://github.com/tasict/KazeBridge32"
 BRANCH = "main"
@@ -54,12 +62,6 @@ EWT_DIR = "assets/esp-web-tools"
 # Same wait as the official manifests (tools/make_manifest.py).
 IMPROV_WAIT_S = 30
 
-# code, directory, html lang, native name, og locale
-LANGS = (
-    ("en", "", "en", "English", "en_US"),
-    ("zh-TW", "zh-TW/", "zh-Hant-TW", "繁體中文", "zh_TW"),
-    ("ja", "ja/", "ja", "日本語", "ja_JP"),
-)
 PAGES = ("", "install/")
 
 # Static files that never go into a deployed copy.
@@ -90,30 +92,6 @@ def rich(s, **values):
     out = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", out)
     out = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', out)
     return out.replace("\n", "<br>")
-
-
-def check_copy(text):
-    """Every language has the same keys, shapes and placeholders as English."""
-    def walk(a, b, where):
-        if type(a) is not type(b):
-            raise Error("%s: %s is a %s in English" % (where, type(b).__name__, type(a).__name__))
-        if isinstance(a, dict):
-            if set(a) != set(b):
-                raise Error("%s: keys differ from English: %s" % (where, sorted(set(a) ^ set(b))))
-            for k in a:
-                walk(a[k], b[k], "%s.%s" % (where, k))
-        elif isinstance(a, list):
-            if len(a) != len(b):
-                raise Error("%s: %d items, English has %d" % (where, len(b), len(a)))
-            for i, (x, y) in enumerate(zip(a, b)):
-                walk(x, y, "%s[%d]" % (where, i))
-        elif isinstance(a, str):
-            if set(PLACEHOLDER.findall(a)) != set(PLACEHOLDER.findall(b)):
-                raise Error("%s: placeholders differ from English" % where)
-    for code, *_ in LANGS:
-        if code not in text:
-            raise Error("%s: no %r copy" % (TEXT, code))
-        walk(text["en"], text[code], code)
 
 
 # ---------------------------------------------------------------- art
@@ -157,39 +135,51 @@ def page_href(up, lang_dir, page):
     return (up + lang_dir + page) or "./"
 
 
-def redirect_script(up, page):
-    """English pages only: send first-time visitors to their language, by the
-    same rule as the bridge's UI. An explicit choice (site.js) wins."""
+def redirect_script(reg, up, page):
+    """Default-language pages only: send first-time visitors to their
+    language, by the registry's rules, the same as the bridge's UI. An
+    explicit choice (site.js) wins."""
+    rules = [[prefix, reg["by_code"][code]["site"]["dir"]] for prefix, code in i18n.detect_table(reg)]
     return """<script>
 try {
   if (!localStorage.getItem('lang')) {
     var t = ((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
-    var to = /^ja/.test(t) ? 'ja/' : /^zh-(tw|hk|mo|hant)/.test(t) ? 'zh-TW/' : '';
+    var m = %s, to = '';
+    for (var i = 0; i < m.length; i++) if (t.indexOf(m[i][0]) === 0) { to = m[i][1]; break; }
     if (to) location.replace('%s' + to + '%s' + location.search + location.hash);
   }
-} catch (e) { /* storage blocked: stay in English */ }
+} catch (e) { /* storage blocked: stay on this page */ }
 </script>
-""" % (up, page)
+""" % (json.dumps(rules, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"), up, page)
 
 
-def frame(t, lang, page, body, title, desc, extra_head=""):
-    code, ldir, hl, native, og = lang
+def html_class(lang):
+    """Classes for language-dependent site styles, from the registry."""
+    names = [n for n, on in (("cjk", lang["cjk"]), ("phrase", lang["site"]["phrase_breaks"])) if on]
+    return ' class="%s"' % " ".join(names) if names else ""
+
+
+def frame(reg, t, lang, page, body, title, desc, extra_head=""):
+    code, hl, native = lang["code"], lang["html"], lang["name"]
+    ldir, og = lang["site"]["dir"], lang["site"]["og_locale"]
+    langs = reg["languages"]
     depth = (ldir + page).count("/")
     up = rel(depth)
     a = up + "assets/"
     home = page_href(up, ldir, "")
     install = page_href(up, ldir, "install/")
 
-    alts = "\n".join('<link rel="alternate" hreflang="%s" href="%s%s%s">' % (c, BASE, d, page)
-                     for c, d, *_ in LANGS)
+    alts = "\n".join('<link rel="alternate" hreflang="%s" href="%s%s%s">'
+                     % (x["site"]["hreflang"], BASE, x["site"]["dir"], page) for x in langs)
     menu = "".join('<li><a href="%s" hreflang="%s" lang="%s"%s>%s</a></li>'
-                   % (page_href(up, d, page), c, h, ' aria-current="page"' if c == code else "", esc(n))
-                   for c, d, h, n, _ in LANGS)
+                   % (page_href(up, x["site"]["dir"], page), x["site"]["hreflang"], x["html"],
+                      ' aria-current="page"' if x["code"] == code else "", esc(x["name"]))
+                   for x in langs)
     cur = ' aria-current="page"'
     return """<!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Generated by tools/build_site.py from tools/site_text.json. Do not edit. -->
-<html lang="{hl}">
+<!-- Generated by tools/build_site.py from i18n/site.json. Do not edit. -->
+<html lang="{hl}"{cjk}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -247,8 +237,8 @@ def frame(t, lang, page, body, title, desc, extra_head=""):
 </body>
 </html>
 """.format(
-        hl=hl, title=esc(title), desc=esc(desc), base=BASE, ldir=ldir, page=page, alts=alts, og=og, a=a,
-        redirect=redirect_script(up, page) if code == "en" else "", extra_head=extra_head,
+        hl=hl, cjk=html_class(lang), title=esc(title), desc=esc(desc), base=BASE, ldir=ldir, page=page, alts=alts, og=og, a=a,
+        redirect=redirect_script(reg, up, page) if code == reg["default"] else "", extra_head=extra_head,
         skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
         nav_install=esc(t["nav_install"]), nav_docs=esc(t["nav_docs"]), nav_source=esc(t["nav_source"]),
         repo=REPO, branch=BRANCH, lang_menu=esc(t["lang_menu"]), globe=GLOBE, native=esc(native), menu=menu,
@@ -262,7 +252,7 @@ def chip(label, kind):
 
 
 def home_page(t, lang, release):
-    ldir = lang[1]
+    ldir = lang["site"]["dir"]
     up = rel(ldir.count("/"))
     install = page_href(up, ldir, "install/")
     fine = rich(t["fine_release"], version=release["version"]) if release else rich(t["fine_dev"])
@@ -412,7 +402,7 @@ def esptool_builds(t, release, up):
 
 
 def install_page(t, lang, release):
-    ldir = lang[1]
+    ldir = lang["site"]["dir"]
     up = rel((ldir + "install/").count("/"))
     a = up + "assets/"
     readme = "%s#building" % REPO
@@ -523,16 +513,16 @@ def install_page(t, lang, release):
     return body, head
 
 
-def render(text, release):
+def render(reg, text, release):
     """Return {relative path: html} for every page."""
     out = {}
-    for lang in LANGS:
-        t = text[lang[0]]
-        out[lang[1] + "index.html"] = frame(t, lang, "", home_page(t, lang, release),
-                                            t["home_title"], t["home_desc"])
+    for lang in reg["languages"]:
+        t, ldir = text[lang["code"]], lang["site"]["dir"]
+        out[ldir + "index.html"] = frame(reg, t, lang, "", home_page(t, lang, release),
+                                         t["home_title"], t["home_desc"])
         body, head = install_page(t, lang, release)
-        out[lang[1] + "install/index.html"] = frame(t, lang, "install/", body,
-                                                    t["inst_title"], t["inst_desc"], head)
+        out[ldir + "install/index.html"] = frame(reg, t, lang, "install/", body,
+                                                 t["inst_title"], t["inst_desc"], head)
     return out
 
 
@@ -622,15 +612,19 @@ def main(argv=None):
                    help="add the pinned ESP Web Tools bundle (with --out)")
     p.add_argument("--esp-web-tools-tgz", metavar="FILE",
                    help="use this downloaded esp-web-tools tarball instead of fetching it")
+    p.add_argument("--i18n", type=Path, default=i18n.I18N_DIR,
+                   help="language data directory (default: i18n; with --out unless it is i18n)")
     opts = p.parse_args(argv)
     if opts.check and opts.out:
         p.error("--check works on site/ only")
+    if opts.i18n.resolve() != i18n.I18N_DIR and not opts.out:
+        p.error("--i18n needs --out: site/ is built from i18n/ only")
     if opts.esp_web_tools and not opts.out:
         p.error("--esp-web-tools needs --out: the bundle is never committed")
 
     try:
-        text = json.loads(TEXT.read_text("utf-8"))
-        check_copy(text)
+        reg = i18n.load_registry(opts.i18n)
+        text = i18n.load_site(reg, opts.i18n)
         out = opts.out.resolve() if opts.out else SITE
         if out != SITE and SITE in out.parents:
             raise Error("--out must be outside site/")
@@ -640,7 +634,7 @@ def main(argv=None):
             out.mkdir(parents=True, exist_ok=True)
             copy_static(out)
             release = load_release(out)
-        pages = render(text, release)
+        pages = render(reg, text, release)
 
         if opts.check:
             stale = [n for n, h in pages.items()
@@ -661,7 +655,7 @@ def main(argv=None):
             print("install pages offer release %s" % release["version"])
         if opts.esp_web_tools:
             fetch_esp_web_tools(out / EWT_DIR, opts.esp_web_tools_tgz)
-    except (Error, OSError, ValueError) as e:
+    except (Error, i18n.I18nError, OSError, ValueError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1
     return 0

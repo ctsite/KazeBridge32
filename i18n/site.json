@@ -158,7 +158,7 @@
     "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project, served from this site under the [Apache License 2.0]({license})."
   },
 
-  "zh-TW": {
+  "zh-Hant": {
     "lang_menu": "語言",
     "skip": "跳到主要內容",
     "nav_install": "安裝",

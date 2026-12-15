@@ -1,0 +1,62 @@
+{
+  "default": "en",
+  "languages": [
+    {
+      "code": "en",
+      "label": "EN",
+      "name": "English",
+      "html": "en",
+      "match": [],
+      "plural": ["one", "other"],
+      "han_text": "zh-Hant",
+      "cjk": false,
+      "font": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "site": {"dir": "", "hreflang": "en", "og_locale": "en_US", "phrase_breaks": false}
+    },
+    {
+      "code": "zh-Hant",
+      "label": "繁中",
+      "name": "繁體中文",
+      "html": "zh-Hant-TW",
+      "match": ["zh-tw", "zh-hk", "zh-mo", "zh-hant"],
+      "plural": ["other"],
+      "han_text": "zh-Hant",
+      "cjk": true,
+      "font": "-apple-system, BlinkMacSystemFont, \"PingFang TC\", \"Noto Sans CJK TC\", \"Noto Sans TC\", \"Microsoft JhengHei\", Roboto, sans-serif",
+      "site": {"dir": "zh-TW/", "hreflang": "zh-TW", "og_locale": "zh_TW", "phrase_breaks": false}
+    },
+    {
+      "code": "ja",
+      "label": "日本語",
+      "name": "日本語",
+      "html": "ja",
+      "match": ["ja"],
+      "plural": ["other"],
+      "han_text": "ja",
+      "cjk": true,
+      "font": "-apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Hiragino Kaku Gothic ProN\", \"Yu Gothic UI\", \"Noto Sans CJK JP\", \"Noto Sans JP\", Meiryo, Roboto, sans-serif",
+      "site": {"dir": "ja/", "hreflang": "ja", "og_locale": "ja_JP", "phrase_breaks": true}
+    }
+  ],
+  "text_scripts": [
+    {"chars": "぀-ヿ", "lang": "ja"},
+    {"chars": "가-힯", "lang": "ko"},
+    {"chars": "一-鿿", "lang": null}
+  ],
+  "detect_tests": {
+    "": "en",
+    "en-US": "en",
+    "de-DE": "en",
+    "ja": "ja",
+    "ja-JP": "ja",
+    "zh-TW": "zh-Hant",
+    "zh-HK": "zh-Hant",
+    "zh-MO": "zh-Hant",
+    "zh-Hant": "zh-Hant",
+    "zh-Hant-SG": "zh-Hant",
+    "zh": "en",
+    "zh-CN": "en",
+    "zh-SG": "en",
+    "zh-Hans-TW": "en"
+  }
+}

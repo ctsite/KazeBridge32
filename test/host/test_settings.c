@@ -133,11 +133,35 @@ static void test_release_fixtures(void)
     }
 }
 
+static void test_lang_codes(void)
+{
+    // The form only: codes the firmware has never heard of are fine.
+    CHECK(kb_settings_lang_valid("en"));
+    CHECK(kb_settings_lang_valid("zh-Hant"));
+    CHECK(kb_settings_lang_valid("pt-BR"));
+    CHECK(kb_settings_lang_valid("yue-Hant-HK"));
+    CHECK(kb_settings_lang_valid("en-XA"));
+    CHECK(kb_settings_lang_valid("abc-12345678"));
+    CHECK(!kb_settings_lang_valid(NULL));
+    CHECK(!kb_settings_lang_valid(""));
+    CHECK(!kb_settings_lang_valid("e"));
+    CHECK(!kb_settings_lang_valid("EN"));
+    CHECK(!kb_settings_lang_valid("engl"));
+    CHECK(!kb_settings_lang_valid("en-"));
+    CHECK(!kb_settings_lang_valid("en--US"));
+    CHECK(!kb_settings_lang_valid("en_US"));
+    CHECK(!kb_settings_lang_valid("en-123456789"));
+    CHECK(kb_settings_lang_valid("zh-Hant-TW-xyz1")); // 15 characters
+    CHECK(!kb_settings_lang_valid("zh-Hant-TW-xyz12"));
+    CHECK(!kb_settings_lang_valid("en\"><script>"));
+}
+
 int main(void)
 {
     test_unknown_keys_survive();
     test_defaults_and_types();
     test_versions();
+    test_lang_codes();
     test_keys();
     test_backup_round_trip();
     test_release_fixtures();

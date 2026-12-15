@@ -122,6 +122,34 @@ bool kb_settings_key_valid(const char *key)
     return true;
 }
 
+bool kb_settings_lang_valid(const char *code)
+{
+    size_t n = code ? strlen(code) : 0;
+    if (n < 2 || n > KB_LANG_MAX) {
+        return false;
+    }
+    size_t i = 0;
+    while (i < n && code[i] >= 'a' && code[i] <= 'z') {
+        i++;
+    }
+    if (i < 2 || i > 3) {
+        return false;
+    }
+    while (i < n) {
+        if (code[i++] != '-') {
+            return false;
+        }
+        size_t start = i;
+        while (i < n && isalnum((unsigned char)code[i])) {
+            i++;
+        }
+        if (i - start < 1 || i - start > 8) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool kb_settings_is_unit_key(const char *key)
 {
     return key && key[0] == 'u' && isdigit((unsigned char)key[1]) && isdigit((unsigned char)key[2]) &&

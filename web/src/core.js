@@ -2,13 +2,17 @@
 //
 // Core of the bridge's web UI: strings, the HTTP API, the state-to-DOM
 // renderer and live updates. The build wraps all files in one function
-// scope and defines I18N (the three string tables) before this file.
+// scope and, before this file, defines from i18n/: LANG_DEFAULT, LANGS (each
+// language's label, name, html tag and the language of Han-only text, in
+// menu order), DETECT ([prefix, code] rules, longest first), TEXT_SCRIPTS
+// ([characters, language] for user text) and I18N (one string table per
+// language). No language is named in the code.
 
 // ---- State -------------------------------------------------------------
 
 // The whole UI state. Views read it; actions change it and call R().
 var S = {
-  scr: 'boot', arg: null, info: {}, lang: 'en', now: Date.now(),
+  scr: 'boot', arg: null, info: {}, lang: LANG_DEFAULT, now: Date.now(),
   sheet: null, menu: false, toast: '', toastUntil: 0, wait: null,
   wsUp: false, busy: {}, copied: '', copiedUntil: 0
 };
@@ -23,25 +27,35 @@ var I = {};      // input handlers by name
 
 // ---- Strings -----------------------------------------------------------
 
-var LANGS = {en: ['EN', 'English', 'en'], 'zh-Hant': ['繁中', '繁體中文', 'zh-Hant-TW'], ja: ['日本語', '日本語', 'ja']};
-var L = I18N.en;
+var BASE = I18N[LANG_DEFAULT], L = BASE;
 
 // Translated string with {name} placeholders filled in. Unknown keys fall
-// back to English, then to the key itself.
+// back to the default language, then to the key itself.
 function t(k, v) {
   var s = L[k];
-  if (s == null) s = I18N.en[k];
+  if (s == null) s = BASE[k];
   if (s == null) return k;
   if (!v || typeof s !== 'string') return s;
   return s.replace(/\{(\w+)\}/g, function (m, n) { return v[n] == null ? m : v[n]; });
 }
-// Count strings are separate keys: k0 (when present), k1 and kN.
+// Count strings: k0 for none when the default table has it, else the form
+// for the language's plural category (CLDR, through Intl.PluralRules), by
+// suffix: k1 one, kN other, kZero, kTwo, kFew, kMany. A form the table
+// lacks falls back to kN. Which forms a language has is data
+// (i18n/languages.json "plural").
+var PLURAL_SUFFIX = {zero: 'Zero', one: '1', two: 'Two', few: 'Few', many: 'Many', other: 'N'}, PR = null;
 function tn(k, n, v) {
   v = v || {};
   v.n = n;
-  var key = n === 1 ? k + '1' : (n === 0 && (k + '0') in I18N.en ? k + '0' : k + 'N');
+  var c = PR ? PR.select(n) : n === 1 ? 'one' : 'other';
+  var key = n === 0 && (k + '0') in BASE ? k + '0' : k + PLURAL_SUFFIX[c];
+  if (!(key in L)) key = k + 'N';
   return t(key, v);
 }
+// Text for a code the bridge reports (a mode, a restart reason, an MQTT
+// state): key p + code. A code this page doesn't know, from a newer
+// bridge, shows as itself rather than as a key.
+function te(p, code, v) { var k = p + code; return k in BASE ? t(k, v) : String(code == null ? '' : code); }
 // Escaped variants for building HTML.
 function T(k, v) { return esc(t(k, v)); }
 function Tn(k, n, v) { return esc(tn(k, n, v)); }
@@ -50,38 +64,47 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
 }
 
+// The browser's first language, by the registry's prefix rules.
 function detectLang() {
   var a = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
   var tag = String(a[0] || '').toLowerCase();
-  if (tag.indexOf('ja') === 0) return 'ja';
-  if (/^zh-(tw|hk|mo|hant)/.test(tag)) return 'zh-Hant';
-  return 'en';
+  for (var i = 0; i < DETECT.length; i++) if (tag.indexOf(DETECT[i][0]) === 0) return DETECT[i][1];
+  return LANG_DEFAULT;
 }
 
+// A stored code this page doesn't know (written by a newer version, kept
+// across a downgrade) is left alone: the page follows the browser instead.
 function applyLang(code) {
-  if (!LANGS[code]) code = 'en';
+  if (!LANGS[code] || !I18N[code]) code = detectLang();
   S.lang = code;
   L = I18N[code];
-  document.documentElement.lang = LANGS[code][2];
+  document.documentElement.lang = LANGS[code].html;
+  try { PR = new Intl.PluralRules(LANGS[code].html); } catch (e) { PR = null; }
 }
 
 // The language of a user-supplied text such as an SSID, when its script
-// gives it away, so the browser picks matching CJK glyphs.
+// gives it away, so the browser picks matching glyphs. Han characters alone
+// don't say which language: they take the UI language's choice.
+var SCRIPTS = TEXT_SCRIPTS.map(function (r) { return [new RegExp('[' + r[0] + ']'), r[1]]; });
 function textLang(s) {
   s = String(s || '');
-  if (/[぀-ヿ]/.test(s)) return 'ja';
-  if (/[가-힯]/.test(s)) return 'ko';
-  if (/[一-鿿]/.test(s)) return S.lang === 'ja' ? 'ja' : 'zh-Hant';
+  for (var i = 0; i < SCRIPTS.length; i++) if (SCRIPTS[i][0].test(s)) return SCRIPTS[i][1] || LANGS[S.lang].han;
   return '';
 }
 function langAttr(s) { var l = textLang(s); return l ? ' lang="' + l + '"' : ''; }
 
 // ---- Formatting --------------------------------------------------------
 
-function num(x) { return x == null ? '' : String(Math.round(x * 10) / 10); }
+// Display only: one decimal at most, in the language's number format.
+function num(x) {
+  if (x == null) return '';
+  x = Math.round(x * 10) / 10;
+  try { return x.toLocaleString(LANGS[S.lang].html, {maximumFractionDigits: 1, useGrouping: false}); } catch (e) { return String(x); }
+}
 function deg(x) { return num(x) + '°'; }
-function kb(b) { return b == null ? '—' : Math.round(b / 1024) + ' KB'; }
-function mb(b) { return b == null ? '—' : num(b / 1048576) + ' MB'; }
+function pct(x) { return t('u.pct', {n: num(x)}); }
+function kb(b) { return b == null ? '—' : t('u.kb', {n: Math.round(b / 1024)}); }
+function mb(b) { return b == null ? '—' : t('u.mb', {n: num(b / 1048576)}); }
 function dur(s) {
   s = Math.max(0, Math.floor(s || 0));
   var d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
@@ -94,7 +117,7 @@ function ago(k, s) {
 }
 function when(at) {
   if (!at) return t('notSynced');
-  try { return new Date(at * 1000).toLocaleString(LANGS[S.lang][2]); } catch (e) { return new Date(at * 1000).toString(); }
+  try { return new Date(at * 1000).toLocaleString(LANGS[S.lang].html); } catch (e) { return new Date(at * 1000).toString(); }
 }
 // Seconds since rx (ms) added to a value received then.
 function since(rx) { return (S.now - (rx || S.now)) / 1000; }
@@ -164,7 +187,7 @@ function toast(msg) {
 }
 function errText(r) {
   if (!r.status) return t('e.network');
-  return ('e.' + r.error) in I18N.en ? t('e.' + r.error, {n: r.data && r.data.retry_s}) : t('e.generic', {code: r.error});
+  return ('e.' + r.error) in BASE ? t('e.' + r.error, {n: r.data && r.data.retry_s}) : t('e.generic', {code: r.error});
 }
 // A 401 has already opened the login screen, which says enough.
 function fail(r) { if (r.status !== 401) toast(errText(r)); }

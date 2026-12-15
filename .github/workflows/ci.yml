@@ -42,8 +42,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - name: Language data and code (no language named in code)
+        run: python3 tools/i18n.py check
+      - name: A language is added by data alone
+        run: python3 tools/i18n.py selftest
       - name: Build (fails above 64 KB gzipped)
         run: python3 tools/build_web.py
+      - name: What each language costs
+        run: python3 tools/i18n.py stats
 
   tools:
     name: Website and tools

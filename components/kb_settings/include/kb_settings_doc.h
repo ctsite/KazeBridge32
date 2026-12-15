@@ -41,6 +41,15 @@ int kb_version_compare(const char *a, const char *b);
 // [A-Za-z0-9_].
 bool kb_settings_key_valid(const char *key);
 
+// Whether a UI language code may be stored (ui.lang): a language tag of at
+// most 15 characters, 2-3 lowercase letters then "-" subtags of 1-8 letters
+// or digits ("en", "zh-Hant", "pt-BR"). Only the form is checked: the
+// languages themselves are data of the web page (i18n/languages.json), so a
+// new one needs no firmware change, and a page that doesn't know a stored
+// code follows the browser instead.
+#define KB_LANG_MAX 15
+bool kb_settings_lang_valid(const char *code);
+
 // A key is a unit slot ("u00".."u99").
 bool kb_settings_is_unit_key(const char *key);
 

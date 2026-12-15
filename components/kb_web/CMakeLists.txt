@@ -6,16 +6,18 @@ idf_component_register(
     PRIV_REQUIRES kb_core kb_settings kb_log kb_net kb_mqtt kb_ota esp_http_server esp_timer esp_system
                   esp_hw_support heap mbedtls lwip json log freertos spi_flash espressif__qrcode)
 
-# The one-file web UI, built from web/ by tools/build_web.py at build time.
+# The one-file web UI, built from web/src/ and the language data in i18n/
+# by tools/build_web.py at build time.
 idf_build_get_property(python PYTHON)
 set(page_dir "${CMAKE_CURRENT_BINARY_DIR}/page")
 set(page "${page_dir}/index.html.gz")
 file(GLOB_RECURSE page_sources CONFIGURE_DEPENDS
-    "${PROJECT_DIR}/web/src/*" "${PROJECT_DIR}/web/i18n/*")
+    "${PROJECT_DIR}/web/src/*" "${PROJECT_DIR}/i18n/ui/*")
 add_custom_command(
     OUTPUT "${page}"
     COMMAND ${python} "${PROJECT_DIR}/tools/build_web.py" --out "${page_dir}"
-    DEPENDS ${page_sources} "${PROJECT_DIR}/tools/build_web.py"
+    DEPENDS ${page_sources} "${PROJECT_DIR}/i18n/languages.json" "${PROJECT_DIR}/tools/build_web.py"
+            "${PROJECT_DIR}/tools/i18n.py"
     COMMENT "Building the web UI"
     VERBATIM)
 add_custom_target(kb_web_page DEPENDS "${page}")

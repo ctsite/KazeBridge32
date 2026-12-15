@@ -2,12 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Bundle the web UI into one gzipped HTML file.
 
-    python3 tools/build_web.py [--out DIR]
+    python3 tools/build_web.py [--out DIR] [--i18n DIR] [--warn-size]
 
-Reads web/src/ and web/i18n/, inlines the CSS, the JavaScript and the three
-string tables into one HTML file, and writes DIR/index.html and
-DIR/index.html.gz (default DIR: web/dist/). The build fails when a string
-table is inconsistent or the gzipped page is larger than 64 KB.
+Reads web/src/ and the language data in i18n/ (the registry languages.json
+and the string tables ui/<code>.json, through tools/i18n.py), inlines the
+CSS, the JavaScript, every language's strings and what the page needs from
+the registry into one HTML file, and writes DIR/index.html and
+DIR/index.html.gz (default DIR: web/dist/). The build fails when the
+language data is inconsistent, a script uses a key no table has, or the
+gzipped page is larger than 64 KB (only a warning with --warn-size, which
+tools/i18n.py selftest uses).
 
 Standard library only, so the firmware build needs nothing beyond the Python
 that ESP-IDF already provides. Works from any working directory and writes
@@ -22,21 +26,30 @@ import re
 import sys
 from pathlib import Path
 
+# The shared language module; no bytecode cache in the source tree.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import i18n  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "src"
-I18N = ROOT / "web" / "i18n"
 DEFAULT_OUT = ROOT / "web" / "dist"
 
 LIMIT = 65536
-LANGS = ("en", "zh-Hant", "ja")
 # Concatenated in this order inside one function scope.
 JS_FILES = ("core.js", "views.js", "setup.js", "settings.js", "main.js")
 
-PLACEHOLDER = re.compile(r"\{(\w+)\}")
-# t('key') and tn('key', n): literal keys the scripts look up. tn() picks
-# key1 or keyN (and key0 when present).
-T_CALL = re.compile(r"\b(?:t|T|tl)\(\s*'([A-Za-z0-9_.]+)'\s*[,)]")
-TN_CALL = re.compile(r"\b(?:tn|Tn)\(\s*'([A-Za-z0-9_.]+)'\s*,")
+# String lookups: t('key'), T(), tl(); tn('key', n) / Tn(), which pick
+# key0 (when present) or the plural form's key (key1, keyN, keyFew...) by
+# count; and te('prefix.', code), a family of keys chosen by a code the
+# bridge reports.
+LOOKUP = re.compile(r"\b(t|T|tl|tn|Tn|te)\(")
+LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'")
+# 'rr.' + code anywhere: a family of keys chosen at run time.
+FAMILY = re.compile(r"'([a-z][A-Za-z0-9]*\.)'\s*\+")
+# Keys handed to helpers (steps('stepsHk'), ago('agoAt', s)) count as used,
+# with the suffixes those helpers add.
+SUFFIXES = ("", "0", "S", "M", "H") + tuple(i18n.PLURAL_SUFFIX.values())
 
 
 class BuildError(Exception):
@@ -91,74 +104,122 @@ def minify_js(name, src):
     return "\n".join(out)
 
 
-def placeholders(value):
-    items = value if isinstance(value, list) else [value]
-    return sorted(set(PLACEHOLDER.findall(" ".join(items))))
+def first_arg(src, i):
+    """The text of a call's first argument, from just after its '('."""
+    depth, j, quote = 0, i, None
+    while j < len(src):
+        c = src[j]
+        if quote:
+            if c == "\\":
+                j += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "'\"`":
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == "," and depth == 0:
+            break
+        j += 1
+    return src[i:j]
 
 
-def load_strings():
-    tables = {}
-    for lang in LANGS:
-        path = I18N / (lang + ".json")
-        try:
-            tables[lang] = json.loads(read(path))
-        except ValueError as e:
-            raise BuildError("%s: %s" % (path.name, e))
-    errors = []
-    for lang, table in tables.items():
-        for key, value in table.items():
-            ok = isinstance(value, str) or (
-                isinstance(value, list) and all(isinstance(v, str) for v in value))
-            if not ok:
-                errors.append("%s: %s: value must be a string or a list of strings" % (lang, key))
-    base = tables["en"]
-    for lang in LANGS[1:]:
-        table = tables[lang]
-        for key in sorted(set(base) - set(table)):
-            errors.append("%s: missing key %s" % (lang, key))
-        for key in sorted(set(table) - set(base)):
-            errors.append("%s: key %s is not in en" % (lang, key))
-        for key in sorted(set(base) & set(table)):
-            a, b = base[key], table[key]
-            if isinstance(a, list) != isinstance(b, list) or (
-                    isinstance(a, list) and len(a) != len(b)):
-                errors.append("%s: %s: shape differs from en" % (lang, key))
-            elif placeholders(a) != placeholders(b):
-                errors.append("%s: %s: placeholders %s, en has %s"
-                              % (lang, key, placeholders(b), placeholders(a)))
-    if errors:
-        raise BuildError("string tables:\n  " + "\n  ".join(errors))
-    return tables
+def lookup_keys(arg):
+    """The literals of a lookup's first argument that name keys: the whole
+    argument or a branch of ?:, as (literal, is_prefix). Comparison
+    operands, defaults after ||, and everything after a prefix's '+' are
+    not keys."""
+    out = []
+    for m in LITERAL.finditer(arg):
+        before = arg[:m.start()].rstrip()
+        after = arg[m.end():].lstrip()
+        if any(p for _, p in out):
+            break
+        if re.search(r"(===|!==|==|!=|\|\||&&|\+|\()$", before) or re.match(r"(===|!==|==|!=)", after):
+            continue
+        out.append((m.group(1), after.startswith("+")))
+    return out
 
 
-def js_literal(value):
-    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+def check_keys(sources, table):
+    """Every key a script asks for exists, and every key is asked for."""
+    used, errors = set(), []
+    for name, src in sources:
+        for m in LOOKUP.finditer(src):
+            plural = m.group(1) in ("tn", "Tn")
+            for key, prefix in lookup_keys(first_arg(src, m.end())):
+                prefix = prefix or m.group(1) == "te"
+                if prefix:
+                    hits = [k for k in table if k.startswith(key)]
+                    if not hits:
+                        errors.append("%s: no key starts with %r" % (name, key))
+                    used.update(hits)
+                elif plural:
+                    if key + "N" not in table:
+                        errors.append("%s: missing key %sN" % (name, key))
+                    used.update(k for k in [key + "0"] + [key + s for s in i18n.PLURAL_SUFFIX.values()]
+                                if k in table)
+                elif key in table:
+                    used.add(key)
+                else:
+                    errors.append("%s: missing key %s" % (name, key))
+        for m in FAMILY.finditer(src):
+            used.update(k for k in table if k.startswith(m.group(1)))
+        for m in LITERAL.finditer(src):
+            used.update(k for k in (m.group(1) + s for s in SUFFIXES) if k in table)
+    for key in sorted(set(table) - used):
+        errors.append("key %s is not used by any script" % key)
+    return errors
+
+
+def js_literal(value, sort_keys=True):
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=sort_keys)
     # Safe inside <script>, and in engines older than ES2019.
     return (text.replace("<", "\\u003c")
                 .replace(" ", "\\u2028")
                 .replace(" ", "\\u2029"))
 
 
-def build():
-    template = read(SRC / "index.html")
-    css = minify_css(read(SRC / "style.css"))
-    strings = load_strings()
+def js_literal_ordered(value):
+    return js_literal(value, sort_keys=False)
 
-    parts = []
-    used = set()
-    for name in JS_FILES:
-        src = read(SRC / name)
-        used.update(T_CALL.findall(src))
-        for key in TN_CALL.findall(src):
-            used.update((key + "1", key + "N"))
-        parts.append(minify_js(name, src))
-    missing = sorted(k for k in used if k not in strings["en"])
-    if missing:
-        raise BuildError("keys used in the scripts but missing from en.json: " + ", ".join(missing))
-    js = ("(function(){\"use strict\";\nvar I18N=" + js_literal(strings) + ";\n"
+
+def build(i18n_dir=i18n.I18N_DIR):
+    try:
+        reg = i18n.load_registry(i18n_dir)
+        strings = i18n.load_ui(reg, i18n_dir)
+    except i18n.I18nError as e:
+        raise BuildError("language data:\n  %s" % e)
+    default = reg["default"]
+    template = read(SRC / "index.html")
+    css = read(SRC / "style.css")
+    if css.count("/*@FONTS@*/") != 1:
+        raise BuildError("style.css must contain /*@FONTS@*/ exactly once")
+    css = minify_css(css.replace("/*@FONTS@*/", i18n.font_css(reg)))
+
+    sources = [(name, read(SRC / name)) for name in JS_FILES]
+    errors = check_keys(sources, strings[default])
+    if errors:
+        raise BuildError("string keys (i18n/ui/%s.json):\n  %s" % (default, "\n  ".join(errors)))
+    parts = [minify_js(name, src) for name, src in sources]
+    # The registry's part the page needs, then the tables. Object keys keep
+    # the registry's order, which is the language menu's order.
+    head = ("var LANG_DEFAULT=%s,LANGS=%s,DETECT=%s,TEXT_SCRIPTS=%s,I18N=%s;"
+            % (js_literal(default), js_literal_ordered(i18n.page_languages(reg)),
+               js_literal(i18n.detect_table(reg)), js_literal(i18n.text_scripts(reg)),
+               js_literal(strings)))
+    js = ("(function(){\"use strict\";\n" + head + "\n"
           + "\n".join(parts) + "\n})();")
 
     html = re.sub(r">\s+<", "><", template.strip())
+    if html.count('<html lang="@LANG@">') != 1:
+        raise BuildError('index.html must start with <html lang="@LANG@">')
+    html = html.replace('<html lang="@LANG@">', '<html lang="%s">' % reg["by_code"][default]["html"])
     for marker, body in (("/*@CSS@*/", css), ("/*@JS@*/", js)):
         if html.count(marker) != 1:
             raise BuildError("index.html must contain %s exactly once" % marker)
@@ -180,18 +241,23 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Bundle the web UI into one gzipped HTML file.")
     ap.add_argument("--out", default=str(DEFAULT_OUT),
                     help="output directory (default: web/dist)")
+    ap.add_argument("--i18n", default=str(i18n.I18N_DIR),
+                    help="language data directory (default: i18n)")
+    ap.add_argument("--warn-size", action="store_true",
+                    help="only warn when the page is over the budget")
     args = ap.parse_args(argv)
     try:
-        raw, packed = build()
+        raw, packed = build(Path(args.i18n))
     except (BuildError, OSError) as e:
         print("build_web: error: %s" % e, file=sys.stderr)
         return 1
     print("build_web: index.html %d bytes, gzip %d bytes (%.1f%% of %d)"
           % (len(raw), len(packed), 100.0 * len(packed) / LIMIT, LIMIT))
     if len(packed) > LIMIT:
-        print("build_web: error: the gzipped page is over the %d byte budget" % LIMIT,
-              file=sys.stderr)
-        return 1
+        print("build_web: %s: the gzipped page is over the %d byte budget"
+              % ("warning" if args.warn_size else "error", LIMIT), file=sys.stderr)
+        if not args.warn_size:
+            return 1
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     write_if_changed(out / "index.html", raw)

@@ -38,8 +38,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+# The shared language module; no bytecode cache in the source tree.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import i18n  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "web" / "dist"
+I18N_SRC = i18n.I18N_DIR
 
 SCENARIOS = {
     "mode": (["setup", "normal"], "start in setup mode or after setup"),
@@ -645,7 +651,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.b.mode == "normal" and not self.session():
             return self.err(401, "login_required")
         d = self.json_body()
-        if d is None or d.get("lang") not in ("en", "zh-Hant", "ja", None):
+        # Any well-formed code, like the firmware (kb_settings_lang_valid).
+        lang = d.get("lang") if d is not None else 0
+        if not (lang is None or (isinstance(lang, str) and i18n.CODE_RE.match(lang)
+                                 and len(lang) <= i18n.CODE_MAX)):
             return self.err(400, "bad_request")
         self.b.lang = d["lang"]
         self.send(200, {"lang": self.b.lang})
@@ -1396,7 +1405,8 @@ class Server(ThreadingHTTPServer):
         self.build_lock = threading.Lock()
 
     def sources_mtime(self):
-        files = list((ROOT / "web" / "src").glob("*")) + list((ROOT / "web" / "i18n").glob("*.json"))
+        files = (list((ROOT / "web" / "src").glob("*")) + list(I18N_SRC.rglob("*.json"))
+                 + [ROOT / "tools" / "i18n.py", ROOT / "tools" / "build_web.py"])
         return max((f.stat().st_mtime for f in files), default=0)
 
     def rebuild_if_changed(self):
@@ -1409,7 +1419,8 @@ class Server(ThreadingHTTPServer):
 
 
 def build():
-    r = subprocess.run([sys.executable, "-B", str(ROOT / "tools" / "build_web.py")])
+    r = subprocess.run([sys.executable, "-B", str(ROOT / "tools" / "build_web.py"), "--i18n", str(I18N_SRC),
+                        "--warn-size"])
     if r.returncode:
         print("mock: build_web.py failed; serving the last good build", file=sys.stderr)
 
@@ -1441,7 +1452,12 @@ def main():
     ap.add_argument("--bind", default="127.0.0.1", help="address to listen on (default 127.0.0.1)")
     ap.add_argument("--scenario", default="", help="comma-separated key=value pairs, see below")
     ap.add_argument("-v", "--verbose", action="store_true", help="log every request")
+    ap.add_argument("--i18n", default=str(i18n.I18N_DIR),
+                    help="language data to build the page from (default: i18n); for example a copy "
+                         "made by 'tools/i18n.py pseudo', to spot text that bypasses the string tables")
     args = ap.parse_args()
+    global I18N_SRC
+    I18N_SRC = Path(args.i18n).resolve()
 
     sc = parse_scenario(args.scenario)
     bridge = Bridge(sc, args.port)

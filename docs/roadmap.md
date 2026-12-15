@@ -8,6 +8,7 @@
 | Platforms | HomeKit **or** Matter, one active at a time | RAM, and no duplicate accessories ([homekit-matter.md](homekit-matter.md)) |
 | Web UI | One HTML file, gzip ≤ 64 KB, no CDN, system fonts | Works offline in captive portals and fits in flash ([web-ui.md](web-ui.md)) |
 | UI languages | English (default), 繁體中文, 日本語 | Detected from the phone, overridable on the bridge |
+| Languages as data | Every language, its names, detection rules, fonts, plural forms and site folder live in `i18n/languages.json`; strings in `i18n/ui/` and `i18n/site.json`. No code names a language (`tools/i18n.py check`), the firmware stores any well-formed code, and CI adds a machine-made language to prove a new one needs no code change (decided 2026-12-15) | Adding a language must never mean editing code in several places ([i18n/README.md](../i18n/README.md)) |
 | Log language | English only | Easy to search and to share in issues |
 | Network updates | Project-signed images only, automatic rollback | [firmware-update.md](firmware-update.md) |
 | Licence | GPL-3.0-or-later | Maintainer's choice. Compatible with the Apache-2.0 Espressif SDKs |
@@ -95,4 +96,6 @@ The first full implementation had to pick an answer for several open questions b
 - **Setup hotspot**: open or protected by a printed password, and when it returns after the saved network is lost.
 - **Factory reset**: the 10-second hold clears only the admin password. Is there also a full reset (for example a longer hold), and what does it clear?
 - **MQTT unit IDs and commands**: the proposed topic part for non-ASCII names, command set, `STATE` schema and Home Assistant discovery wait for confirmation ([mqtt.md](mqtt.md#commands-proposed)).
+- **Names in Apple Home and Home Assistant**: the bridge names some services and entities itself ("Indoor", "Outdoor", "Indoor temperature"), in English. Should they follow the UI language? The firmware would need the language the settings page was last shown in (a new `ui` key), and the names are probably fixed when the bridge is paired or discovered.
+- **More than five languages**: each language adds about 6–7 KB to the 64 KB page, so about two more fit. Beyond that, the bridge could serve extra string tables as separate files, which the one-file rule ([web-ui.md](web-ui.md#size-budget-notes)) doesn't allow yet.
 - **Self-provisioned codes**: when someone flashes the firmware themselves there is no printed label, so the pairing codes must be generated on first boot and shown only in the UI.

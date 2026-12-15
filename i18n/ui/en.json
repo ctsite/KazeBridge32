@@ -524,5 +524,18 @@
  "e.platform_failed": "The bridge couldn’t start it. Try again, or restart the bridge.",
  "e.unsupported": "The device doesn’t offer that setting.",
  "e.no_previous": "There is no earlier version to go back to.",
- "e.not_ready": "Still starting. Try again in a moment."
+ "e.not_ready": "Still starting. Try again in a moment.",
+ "u.pct": "{n}%",
+ "u.kb": "{n} KB",
+ "u.mb": "{n} MB",
+ "u.ms": "{n} ms",
+ "u.pm": "{n} µg/m³",
+ "st.pm": "PM2.5",
+ "fwSrcDefault": "GitHub Releases",
+ "mqErr.unreachable": "the broker didn’t answer",
+ "mqErr.auth": "user name or password rejected",
+ "mqErr.refused": "the broker refused the connection",
+ "mqErr.dns": "host name not found",
+ "mqErr.tls": "TLS failed; check the port and the broker’s certificate",
+ "mqErr.no_memory": "not enough memory"
 }

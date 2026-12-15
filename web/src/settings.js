@@ -129,7 +129,7 @@ function activity(u) {
   if (u.kind === 'ventilator' || u.kind === 'fan') return join([on ? s.mode_name || t('actOn') : t('actOff'), on && s.fan != null ? fanText(s.fan) : '', room]);
   if (!on || !s.mode) return join([t('actOff'), room]);
   var m = s.mode, sp = s.setpoint;
-  var what = sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? t('to.' + m, {t: num(sp)}) : t('doing.' + m);
+  var what = sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? te('to.', m, {t: num(sp)}) : te('doing.', m);
   return join([what, room, hum && m === 'dry' ? hum : '']);
 }
 
@@ -151,7 +151,7 @@ V.status = function () {
   var plats = (S.info.platforms || []).length > 1, other = b.platform === 'matter' ? 'homekit' : 'matter';
   h += hd(t('bridgeHd')) + card(row(t('bk.fw'), b.version) + row(t('bk.up'), dur(b.uptime_s + since(b.rx))) +
     row(t('bk.rssi'), rssiText(b.rssi, lvlOf(b.rssi))) + row(t('bk.heap'), t('heapV', {v: kb(b.heap_free), m: kb(b.heap_min)})) +
-    row(t('bk.plat'), platText(b.platform, b.controllers)) + row(t('bk.mqtt'), t('mq.' + (b.mqtt || 'off'))) +
+    row(t('bk.plat'), platText(b.platform, b.controllers)) + row(t('bk.mqtt'), te('mq.', b.mqtt || 'off')) +
     (b.platform ? link(t('pairCode'), 'nav', '#pairing') : '') +
     (plats && b.platform ? link(t('switchTo', {to: t('pn.' + other)}), 'platAsk') : '') +
     link(t('infoLink'), 'nav', '#info'), 't0');
@@ -190,16 +190,16 @@ ENTER.unit = function (id) {
 };
 POLL.unit = [15000, 4000, function () { return loadUnit(S.arg); }];
 
-function fanText(f) { return f == null ? '—' : /^\d$/.test(f) ? t('fanLvl', {n: f}) : t('fan.' + f); }
+function fanText(f) { return f == null ? '—' : /^\d$/.test(f) ? t('fanLvl', {n: f}) : te('fan.', f); }
 function stateRows(u) {
   var s = u.state;
   if (!s) return row(t('st.power'), null);
   var onoff = s.power === false ? t('offV') : t('onV'), r = row(t('st.power'), onoff);
   if (u.kind === 'dehumidifier') {
-    return r + row(t('st.mode'), s.mode_name) + row(t('st.target'), s.target_humidity != null ? num(s.target_humidity) + '%' : null) +
-      row(t('st.hum'), s.humidity != null ? num(s.humidity) + '%' : null) + row(t('st.tank'), t(s.tank_full ? 'tankFull' : 'tankOk'), s.tank_full ? 'warn' : '');
+    return r + row(t('st.mode'), s.mode_name) + row(t('st.target'), s.target_humidity != null ? pct(s.target_humidity) : null) +
+      row(t('st.hum'), s.humidity != null ? pct(s.humidity) : null) + row(t('st.tank'), t(s.tank_full ? 'tankFull' : 'tankOk'), s.tank_full ? 'warn' : '');
   }
-  if (u.kind === 'air_purifier') return r + row(t('st.mode'), s.mode_name) + row('PM2.5', s.pm25 != null ? num(s.pm25) + ' µg/m³' : null);
+  if (u.kind === 'air_purifier') return r + row(t('st.mode'), s.mode_name) + row(t('st.pm'), s.pm25 != null ? t('u.pm', {n: num(s.pm25)}) : null);
   if (u.kind === 'ventilator') {
     return r + row(t('st.mode'), s.mode_name) + row(t('st.fan'), fanText(s.fan)) + row(t('st.room'), s.room != null ? deg(s.room) : null) +
       row(t('st.out'), s.outdoor != null ? deg(s.outdoor) : null);
@@ -208,9 +208,9 @@ function stateRows(u) {
     var osc = u.caps && (u.caps.swing_h || u.caps.swing_v) ? row(t('st.osc'), t(s.swing_h || s.swing_v ? 'onV' : 'offV')) : '';
     return r + row(t('st.mode'), s.mode_name) + row(t('st.fan'), fanText(s.fan)) + osc;
   }
-  var m = s.mode ? t('mode.' + s.mode) + (s.setpoint != null && s.mode !== 'fan' && s.mode !== 'dry' ? ' ' + deg(s.setpoint) : '') : s.mode_name;
+  var m = s.mode ? te('mode.', s.mode) + (s.setpoint != null && s.mode !== 'fan' && s.mode !== 'dry' ? ' ' + deg(s.setpoint) : '') : s.mode_name;
   return r + row(t('st.mode'), m) + row(t('st.fan'), fanText(s.fan)) + row(t('st.room'), s.room != null ? deg(s.room) : null) +
-    row(t('st.out'), s.outdoor != null ? deg(s.outdoor) : null) + (s.humidity != null ? row(t('st.hum'), num(s.humidity) + '%') : '');
+    row(t('st.out'), s.outdoor != null ? deg(s.outdoor) : null) + (s.humidity != null ? row(t('st.hum'), pct(s.humidity)) : '');
 }
 
 V.unit = function () {
@@ -222,7 +222,7 @@ V.unit = function () {
   if (u.cloud) html += '<p class="note">' + ic('cloud', 14) + ' ' + T('cloudNote') + '</p>';
   if (u.supported === false) html += '<div class="box">' + T('unsupLong') + '</div>';
   html += hd(t('connHd')) + card(row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + row(t('ck.mac'), u.mac) + row(t('ck.afw'), u.firmware) +
-    row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? u.resp_ms + ' ms' : null) +
+    row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +
     row(t('ck.lastErr'), u.last_error ? u.last_error + (u.last_error_s != null ? ' (' + ago('agoAt', u.last_error_s + el) + ')' : '') : t('noErr'), u.last_error ? bad || 'warn' : '') +
     row(t('ck.topic'), u.mqtt_topic), 't0');
@@ -265,7 +265,7 @@ A.rename = function () {
   });
 };
 A.removeAsk = function () {
-  ask(t('removeTitle', {name: S.ud.name}), t('removeLead', {app: t('pa.' + (S.info.platform || 'homekit'))}), t('remove'), 'removeGo', true);
+  ask(t('removeTitle', {name: S.ud.name}), t('removeLead', {app: te('pa.', S.info.platform || 'homekit')}), t('remove'), 'removeGo', true);
 };
 A.removeGo = function () {
   S.busy.ask = true;
@@ -303,7 +303,7 @@ V.info = function () {
     row('esp-matter', f.matter) + row('esp-homekit-sdk', f.homekit) +
     row(t('bi.img'), f.image_size && f.slot_size ? t('imgV', {a: kb(f.image_size), b: kb(f.slot_size), p: Math.round(f.image_size * 100 / f.slot_size)}) : null));
   h += grp(t('ig.run'), row(t('bk.up'), dur(ru.uptime_s + since(b.rx))) + row(t('bi.started'), ru.clock_synced === false ? t('notSynced') : when(ru.started_at)) +
-    row(t('bi.reason'), t('rr.' + (ru.restart_reason || 'unknown'))) + row(t('bi.boots'), ru.boot_count) +
+    row(t('bi.reason'), te('rr.', ru.restart_reason || 'unknown')) + row(t('bi.boots'), ru.boot_count) +
     row(t('bi.clock'), t(ru.clock_synced ? 'synced' : 'unsynced')));
   h += grp(t('ig.hw'), row(t('bi.chip'), t('chipV', {chip: hw.chip, rev: hw.revision, cores: hw.cores, mhz: hw.mhz})) + row(t('bi.flash'), mb(hw.flash)) +
     row('PSRAM', hw.psram ? mb(hw.psram) : t('none')) + row(t('bi.mac'), hw.mac ? t('macV', {mac: hw.mac, id: hw.bridge_id}) : null));
@@ -313,7 +313,7 @@ V.info = function () {
     row(t('bi.host'), n.hostname) + row(t('ck.ip'), n.ip) + row(t('bi.mask'), n.netmask) + row(t('bi.gw'), n.gateway) + row(t('bi.dns'), n.dns) +
     row(t('sumHotspot'), t(n.hotspot ? 'onV' : 'offV')));
   var ints = (sv.integrations || []).map(function (g) { return row(g.brand, tn('nUnits', g.units || 0)); }).join('');
-  h += grp(t('ig.svc'), row(t('bk.plat'), platText(sv.platform, sv.controllers)) + row('MQTT', t('mq.' + (mq.state || 'off'))) +
+  h += grp(t('ig.svc'), row(t('bk.plat'), platText(sv.platform, sv.controllers)) + row(t('tab.mqtt'), te('mq.', mq.state || 'off')) +
     (mq.broker ? row(t('bi.broker'), mq.broker) + row('TLS', t(mq.tls ? 'onV' : 'offV')) + row(t('bi.client'), mq.client_id) : '') + ints);
   return h + '<div class="ac">' + btn(copyLabel('info', T('copyInfo')), 'copyInfo', {cls: 'b2 sm', html: 1}) +
     btn(t('restart'), 'restartAsk', {cls: 'b3 bd'}) + '</div>';
@@ -435,11 +435,11 @@ function mqSw(k, label) {
 
 V.mqtt = function () {
   var m = S.mq;
-  var h = head('MQTT', t('mqLead'));
+  var h = head(t('tab.mqtt'), t('mqLead'));
   if (!m) return h + wait(t('loading'));
   var st = m.state || 'off', hp = {h: m.host || '', p: m.port || ''};
   var cls = st === 'connected' ? 'ok' : st === 'connecting' ? 'warn' : st === 'error' ? 'bad' : '';
-  h += '<div class="st ' + cls + '" role="status"><span class="dot"></span><span>' + T('ms.' + st, hp) + (st === 'error' && m.error ? ' · ' + esc(m.error) : '') + '</span></div>';
+  h += '<div class="st ' + cls + '" role="status"><span class="dot"></span><span>' + esc(te('ms.', st, hp)) + (st === 'error' && m.error ? ' · ' + esc(te('mqErr.', m.error)) : '') + '</span></div>';
   var pfx = S.v['mq-prefix'] || '', badPfx = !/^[A-Za-z0-9_-]+$/.test(pfx), e = S.mqErr;
   var pwSet = m.password && m.password.set && !S.mqClear;
   h += '<div class="card" style="margin-top:10px">' + mqSw('en', t('mf.en')) +
@@ -528,20 +528,20 @@ EV.ota = function (m) { if (S.fw && !S.fwHold) S.fw.ota = m; };
 function rejText(e) {
   var x = e.error, k = 'rej.' + x;
   if (x === 'wrong_chip') return t(k, {img: e.image_chip || '?', chip: e.chip || S.fw.chip || '?'});
-  return k in I18N.en ? t(k) : t('e.generic', {code: x});
+  return k in BASE ? t(k) : t('e.generic', {code: x});
 }
 
 V.fw = function () {
   var f = S.fw, h = head(t('fwTitle'));
   if (!f) return h + wait(t('loading'));
   var ph = fwPhase(), busy = fwBusy(), o = f.ota || {}, chk = S.fwChk;
-  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || 'GitHub Releases'), 'm16');
+  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || t('fwSrcDefault')), 'm16');
   if (busy) {
-    var pct = ph === 'download' || ph === 'upload' ? (S.up ? S.up.pct : o.pct) || 0 : null;
-    var label = t('ph.' + ph, {f: S.up ? S.up.file : '', v: o.version || ''});
-    h += '<div class="pc"><div class="hdr"><span>' + esc(label) + '</span><span>' + (pct != null ? pct + '%' : '') + '</span></div>' +
-      '<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (pct != null ? ' aria-valuenow="' + pct + '"' : '') + ' aria-label="' + esc(label) + '">' +
-      '<i style="width:' + (pct != null ? pct : 100) + '%"></i></div><p class="note" style="margin:12px 0 0">' + T('fwKeepPower', {v: f.version}) + '</p></div>';
+    var done = ph === 'download' || ph === 'upload' ? (S.up ? S.up.pct : o.pct) || 0 : null;
+    var label = te('ph.', ph, {f: S.up ? S.up.file : '', v: o.version || ''});
+    h += '<div class="pc"><div class="hdr"><span>' + esc(label) + '</span><span>' + (done != null ? t('u.pct', {n: done}) : '') + '</span></div>' +
+      '<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (done != null ? ' aria-valuenow="' + done + '"' : '') + ' aria-label="' + esc(label) + '">' +
+      '<i style="width:' + (done != null ? done : 100) + '%"></i></div><p class="note" style="margin:12px 0 0">' + T('fwKeepPower', {v: f.version}) + '</p></div>';
   } else {
     // The bridge keeps reporting "done" until the next install; hide it once
     // the person moves on to another check or upload.

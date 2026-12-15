@@ -4,9 +4,10 @@ Source of the bridge's web UI: the first-time setup flow and the settings pages 
 
 ```
 src/    index.html template, style.css, scripts
-i18n/   en.json, zh-Hant.json, ja.json
 dist/   build output (not committed)
 ```
+
+The strings and the languages themselves are in [`i18n/`](../i18n/README.md) at the top of the repository, shared with the project site.
 
 Constraints, languages and look: [docs/web-ui.md](../docs/web-ui.md). Screens: [docs/setup-flow.md](../docs/setup-flow.md), [docs/settings-page.md](../docs/settings-page.md). API: [docs/http-api.md](../docs/http-api.md).
 
@@ -25,7 +26,7 @@ It prints the gzipped size and fails above 65536 bytes. Python 3 with the standa
 python3 tools/mock_server.py --port 8080
 ```
 
-It rebuilds the page whenever a file under `src/` or `i18n/` changes and answers the whole API, WebSocket included, with made-up data. Open:
+It rebuilds the page whenever a file under `web/src/` or `i18n/` changes and answers the whole API, WebSocket included, with made-up data. Open:
 
 - `http://localhost:8080/`: the page as seen from the setup hotspot (Wi-Fi setup).
 - `http://127.0.0.1:8080/`: the page as seen from the home network. After joining Wi-Fi, the mock reports this address as the bridge's new one, so the `joined` screen's automatic move works in one desktop browser.
@@ -58,5 +59,5 @@ Restarts (firmware install, rollback, platform switch, restore, Restart Bridge) 
 - Events are delegated: `data-a` names a click action in `A`, `data-f` a form submit action, `data-i` an input handler in `I`.
 - `ENTER[screen]` runs on entering a screen, `POLL[screen]` polls the API (slower while the WebSocket is up), `EV[type]` handles WebSocket events.
 - Setup screens live in state only; the settings pages use the URL hash (`#status`, `#unit/<id>`, `#info`, `#logs`, `#mqtt`, `#fw`, `#add`, `#pairing`).
-- Strings come from `t('key', {placeholder})`; `tn('key', n)` picks `key0` (if present), `key1` or `keyN`. `T()` and `Tn()` return HTML-escaped text. Add every key to all three tables; the build checks it.
+- Strings come from `t('key', {placeholder})`. `tn('key', n)` picks `key0` (if present) or the form for the language's plural category (`key1`, `keyN`, `keyFew`…). `te('rr.', code)` shows a code the bridge reports, and the code itself when no key exists. `T()` and `Tn()` return HTML-escaped text. Table rules, plural forms and how to add a language are in [i18n/README.md](../i18n/README.md); the build checks them. Never write a language code, a language's name or translated text in a script: they come from `i18n/`.
 - No `localStorage`, pop-up windows or file downloads during setup, so the page works in captive-portal mini-browsers.

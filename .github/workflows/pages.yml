@@ -12,7 +12,9 @@ on:
     paths:
       - 'site/**'
       - 'tools/build_site.py'
-      - 'tools/site_text.json'
+      - 'tools/i18n.py'
+      - 'i18n/languages.json'
+      - 'i18n/site.json'
       - 'tools/make_manifest.py'
       - '.github/workflows/pages.yml'
   workflow_run:

@@ -115,7 +115,7 @@ static esp_err_t get_reach(web_ctx_t *ctx)
 
 static esp_err_t get_lang(web_ctx_t *ctx)
 {
-    char lang[12] = "";
+    char lang[KB_LANG_MAX + 1] = "";
     kb_settings_get_str("ui", "lang", lang, sizeof(lang));
     cJSON *o = cJSON_CreateObject();
     if (lang[0]) {
@@ -131,7 +131,8 @@ static esp_err_t put_lang(web_ctx_t *ctx)
     cJSON *b = web_read_json(ctx->req);
     const cJSON *l = cJSON_GetObjectItemCaseSensitive(b, "lang");
     const char *lang = cJSON_IsString(l) ? l->valuestring : NULL;
-    if (!b || !(cJSON_IsNull(l) || (lang && (!strcmp(lang, "en") || !strcmp(lang, "zh-Hant") || !strcmp(lang, "ja"))))) {
+    // Any well-formed code is stored: the page owns the list of languages.
+    if (!b || !(cJSON_IsNull(l) || kb_settings_lang_valid(lang))) {
         cJSON_Delete(b);
         return bad(ctx);
     }

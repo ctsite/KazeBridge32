@@ -140,7 +140,7 @@ function header(s) {
   h += '<div class="dots" aria-hidden="true">';
   if (step != null) for (var i = 1; i <= 4; i++) h += '<i class="' + (i <= step ? 'on' : '') + (i === step ? ' cur' : '') + '"></i>';
   return h + '</div><button type="button" class="ib" id="langbtn" data-a="menu" aria-haspopup="true" aria-expanded="' + S.menu +
-    '" aria-label="' + T('langTitle') + ': ' + esc(LANGS[S.lang][1]) + '">' + ic('globe', 20) + '<span>' + esc(LANGS[S.lang][0]) + '</span></button></header>';
+    '" aria-label="' + T('langTitle') + ': ' + esc(LANGS[S.lang].name) + '">' + ic('globe', 20) + '<span>' + esc(LANGS[S.lang].label) + '</span></button></header>';
 }
 
 function tabs(cur) {
@@ -184,10 +184,10 @@ function ask(title, lead, label, act, red) {
 function menuView() {
   if (!S.menu) return '';
   var h = '<div class="menu-bg" data-a="menuClose"></div><div class="menu" role="menu" aria-label="' + T('langTitle') + '"><div class="h">' + T('langTitle') + '</div>';
-  ['en', 'zh-Hant', 'ja'].forEach(function (c) {
+  Object.keys(LANGS).forEach(function (c) {
     var on = S.lang === c;
-    h += '<button type="button" role="menuitemradio" id="lm-' + c + '" aria-checked="' + on + '" lang="' + LANGS[c][2] + '" data-a="lang" data-v="' + c + '"><span>' +
-      esc(LANGS[c][1]) + '</span>' + (on ? '<span style="color:var(--accent)">' + ic('tick', 16) + '</span>' : '') + '</button>';
+    h += '<button type="button" role="menuitemradio" id="lm-' + c + '" aria-checked="' + on + '" lang="' + LANGS[c].html + '" data-a="lang" data-v="' + c + '"><span>' +
+      esc(LANGS[c].name) + '</span>' + (on ? '<span style="color:var(--accent)">' + ic('tick', 16) + '</span>' : '') + '</button>';
   });
   return h + '</div>';
 }
