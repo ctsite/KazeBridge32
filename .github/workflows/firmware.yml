@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Firmware
+
+# Builds every firmware variant and stages its release assets
+# (tools/make_manifest.py assets). Called by ci.yml, which signs with
+# throwaway development keys, and by release.yml, which signs with the
+# project keys from the repository secrets.
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Sign with the project keys; fail if a key is missing
+        type: boolean
+        default: false
+    secrets:
+      KB_SIGNING_KEY_ECDSA:
+        required: false
+      KB_SIGNING_KEY_RSA3072:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Installs the pinned SDKs once and caches them; the builds restore the
+  # cache. ESP-IDF's toolchains and Python environment live in ~/.espressif,
+  # outside ~/esp, so both are cached together. The Python environment is
+  # tied to the interpreter, hence the image and Python version in the key.
+  sdk:
+    name: SDKs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache key
+        id: key
+        run: |
+          py=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+          echo "key=sdk-v1-${ImageOS:-ubuntu}-py$py-${{ hashFiles('tools/sdk_versions.sh') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look up the cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/esp
+            ~/.espressif
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: Free disk space
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Host packages
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git wget flex bison gperf python3 python3-pip python3-venv python3-dev cmake ninja-build ccache \
+            libffi-dev libssl-dev dfu-util libusb-1.0-0 gcc g++ pkg-config libdbus-1-dev libglib2.0-dev \
+            libavahi-client-dev unzip libgirepository1.0-dev libcairo2-dev libreadline-dev
+
+      - name: Install the SDKs
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          tools/setup_sdks.sh
+          # The downloaded archives are not needed once unpacked.
+          rm -rf ~/.espressif/dist
+          du -sh ~/esp ~/.espressif
+
+      - name: Save the cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/esp
+            ~/.espressif
+          key: ${{ steps.key.outputs.key }}
+
+  build:
+    name: ${{ matrix.variant }}
+    needs: sdk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [esp32, esp32s3, esp32c6, esp32-4mb]
+    env:
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # ESP-IDF takes CMake and Ninja from the system on Linux.
+      - name: Host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build
+
+      - name: Restore the SDKs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/esp
+            ~/.espressif
+          key: ${{ needs.sdk.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Web UI
+        run: python3 tools/build_web.py
+
+      # The scheme and key file come from the chip's sdkconfig defaults.
+      - name: Signing scheme
+        run: |
+          cfg="config/sdkconfig.defaults.${VARIANT%-4mb}"
+          file=$(sed -n 's/^CONFIG_SECURE_BOOT_SIGNING_KEY="\(.*\)"$/\1/p' "$cfg")
+          if grep -q '^CONFIG_SECURE_SIGNED_APPS_ECDSA_SCHEME=y' "$cfg"; then
+            secret=KB_SIGNING_KEY_ECDSA
+            [ "${VARIANT%-4mb}" = esp32 ] && version=1 || version=2
+          elif grep -q '^CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y' "$cfg"; then
+            secret=KB_SIGNING_KEY_RSA3072; version=2
+          else
+            echo "::error::$cfg sets no signing scheme"; exit 1
+          fi
+          [ -n "$file" ] || { echo "::error::$cfg sets no CONFIG_SECURE_BOOT_SIGNING_KEY"; exit 1; }
+          echo "Signing: $secret -> $file (signature version $version)"
+          { echo "KB_KEY_FILE=$file"; echo "KB_KEY_SECRET=$secret"; echo "KB_SIGN_VERSION=$version"; } >> "$GITHUB_ENV"
+
+      # Written before tools/build.sh runs, so it never generates a
+      # development key for a release.
+      - name: Project signing key
+        if: inputs.release
+        env:
+          KEY_ECDSA: ${{ secrets.KB_SIGNING_KEY_ECDSA }}
+          KEY_RSA3072: ${{ secrets.KB_SIGNING_KEY_RSA3072 }}
+        run: |
+          case "$KB_KEY_SECRET" in
+            KB_SIGNING_KEY_ECDSA) key="$KEY_ECDSA" ;;
+            KB_SIGNING_KEY_RSA3072) key="$KEY_RSA3072" ;;
+          esac
+          if [ -z "${key:-}" ]; then
+            echo "::error::The repository secret $KB_KEY_SECRET is not set. A release is never signed with a development key."
+            exit 1
+          fi
+          if [ -e "$KB_KEY_FILE" ]; then echo "::error::$KB_KEY_FILE exists before the key was written"; exit 1; fi
+          mkdir -p "$(dirname "$KB_KEY_FILE")"
+          (umask 077 && printf '%s\n' "$key" > "$KB_KEY_FILE")
+
+      - name: Build
+        run: |
+          . tools/env.sh || true
+          command -v idf.py > /dev/null || { echo "::error::idf.py not found after tools/env.sh: the SDK cache is incomplete"; exit 1; }
+          export IDF_CCACHE_ENABLE=0
+          tools/build.sh "$VARIANT" build
+
+      - name: Check the signature
+        run: |
+          . tools/env.sh > /dev/null || true
+          espsecure.py verify_signature --version "$KB_SIGN_VERSION" --keyfile "$KB_KEY_FILE" "build/$VARIANT/kazebridge32.bin"
+
+      - name: Stage the assets
+        run: |
+          version=$(tr -d ' \r\n' < version.txt)
+          python3 tools/make_manifest.py assets --version "$version" --build "$VARIANT" --build-dir "build/$VARIANT" --out dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.variant }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: ${{ inputs.release && 7 || 14 }}

@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Pages
+
+# Builds the website (tools/build_site.py) with the web installer for the
+# latest release and deploys it to GitHub Pages (Pages source: GitHub Actions).
+# A release published by release.yml can't trigger other workflows, so this
+# one follows the Release workflow's completion instead. Runs on the default
+# branch only, which the github-pages environment requires.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'tools/build_site.py'
+      - 'tools/site_text.json'
+      - 'tools/make_manifest.py'
+      - '.github/workflows/pages.yml'
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/configure-pages@v5
+
+      # The latest release's parts go to _site/firmware/<version>/<build>/,
+      # with manifest.json and manifest-4mb.json next to them. Before the
+      # first release there is none, and the install pages say so.
+      - name: Latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> err.txt); then
+            echo "Latest release: $tag"
+          elif grep -q 'HTTP 404' err.txt; then
+            echo "No release yet."
+            exit 0
+          else
+            cat err.txt >&2
+            exit 1
+          fi
+          dir="$RUNNER_TEMP/release"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
+            --pattern "kazebridge32-$tag-*" --pattern SHA256SUMS
+          (cd "$dir" && sha256sum --check --strict SHA256SUMS)
+          python3 tools/make_manifest.py site --version "$tag" --assets "$dir" --out _site/firmware
+
+      - name: Website, with the pinned ESP Web Tools
+        run: python3 tools/build_site.py --out _site --esp-web-tools
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

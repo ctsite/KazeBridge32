@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Release
+
+# Pushing a tag named after a bare version (0.1.0), whose annotation holds the
+# release notes, builds every variant, signs it with the project keys and
+# publishes the GitHub release. Pages (pages.yml) then follows on its own and
+# copies the release's parts into the web installer.
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Bare version, equal to version.txt
+        run: |
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a bare version like 0.1.0"; exit 1; }
+          version=$(tr -d ' \r\n' < version.txt)
+          [ "$TAG" = "$version" ] || { echo "::error::Tag $TAG does not match version.txt ($version)"; exit 1; }
+
+      # The release notes come from the tag's annotation, and the bridge shows
+      # them as bullets. Checkout may leave a lightweight ref, so fetch the tag.
+      - name: Annotated tag with release notes
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || {
+            echo "::error::$TAG is a lightweight tag. Tag with git tag -a and put the release notes, one '- ' bullet per line, in its message."
+            exit 1
+          }
+          git tag -l --format='%(contents)' "$TAG"
+
+  firmware:
+    name: Firmware
+    needs: check
+    uses: ./.github/workflows/firmware.yml
+    with:
+      release: true
+    secrets:
+      KB_SIGNING_KEY_ECDSA: ${{ secrets.KB_SIGNING_KEY_ECDSA }}
+      KB_SIGNING_KEY_RSA3072: ${{ secrets.KB_SIGNING_KEY_RSA3072 }}
+
+  publish:
+    name: Publish
+    needs: firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          merge-multiple: true
+          path: assets
+
+      # Every build's five assets, under the names fixed from the first
+      # release (docs/firmware-update.md#release-source).
+      - name: Check the assets
+        run: |
+          missing=0
+          for build in esp32 esp32s3 esp32c6 esp32-4mb; do
+            for suffix in .bin -bootloader.bin -partition-table.bin -ota-data-initial.bin -flasher-args.json; do
+              f="assets/kazebridge32-$TAG-$build$suffix"
+              [ -f "$f" ] || { echo "::error::missing $f"; missing=1; }
+            done
+          done
+          [ "$missing" = 0 ]
+          (cd assets && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-from-tag assets/*

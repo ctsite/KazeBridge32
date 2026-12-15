@@ -1,0 +1,671 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Build the project website from tools/site_text.json (standard library only).
+
+  python3 tools/build_site.py
+      Regenerate the committed pages in site/: index.html and install/index.html
+      in English, plus zh-TW/ and ja/.
+  python3 tools/build_site.py --check
+      Fail if the committed pages are out of date (CI runs this).
+  python3 tools/build_site.py --out _site [--esp-web-tools]
+      Build a deployable copy: site/'s static files plus the pages. With
+      --esp-web-tools, also download the pinned ESP Web Tools release from the
+      npm registry, check it against its pinned sha512, and unpack its web
+      bundle and licence into _site/assets/esp-web-tools/.
+
+The install pages offer the release found in <out>/firmware/manifest.json and
+manifest-4mb.json, which tools/make_manifest.py writes. Without them they say
+that no release is out yet; that is the state of the committed pages.
+
+All copy lives in tools/site_text.json, one object per language with the same
+keys. In copy, `code`, **bold** and [text](url) are the only markup, and
+{name} fills in a value. A \\n in a headline marks where it breaks. Shared
+styles and scripts in site/assets/ are edited directly.
+"""
+
+import argparse
+import base64
+import hashlib
+import html
+import io
+import json
+import re
+import shutil
+import sys
+import tarfile
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+TEXT = ROOT / "tools" / "site_text.json"
+
+REPO = "https://github.com/tasict/KazeBridge32"
+BRANCH = "main"
+BASE = "https://tasict.github.io/KazeBridge32/"
+
+# ESP Web Tools, pinned by version and by the npm tarball's integrity hash.
+# To bump: npm view esp-web-tools@<version> dist.integrity
+EWT_VERSION = "10.5.2"
+EWT_INTEGRITY = "sha512-i5qsHv1bnrb/9gmKEN7qIaDTMOMy6OctrgFVXStrU2s79erY2Z7IKydveNk0eDhQTarfwyR4eXspOUIF6kYawg=="
+EWT_URL = "https://registry.npmjs.org/esp-web-tools/-/esp-web-tools-%s.tgz"
+EWT_DIR = "assets/esp-web-tools"
+
+# Same wait as the official manifests (tools/make_manifest.py).
+IMPROV_WAIT_S = 30
+
+# code, directory, html lang, native name, og locale
+LANGS = (
+    ("en", "", "en", "English", "en_US"),
+    ("zh-TW", "zh-TW/", "zh-Hant-TW", "繁體中文", "zh_TW"),
+    ("ja", "ja/", "ja", "日本語", "ja_JP"),
+)
+PAGES = ("", "install/")
+
+# Static files that never go into a deployed copy.
+NOT_DEPLOYED = ("README.md", ".gitignore", ".DS_Store")
+
+
+class Error(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- copy
+
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+
+def rich(s, **values):
+    """Escape copy, fill in {values}, then apply the copy's markup."""
+    def fill(m):
+        if m.group(1) not in values:
+            raise Error("copy needs a value for {%s}: %s" % (m.group(1), s))
+        return esc(values[m.group(1)])
+    out = PLACEHOLDER.sub(fill, esc(s))
+    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
+    out = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", out)
+    out = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', out)
+    return out.replace("\n", "<br>")
+
+
+def check_copy(text):
+    """Every language has the same keys, shapes and placeholders as English."""
+    def walk(a, b, where):
+        if type(a) is not type(b):
+            raise Error("%s: %s is a %s in English" % (where, type(b).__name__, type(a).__name__))
+        if isinstance(a, dict):
+            if set(a) != set(b):
+                raise Error("%s: keys differ from English: %s" % (where, sorted(set(a) ^ set(b))))
+            for k in a:
+                walk(a[k], b[k], "%s.%s" % (where, k))
+        elif isinstance(a, list):
+            if len(a) != len(b):
+                raise Error("%s: %d items, English has %d" % (where, len(b), len(a)))
+            for i, (x, y) in enumerate(zip(a, b)):
+                walk(x, y, "%s[%d]" % (where, i))
+        elif isinstance(a, str):
+            if set(PLACEHOLDER.findall(a)) != set(PLACEHOLDER.findall(b)):
+                raise Error("%s: placeholders differ from English" % where)
+    for code, *_ in LANGS:
+        if code not in text:
+            raise Error("%s: no %r copy" % (TEXT, code))
+        walk(text["en"], text[code], code)
+
+
+# ---------------------------------------------------------------- art
+
+GLOBE = ('<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" '
+         'stroke-width="1.5"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.3 3.2 4.8 3.2 '
+         '7.5s-1 5.2-3.2 7.5c-2.2-2.3-3.2-4.8-3.2-7.5s1-5.2 3.2-7.5z"/></svg>')
+
+ICON_APP = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" '
+            'stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/>'
+            '<path d="M9.5 12 12 9.8l2.5 2.2M10.3 11.3v3.2h3.4v-3.2"/></svg>')
+ICON_BOARD = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" '
+              'stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/>'
+              '<rect x="8.5" y="9" width="7" height="7" rx="1"/><path d="M8 5.5h8M2.5 8h2.5M2.5 12h2.5M2.5 16h2.5'
+              'M19 8h2.5M19 12h2.5M19 16h2.5"/></svg>')
+ICON_UNIT = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" '
+             'stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="8" rx="2.5"/>'
+             '<path d="M6 10.5h12M8 16.5l-1 3M12 16.5v3M16 16.5l1 3"/></svg>')
+
+CHECK = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" '
+         'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>')
+
+
+def unit_art(alt):
+    """The hero: an indoor unit blowing cool air, above its tile in a home app."""
+    return ('<svg class="unit" viewBox="0 0 480 200" role="img" aria-label="%s">'
+            '<rect class="unit-body" x="40" y="14" width="400" height="96" rx="28"/>'
+            '<rect class="unit-vent" x="84" y="82" width="312" height="11" rx="5.5"/>'
+            '<circle class="unit-led" cx="398" cy="42" r="5"/>'
+            '<g class="air"><path d="M120 134q120 40 240 0"/><path d="M152 168q88 30 176 0"/>'
+            '<path d="M186 196q54 18 108 0"/></g></svg>' % esc(alt))
+
+
+# ---------------------------------------------------------------- pages
+
+def rel(depth):
+    return "../" * depth
+
+
+def page_href(up, lang_dir, page):
+    return (up + lang_dir + page) or "./"
+
+
+def redirect_script(up, page):
+    """English pages only: send first-time visitors to their language, by the
+    same rule as the bridge's UI. An explicit choice (site.js) wins."""
+    return """<script>
+try {
+  if (!localStorage.getItem('lang')) {
+    var t = ((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+    var to = /^ja/.test(t) ? 'ja/' : /^zh-(tw|hk|mo|hant)/.test(t) ? 'zh-TW/' : '';
+    if (to) location.replace('%s' + to + '%s' + location.search + location.hash);
+  }
+} catch (e) { /* storage blocked: stay in English */ }
+</script>
+""" % (up, page)
+
+
+def frame(t, lang, page, body, title, desc, extra_head=""):
+    code, ldir, hl, native, og = lang
+    depth = (ldir + page).count("/")
+    up = rel(depth)
+    a = up + "assets/"
+    home = page_href(up, ldir, "")
+    install = page_href(up, ldir, "install/")
+
+    alts = "\n".join('<link rel="alternate" hreflang="%s" href="%s%s%s">' % (c, BASE, d, page)
+                     for c, d, *_ in LANGS)
+    menu = "".join('<li><a href="%s" hreflang="%s" lang="%s"%s>%s</a></li>'
+                   % (page_href(up, d, page), c, h, ' aria-current="page"' if c == code else "", esc(n))
+                   for c, d, h, n, _ in LANGS)
+    cur = ' aria-current="page"'
+    return """<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generated by tools/build_site.py from tools/site_text.json. Do not edit. -->
+<html lang="{hl}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<link rel="canonical" href="{base}{ldir}{page}">
+{alts}
+<link rel="alternate" hreflang="x-default" href="{base}{page}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:url" content="{base}{ldir}{page}">
+<meta property="og:locale" content="{og}">
+<meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="{a}icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{a}site.css">
+{redirect}{extra_head}</head>
+<body>
+<a class="skip" href="#main">{skip}</a>
+<header class="wrap masthead">
+  <a class="wordmark" href="{home}"><img src="{a}icon.svg" alt="" width="28" height="28">KazeBridge32</a>
+  <a class="nav" href="{install}"{cur_install}>{nav_install}</a>
+  <a class="nav hide-s" href="{repo}/tree/{branch}/docs">{nav_docs}</a>
+  <a class="nav hide-s" href="{repo}">{nav_source}</a>
+  <details class="lang">
+    <summary aria-label="{lang_menu}">{globe}<span>{native}</span></summary>
+    <ul>{menu}</ul>
+  </details>
+</header>
+
+<main id="main">
+{body}
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <p>{foot_made}</p>
+        <ul>
+          <li><a href="{repo}">{nav_source}</a></li>
+          <li><a href="{repo}/releases">{foot_releases}</a></li>
+          <li><a href="{repo}/blob/{branch}/docs/roadmap.md">{foot_roadmap}</a></li>
+          <li><a href="{repo}/issues">{foot_issues}</a></li>
+          <li><a href="{repo}/blob/{branch}/LICENSE">{foot_license}</a></li>
+        </ul>
+      </div>
+      <ul class="langs">{menu}</ul>
+    </div>
+    <p class="tm">{tm}</p>
+  </div>
+</footer>
+<script src="{a}site.js"></script>
+</body>
+</html>
+""".format(
+        hl=hl, title=esc(title), desc=esc(desc), base=BASE, ldir=ldir, page=page, alts=alts, og=og, a=a,
+        redirect=redirect_script(up, page) if code == "en" else "", extra_head=extra_head,
+        skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
+        nav_install=esc(t["nav_install"]), nav_docs=esc(t["nav_docs"]), nav_source=esc(t["nav_source"]),
+        repo=REPO, branch=BRANCH, lang_menu=esc(t["lang_menu"]), globe=GLOBE, native=esc(native), menu=menu,
+        body=body.strip("\n"), foot_made=esc(t["foot_made"]), foot_releases=esc(t["foot_releases"]),
+        foot_roadmap=esc(t["foot_roadmap"]), foot_issues=esc(t["foot_issues"]),
+        foot_license=esc(t["foot_license"]), tm=esc(t["tm"]))
+
+
+def chip(label, kind):
+    return '<span class="chip chip-%s">%s</span>' % (kind, esc(label))
+
+
+def home_page(t, lang, release):
+    ldir = lang[1]
+    up = rel(ldir.count("/"))
+    install = page_href(up, ldir, "install/")
+    fine = rich(t["fine_release"], version=release["version"]) if release else rich(t["fine_dev"])
+
+    flow_icons = (ICON_APP, ICON_BOARD, ICON_UNIT)
+    flow = []
+    for i, (name, sub) in enumerate(t["flow"]):
+        flow.append('<li class="node"><span class="node-icon">%s</span><strong>%s</strong><small>%s</small></li>'
+                    % (flow_icons[i], esc(name), esc(sub)))
+        if i < len(t["flow_links"]):
+            flow.append('<li class="link" aria-hidden="true"><span>%s</span></li>' % esc(t["flow_links"][i]))
+
+    def pairs(items):
+        return "".join("<li><h3>%s</h3><p>%s</p></li>" % (esc(h), rich(p)) for h, p in items)
+
+    # Until the first release nothing is confirmed on hardware: every row
+    # in the firmware carries the same "written, untested" chip.
+    kinds = ("untested", "untested", "untested", "untested", "no")
+    daikin = "".join('<div><dt>%s %s</dt><dd>%s</dd></div>' % (esc(n), chip(s, kinds[i]), rich(p))
+                     for i, (n, s, p) in enumerate(t["daikin"]))
+    brands = "".join('<li><h4>%s %s</h4><p>%s</p></li>' % (esc(n), chip(s, "untested"), rich(p))
+                     for n, s, p in t["brands"])
+    plats = "".join(
+        '<li class="plat"><h3>%s</h3><p class="plat-sub">%s</p><ul>%s</ul></li>'
+        % (esc(n), esc(sub), "".join("<li>%s%s</li>" % (CHECK, rich(b)) for b in bullets))
+        for n, sub, bullets in t["plats"])
+    docs = "".join('<li><a href="%s/blob/%s/%s">%s</a><small>%s</small></li>'
+                   % (REPO, BRANCH, path, esc(label), esc(sub)) for label, path, sub in t["docs"])
+    docs_lang = '<p class="fine">%s</p>' % esc(t["docs_lang"]) if t["docs_lang"] else ""
+
+    return """
+<div class="wrap">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <h1 id="hero-title">{h1}</h1>
+      <p class="lede">{lede}</p>
+      <div class="actions">
+        <a class="btn" href="{install}">{cta_install}</a>
+        <a href="{repo}">{cta_github}</a>
+      </div>
+      <p class="fine">{fine}</p>
+    </div>
+    <div class="room">
+      {unit}
+      <div class="tile" aria-hidden="true">
+        <span class="tile-icon">{icon_unit}</span>
+        <div class="tile-name"><strong>{tile_room}</strong><span>{tile_status}</span></div>
+        <span class="tile-now">{tile_now}</span>
+      </div>
+      <p class="hint">{tile_via}</p>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-local">
+    <div class="intro">
+      <h2 id="h-local">{local_h2}</h2>
+      <p>{local_p}</p>
+    </div>
+    <ol class="flow">
+      {flow}
+    </ol>
+    <ul class="privacy">{privacy}</ul>
+  </section>
+
+  <section class="band" aria-labelledby="h-feat">
+    <div class="intro">
+      <h2 id="h-feat">{feat_h2}</h2>
+      <p>{feat_p}</p>
+    </div>
+    <ul class="feats">{feats}</ul>
+  </section>
+
+  <section class="band" id="devices" aria-labelledby="h-dev">
+    <div class="intro">
+      <h2 id="h-dev">{dev_h2}</h2>
+      <p>{dev_p}</p>
+    </div>
+    <div class="brand">
+      <h3>{daikin_h3}</h3>
+      <p class="brand-p">{daikin_p}</p>
+      <dl class="devs">{daikin}</dl>
+    </div>
+    <div class="brand">
+      <h3>{next_h3}</h3>
+      <ul class="brands">{brands}</ul>
+    </div>
+  </section>
+
+  <section class="band" id="start" aria-labelledby="h-start">
+    <div class="intro">
+      <h2 id="h-start">{steps_h2}</h2>
+      <p>{steps_p}</p>
+    </div>
+    <ol class="steps">{steps}</ol>
+    <p class="actions"><a class="btn" href="{install}">{steps_cta}</a></p>
+  </section>
+
+  <section class="band" aria-labelledby="h-plat">
+    <div class="intro">
+      <h2 id="h-plat">{plat_h2}</h2>
+      <p>{plat_p}</p>
+    </div>
+    <ul class="plats">{plats}</ul>
+  </section>
+
+  <section class="band" id="docs" aria-labelledby="h-docs">
+    <div class="intro">
+      <h2 id="h-docs">{docs_h2}</h2>
+      <p>{docs_p}</p>
+    </div>
+    <ul class="docs">{docs}</ul>
+    {docs_lang}
+  </section>
+</div>
+""".format(
+        h1=rich(t["h1"]), lede=rich(t["lede"]), install=install, cta_install=esc(t["cta_install"]), repo=REPO,
+        cta_github=esc(t["cta_github"]), fine=fine, unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
+        tile_room=esc(t["tile_room"]), tile_status=esc(t["tile_status"]), tile_now=esc(t["tile_now"]),
+        tile_via=esc(t["tile_via"]), local_h2=esc(t["local_h2"]), local_p=rich(t["local_p"]),
+        flow="\n      ".join(flow), privacy=pairs(t["privacy"]), feat_h2=esc(t["feat_h2"]),
+        feat_p=rich(t["feat_p"]), feats=pairs(t["feats"]), dev_h2=esc(t["dev_h2"]), dev_p=rich(t["dev_p"]),
+        daikin_h3=esc(t["daikin_h3"]), daikin_p=rich(t["daikin_p"]), daikin=daikin, next_h3=esc(t["next_h3"]),
+        brands=brands, steps_h2=esc(t["steps_h2"]), steps_p=rich(t["steps_p"]), steps=pairs(t["steps"]),
+        steps_cta=esc(t["steps_cta"]), plat_h2=esc(t["plat_h2"]), plat_p=rich(t["plat_p"]), plats=plats,
+        docs_h2=esc(t["docs_h2"]), docs_p=rich(t["docs_p"]), docs=docs, docs_lang=docs_lang)
+
+
+def esptool_builds(t, release, up):
+    """One <details> per build: its files and the esptool command."""
+    rows = []
+    sets = [(release["main"], t["build_main"])]
+    if release.get("four"):
+        sets.append((release["four"], t["build_4mb"]))
+    for manifest, label in sets:
+        for b in manifest["builds"]:
+            family = b["chipFamily"]
+            chip_arg = family.lower().replace("-", "")
+            files = "".join('<li><a href="%sfirmware/%s" download><code>%s</code></a> <small>0x%x</small></li>'
+                            % (up, esc(p["path"]), esc(p["path"].rsplit("/", 1)[-1]), p["offset"])
+                            for p in b["parts"])
+            cmd = " \\\n  ".join(["python -m esptool --chip %s write_flash" % chip_arg] +
+                                 ["0x%x %s" % (p["offset"], p["path"].rsplit("/", 1)[-1]) for p in b["parts"]])
+            rows.append('<details class="build"><summary>%s</summary><ul class="files">%s</ul>'
+                        '<pre><code>%s</code></pre></details>'
+                        % (rich(label, chip=family), files, esc(cmd)))
+    return "\n    ".join(rows)
+
+
+def install_page(t, lang, release):
+    ldir = lang[1]
+    up = rel((ldir + "install/").count("/"))
+    a = up + "assets/"
+    readme = "%s#building" % REPO
+    strings = {k: t[k] for k in ("own_ok", "own_not_merged", "own_app", "own_unknown", "own_version")}
+    data = {"t": strings, "wait": IMPROV_WAIT_S}
+
+    if release:
+        v = release["version"]
+        status = ('<p class="release">%s <span class="sep" aria-hidden="true">·</span> '
+                  '<a href="%s/releases/tag/%s">%s</a> <span class="sep" aria-hidden="true">·</span> '
+                  '<a href="%s/tree/%s">%s</a></p>'
+                  % (rich(t["rel_latest"], version=v), REPO, esc(v), esc(t["rel_notes"]), REPO, esc(v),
+                     rich(t["rel_source"], version=v)))
+        options = [('main', up + "firmware/manifest.json", rich(t["opt_main_h"], version=v), rich(t["opt_main_p"]))]
+        if release.get("four"):
+            options.append(('4mb', up + "firmware/manifest-4mb.json", rich(t["opt_4mb_h"]), rich(t["opt_4mb_p"])))
+        esptool = '<p>%s</p>\n    %s\n    <p>%s</p>\n    <pre><code>python -m esptool erase_flash</code></pre>' % (
+            rich(t["esptool_p"]), esptool_builds(t, release, up), rich(t["esptool_erase"]))
+    else:
+        status = '<div class="notice"><h2>%s</h2><p>%s</p></div>' % (
+            esc(t["rel_none_h"]), rich(t["rel_none_p"], readme=readme))
+        options = []
+        esptool = '<p>%s</p>\n    <p class="fine">%s</p>' % (rich(t["esptool_p"]), rich(t["esptool_none"]))
+    options.append(('own', "", rich(t["opt_own_h"]), rich(t["opt_own_p"])))
+
+    opts = "".join(
+        '<label class="option"><input type="radio" name="fw" value="%s"%s%s>'
+        '<span><strong>%s</strong><small>%s</small></span></label>'
+        % (value, ' data-manifest="%s"' % esc(m) if m else "", " checked" if i == 0 else "", h, p)
+        for i, (value, m, h, p) in enumerate(options))
+    first = options[0][1]
+    after = "".join("<li>%s</li>" % rich(s) for s in t["after"])
+    if t["dialog_lang"]:
+        after += "<li>%s</li>" % rich(t["dialog_lang"])
+    reqs = "".join("<div><dt>%s</dt><dd>%s</dd></div>" % (esc(h), rich(p)) for h, p in t["reqs"])
+    own = "".join("<p>%s</p>" % rich(s, readme=readme) for s in t["own"])
+
+    body = """
+<div class="wrap install">
+  <section class="install-head" aria-labelledby="h-install">
+    <h1 id="h-install">{h1}</h1>
+    <p class="lede">{lede}</p>
+    {status}
+  </section>
+
+  <div class="installer" data-installer data-t='{data}'>
+    <fieldset class="options">
+      <legend>{legend}</legend>
+      {opts}
+    </fieldset>
+    <div class="own" data-own hidden>
+      <label class="file"><span>{own_label}</span><input type="file" accept=".bin,application/octet-stream"></label>
+      <p class="own-status" data-own-status aria-live="polite"></p>
+      <p class="warn">{own_warn}</p>
+    </div>
+    <div class="go">
+      <esp-web-install-button{manifest}>
+        <button slot="activate" class="btn" type="button">{connect}</button>
+        <p slot="unsupported" class="warn">{unsupported}</p>
+        <p slot="not-allowed" class="warn">{not_allowed}</p>
+      </esp-web-install-button>
+      <p class="warn ewt-missing">{ewt_missing}</p>
+      <noscript><p class="warn">{noscript}</p></noscript>
+      {keep_p}
+    </div>
+    <aside class="erase" aria-labelledby="h-erase">
+      <h2 id="h-erase">{erase_h}</h2>
+      <p>{erase_p}</p>
+    </aside>
+  </div>
+
+  <section class="band-s" aria-labelledby="h-after">
+    <h2 id="h-after">{after_h2}</h2>
+    <ul class="ticks">{after}</ul>
+  </section>
+
+  <section class="band-s" aria-labelledby="h-req">
+    <h2 id="h-req">{req_h2}</h2>
+    <dl class="reqs">{reqs}</dl>
+  </section>
+
+  <section class="band-s" id="esptool" aria-labelledby="h-esptool">
+    <h2 id="h-esptool">{esptool_h2}</h2>
+    {esptool}
+  </section>
+
+  <section class="band-s" id="own" aria-labelledby="h-own">
+    <h2 id="h-own">{own_h2}</h2>
+    {own}
+  </section>
+
+  <p class="fine credit">{credit}</p>
+</div>
+""".format(
+        h1=esc(t["inst_h1"]), lede=rich(t["inst_lede"]), status=status,
+        data=esc(json.dumps(data, ensure_ascii=False, separators=(",", ":"))), legend=esc(t["opt_legend"]),
+        opts=opts, own_label=esc(t["own_label"]), own_warn=rich(t["own_warn"]),
+        manifest=' manifest="%s"' % esc(first) if first else "", connect=esc(t["connect"]),
+        unsupported=rich(t["unsupported"]), not_allowed=rich(t["not_allowed"]),
+        ewt_missing=rich(t["ewt_missing"]), noscript=rich(t["noscript"]),
+        keep_p='<p class="fine" data-not-own>%s</p>' % rich(t["keep_p"]) if release else "",
+        erase_h=esc(t["erase_h"]), erase_p=rich(t["erase_p"]), after_h2=esc(t["after_h2"]), after=after,
+        req_h2=esc(t["req_h2"]), reqs=reqs, esptool_h2=esc(t["esptool_h2"]), esptool=esptool,
+        own_h2=esc(t["own_h2"]), own=own,
+        credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE"))
+    head = ('<script type="module" src="%sesp-web-tools/install-button.js"></script>\n'
+            '<script src="%sinstall.js" defer></script>\n' % (a, a))
+    return body, head
+
+
+def render(text, release):
+    """Return {relative path: html} for every page."""
+    out = {}
+    for lang in LANGS:
+        t = text[lang[0]]
+        out[lang[1] + "index.html"] = frame(t, lang, "", home_page(t, lang, release),
+                                            t["home_title"], t["home_desc"])
+        body, head = install_page(t, lang, release)
+        out[lang[1] + "install/index.html"] = frame(t, lang, "install/", body,
+                                                    t["inst_title"], t["inst_desc"], head)
+    return out
+
+
+# ---------------------------------------------------------------- release
+
+def load_release(out):
+    """The release the install pages offer, from the manifests in <out>/firmware/."""
+    main = out / "firmware" / "manifest.json"
+    if not main.is_file():
+        return None
+    release = {"main": json.loads(main.read_text("utf-8"))}
+    four = out / "firmware" / "manifest-4mb.json"
+    if four.is_file():
+        release["four"] = json.loads(four.read_text("utf-8"))
+    release["version"] = release["main"]["version"]
+    for m in release.values():
+        if isinstance(m, dict):
+            for b in m["builds"]:
+                for p in b["parts"]:
+                    if not (out / "firmware" / p["path"]).is_file():
+                        raise Error("%s: part missing: firmware/%s" % (out, p["path"]))
+    return release
+
+
+# ---------------------------------------------------------------- ESP Web Tools
+
+def fetch_esp_web_tools(dest, tgz=None):
+    """Unpack the pinned ESP Web Tools web bundle and licence into dest."""
+    if tgz:
+        data = Path(tgz).read_bytes()
+    else:
+        url = EWT_URL % EWT_VERSION
+        print("downloading", url)
+        req = urllib.request.Request(url, headers={"User-Agent": "build_site.py"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read()
+    algo, want = EWT_INTEGRITY.split("-", 1)
+    got = base64.b64encode(hashlib.new(algo, data).digest()).decode()
+    if got != want:
+        raise Error("esp-web-tools %s: %s does not match the pinned integrity" % (EWT_VERSION, algo))
+
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    count = 0
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        for m in tar.getmembers():
+            if m.name == "package/LICENSE":
+                rel_name = "LICENSE"
+            elif m.name.startswith("package/dist/web/"):
+                rel_name = m.name[len("package/dist/web/"):]
+            else:
+                continue
+            if not m.isfile() or not rel_name or rel_name.startswith("/") or ".." in rel_name.split("/"):
+                continue
+            target = dest / rel_name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(tar.extractfile(m).read())
+            count += 1
+    if not (dest / "install-button.js").is_file() or not (dest / "LICENSE").is_file():
+        raise Error("esp-web-tools %s: no dist/web/install-button.js or LICENSE in the package" % EWT_VERSION)
+    (dest / "README.txt").write_text(
+        "ESP Web Tools %s (https://github.com/esphome/esp-web-tools), unmodified:\n"
+        "dist/web/ and LICENSE from the npm package esp-web-tools@%s.\n"
+        "Licensed under the Apache License 2.0; see LICENSE.\n" % (EWT_VERSION, EWT_VERSION), "utf-8")
+    print("unpacked esp-web-tools %s (%d files) into %s" % (EWT_VERSION, count, dest))
+
+
+# ---------------------------------------------------------------- main
+
+def copy_static(out):
+    def ignore(d, names):
+        skip = [n for n in names if n in NOT_DEPLOYED]
+        if Path(d) == SITE:
+            skip += [n for n in names if n == "firmware"]
+        if Path(d) == SITE / "assets":
+            skip += [n for n in names if n == "esp-web-tools"]
+        return skip
+    shutil.copytree(SITE, out, ignore=ignore, dirs_exist_ok=True)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--out", type=Path, help="build a deployable copy here instead of updating site/")
+    p.add_argument("--check", action="store_true", help="fail if the pages in site/ are out of date")
+    p.add_argument("--esp-web-tools", action="store_true",
+                   help="add the pinned ESP Web Tools bundle (with --out)")
+    p.add_argument("--esp-web-tools-tgz", metavar="FILE",
+                   help="use this downloaded esp-web-tools tarball instead of fetching it")
+    opts = p.parse_args(argv)
+    if opts.check and opts.out:
+        p.error("--check works on site/ only")
+    if opts.esp_web_tools and not opts.out:
+        p.error("--esp-web-tools needs --out: the bundle is never committed")
+
+    try:
+        text = json.loads(TEXT.read_text("utf-8"))
+        check_copy(text)
+        out = opts.out.resolve() if opts.out else SITE
+        if out != SITE and SITE in out.parents:
+            raise Error("--out must be outside site/")
+        if out == SITE:
+            release = None  # the committed pages never carry a release
+        else:
+            out.mkdir(parents=True, exist_ok=True)
+            copy_static(out)
+            release = load_release(out)
+        pages = render(text, release)
+
+        if opts.check:
+            stale = [n for n, h in pages.items()
+                     if not (SITE / n).is_file() or (SITE / n).read_text("utf-8") != h]
+            if stale:
+                print("out of date: %s\nrun python3 tools/build_site.py" % ", ".join("site/" + n for n in stale),
+                      file=sys.stderr)
+                return 1
+            print("site/ is up to date")
+            return 0
+
+        for name, page in pages.items():
+            path = out / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(page, "utf-8")
+            print("wrote", path.relative_to(ROOT) if ROOT in path.parents else path)
+        if release:
+            print("install pages offer release %s" % release["version"])
+        if opts.esp_web_tools:
+            fetch_esp_web_tools(out / EWT_DIR, opts.esp_web_tools_tgz)
+    except (Error, OSError, ValueError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

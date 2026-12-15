@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <!-- KazeBridge32 mark: a generic wall-mounted indoor unit and the wind (kaze) it blows. -->
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0" stop-color="#17a6bb"/>
+      <stop offset="1" stop-color="#0a6c80"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#bg)"/>
+  <rect x="18" y="24" width="64" height="21" rx="7" fill="#ffffff"/>
+  <line x1="27" y1="38.5" x2="62" y2="38.5" stroke="#0b7f93" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="71" cy="38.5" r="1.8" fill="#0b7f93"/>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="4.4">
+    <path d="M22 60q14-8 28 0t28 0"/>
+    <path d="M32 74q9-6 18 0t18 0"/>
+  </g>
+</svg>

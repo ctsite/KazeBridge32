@@ -1,12 +1,35 @@
 # site
 
-The project website, published with GitHub Pages: what KazeBridge32 is, which air conditioners it supports, and how setup looks. It is written in three languages: English at the root, `zh-TW/` and `ja/`.
+The project website, published with GitHub Pages at <https://tasict.github.io/KazeBridge32/>: what KazeBridge32 is, which air conditioners it supports, how setup looks, and the web installer. It is written in three languages: English at the root, `zh-TW/` and `ja/`.
 
-Plan:
+| Path | Contents | Edited |
+|---|---|---|
+| `index.html`, `zh-TW/index.html`, `ja/index.html` | Landing page | Generated |
+| `install/index.html`, `zh-TW/install/`, `ja/install/` | Web installer | Generated |
+| `assets/site.css`, `assets/site.js`, `assets/icon.svg` | Shared style, the language menu, the mark | By hand |
+| `assets/install.js` | Installer options and the own-build file check | By hand |
+| `firmware/`, `assets/esp-web-tools/` | Release parts, manifests and ESP Web Tools; added when deploying | Never committed |
 
-- All copy for the three languages lives in one text file. A build script in `tools/` generates the HTML pages from it, so the generated HTML is never edited by hand. Stylesheets, scripts and images under `site/assets/` are edited directly.
-- A GitHub Actions workflow deploys the site on pushes that touch `site/`.
-- Like the bridge's own UI, the site uses no tracking and no external fonts.
-- A web installer page flashes the latest release from the browser, modelled on tasmota/install. The deploy workflow copies each release's parts for every chip into the site ([firmware-update.md](../docs/firmware-update.md#first-install-from-the-browser)).
+- **All copy for the three languages lives in [`tools/site_text.json`](../tools/site_text.json)**, one object per language with the same keys. [`tools/build_site.py`](../tools/build_site.py) generates the pages from it, so the generated HTML is never edited by hand. After changing the text or the generator, run `python3 tools/build_site.py` and commit the pages with it; CI fails when they are out of date. In the copy, `` `code` ``, `**bold**` and `[text](url)` are the only markup, `{name}` fills in a value, and `\n` in a headline marks where it breaks. zh-TW follows Taiwan usage (「家庭」, full-width punctuation), ja uses 「ホーム」, and both use the terms of the bridge's own UI.
+- **The installer** follows [tasmota/install](https://github.com/tasmota/install), with ESP Web Tools pinned in `tools/build_site.py` and served from the site. The spec, the asset names and the site paths are in [firmware-update.md](../docs/firmware-update.md#first-install-from-the-browser). The committed install pages have no release in them and say that none is out yet. The deployed ones offer the latest release.
+- **Deploying.** [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) runs on pushes to `main` that touch the site or its tools, after each release, and by hand. It downloads the latest release's assets, checks them against `SHA256SUMS`, lays them out with `tools/make_manifest.py site`, then builds the site with `tools/build_site.py --out _site --esp-web-tools` and deploys it. The repository's Pages source must be set to GitHub Actions.
+- No tracking, no cookies, no external fonts or CDNs, like the bridge's own UI. Light and dark follow the system.
 
 The detailed documentation stays in [docs/](../docs/README.md). The site links to it rather than duplicating it.
+
+## Preview locally
+
+```sh
+python3 tools/build_site.py --out /tmp/kb-site --esp-web-tools
+python3 -m http.server -d /tmp/kb-site 8000      # http://localhost:8000/
+```
+
+To try the installer with your own build as if it were a release, stage its parts and lay them out before building the site:
+
+```sh
+python3 tools/make_manifest.py assets --version 0.1.0 --build esp32 --build-dir build/esp32 --out /tmp/kb-rel
+python3 tools/make_manifest.py site --version 0.1.0 --assets /tmp/kb-rel --out /tmp/kb-site/firmware
+python3 tools/build_site.py --out /tmp/kb-site --esp-web-tools
+```
+
+Web Serial works on `localhost`, so the Connect button works in the preview.

@@ -1,0 +1,5 @@
+# Added by the Pages workflow, never committed: release parts and manifests
+# (tools/make_manifest.py) and the pinned ESP Web Tools bundle
+# (tools/build_site.py --esp-web-tools).
+/firmware/
+/assets/esp-web-tools/

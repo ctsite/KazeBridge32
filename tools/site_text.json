@@ -1,0 +1,478 @@
+{
+  "en": {
+    "lang_menu": "Language",
+    "skip": "Skip to content",
+    "nav_install": "Install",
+    "nav_docs": "Documentation",
+    "nav_source": "Source code",
+    "foot_made": "KazeBridge32 is free software, released under the GNU General Public License, version 3 or later.",
+    "foot_releases": "Releases",
+    "foot_issues": "Report a problem",
+    "foot_roadmap": "Roadmap",
+    "foot_license": "Licence",
+    "tm": "KazeBridge32 is an independent project, not affiliated with or endorsed by Daikin, Panasonic or Hitachi. Daikin, Panasonic, Hitachi, Apple Home, HomeKit, Matter and the other names on this page are trademarks of their respective owners.",
+
+    "home_title": "KazeBridge32: air conditioners in Apple Home or Matter, on your own network",
+    "home_desc": "Free firmware for an ESP32 board that brings Daikin, Panasonic and Hitachi air conditioners into Apple Home over HomeKit, or into any Matter app, local network first. No Homebridge server.",
+    "h1": "Your air conditioners,\nin your smart home app.",
+    "lede": "KazeBridge32 is firmware for a small ESP32 board. It brings your air conditioners into Apple Home over HomeKit, or into Apple Home, Google Home and Alexa over Matter: Daikin over your home Wi-Fi, plus Panasonic and Hitachi models sold in Taiwan. No Homebridge server, and Daikin needs no cloud account.",
+    "cta_install": "Install from your browser",
+    "cta_github": "View on GitHub",
+    "fine_release": "Free and open source. Latest release: {version}.",
+    "fine_dev": "Free and open source. In development: the first release isn’t out yet.",
+    "tile_room": "Living Room",
+    "tile_status": "Cooling to 26°",
+    "tile_now": "Room 28°",
+    "tile_via": "Through KazeBridge32, on your own network",
+    "unit_alt": "A wall-mounted air conditioner blowing cool air, and its tile in a smart home app.",
+
+    "local_h2": "Local network first",
+    "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Daikin needs no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Panasonic needs your account for the device list, then talks to the Wi-Fi module locally. Hitachi has no known local interface, so it goes through Hitachi’s cloud.",
+    "flow": [
+      ["Smart home app", "Apple Home, Google Home or Alexa"],
+      ["KazeBridge32", "An ESP32 board on your Wi-Fi"],
+      ["Air conditioner", "Its Wi-Fi adapter"]
+    ],
+    "flow_links": ["HomeKit or Matter", "Local network"],
+    "privacy": [
+      ["Cloud only when needed", "A vendor’s cloud is used only for devices that offer no local way in, or as a fallback when the local path fails, and the bridge marks those units clearly."],
+      ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Panasonic or Hitachi account password is sent only to that brand’s own cloud, to sign in."],
+      ["Signed updates", "The bridge installs only releases signed by the project, and a bad update rolls itself back."],
+      ["No tracking", "Neither the bridge nor this site uses analytics, cookies or external fonts."]
+    ],
+
+    "feat_h2": "What it does",
+    "feat_p": "One small board replaces a Homebridge server for your air conditioners, and sets itself up from your phone.",
+    "feats": [
+      ["Install from your browser", "Plug the board into a computer and install the firmware from this site. The installer can hand over your Wi-Fi details in the same step."],
+      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot, pick your 2.4 GHz Wi-Fi, choose from the air conditioners it finds, and pair with the code shown. In English, 繁體中文 or 日本語."],
+      ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again."],
+      ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password."],
+      ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter."],
+      ["Safe updates", "Update from GitHub Releases or an uploaded file. Only signed releases are installed, a bad update undoes itself, and settings survive updates and rollbacks."]
+    ],
+
+    "dev_h2": "Which devices",
+    "dev_p": "One bridge serves every brand at once, so there is nothing to choose when you install. Everything below is in the firmware, but none of it has run on real hardware yet. The first release will say what has been tested.",
+    "daikin_h3": "Daikin",
+    "daikin_p": "Daikin Wi-Fi adapters on your local network, by protocol family.",
+    "daikin": [
+      ["Adapters with firmware 2.8.0 or later", "Written, untested", "The current local protocol of Daikin’s Wi-Fi adapters."],
+      ["BRP069-era adapters", "Written, untested", "Older adapters with the classic local HTTP interface."],
+      ["Secure BRP072C adapters", "Written, untested", "They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library, so this is the first thing tested on real hardware."],
+      ["AirBase and SkyFi ducted systems", "Written, untested", "SkyFi units are added by address, with their password if they have one."],
+      ["Cloud-only adapters", "Not possible", "Recognised and explained during setup, but they can’t be added: they have no local interface."]
+    ],
+    "next_h3": "Panasonic and Hitachi (Taiwan)",
+    "brands": [
+      ["Panasonic", "Written, untested", "Air conditioners, dehumidifiers, air purifiers and heat exchangers (ERV) with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances are not supported."],
+      ["Hitachi", "Written, untested", "Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the AirCloud Go app are not supported."]
+    ],
+
+    "steps_h2": "Set up in four steps",
+    "steps_p": "No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome or Edge.",
+    "steps": [
+      ["Install", "Connect the board to your computer by USB and press Connect on the install page."],
+      ["Join Wi-Fi", "Enter your Wi-Fi in the installer. Or join the `KazeBridge32-XXXX` hotspot from your phone and pick your 2.4 GHz network there."],
+      ["Add air conditioners", "Open the bridge’s address on your home network. It lists the air conditioners it finds; choose the ones to add."],
+      ["Pair", "Choose Apple Home or Matter and scan the code the page shows. Your air conditioners appear in the app."]
+    ],
+    "steps_cta": "Go to the installer",
+
+    "plat_h2": "HomeKit or Matter",
+    "plat_p": "Both are built in. Only one runs at a time, so nothing shows up twice. You can switch later in the settings pages and pair again.",
+    "plats": [
+      ["Apple Home", "HomeKit, Apple devices only", ["Simplest if everyone uses an iPhone, iPad or Mac", "Works at home without an Apple TV or HomePod", "Shows “Uncertified Accessory”. Tap Add Anyway."]],
+      ["Matter", "The cross-brand smart home standard", ["Works with Apple Home, Google Home and Alexa", "Can be added to several apps at once", "Apple Home needs an Apple TV or HomePod as a home hub"]]
+    ],
+
+    "docs_h2": "Documentation",
+    "docs_p": "The details live in the repository on GitHub.",
+    "docs_lang": "",
+    "docs": [
+      ["User guide", "docs/guide/README.md", "Written as features ship"],
+      ["First-time setup", "docs/setup-flow.md", "Every screen, from the hotspot to pairing"],
+      ["Install and updates", "docs/firmware-update.md", "The web installer, signed updates and rollback"],
+      ["Daikin protocols", "docs/daikin-protocols.md", "Which adapters work, and why"],
+      ["Panasonic protocols", "docs/panasonic-protocols.md", "Cloud, local module and the appliances supported"],
+      ["Hitachi protocols", "docs/hitachi-protocols.md", "Cloud sign-in and the air conditioner mapping"],
+      ["Architecture", "docs/architecture.md", "Components, memory and settings across versions"],
+      ["Roadmap", "docs/roadmap.md", "Decisions, milestones and open questions"]
+    ],
+
+    "inst_title": "Install KazeBridge32 from your browser",
+    "inst_desc": "Install KazeBridge32 on an ESP32, ESP32-S3 or ESP32-C6 board over USB, from Chrome or Edge. No toolchain needed.",
+    "inst_h1": "Install KazeBridge32",
+    "inst_lede": "Connect your ESP32 board to this computer with a USB data cable, choose what to install and press Connect. It all happens in the browser.",
+    "rel_latest": "Latest release: {version}",
+    "rel_notes": "Release notes",
+    "rel_source": "Source code for {version}",
+    "rel_none_h": "No release yet",
+    "rel_none_p": "The first release isn’t out yet. Until then you can [build the firmware yourself]({readme}) and install it here as your own build.",
+    "opt_legend": "What to install",
+    "opt_main_h": "KazeBridge32 {version}",
+    "opt_main_p": "For ESP32, ESP32-S3 and ESP32-C6 boards with 8 MB of flash. Apple Home (HomeKit) and Matter. The installer picks the build for your chip.",
+    "opt_4mb_h": "4 MB boards (HomeKit only)",
+    "opt_4mb_p": "A custom build for classic ESP32 boards with 4 MB of flash. It has no Matter. Moving a board between this and the 8 MB build needs Erase, because the flash layout differs.",
+    "opt_own_h": "Own build",
+    "opt_own_p": "A merged image from your computer, for custom builds and forks. It is written from offset 0.",
+    "own_label": "Merged image (.bin)",
+    "own_warn": "A merged image overwrites the settings, like an erase. If the board already runs KazeBridge32, back up its settings first, on the Firmware tab of its settings pages.",
+    "own_ok": "Image for {chip}, {size}.",
+    "own_not_merged": "This doesn’t look like a merged image. Make one with `idf.py merge-bin`.",
+    "own_app": "This is an app image, not a merged image. Make a merged one with `idf.py merge-bin`.",
+    "own_unknown": "This image is for a chip the installer doesn’t know.",
+    "own_version": "own build",
+    "connect": "Connect",
+    "unsupported": "This browser can’t install firmware on ESP32 boards. Use Chrome, Edge or Firefox on a computer, or Chrome on Android, or [install with esptool](#esptool). iPhone and iPad can’t install firmware.",
+    "not_allowed": "Installing needs a secure page. Open this page over `https://`.",
+    "ewt_missing": "The installer didn’t load. Reload the page, or [install with esptool](#esptool).",
+    "noscript": "The installer needs JavaScript. Without it, [install with esptool](#esptool).",
+    "keep_p": "Installing over a bridge that already runs KazeBridge32 is offered as an update, which keeps its settings and pairing.",
+    "erase_h": "If you erase the board",
+    "erase_p": "Erasing also clears the pairing, and the bridge makes new pairing codes when it starts. In Apple Home or your Matter apps, remove the old KazeBridge32 accessory, which no longer responds. Then pair again with the new code shown in the bridge’s web UI. A code printed on the bridge no longer applies.",
+    "after_h2": "After installing",
+    "after": [
+      "The installer asks for your Wi-Fi network and password and hands them to the bridge. Once it has joined, **Visit Device** opens the bridge’s page on your network, where setup continues with finding your air conditioners.",
+      "Skip that step, and the bridge starts its `KazeBridge32-XXXX` hotspot instead. Join it from your phone and set up Wi-Fi there."
+    ],
+    "dialog_lang": "",
+    "req_h2": "Before you start",
+    "reqs": [
+      ["Browser", "Chrome, Edge or Firefox on a computer, or Chrome on Android. iPhone and iPad can’t install firmware."],
+      ["Cable", "A USB cable that carries data. Some cables only charge: if no port shows up, try another."],
+      ["Driver", "Boards with a CP210x or CH34x USB-to-serial chip may need its driver: [CP210x (Silicon Labs)](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers), [CH34x (WCH)](https://www.wch-ic.com/downloads/CH341SER_ZIP.html). ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none."],
+      ["BOOT button", "If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts."]
+    ],
+    "esptool_h2": "Install with esptool",
+    "esptool_p": "Without a supported browser, write the same parts from a terminal with [esptool](https://github.com/espressif/esptool) (`pip install esptool`). Download the files for your board and run the command in the folder that holds them. Like an update, this keeps the settings of a bridge that already runs KazeBridge32.",
+    "esptool_erase": "For a clean install, erase first, then pair again as described above:",
+    "esptool_none": "The commands for each board appear here once a release is out.",
+    "build_main": "{chip}, 8 MB",
+    "build_4mb": "ESP32, 4 MB (HomeKit only)",
+    "own_h2": "Own builds",
+    "own": [
+      "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file.",
+      "Your build is signed with your own key (`tools/build.sh` makes one), and a bridge installs only network updates signed with the key its firmware was built with. So a bridge running your build takes no official updates over the network, and the other way round. To go back, install an official release here."
+    ],
+    "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project, served from this site under the [Apache License 2.0]({license})."
+  },
+
+  "zh-TW": {
+    "lang_menu": "語言",
+    "skip": "跳到主要內容",
+    "nav_install": "安裝",
+    "nav_docs": "文件",
+    "nav_source": "原始碼",
+    "foot_made": "KazeBridge32 是自由軟體，以 GNU 通用公共授權條款第 3 版或更新版本釋出。",
+    "foot_releases": "版本發布",
+    "foot_issues": "回報問題",
+    "foot_roadmap": "開發藍圖",
+    "foot_license": "授權條款",
+    "tm": "KazeBridge32 是獨立專案，與大金、Panasonic、日立均無關聯，也未經其認可。Daikin、Panasonic、Hitachi、Apple「家庭」、HomeKit、Matter 及本頁提到的其他名稱，均為各自所有者的商標。",
+
+    "home_title": "KazeBridge32：在自家網路裡，把空調接進 Apple「家庭」或 Matter",
+    "home_desc": "免費的 ESP32 韌體，以區網優先的方式，把大金、Panasonic、日立的空調接進 Apple「家庭」（HomeKit）或任何 Matter App。不用架 Homebridge。",
+    "h1": "家裡的空調，\n放進智慧家庭 App。",
+    "lede": "KazeBridge32 是給小小 ESP32 開發板用的韌體。它把家裡的空調以 HomeKit 接進 Apple「家庭」，或以 Matter 接進 Apple「家庭」、Google Home 和 Alexa：大金透過家裡的 Wi-Fi 直接溝通，也包括台灣的 Panasonic 和日立機種。不用架 Homebridge，大金也不用雲端帳號。",
+    "cta_install": "用瀏覽器安裝",
+    "cta_github": "在 GitHub 查看",
+    "fine_release": "免費、開放原始碼。最新版本：{version}。",
+    "fine_dev": "免費、開放原始碼。開發中，第一個版本尚未發布。",
+    "tile_room": "客廳",
+    "tile_status": "冷氣，設定 26°",
+    "tile_now": "室溫 28°",
+    "tile_via": "透過 KazeBridge32，全程在你家的網路裡",
+    "unit_alt": "一台吹出冷風的壁掛式空調，以及它在智慧家庭 App 裡的控制卡片。",
+
+    "local_h2": "區網優先",
+    "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。大金不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，空調照樣能控制。Panasonic 需要帳號取得裝置清單，之後直接和區網裡的 Wi-Fi 模組溝通。日立目前沒有已知的區網介面，所以要透過日立的雲端。",
+    "flow": [
+      ["智慧家庭 App", "Apple「家庭」、Google Home 或 Alexa"],
+      ["KazeBridge32", "連上 Wi-Fi 的 ESP32 開發板"],
+      ["空調", "它的 Wi-Fi 網路卡"]
+    ],
+    "flow_links": ["HomeKit 或 Matter", "區網"],
+    "privacy": [
+      ["必要時才用雲端", "只有在裝置沒有任何區網控制方式，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
+      ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。Panasonic 或日立的帳號密碼只會傳給該品牌自己的雲端，用來登入。"],
+      ["簽章更新", "橋接器只安裝本專案簽章的版本，更新出問題時會自動退回上一版。"],
+      ["不追蹤", "橋接器和這個網站都不使用分析工具、Cookie 或外部字型。"]
+    ],
+
+    "feat_h2": "它能做什麼",
+    "feat_p": "一片小小的開發板，就能取代為空調架設的 Homebridge 伺服器，而且用手機就能設定好。",
+    "feats": [
+      ["用瀏覽器安裝", "把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。"],
+      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi，從找到的空調裡挑選要加入的，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
+      ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。"],
+      ["管理頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時記錄，並以管理員密碼保護。"],
+      ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。"],
+      ["安全更新", "從 GitHub Releases 或上傳的檔案更新。只安裝經過簽章的版本，更新失敗會自己退回，設定在升級和退回時都會保留。"]
+    ],
+
+    "dev_h2": "支援哪些裝置",
+    "dev_p": "一台橋接器可以同時服務所有品牌，所以安裝時不必選擇品牌。以下都已寫進韌體，但都還沒在實機上跑過；第一個版本會註明哪些已經測試過。",
+    "daikin_h3": "大金",
+    "daikin_p": "區網裡的大金 Wi-Fi 網路卡，依通訊協定分類：",
+    "daikin": [
+      ["韌體 2.8.0 以上的網路卡", "已寫好，待實機測試", "大金 Wi-Fi 網路卡目前使用的區網通訊協定。"],
+      ["BRP069 世代的網路卡", "已寫好，待實機測試", "較舊的網路卡，使用傳統的區網 HTTP 介面。"],
+      ["加密的 BRP072C 網路卡", "已寫好，待實機測試", "需要網路卡貼紙上的 13 位數金鑰。它的加密方式不一定能和 ESP32 的 TLS 函式庫相容，所以會是實機測試的第一項。"],
+      ["AirBase 與 SkyFi 吊隱式系統", "已寫好，待實機測試", "SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。"],
+      ["只能用雲端的網路卡", "無法支援", "設定時會辨識並說明原因，但無法加入：它們沒有區網介面。"]
+    ],
+    "next_h3": "Panasonic 與日立（台灣）",
+    "brands": [
+      ["Panasonic", "已寫好，待實機測試", "搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機和全熱交換器。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。洗衣機、乾衣機等其他家電不支援。"],
+      ["日立", "已寫好，待實機測試", "冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 AirCloud Go App 的機種不支援。"]
+    ],
+
+    "steps_h2": "四個步驟就設定好",
+    "steps_p": "不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome 或 Edge 的電腦。",
+    "steps": [
+      ["安裝", "用 USB 把開發板接上電腦，在安裝頁按「連線」。"],
+      ["連上 Wi-Fi", "在安裝程式裡輸入 Wi-Fi；或用手機連上 `KazeBridge32-XXXX` 熱點，在那裡選擇 2.4 GHz 網路。"],
+      ["加入空調", "在家裡的網路打開橋接器的位址，它會列出找到的空調，勾選要加入的即可。"],
+      ["配對", "選擇 Apple「家庭」或 Matter，掃描頁面上的代碼，空調就會出現在 App 裡。"]
+    ],
+    "steps_cta": "前往安裝頁",
+
+    "plat_h2": "HomeKit 或 Matter",
+    "plat_p": "兩種都內建，但同一時間只會啟用一種，所以不會重複出現。之後可以在管理頁切換，再配對一次。",
+    "plats": [
+      ["Apple「家庭」", "HomeKit，只用 Apple 裝置", ["全家都用 iPhone、iPad 或 Mac 時最簡單", "沒有 Apple TV 或 HomePod 也能在家控制", "加入時會出現「未認證的配件」，點「仍要加入」即可"]],
+      ["Matter", "跨品牌的智慧家庭標準", ["「家庭」、Google Home、Alexa 都能用", "可以同時加入好幾個 App", "在「家庭」App 使用需要 Apple TV 或 HomePod 當家庭中樞"]]
+    ],
+
+    "docs_h2": "文件",
+    "docs_p": "詳細內容都在 GitHub 上的專案裡。",
+    "docs_lang": "文件目前只有英文版。",
+    "docs": [
+      ["使用說明", "docs/guide/README.md", "隨功能推出陸續撰寫"],
+      ["初次設定", "docs/setup-flow.md", "從熱點到配對的每個畫面"],
+      ["安裝與更新", "docs/firmware-update.md", "網頁安裝程式、簽章更新與自動退回"],
+      ["大金通訊協定", "docs/daikin-protocols.md", "哪些網路卡可用，以及原因"],
+      ["Panasonic 通訊協定", "docs/panasonic-protocols.md", "雲端、區網模組，以及支援的家電"],
+      ["日立通訊協定", "docs/hitachi-protocols.md", "雲端登入與冷氣的對應方式"],
+      ["架構", "docs/architecture.md", "元件、記憶體，以及跨版本保留設定"],
+      ["開發藍圖", "docs/roadmap.md", "已做的決定、里程碑與待解問題"]
+    ],
+
+    "inst_title": "用瀏覽器安裝 KazeBridge32",
+    "inst_desc": "用 Chrome 或 Edge，透過 USB 把 KazeBridge32 安裝到 ESP32、ESP32-S3 或 ESP32-C6 開發板上，不需要任何開發工具。",
+    "inst_h1": "安裝 KazeBridge32",
+    "inst_lede": "用可傳輸資料的 USB 線把 ESP32 開發板接上這台電腦，選擇要安裝的項目，再按「連線」。全部在瀏覽器裡完成。",
+    "rel_latest": "最新版本：{version}",
+    "rel_notes": "版本說明",
+    "rel_source": "{version} 的原始碼",
+    "rel_none_h": "尚未發布版本",
+    "rel_none_p": "第一個版本還沒發布。在那之前，你可以[自行建置韌體]({readme})，再以「自行建置」的方式在這裡安裝。",
+    "opt_legend": "要安裝的項目",
+    "opt_main_h": "KazeBridge32 {version}",
+    "opt_main_p": "適用 8 MB 快閃記憶體的 ESP32、ESP32-S3 和 ESP32-C6 開發板，支援 Apple「家庭」（HomeKit）和 Matter。安裝程式會依晶片自動挑選對應版本。",
+    "opt_4mb_h": "4 MB 開發板（只有 HomeKit）",
+    "opt_4mb_p": "給 4 MB 快閃記憶體的傳統 ESP32 開發板的自訂版本，沒有 Matter。開發板要在這個版本和 8 MB 版本之間切換時，必須選擇「抹除」，因為兩者的快閃記憶體配置不同。",
+    "opt_own_h": "自行建置",
+    "opt_own_p": "從電腦選擇合併後的映像檔，適用自訂版本和分支專案，會從位移 0 開始寫入。",
+    "own_label": "合併映像檔（.bin）",
+    "own_warn": "合併映像檔會覆蓋設定，效果和抹除一樣。如果開發板已經在執行 KazeBridge32，請先到管理頁的「韌體」分頁備份設定。",
+    "own_ok": "{chip} 用的映像檔，{size}。",
+    "own_not_merged": "這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。",
+    "own_app": "這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。",
+    "own_unknown": "這個映像檔所用的晶片，安裝程式無法辨識。",
+    "own_version": "自行建置",
+    "connect": "連線",
+    "unsupported": "這個瀏覽器無法把韌體安裝到 ESP32 開發板。請在電腦上使用 Chrome、Edge 或 Firefox，或在 Android 上使用 Chrome，也可以[改用 esptool 安裝](#esptool)。iPhone 和 iPad 無法安裝韌體。",
+    "not_allowed": "安裝需要安全連線，請用 `https://` 開啟這個頁面。",
+    "ewt_missing": "安裝程式沒有載入。請重新整理頁面，或[改用 esptool 安裝](#esptool)。",
+    "noscript": "安裝程式需要 JavaScript。無法使用時，請[改用 esptool 安裝](#esptool)。",
+    "keep_p": "如果開發板已經在執行 KazeBridge32，安裝程式會以「更新」的方式安裝，設定和配對都會保留。",
+    "erase_h": "如果選擇抹除",
+    "erase_p": "抹除也會清掉配對資料，橋接器下次啟動時會產生新的配對碼。請在 Apple「家庭」或 Matter App 裡移除已經沒有回應的舊 KazeBridge32 配件，再用橋接器網頁介面上顯示的新代碼重新配對。印在橋接器上的代碼將不再適用。",
+    "after_h2": "安裝之後",
+    "after": [
+      "安裝程式會詢問 Wi-Fi 網路和密碼，並交給橋接器。橋接器連上後，按 **Visit Device** 就會在家裡的網路打開橋接器的頁面，接著從搜尋空調開始設定。",
+      "如果略過這一步，橋接器會改為開啟 `KazeBridge32-XXXX` 熱點。用手機連上熱點，在那裡設定 Wi-Fi 即可。"
+    ],
+    "dialog_lang": "安裝程式的視窗只有英文介面。",
+    "req_h2": "開始之前",
+    "reqs": [
+      ["瀏覽器", "電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。"],
+      ["傳輸線", "需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。"],
+      ["驅動程式", "使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：[CP210x（Silicon Labs）](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers)、[CH34x（WCH）](https://www.wch-ic.com/downloads/CH341SER_ZIP.html)。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。"],
+      ["BOOT 按鈕", "如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。"]
+    ],
+    "esptool_h2": "用 esptool 安裝",
+    "esptool_p": "如果沒有支援的瀏覽器，可以在終端機用 [esptool](https://github.com/espressif/esptool)（`pip install esptool`）寫入同樣的檔案。下載開發板對應的檔案，在存放檔案的資料夾執行指令。這和「更新」一樣，已在執行 KazeBridge32 的橋接器會保留設定。",
+    "esptool_erase": "想全新安裝的話，先抹除，再依上面的說明重新配對：",
+    "esptool_none": "版本發布後，這裡會列出各種開發板的指令。",
+    "build_main": "{chip}，8 MB",
+    "build_4mb": "ESP32，4 MB（只有 HomeKit）",
+    "own_h2": "自行建置",
+    "own": [
+      "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。",
+      "自行建置的韌體會用你自己的金鑰簽章（`tools/build.sh` 會產生一把），而橋接器只會透過網路安裝以同一把金鑰簽章的更新。所以執行自行建置版本的橋接器無法透過網路安裝官方更新，反之亦然。想換回官方版本，在這裡安裝官方版本即可。"
+    ],
+    "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}，依 [Apache License 2.0]({license}) 由本網站提供。"
+  },
+
+  "ja": {
+    "lang_menu": "言語",
+    "skip": "本文へスキップ",
+    "nav_install": "インストール",
+    "nav_docs": "ドキュメント",
+    "nav_source": "ソースコード",
+    "foot_made": "KazeBridge32 はフリーソフトウェアです。GNU 一般公衆利用許諾書 バージョン 3 またはそれ以降のもとで公開しています。",
+    "foot_releases": "リリース",
+    "foot_issues": "問題を報告",
+    "foot_roadmap": "ロードマップ",
+    "foot_license": "ライセンス",
+    "tm": "KazeBridge32 は独立したプロジェクトで、ダイキン、パナソニック、日立とは関係がなく、承認も受けていません。Daikin、Panasonic、Hitachi、Apple「ホーム」、HomeKit、Matter など、このページに記載の名称は各所有者の商標です。",
+
+    "home_title": "KazeBridge32：自宅のネットワークで、エアコンを Apple「ホーム」や Matter に",
+    "home_desc": "ESP32 ボード用の無料ファームウェア。ダイキン、パナソニック、日立のエアコンを、ローカルネットワーク優先で HomeKit の Apple「ホーム」や Matter 対応アプリに追加します。Homebridge サーバーは不要です。",
+    "h1": "家のエアコンを、\nスマートホームアプリに。",
+    "lede": "KazeBridge32 は、小さな ESP32 ボード用のファームウェアです。エアコンを HomeKit で Apple「ホーム」に、Matter で Apple「ホーム」、Google Home、Alexa に追加します。ダイキンは自宅の Wi-Fi で直接通信し、台湾で販売されているパナソニックと日立の機種も扱います。Homebridge サーバーは不要で、ダイキンならクラウドのアカウントもいりません。",
+    "cta_install": "ブラウザーからインストール",
+    "cta_github": "GitHub で見る",
+    "fine_release": "無料のオープンソース。最新リリース：{version}",
+    "fine_dev": "無料のオープンソース。開発中のため、最初のリリースはまだです。",
+    "tile_room": "リビング",
+    "tile_status": "冷房 26°",
+    "tile_now": "室温 28°",
+    "tile_via": "KazeBridge32 経由、自宅のネットワークだけで",
+    "unit_alt": "冷たい風を送る壁掛けエアコンと、スマートホームアプリでの操作パネル。",
+
+    "local_h2": "ローカルネットワーク優先",
+    "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。ダイキンはアカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。パナソニックは機器の一覧を取得するためにアカウントが必要で、その後はネットワーク上の Wi-Fi モジュールと直接通信します。日立はローカルのインターフェースが知られていないため、日立のクラウドを経由します。",
+    "flow": [
+      ["スマートホームアプリ", "Apple「ホーム」、Google Home、Alexa"],
+      ["KazeBridge32", "Wi-Fi につながった ESP32 ボード"],
+      ["エアコン", "その Wi-Fi アダプター"]
+    ],
+    "flow_links": ["HomeKit か Matter", "ローカルネットワーク"],
+    "privacy": [
+      ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ローカルで操作する方法がない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
+      ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニックや日立のアカウントのパスワードは、ログインのためにそのメーカーのクラウドにだけ送信されます。"],
+      ["署名付きアップデート", "ブリッジはプロジェクトが署名したリリースだけをインストールし、問題のあるアップデートは自動で元に戻ります。"],
+      ["トラッキングなし", "ブリッジもこのサイトも、アクセス解析、Cookie、外部フォントを使いません。"]
+    ],
+
+    "feat_h2": "できること",
+    "feat_p": "小さなボード 1 枚が、エアコンのための Homebridge サーバーの代わりになります。設定はスマホだけで完了します。",
+    "feats": [
+      ["ブラウザーからインストール", "ボードをパソコンにつなぎ、このサイトからファームウェアをインストールします。Wi-Fi の設定も同時にブリッジへ渡せます。"],
+      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選び、見つかったエアコンから追加するものを選んで、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
+      ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。"],
+      ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。"],
+      ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。"],
+      ["安全なアップデート", "GitHub Releases またはアップロードしたファイルから更新。署名付きのリリースだけをインストールし、失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。"]
+    ],
+
+    "dev_h2": "対応する機器",
+    "dev_p": "1 台のブリッジで複数のメーカーを同時に扱えるため、インストール時にメーカーを選ぶ必要はありません。以下はすべてファームウェアに実装済みですが、まだ実機では動かしていません。最初のリリースで、検証済みのものを明記します。",
+    "daikin_h3": "ダイキン",
+    "daikin_p": "ローカルネットワーク上のダイキン Wi-Fi アダプター（通信方式別）：",
+    "daikin": [
+      ["ファームウェア 2.8.0 以降のアダプター", "実装済み・実機未検証", "ダイキン Wi-Fi アダプターの現行のローカル通信方式です。"],
+      ["BRP069 世代のアダプター", "実装済み・実機未検証", "従来のローカル HTTP インターフェースを持つ旧型のアダプターです。"],
+      ["暗号化対応の BRP072C アダプター", "実装済み・実機未検証", "アダプターのラベルにある 13 桁のキーが必要です。暗号化の方式が ESP32 の TLS ライブラリで使えない可能性があるため、実機で最初に検証します。"],
+      ["AirBase と SkyFi（ダクト式）", "実装済み・実機未検証", "SkyFi は IP アドレスで追加し、パスワードがあれば入力します。"],
+      ["クラウド専用アダプター", "対応不可", "設定時に認識して理由を説明しますが、追加はできません。ローカルのインターフェースがないためです。"]
+    ],
+    "next_h3": "パナソニックと日立（台湾）",
+    "brands": [
+      ["パナソニック", "実装済み・実機未検証", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器。状態の取得と操作はネットワーク上のモジュールに直接送ります。機器の一覧と名前はパナソニックのアカウントから取得し、ローカル通信に失敗したときはクラウドが代わります。洗濯機や衣類乾燥機など、その他の家電には対応しません。"],
+      ["日立", "実装済み・実機未検証", "エアコン。ローカルのインターフェースが知られていないため、アカウントを使って日立のクラウド経由で接続し、ブリッジはクラウド経由であることを表示します。ローカルで操作する方法が見つかれば、そちらを優先します。AirCloud Go アプリの機種には対応しません。"]
+    ],
+
+    "steps_h2": "4 ステップで設定",
+    "steps_p": "開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome か Edge が使えるパソコンだけです。",
+    "steps": [
+      ["インストール", "ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。"],
+      ["Wi-Fi に接続", "インストーラーで Wi-Fi を入力します。または、スマホで `KazeBridge32-XXXX` ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。"],
+      ["エアコンを追加", "自宅のネットワークでブリッジのアドレスを開くと、見つかったエアコンが一覧で表示されます。追加するものを選びます。"],
+      ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを読み取ると、エアコンがアプリに表示されます。"]
+    ],
+    "steps_cta": "インストールページへ",
+
+    "plat_h2": "HomeKit か Matter",
+    "plat_p": "どちらも内蔵していますが、同時に動くのは一方だけなので、二重に表示されることはありません。あとから設定ページで切り替えて、ペアリングし直せます。",
+    "plats": [
+      ["Apple「ホーム」", "HomeKit、Apple デバイス専用", ["家族全員が iPhone、iPad、Mac ならいちばん簡単", "Apple TV や HomePod がなくても自宅で操作できる", "「認定されていないアクセサリ」と出たら「このまま追加」をタップ"]],
+      ["Matter", "メーカーを問わないスマートホーム規格", ["Apple「ホーム」、Google Home、Alexa で使える", "複数のアプリに同時に追加できる", "Apple「ホーム」で使うには Apple TV か HomePod がホームハブとして必要"]]
+    ],
+
+    "docs_h2": "ドキュメント",
+    "docs_p": "詳しい内容は GitHub のリポジトリにあります。",
+    "docs_lang": "ドキュメントは現在英語のみです。",
+    "docs": [
+      ["ユーザーガイド", "docs/guide/README.md", "機能の公開に合わせて執筆中"],
+      ["初回設定", "docs/setup-flow.md", "ホットスポットからペアリングまでの全画面"],
+      ["インストールとアップデート", "docs/firmware-update.md", "Web インストーラー、署名付きアップデート、ロールバック"],
+      ["ダイキンの通信方式", "docs/daikin-protocols.md", "使えるアダプターとその理由"],
+      ["パナソニックの通信方式", "docs/panasonic-protocols.md", "クラウド、ローカルモジュール、対応する家電"],
+      ["日立の通信方式", "docs/hitachi-protocols.md", "クラウドへのログインとエアコンの対応"],
+      ["アーキテクチャ", "docs/architecture.md", "コンポーネント、メモリ、バージョンをまたぐ設定"],
+      ["ロードマップ", "docs/roadmap.md", "決定事項、マイルストーン、未解決の課題"]
+    ],
+
+    "inst_title": "ブラウザーから KazeBridge32 をインストール",
+    "inst_desc": "Chrome か Edge から USB 経由で、ESP32、ESP32-S3、ESP32-C6 ボードに KazeBridge32 をインストールします。開発ツールは不要です。",
+    "inst_h1": "KazeBridge32 をインストール",
+    "inst_lede": "データ通信対応の USB ケーブルで ESP32 ボードをこのパソコンにつなぎ、インストールするものを選んで「接続」を押してください。すべてブラウザーの中で完了します。",
+    "rel_latest": "最新リリース：{version}",
+    "rel_notes": "リリースノート",
+    "rel_source": "{version} のソースコード",
+    "rel_none_h": "リリースはまだありません",
+    "rel_none_p": "最初のリリースはまだ公開されていません。それまでは[ファームウェアを自分でビルド]({readme})し、「自分のビルド」としてここからインストールできます。",
+    "opt_legend": "インストールするもの",
+    "opt_main_h": "KazeBridge32 {version}",
+    "opt_main_p": "フラッシュ 8 MB の ESP32、ESP32-S3、ESP32-C6 ボード向け。Apple「ホーム」（HomeKit）と Matter に対応。チップに合ったビルドをインストーラーが自動で選びます。",
+    "opt_4mb_h": "4 MB ボード（HomeKit のみ）",
+    "opt_4mb_p": "フラッシュ 4 MB の旧来の ESP32 ボード向けのカスタムビルドで、Matter は含みません。このビルドと 8 MB 版の間で切り替えるときは、フラッシュの配置が異なるため「消去」が必要です。",
+    "opt_own_h": "自分のビルド",
+    "opt_own_p": "パソコン上の結合イメージ。カスタムビルドやフォーク向けで、オフセット 0 から書き込みます。",
+    "own_label": "結合イメージ（.bin）",
+    "own_warn": "結合イメージは消去と同じように設定を上書きします。ボードですでに KazeBridge32 が動いている場合は、先に設定ページの「ファームウェア」タブで設定をバックアップしてください。",
+    "own_ok": "{chip} 用のイメージ、{size}。",
+    "own_not_merged": "結合イメージではないようです。`idf.py merge-bin` で作成してください。",
+    "own_app": "これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。",
+    "own_unknown": "インストーラーが認識できないチップ用のイメージです。",
+    "own_version": "自分のビルド",
+    "connect": "接続",
+    "unsupported": "このブラウザーでは ESP32 ボードにファームウェアをインストールできません。パソコンの Chrome、Edge、Firefox、または Android の Chrome を使うか、[esptool でインストール](#esptool)してください。iPhone と iPad ではインストールできません。",
+    "not_allowed": "インストールには安全な接続が必要です。このページを `https://` で開いてください。",
+    "ewt_missing": "インストーラーを読み込めませんでした。ページを再読み込みするか、[esptool でインストール](#esptool)してください。",
+    "noscript": "インストーラーには JavaScript が必要です。使えない場合は [esptool でインストール](#esptool)してください。",
+    "keep_p": "すでに KazeBridge32 が動いているブリッジには「アップデート」としてインストールされ、設定とペアリングはそのまま残ります。",
+    "erase_h": "消去する場合",
+    "erase_p": "消去するとペアリングの情報も消え、ブリッジは次の起動時に新しいペアリングコードを作ります。Apple「ホーム」や Matter のアプリで、応答しなくなった古い KazeBridge32 アクセサリを削除し、ブリッジの Web 画面に表示される新しいコードでペアリングし直してください。ブリッジに印刷されたコードは使えなくなります。",
+    "after_h2": "インストールしたあと",
+    "after": [
+      "インストーラーが Wi-Fi のネットワークとパスワードを尋ね、ブリッジに渡します。接続できたら **Visit Device** で自宅のネットワーク上のブリッジのページが開き、エアコンの検索から設定を続けられます。",
+      "この手順を飛ばすと、ブリッジは代わりに `KazeBridge32-XXXX` ホットスポットを開始します。スマホで接続して、そこで Wi-Fi を設定してください。"
+    ],
+    "dialog_lang": "インストーラーの画面は英語のみです。",
+    "req_h2": "始める前に",
+    "reqs": [
+      ["ブラウザー", "パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad ではインストールできません。"],
+      ["ケーブル", "データ通信に対応した USB ケーブルが必要です。充電専用のケーブルもあるので、ポートが表示されない場合は別のケーブルを試してください。"],
+      ["ドライバー", "CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：[CP210x（Silicon Labs）](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers)、[CH34x（WCH）](https://www.wch-ic.com/downloads/CH341SER_ZIP.html)。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。"],
+      ["BOOT ボタン", "接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。"]
+    ],
+    "esptool_h2": "esptool でインストール",
+    "esptool_p": "対応ブラウザーがない場合は、ターミナルから [esptool](https://github.com/espressif/esptool)（`pip install esptool`）で同じファイルを書き込めます。ボードに合ったファイルをダウンロードし、そのフォルダーでコマンドを実行してください。アップデートと同じく、すでに KazeBridge32 が動いているブリッジの設定は残ります。",
+    "esptool_erase": "まっさらな状態からインストールするには、先に消去してから、上の説明どおりペアリングし直してください：",
+    "esptool_none": "リリースが公開されると、ボードごとのコマンドがここに表示されます。",
+    "build_main": "{chip}、8 MB",
+    "build_4mb": "ESP32、4 MB（HomeKit のみ）",
+    "own_h2": "自分のビルド",
+    "own": [
+      "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。",
+      "自分のビルドは自分の鍵で署名されます（鍵は `tools/build.sh` が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。"
+    ],
+    "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、[Apache License 2.0]({license}) に基づいてこのサイトから配信しています。"
+  }
+}

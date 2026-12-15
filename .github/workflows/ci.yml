@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    name: Host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      # The tests need only cJSON from the pinned ESP-IDF, not the whole SDK.
+      - name: cJSON from the pinned ESP-IDF
+        run: |
+          . tools/sdk_versions.sh
+          idf="$RUNNER_TEMP/esp-idf"
+          git clone --depth 1 --branch "$KB_IDF_VERSION" --filter=blob:none --sparse \
+            https://github.com/espressif/esp-idf.git "$idf"
+          git -C "$idf" sparse-checkout set components/json
+          git -C "$idf" submodule update --init --depth 1 components/json/cJSON
+          echo "IDF_PATH=$idf" >> "$GITHUB_ENV"
+
+      - name: Run
+        run: make -C test/host IDF_PATH="$IDF_PATH"
+
+  web:
+    name: Web UI bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build (fails above 64 KB gzipped)
+        run: python3 tools/build_web.py
+
+  tools:
+    name: Website and tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Shell scripts parse
+        run: for f in tools/*.sh; do bash -n "$f"; done
+      - name: Python tools compile
+        run: python3 -m py_compile tools/*.py
+      - name: Committed site pages are up to date
+        run: python3 tools/build_site.py --check
+
+  firmware:
+    name: Firmware
+    uses: ./.github/workflows/firmware.yml
+    with:
+      release: false
