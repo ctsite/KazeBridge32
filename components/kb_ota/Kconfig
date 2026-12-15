@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+menu "KazeBridge32 firmware updates"
+
+    config KB_OTA_REPO
+        string "GitHub repository for releases"
+        default "tasict/KazeBridge32"
+        help
+            Where the bridge looks for new releases. Forks point this at
+            their own repository; the project's own value never changes.
+
+    config KB_OTA_BUILD
+        string "Build name in release assets"
+        default ""
+        help
+            The <build> part of the release asset kazebridge32-<version>-<build>.bin
+            that this firmware installs. Empty means the chip (esp32, esp32s3,
+            esp32c6). The 4 MB ESP32 build sets esp32-4mb, because its
+            partition layout differs.
+
+    config KB_FIRMWARE_NAME
+        string "Firmware name reported to the web installer"
+        default "KazeBridge32"
+        help
+            Reported over Improv serial. The web installer offers an update
+            (no erase) only when this matches its manifest's name, so builds
+            with different partition layouts carry different names.
+
+endmenu

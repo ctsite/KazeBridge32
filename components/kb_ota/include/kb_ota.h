@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// kb_ota: firmware updates from GitHub Releases or an uploaded file,
+// signature and chip checks, the post-update self-test and rollback
+// (docs/firmware-update.md).
+
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "cJSON.h"
+#include "esp_err.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    KB_OTA_IDLE = 0,
+    KB_OTA_DOWNLOAD,
+    KB_OTA_UPLOAD,
+    KB_OTA_VERIFY,
+    KB_OTA_RESTART,
+    KB_OTA_CONFIRM, // a new image runs and the self-test has not passed yet
+    KB_OTA_DONE,
+    KB_OTA_REJECTED,
+} kb_ota_phase_t;
+
+// Early in boot: notes whether this image is still on trial, and what ran before.
+void kb_ota_boot(void);
+// Once the network and the units are running: starts the self-test
+// when this image is on trial.
+void kb_ota_self_test_start(void);
+
+const char *kb_ota_chip_name(void);   // "ESP32", "ESP32-S3", "ESP32-C6"
+const char *kb_ota_chip_slug(void);   // "esp32", "esp32s3", "esp32c6"
+const char *kb_ota_build_name(void);  // "esp32-4mb", or the chip slug
+const char *kb_ota_version(void);
+
+cJSON *kb_ota_firmware_json(void);    // GET /api/firmware
+cJSON *kb_ota_progress_json(void);    // "ota" in /api/firmware and the event
+cJSON *kb_ota_bridge_json(void);      // "firmware" in /api/bridge
+
+// Asks GitHub for the latest release. Blocking (a few seconds).
+esp_err_t kb_ota_check(cJSON **result);
+// Downloads and installs the latest release in the background.
+esp_err_t kb_ota_install_latest(void);
+
+// An uploaded image, streamed in. err gets the stable error code.
+esp_err_t kb_ota_upload_begin(size_t size, char *err, size_t err_len);
+esp_err_t kb_ota_upload_write(const void *data, size_t len, char *err, size_t err_len);
+esp_err_t kb_ota_upload_end(char *err, size_t err_len); // then the bridge restarts
+void kb_ota_upload_abort(void);
+
+esp_err_t kb_ota_rollback(void);
+bool kb_ota_busy(void);
+
+typedef void (*kb_ota_listener_t)(void *ctx);
+void kb_ota_set_listener(kb_ota_listener_t cb, void *ctx);
+
+#ifdef __cplusplus
+}
+#endif

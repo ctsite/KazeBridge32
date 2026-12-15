@@ -18,7 +18,8 @@ Both stacks are still in the same firmware image, so flash size must allow for b
 - It is not MFi-certified, so Apple Home shows "Uncertified Accessory" and the person taps "Add Anyway". The setup flow warns about this.
 - It works on the home network without a home hub. Remote access needs an Apple TV or HomePod, as with any HomeKit accessory.
 - The setup code is `XXX-XX-XXX`, with a setup ID for the QR payload. Both are unique per bridge and stored in the factory data partition (see [architecture.md](architecture.md#flash-and-memory)).
-- **Port 80 belongs to the web UI.** Give the HAP server its own port. HAP advertises its port over mDNS, so any free port works.
+- **Port 80 belongs to the web UI.** The HAP server listens on port 51827 and advertises it over mDNS.
+- Accessory IDs come from each unit's settings document and never change. A unit's accessory is built from its last known capabilities, kept in the same document, so it looks the same right after a restart; a unit that has never answered gets the full climate set until its first answer, and its accessory is rebuilt under the same ID when its capabilities change.
 
 Service mapping, following the reference plugin's `src/accessories/climate.ts`:
 
@@ -28,9 +29,21 @@ Service mapping, following the reference plugin's `src/accessories/climate.ts`:
 | Heating / cooling / idle | `CurrentHeaterCoolerState`, from compressor activity |
 | Room temperature | `CurrentTemperature` |
 | Setpoints | `CoolingThresholdTemperature`, `HeatingThresholdTemperature` |
-| Fan speed | `RotationSpeed` (only when the unit supports fan control) |
-| Swing | `SwingMode` (only when the unit has a swing axis) |
-| Outdoor temperature | `TemperatureSensor` service |
+| Fan speed | A `Fan` service on the same accessory: `RotationSpeed` 0–6, where 0 is automatic, 1 quiet and 2–6 the five levels. `On` off means automatic; on brings back the last speed (only when the unit supports fan control) |
+| Swing | `SwingMode` (only when the unit has a swing axis); both axes together |
+| Outdoor temperature | `TemperatureSensor` service on the same accessory (only when the unit reports one) |
+
+Modes HomeKit has no state for (dry, fan) show as auto when the unit has auto, else as cool or heat. In auto the unit's single setpoint is the middle of the two thresholds.
+
+| Other kinds | HomeKit |
+|---|---|
+| Dehumidifier | `HumidifierDehumidifier`, dehumidify only: `Active`, `CurrentRelativeHumidity`, `RelativeHumidityDehumidifierThreshold`, `WaterLevel` 100 when the tank is full |
+| Air purifier | `AirPurifier` (`Active`), and an `AirQualitySensor` with `PM2.5Density` when the unit measures it |
+| Ventilator (heat exchanger) | `Fanv2`: `Active`, `RotationSpeed` from 1 to the unit's number of speeds, and `TargetFanState` (auto or manual) when the unit has an automatic speed. A speed of 0 comes with `Active` off and only switches the unit off. While on auto the slider shows the last manual speed. `TemperatureSensor` services named Indoor and Outdoor for the readings the unit reports |
+
+The ventilation modes of a ventilator, like a dehumidifier's modes, are not in HomeKit yet (proposed): the reference shows one switch per mode, which adds a row of switches to the accessory. They can be set over MQTT (`ModeName`).
+
+A unit that is not responding answers reads with an error, so Home shows "No Response".
 
 ## Matter
 
@@ -41,7 +54,7 @@ Service mapping, following the reference plugin's `src/accessories/climate.ts`:
 - The bridge has no certified device attestation, so controllers show it as uncertified. Apple Home needs a home hub (Apple TV or HomePod) for any Matter device.
 - Multi-admin: the same bridge can be added to Apple Home, Google Home and Alexa at once. The Status page shows the number of fabrics as "ecosystems".
 
-Device type: start with **Thermostat** on each bridged endpoint (system mode, setpoints, local temperature, running state), as the reference plugin does. That plugin moved away from Room Air Conditioner for a Homebridge-specific caching reason. Check whether Apple Home handles Room Air Conditioner and Fan Control well on a native endpoint before deciding.
+Device type: start with **Thermostat** on each bridged endpoint (system mode, setpoints, local temperature), as the reference plugin does. The first implementation does this: heating, cooling and, when the unit has auto, the Auto feature with a dead band of 0. Air purifiers are **Air Purifier** endpoints and ventilators **Fan** endpoints, both on and off only. Dehumidifiers are not exposed over Matter yet. Each endpoint's ID is kept in the unit's document, and its `Reachable` attribute follows the unit's health. That plugin moved away from Room Air Conditioner for a Homebridge-specific caching reason. Check whether Apple Home handles Room Air Conditioner and Fan Control well on a native endpoint before deciding.
 
 From the reference plugin's experience: Apple Home ignores the names of child endpoints under a bridged node, and shows a unit with outlet children as a power strip. Anything extra, such as a separate fan tile, an outdoor sensor or swing, must be its own bridged node, not a child endpoint.
 

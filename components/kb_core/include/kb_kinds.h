@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Brand-neutral device kinds: state, capabilities and changes.
+//
+// Plain C with no ESP-IDF headers, so integrations and their host tests can
+// use it. Every integration translates its protocol into these types at its
+// own boundary; HomeKit, Matter, MQTT and the web UI only ever see these.
+
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    KB_KIND_UNKNOWN = 0,
+    KB_KIND_CLIMATE,
+    KB_KIND_DEHUMIDIFIER,
+    KB_KIND_AIR_PURIFIER,
+    KB_KIND_VENTILATOR,                        // heat or energy recovery ventilator (全熱交換器)
+} kb_kind_t;
+
+// Names are stored in unit documents and used in the API and MQTT: append
+// new kinds, never rename one.
+const char *kb_kind_name(kb_kind_t kind);      // "climate", "dehumidifier", "air_purifier", "ventilator"
+kb_kind_t kb_kind_from_name(const char *name); // KB_KIND_UNKNOWN when not known
+
+// Climate operating modes. Other kinds use `mode` as an index into
+// kb_caps_t.mode_names instead (a ventilator's ventilation modes, for one).
+typedef enum {
+    KB_MODE_AUTO = 0,
+    KB_MODE_COOL,
+    KB_MODE_HEAT,
+    KB_MODE_DRY,
+    KB_MODE_FAN,
+    KB_MODE_COUNT,
+} kb_mode_t;
+
+#define KB_MODE_BIT(m) (1u << (m))
+
+const char *kb_mode_name(kb_mode_t mode);       // "auto", "cool", "heat", "dry", "fan"
+int kb_mode_from_name(const char *name);        // -1 when not known
+
+// Fan speed on one scale for every kind: 0 = automatic, 1 = quiet, then the
+// numbered levels 1..5 as 2..6. A unit's caps say which of them it has.
+typedef enum {
+    KB_FAN_AUTO = 0,
+    KB_FAN_QUIET = 1,
+    KB_FAN_L1 = 2,
+    KB_FAN_L2 = 3,
+    KB_FAN_L3 = 4,
+    KB_FAN_L4 = 5,
+    KB_FAN_L5 = 6,
+} kb_fan_t;
+
+#define KB_FAN_LEVEL(n) ((uint8_t)(KB_FAN_L1 + (n) - 1)) // n = 1..5
+
+const char *kb_fan_name(uint8_t fan);            // "auto", "quiet", "1".."5"
+int kb_fan_from_name(const char *name);          // -1 when not known
+
+typedef enum {
+    KB_COMPRESSOR_UNKNOWN = 0,
+    KB_COMPRESSOR_RUNNING,
+    KB_COMPRESSOR_STOPPED,
+} kb_compressor_t;
+
+// What a unit is doing right now, derived from its state (kb_activity()).
+typedef enum {
+    KB_ACT_OFF = 0,
+    KB_ACT_IDLE,
+    KB_ACT_HEATING,
+    KB_ACT_COOLING,
+    KB_ACT_DRYING,
+    KB_ACT_FAN,
+} kb_activity_t;
+
+const char *kb_activity_name(kb_activity_t a);   // "off", "idle", "heating", ...
+
+// On/off extras. Climate: Daikin's special modes and the adapter LED.
+// Air purifier: nanoe. Dehumidifier: buzzer.
+typedef enum {
+    KB_FEAT_ECONO = 1u << 0,
+    KB_FEAT_COMFORT = 1u << 1,
+    KB_FEAT_STREAMER = 1u << 2,
+    KB_FEAT_LED = 1u << 3,
+    KB_FEAT_POWERFUL = 1u << 4,
+    KB_FEAT_NANOE = 1u << 5,
+    KB_FEAT_BUZZER = 1u << 6,
+    KB_FEAT_COUNT_ = 7,
+} kb_feature_t;
+
+const char *kb_feature_name(uint32_t single_bit); // "econo", "comfort", ...
+uint32_t kb_feature_from_name(const char *name);  // 0 when not known
+
+#define KB_MAX_MODES 8
+#define KB_MODE_NAME_LEN 24
+
+// Current state of a unit. Unknown or absent values are NAN for floats and
+// -1 for pm25.
+typedef struct {
+    bool power;
+    uint8_t mode;                     // climate: kb_mode_t; others: index into caps.mode_names
+    float setpoint[KB_MODE_COUNT];    // climate: target °C per mode, NAN when the mode has none
+    uint8_t fan;                      // kb_fan_t
+    bool swing_v;
+    bool swing_h;
+    float room_temp;                  // °C (ventilator: indoor air)
+    float outdoor_temp;               // °C (ventilator: outdoor air)
+    float humidity;                   // current relative humidity, %
+    float target_humidity;            // dehumidifier target, %
+    kb_compressor_t compressor;
+    uint32_t features;                // KB_FEAT_* bits that are on
+    int32_t pm25;                     // µg/m³
+    bool tank_full;                   // dehumidifier water tank
+    float power_w;                    // live power draw, W
+} kb_state_t;
+
+// What a unit can do. Filled by the integration on every successful poll.
+typedef struct {
+    uint8_t modes;                    // climate: KB_MODE_BIT mask; others: number of mode_names
+    char mode_names[KB_MAX_MODES][KB_MODE_NAME_LEN]; // non-climate kinds, UTF-8
+    bool fan_control;                 // the fan speed can be set
+    bool fan_auto;                    // KB_FAN_AUTO is offered
+    bool fan_quiet;                   // KB_FAN_QUIET is offered
+    uint8_t fan_levels;               // numbered levels offered, 0..5
+    bool swing_v;
+    bool swing_h;
+    bool room_temp;
+    bool outdoor_temp;
+    bool humidity;
+    float setpoint_min;               // °C
+    float setpoint_max;
+    float setpoint_step;              // 0.5 or 1
+    uint8_t target_humidity_min;      // %
+    uint8_t target_humidity_max;
+    uint8_t target_humidity_step;
+    uint32_t features;                // KB_FEAT_* bits the unit has
+    bool pm25;
+    bool power_meter;
+} kb_caps_t;
+
+// A change requested by a platform. Only fields named in `mask` apply.
+// Changes that arrive while a request runs are merged into the next write.
+typedef enum {
+    KB_CHG_POWER = 1u << 0,
+    KB_CHG_MODE = 1u << 1,
+    KB_CHG_SETPOINT = 1u << 2,
+    KB_CHG_FAN = 1u << 3,
+    KB_CHG_SWING_V = 1u << 4,
+    KB_CHG_SWING_H = 1u << 5,
+    KB_CHG_FEATURES = 1u << 6,
+    KB_CHG_TARGET_HUMIDITY = 1u << 7,
+} kb_change_field_t;
+
+typedef struct {
+    uint32_t mask;
+    bool power;
+    uint8_t mode;
+    float setpoint;
+    int8_t setpoint_mode;             // the mode whose setpoint changes; -1 = the mode the unit is in after this change
+    uint8_t fan;
+    bool swing_v;
+    bool swing_h;
+    uint32_t feature_mask;            // which features change
+    uint32_t feature_values;          // their new values
+    float target_humidity;
+} kb_change_t;
+
+void kb_state_init(kb_state_t *st);   // everything unknown, power off
+void kb_caps_init(kb_caps_t *caps);   // nothing supported, setpoints 16..32 step 0.5
+void kb_change_init(kb_change_t *chg);
+
+// Merge a later change into an earlier one: the later value wins per field.
+void kb_change_merge(kb_change_t *into, const kb_change_t *later);
+
+// Apply a change to a state, as the unit should report it afterwards.
+void kb_state_apply(kb_state_t *st, const kb_change_t *chg);
+
+// The setpoint shown for the current mode, or NAN.
+float kb_state_setpoint(const kb_state_t *st);
+
+// What the unit is doing: compressor first, else room against target
+// (climate), else from power and mode.
+kb_activity_t kb_activity(kb_kind_t kind, const kb_state_t *st);
+
+// Snap a setpoint into the unit's range and step.
+float kb_caps_clamp_setpoint(const kb_caps_t *caps, float value);
+
+#ifdef __cplusplus
+}
+#endif

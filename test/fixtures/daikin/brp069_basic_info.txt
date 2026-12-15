@@ -1,0 +1,1 @@
+ret=OK,type=aircon,reg=eu,dst=1,ver=1_2_51,rev=0A0B0C4,pow=1,err=0,location=0,name=%42%65%64%72%6f%6f%6d,icon=0,method=home only,port=30050,id=,pw=,lpw_flag=0,adp_kind=2,pv=2,cpv=2,cpv_minor=00,led=1,en_setzone=1,mac=001122334477,adp_mode=run,en_hol=0,grp_name=,en_grp=0

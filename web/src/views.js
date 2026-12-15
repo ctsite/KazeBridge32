@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Shared view pieces: icons, rows, buttons, the header, the tab bar, sheets
+// and the language menu. Helpers that take text escape it themselves;
+// helpers that take html say so.
+
+// [viewBox size, stroke width, inner SVG]
+var ICONS = {
+  back: [20, 2.4, '<path d="M13 3 6 10l7 7"/>'],
+  globe: [20, 1.6, '<circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c2.4 2.4 2.4 13.6 0 16M10 2c-2.4 2.4-2.4 13.6 0 16"/>'],
+  chev: [14, 2, '<path d="m5 1.5 5 5.5-5 5.5"/>'],
+  ac: [48, 3.4, '<rect x="5" y="11" width="38" height="15" rx="4"/><path d="M11 21h26M16 33v5M24 33v5M32 33v5"/>'],
+  hero: [48, 2.6, '<rect x="5" y="11" width="38" height="15" rx="4"/><path d="M11 21h26M14 32c0 3 2 3 2 6M24 32c0 3 2 3 2 6M34 32c0 3 2 3 2 6"/>'],
+  drop: [24, 2, '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/>'],
+  fan: [24, 2, '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s3 4-2 7M14 12c4 0 7 1 7 4s-4 3-7-2M12 14c0 4-1 7-4 7s-3-4 2-7M10 12c-4 0-7-1-7-4s4-3 7 2"/>'],
+  home: [24, 2.2, '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/>'],
+  matter: [24, 2.2, '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/>'],
+  lock: [24, 2, '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'],
+  cloud: [24, 2, '<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 11.3 3.4 3.4 0 0 0 7 18Z"/>'],
+  plus: [24, 2.2, '<path d="M12 5v14M5 12h14"/>'],
+  check: [40, 4, '<path d="m10 21 7 7 14-15"/>'],
+  tick: [16, 2.2, '<path d="m3 8.5 3.2 3.2L13 4.8"/>'],
+  bang: [36, 3.4, '<path d="M18 9v11M18 26.5h.01"/>'],
+  st: [24, 2, '<path d="M3 12h4l3-7 4 14 3-7h4"/>'],
+  logs: [24, 2, '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'],
+  mqtt: [24, 2, '<path d="M4 18a14 14 0 0 1 14-14M4 12a8 8 0 0 1 8-8M4 6a2 2 0 0 1 2-2M20 6a14 14 0 0 1-14 14M20 12a8 8 0 0 1-8 8M20 18a2 2 0 0 1-2 2"/>'],
+  fw: [24, 2, '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>'],
+  eye: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/>'],
+  eyeOff: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/><path d="M3 19 19 3"/>'],
+  restart: [24, 2, '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/>']
+};
+
+// An icon. With a label it is announced; without, hidden from readers.
+function ic(name, size, label) {
+  var d = ICONS[name];
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + d[0] + ' ' + d[0] +
+    '" fill="none" stroke="currentColor" stroke-width="' + d[1] + '" stroke-linecap="round" stroke-linejoin="round"' +
+    (label ? ' role="img" aria-label="' + esc(label) + '"' : ' aria-hidden="true"') + '>' + d[2] + '</svg>';
+}
+function spin(n) {
+  return '<svg class="spin" width="' + n + '" height="' + n + '" viewBox="0 0 26 26" aria-hidden="true">' +
+    '<circle cx="13" cy="13" r="10" fill="none" stroke="var(--fill)" stroke-width="3"/>' +
+    '<path d="M13 3a10 10 0 0 1 10 10" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/></svg>';
+}
+// Progress row marks: done, failed, in progress, not started.
+function mark(kind) {
+  var lbl = ' role="img" aria-label="' + T('mk.' + kind) + '"';
+  if (kind === 'active') return spin(22).replace('aria-hidden="true"', lbl.slice(1));
+  if (kind === 'todo') return '<svg width="22" height="22" viewBox="0 0 22 22"' + lbl + '><circle cx="11" cy="11" r="9" fill="none" stroke="var(--sep)" stroke-width="2"/></svg>';
+  var ok = kind === 'done';
+  return '<svg width="26" height="26" viewBox="0 0 26 26"' + lbl + '><circle cx="13" cy="13" r="12" fill="var(--' + (ok ? 'ok' : 'bad') + ')"/>' +
+    '<path d="' + (ok ? 'm8 13.5 3.4 3.4L18.5 9.5' : 'm9 9 8 8M17 9l-8 8') + '" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+var CHEV = '<span class="chev">' + ic('chev', 14) + '</span>';
+
+function dis(off) { return off ? ' disabled' : ''; }
+function attrs(o) {
+  var h = '';
+  for (var k in o) if (o[k] != null && o[k] !== false) h += ' ' + k + '="' + esc(o[k]) + '"';
+  return h;
+}
+// A button. o: {cls, v (data-v), off (disabled), type, html (label is html)}
+function btn(label, act, o) {
+  o = o || {};
+  return '<button' + attrs({type: o.type || 'button', 'class': 'b' + (o.cls ? ' ' + o.cls : ''), 'data-a': act, 'data-v': o.v}) +
+    dis(o.off) + '>' + (o.html ? label : esc(label)) + '</button>';
+}
+function head(title, lead) {
+  return '<h1>' + esc(title) + '</h1>' + (lead ? '<p class="lead">' + esc(lead) + '</p>' : '');
+}
+function hd(text) { return '<div class="hd">' + esc(text) + '</div>'; }
+// html: the card's rows
+function card(html, cls) { return '<div class="card' + (cls ? ' ' + cls : '') + '">' + html + '</div>'; }
+// A key/value row. cls colours the value.
+function row(k, v, cls) {
+  return '<div class="r"><span class="k">' + esc(k) + '</span><span class="v' + (cls ? ' ' + cls : '') + '">' + esc(v == null || v === '' ? '—' : v) + '</span></div>';
+}
+// A tappable row that opens something.
+function link(label, act, v, cls, icon) {
+  return '<button' + attrs({type: 'button', 'class': 'r lnk' + (cls ? ' ' + cls : ''), 'data-a': act, 'data-v': v}) + '>' +
+    (icon || '') + '<span class="tx">' + esc(label) + '</span></button>';
+}
+function sw(on, act, v, label, id) {
+  return '<button' + attrs({type: 'button', 'class': 'sw', role: 'switch', 'aria-checked': on ? 'true' : 'false',
+    'data-a': act, 'data-v': v, 'aria-label': label, id: id}) + '><i></i></button>';
+}
+function wait(text) { return '<div class="wait">' + spin(26) + '<span>' + esc(text) + '</span></div>'; }
+function steps(list) {
+  var h = '<ol class="steps">';
+  list.forEach(function (s, i) { h += '<li><span class="num">' + (i + 1) + '</span><span>' + esc(s) + '</span></li>'; });
+  return h + '</ol>';
+}
+// A list string table entry with placeholders filled.
+function tl(k, v) {
+  var a = t(k);
+  return (Array.isArray(a) ? a : [a]).map(function (s) {
+    return s.replace(/\{(\w+)\}/g, function (m, n) { return v && v[n] != null ? v[n] : m; });
+  });
+}
+
+// A text input bound to S.v[id]. o: {type, ac (autocomplete), flt (filter),
+// mode (inputmode), ph (placeholder), max, cls, bad}
+function inp(id, o) {
+  o = o || {};
+  return '<input' + attrs({id: id, 'data-i': 'v', type: o.type || 'text', value: S.v[id] || '', autocomplete: o.ac || 'off',
+    autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'data-flt': o.flt, inputmode: o.mode,
+    placeholder: o.ph, maxlength: o.max, 'class': (o.cls || '') + (o.bad ? ' badb' : '') || null,
+    'aria-invalid': o.bad ? 'true' : null, 'aria-describedby': o.desc}) + '>';
+}
+// A password field with a show/hide button, in a card.
+function pwField(id, label, ac, ph) {
+  var shown = !!S.show[id];
+  return '<div class="pw"><label for="' + id + '">' + esc(label) + '</label>' +
+    inp(id, {type: shown ? 'text' : 'password', ac: ac, ph: ph || t('pwPh'), max: 64}) +
+    '<button type="button" class="ib" data-a="eye" data-v="' + id + '" aria-pressed="' + shown + '" aria-label="' +
+    T(shown ? 'hidePw' : 'showPw') + '">' + ic(shown ? 'eyeOff' : 'eye', 22) + '</button></div>';
+}
+function errLine(msg) { return msg ? '<p class="fe" role="alert">' + esc(msg) + '</p>' : ''; }
+
+// ---- Page frame ----------------------------------------------------------
+
+var STEP = {welcome: 0, wifi: 1, pw: 1, connecting: 1, error: 1, joined: 1, discover: 2, choose: 3, pair: 3, done: 4};
+var BACK = {wifi: 'welcome', pw: 'wifi', error: 'pw', choose: 'discover', pair: 'choose', done: 'pair',
+  unit: '#status', info: '#status', add: '#status', pairing: '#status'};
+var TABS = [['status', 'st'], ['logs', 'logs'], ['mqtt', 'mqtt'], ['fw', 'fw']];
+var TAB_OF = {status: 'status', unit: 'status', info: 'status', add: 'status', pairing: 'status', logs: 'logs', mqtt: 'mqtt', fw: 'fw'};
+var SHEETS = {};
+
+function view() {
+  var s = S.wait ? 'wait' : S.scr, tab = !S.wait && TAB_OF[s];
+  var body = S.wait ? waitView() : V[s] ? V[s]() : '';
+  return header(s) + '<main class="main' + (tab ? ' tabbed' : '') + '"><div class="scr" data-k="' + esc(s + (S.arg || '')) + '">' +
+    body + '</div></main>' + (tab ? tabs(tab) : '') + sheetView() + menuView() +
+    '<div class="toast" role="status" aria-live="polite">' + esc(S.toast) + '</div>';
+}
+
+function header(s) {
+  var step = STEP[s], h = '<header class="top">';
+  h += BACK[s] && !S.wait ? '<button type="button" class="ib" data-a="back" aria-label="' + T('back') + '">' + ic('back', 20) + '</button>' : '<div class="sp"></div>';
+  h += '<div class="dots" aria-hidden="true">';
+  if (step != null) for (var i = 1; i <= 4; i++) h += '<i class="' + (i <= step ? 'on' : '') + (i === step ? ' cur' : '') + '"></i>';
+  return h + '</div><button type="button" class="ib" id="langbtn" data-a="menu" aria-haspopup="true" aria-expanded="' + S.menu +
+    '" aria-label="' + T('langTitle') + ': ' + esc(LANGS[S.lang][1]) + '">' + ic('globe', 20) + '<span>' + esc(LANGS[S.lang][0]) + '</span></button></header>';
+}
+
+function tabs(cur) {
+  var h = '<nav class="tabs" aria-label="' + T('settingsNav') + '">';
+  TABS.forEach(function (b) {
+    h += '<button type="button" data-a="nav" data-v="#' + b[0] + '"' + (cur === b[0] ? ' aria-current="page"' : '') + '>' +
+      ic(b[1], 24) + '<span>' + T('tab.' + b[0]) + '</span></button>';
+  });
+  return h + '</nav>';
+}
+
+function sheetView() {
+  var sh = S.sheet;
+  if (!sh || !SHEETS[sh.k]) return '';
+  return '<div class="scrim" data-a="close" data-k="sh-' + sh.k + '"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-a="stay">' +
+    '<div class="grab"></div>' + SHEETS[sh.k](sh) + '</div></div>';
+}
+// Title, lead and the body of a sheet. html: body
+function sheetHead(title, lead) {
+  return '<h2 id="sh-t">' + esc(title) + '</h2>' + (lead ? '<p class="lead">' + esc(lead) + '</p>' : '');
+}
+// Cancel plus a primary button. o as in btn().
+function sheetBtns(label, act, o) {
+  return '<div class="row2" style="margin-top:22px">' + btn(t('cancel'), 'close', {cls: 'b2'}) + btn(label, act, o) + '</div>';
+}
+
+// Text that couldn't be copied automatically, to copy by hand.
+SHEETS.text = function (sh) {
+  return sheetHead(t('copyTitle'), t('copyLead')) + '<textarea class="in" readonly id="cptext">' + esc(sh.text) + '</textarea>' +
+    '<div class="row2">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) + '</div>';
+};
+
+// A yes/no question: sh = {k: 'ask', title, lead, label, act, red}
+SHEETS.ask = function (sh) {
+  return sheetHead(sh.title, sh.lead) + sheetBtns(sh.label, sh.act, {cls: sh.red ? 'bred' : '', off: S.busy.ask});
+};
+function ask(title, lead, label, act, red) {
+  S.sheet = {k: 'ask', title: title, lead: lead, label: label, act: act, red: red};
+}
+
+function menuView() {
+  if (!S.menu) return '';
+  var h = '<div class="menu-bg" data-a="menuClose"></div><div class="menu" role="menu" aria-label="' + T('langTitle') + '"><div class="h">' + T('langTitle') + '</div>';
+  ['en', 'zh-Hant', 'ja'].forEach(function (c) {
+    var on = S.lang === c;
+    h += '<button type="button" role="menuitemradio" id="lm-' + c + '" aria-checked="' + on + '" lang="' + LANGS[c][2] + '" data-a="lang" data-v="' + c + '"><span>' +
+      esc(LANGS[c][1]) + '</span>' + (on ? '<span style="color:var(--accent)">' + ic('tick', 16) + '</span>' : '') + '</button>';
+  });
+  return h + '</div>';
+}
+
+function waitView() {
+  return '<div class="hero">' + spin(40) + '</div><h1>' + T('waitTitle') + '</h1><p class="lead">' + esc(S.wait.msg) + '</p>';
+}
+
+// ---- Shared bits ---------------------------------------------------------
+
+function integrations() { return S.info.integrations || []; }
+function integration(id) {
+  var l = integrations();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+// More than one brand in this image: copy names no brand or device kind.
+function multi() { return integrations().length > 1; }
+function kindIcon(kind, n) {
+  return ic(kind === 'dehumidifier' ? 'drop' : kind === 'air_purifier' || kind === 'ventilator' ? 'fan' : 'ac', n || 24);
+}
+function cloudMark(on) {
+  return on ? ' <span class="cl">' + ic('cloud', 14) + T('viaCloud') + '</span>' : '';
+}
+function isIOS() {
+  var ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+function lvlOf(r) { return r == null ? null : r >= -50 ? 'excellent' : r >= -60 ? 'good' : r >= -70 ? 'fair' : 'weak'; }
+
+// Remembers the setup screen reached, so reopening the page continues there.
+function putScreen(s) {
+  if (S.info.mode === 'setup' && S.info.setup_screen !== s) {
+    S.info.setup_screen = s;
+    api('PUT', '/api/setup/screen', {screen: s}, {quiet: 1});
+  }
+}

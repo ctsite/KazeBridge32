@@ -1,0 +1,8 @@
+HTTP/1.1 200 OK
+CACHE-CONTROL: max-age=1800
+EXT:
+LOCATION: http://192.0.2.10:57223/device.xml
+SERVER: Linux/2.6 UPnP/1.0 SAANET/1.0
+ST: urn:schemas-upnp-org:service:SwitchPower:1
+USN: uuid:0F422ECF-0000-1000-8000-00000000AB01::urn:schemas-upnp-org:service:SwitchPower:1
+

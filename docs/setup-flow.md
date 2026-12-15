@@ -89,6 +89,7 @@ The firmware must report which of the three happened, not a generic failure (see
 - Two numbered steps: switch this phone to "<network>"; then tap the address. If this page is still open, it moves there by itself.
 - Reassurance: the setup hotspot stays on until you get there, so you can come back to this page.
 - Secondary button "Choose Another Network" goes back to `wifi`, for when the wrong network was picked.
+- A bridge that is already set up and opened on its hotspot shows this screen too, titled "This Bridge Is Set Up", with its address and without "Choose Another Network".
 
 **Automatic move.** While `joined` is open, the page asks `http://<ip>/api/reach` every 2 seconds. It moves to `http://<ip>/` as soon as the bridge answers that the request came from the home network, not from the hotspot (see [http-api.md](http-api.md#setup)). Without that check, the page would move while the phone is still on the hotspot, because the bridge can answer on its home address through the hotspot too, and then lose the page when the phone switches networks.
 
@@ -128,6 +129,10 @@ Two radio cards; "Continue" is disabled until one is picked.
 
 Lead line: the bridge supports both, and the choice can be changed later in the settings pages, followed by pairing again. Only one is active at a time (see [homekit-matter.md](homekit-matter.md)).
 
+A platform the image doesn't carry (Matter on a 4 MB build, per `platforms` in `/api/info`) is shown disabled with "Not included in this firmware build." When the image carries only one, it is picked already.
+
+The first choice starts at once. Coming back to `choose` after that and picking the other platform restarts the bridge into it, because only one stack can run; the page waits for the restart and continues at `pair`.
+
 ### pair
 
 - Title "Add to Apple Home" or "Add to Your Smart Home App".
@@ -152,6 +157,7 @@ Lead line: the bridge supports both, and the choice can be changed later in the 
 - Summary rows: Wi-Fi network, the names of the added air conditioners, platform, settings page address (`kazebridge32-xxxx.local` and the IP address), and "Setup hotspot: turns off in 5 minutes".
 - Note: to add units or update firmware later, open `kazebridge32-xxxx.local` or the IP address in a browser on the same network. Suggest reserving the address in the router's DHCP settings, so the IP stays the same.
 - "Open Settings Page" goes to the admin password screen ([settings-page.md](settings-page.md#admin-password)). "Done" ends setup.
+- Both buttons end setup (`POST /api/setup/finish`). After "Done" the page says "Setup is finished. You can close this page." and keeps "Open Settings Page".
 
 ## Open questions
 

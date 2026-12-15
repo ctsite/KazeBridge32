@@ -1,0 +1,8 @@
+{"results":{"Things":[
+ {"ThingName":"AC_EXAMPLE_0001","CustomDeviceName":"客廳冷氣","DeviceType":"1"},
+ {"ThingName":"DH_EXAMPLE_0002","CustomDeviceName":"Bedroom dehumidifier","DeviceType":2},
+ {"ThingName":"AC-Example-Thing-With-A-Rather-Long-Name-0003","CustomDeviceName":"Study","DeviceType":"1"},
+ {"ThingName":"bad/topic","CustomDeviceName":"Unaddressable","DeviceType":"1"},
+ {"CustomDeviceName":"No thing name","DeviceType":"1"},
+ {"ThingName":"AP_EXAMPLE_0004","CustomDeviceName":null,"DeviceType":"3"}
+]}}

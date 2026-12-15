@@ -47,20 +47,22 @@ Log lines stay in English in every language (see [settings-page.md](settings-pag
 - Icons are inline stroke SVG. No emoji and no icon fonts.
 - Status colours always come with text ("Online", "Not responding"), so colour alone never carries the meaning.
 
-## Source layout and build (planned)
+## Source layout and build
 
 ```
 web/
-  src/            HTML template, CSS, JS modules
+  src/            index.html template, style.css, and the scripts in load order:
+                  core.js, views.js, setup.js, settings.js, main.js
   i18n/           en.json, zh-Hant.json, ja.json
 tools/build_web.py
+tools/mock_server.py
 ```
 
-`tools/build_web.py` will inline the CSS, JS and the three string tables into one HTML file, minify it, gzip it, and fail when the result is over 64 KB. The output goes to `web/dist/`, which is not committed. The `kb_web` component embeds the file at firmware build time and serves it with `Content-Encoding: gzip`.
+`tools/build_web.py` inlines the CSS, the scripts and the three string tables into one HTML file, minifies it conservatively (indentation, blank lines and whole-line comments), gzips it reproducibly, and fails when the result is over 64 KB. It also fails when the three string tables differ in keys, in shape or in `{placeholders}`, or when a script asks for a key `en.json` lacks. The output goes to `web/dist/` (`index.html` and `index.html.gz`), which is not committed. The `kb_web` component embeds the gzipped file at firmware build time and serves it with `Content-Encoding: gzip`.
 
 The tool is written in Python with the standard library only, because ESP-IDF already provides Python. Building the firmware then needs no Node.js.
 
-For UI work without hardware, a small mock of the [HTTP API](http-api.md) is planned. It will serve the page in a desktop browser and act out each outcome: wrong password, network not found, no IP, adapter key rejected, unsigned firmware, and so on.
+For UI work without hardware, `tools/mock_server.py` serves the page in a desktop browser against a fake bridge that implements the [HTTP API](http-api.md), WebSocket included, and acts out each outcome: wrong password, network not found, no IP, adapter key rejected, account rejected, unsigned firmware, and so on. Usage is in [web/README.md](../web/README.md).
 
 ## Size budget notes
 

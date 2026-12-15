@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ESP32-C6. RSA-3072 signed images, the same key as the ESP32-S3.
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="keys/signing_key_rsa3072.pem"
+CONFIG_KB_BUTTON_GPIO=9

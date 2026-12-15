@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The interface every integration (kb_int_*) implements. An integration is
+// one protocol family together with its discovery. It depends only on
+// kb_core and ESP-IDF; only main/ knows which integrations exist and
+// registers them with kb_core_register().
+//
+// kb_core owns scheduling: it creates one task per unit, keeps the minimum
+// gap between requests to one unit, merges commands that arrive while a
+// request runs, and tracks health. The integration only speaks its protocol.
+
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "cJSON.h"
+#include "esp_err.h"
+#include "kb_kinds.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct kb_unit kb_unit_t;
+
+// What a candidate needs before it can be added.
+typedef enum {
+    KB_CRED_NONE = 0,
+    KB_CRED_DIGITS,     // exactly `length` digits (Daikin BRP072C key: 13)
+    KB_CRED_PASSWORD,   // free text up to `length` bytes (SkyFi password)
+} kb_cred_type_t;
+
+typedef struct {
+    kb_cred_type_t type;
+    uint8_t length;
+} kb_cred_decl_t;
+
+typedef enum {
+    KB_CAND_READY = 0,
+    KB_CAND_NEEDS_CREDENTIAL,
+    KB_CAND_UNSUPPORTED,
+} kb_cand_status_t;
+
+#define KB_ID_LEN 48
+#define KB_NAME_LEN 64
+#define KB_PROTO_LEN 16
+#define KB_IP_LEN 40
+#define KB_MAC_LEN 18
+#define KB_MODEL_LEN 32
+#define KB_FW_LEN 24
+#define KB_ERR_LEN 64
+
+// A unit found by discovery, not added yet.
+typedef struct {
+    char id[KB_ID_LEN];           // "<integration>:<id>", e.g. "daikin:001122aabbcc"; never changes
+    char name[KB_NAME_LEN];       // UTF-8, as set in the vendor's app
+    char protocol[KB_PROTO_LEN];  // shown to people, e.g. "DSIOT"
+    char ip[KB_IP_LEN];           // empty for cloud-only units
+    char mac[KB_MAC_LEN];         // "00:11:22:aa:bb:cc" or empty
+    char model[KB_MODEL_LEN];
+    char firmware[KB_FW_LEN];
+    kb_kind_t kind;
+    kb_cand_status_t status;
+    kb_cred_decl_t credential;    // type NONE unless status is NEEDS_CREDENTIAL
+    bool credential_ok;           // a credential was verified for it
+    bool cloud;                   // reached through a vendor cloud
+    char reason[24];              // why it is unsupported: "cloud_only", or ""
+    cJSON *cfg;                   // the integration's own object for the unit document; kb_core owns it after report
+} kb_candidate_t;
+
+// Called by an integration's discover() for each unit it finds. kb_core
+// copies the candidate and takes ownership of `cfg`; the integration must
+// not touch `cfg` afterwards. Reporting the same id again replaces the
+// earlier entry (a later reply can carry more detail).
+typedef void (*kb_found_cb)(kb_candidate_t *candidate, void *ctx);
+
+// An account that belongs to the whole integration (a cloud login), as
+// opposed to a credential that belongs to one unit (an adapter key).
+typedef struct {
+    const char *user_label;       // "email" or "phone"; the UI translates it
+    uint8_t password_max;
+} kb_account_decl_t;
+
+#define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
+
+typedef struct kb_integration {
+    const char *id;               // "daikin": the prefix of its unit IDs, at most 12 ASCII characters
+    const char *brand;            // "Daikin": shown in the UI, never translated
+    uint32_t unit_stack;          // stack size in bytes of each unit task; TLS needs more
+    // Optional: the stack a unit needs, from its stored integration object
+    // (for example more for a TLS adapter). NULL or 0 = unit_stack.
+    uint32_t (*unit_stack_for)(const cJSON *cfg);
+    uint32_t min_gap_ms;          // default minimum gap between two requests to one unit
+    uint32_t poll_ms;             // default interval between status polls
+    const kb_account_decl_t *account; // NULL when the integration has no account
+
+    // Scan the local network (and, once signed in, the account) for units,
+    // reporting each through `found`. Blocking; runs in a kb_core task, at
+    // the same time as the other integrations' discover(). Must return
+    // within about `timeout_ms`, closing every socket it opened. NULL when
+    // the integration has nothing to discover.
+    esp_err_t (*discover)(uint32_t timeout_ms, kb_found_cb found, void *ctx);
+
+    // Look at one address that discovery can't reach (another subnet, a
+    // device that doesn't answer broadcasts) and report what answers there
+    // through `found`. `address` is an IP or host name, optionally with
+    // ":port". Blocking, bounded like discover(). NULL when the integration
+    // can't add a unit by address. Return ESP_ERR_NOT_FOUND when nothing of
+    // this integration answered.
+    esp_err_t (*probe)(const char *address, uint32_t timeout_ms, kb_found_cb found, void *ctx);
+
+    // Check a credential for a candidate (register a key with the adapter,
+    // try a password). On success, store whatever the unit needs later in
+    // candidate->cfg and return ESP_OK. Return ESP_ERR_INVALID_ARG when the
+    // device rejected it (the UI shows "rejected"), another error when the
+    // device could not be reached. `err` receives a short English reason
+    // for the log, e.g. "HTTP 403".
+    esp_err_t (*verify_credential)(kb_candidate_t *candidate, const char *secret, char *err, size_t err_len);
+
+    // Prepare a unit. `cfg` is the integration's own copy of its object in
+    // the unit document; it may change it from the unit's task without any
+    // lock, and kb_unit_save_cfg() copies it back and stores it.
+    // `*drv` receives the integration's per-unit state. Runs in the unit
+    // task before the first poll, and again after a close().
+    esp_err_t (*open)(kb_unit_t *unit, cJSON *cfg, void **drv);
+
+    // Read the unit. Fill `state` and `caps` completely (start from the
+    // values passed in, which are the last known ones). Return ESP_OK on
+    // success; otherwise set the reason with kb_unit_set_error().
+    // KB_POLL_SKIPPED means the poll was not made for a reason outside the
+    // unit (a shared cloud busy): health and state stay as they were.
+    esp_err_t (*poll)(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_t *caps);
+
+    // Apply a change. `current` is the last known state. Return ESP_OK
+    // once the unit accepted it; kb_core then applies the change to its
+    // copy of the state and polls again soon after.
+    esp_err_t (*apply)(kb_unit_t *unit, void *drv, const kb_state_t *current, const kb_change_t *change);
+
+    // Free the per-unit state. The unit is being removed or reopened.
+    void (*close)(kb_unit_t *unit, void *drv);
+
+    // Account (optional, only with `account` set). sign_in checks the
+    // login and fills `doc` with what must be kept (it becomes the
+    // account document; the password is kept in it too, so sign-in can be
+    // repeated). Return ESP_ERR_INVALID_ARG when the service rejected the
+    // login. start/stop run the account session around a sign-in.
+    esp_err_t (*account_sign_in)(const char *user, const char *password, cJSON *doc, char *err, size_t err_len);
+    esp_err_t (*account_start)(cJSON *doc);
+    void (*account_stop)(void);
+} kb_integration_t;
+
+// ---- Calls an integration makes on its units --------------------------
+
+const char *kb_unit_id(const kb_unit_t *unit);      // "daikin:001122aabbcc"
+const char *kb_unit_local_id(const kb_unit_t *unit); // "001122aabbcc"
+
+// Connection details shown on the unit detail page. NULL leaves a field as is.
+void kb_unit_set_info(kb_unit_t *unit, const char *ip, const char *mac, const char *protocol,
+                      const char *firmware, const char *model);
+
+// The reason for the last failure, English, e.g. "HTTP 429, retried after 2 s".
+void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
+// Override the integration's default gap or poll interval for this unit.
+void kb_unit_set_gap(kb_unit_t *unit, uint32_t min_gap_ms);
+void kb_unit_set_poll_interval(kb_unit_t *unit, uint32_t poll_ms);
+
+// Mark whether the last answer came through a vendor cloud (true) or the
+// local network (false). Units that answered locally count for the OTA
+// self-test; cloud ones never do.
+void kb_unit_set_via_cloud(kb_unit_t *unit, bool via_cloud);
+
+// Save the unit's integration object (as changed by the integration) to
+// the unit document. Unknown keys in it are kept.
+esp_err_t kb_unit_save_cfg(kb_unit_t *unit);
+
+// Find a unit of this integration by its local id, for pushed state.
+// Valid until the unit is removed; call from the integration's own tasks.
+kb_unit_t *kb_unit_find(const char *integration, const char *local_id);
+
+// Ask kb_core to poll the unit soon (for example after a push hinted at a change).
+void kb_unit_request_poll(kb_unit_t *unit);
+
+// ---- Bridge-wide services for integrations ----------------------------
+
+// TLS sessions are expensive on an ESP32: every TLS request of an
+// integration, and a cloud integration's permanent session, holds one of a
+// bridge-wide number of slots. Returns false when no slot freed up in time.
+bool kb_core_tls_acquire(uint32_t timeout_ms);
+void kb_core_tls_release(void);
+
+// The bridge's base MAC as 12 lowercase hex digits; for deterministic
+// identifiers such as the BRP072C terminal UUID.
+const char *kb_core_bridge_mac_hex(void);
+
+// Whether the wall clock is set (SNTP), and Unix time in seconds. Signed
+// cloud requests need it.
+bool kb_core_clock_synced(void);
+
+// Account access tokens: kept in their own settings document ("t_<id>"),
+// which the settings backup leaves out, because signing in again gets new
+// ones. load returns a copy the caller frees, or NULL when none is stored.
+cJSON *kb_core_account_tokens_load(const char *integration);
+esp_err_t kb_core_account_tokens_save(const char *integration, const cJSON *tokens);
+
+// The stored account document (user, password and what sign_in kept), a
+// copy the caller frees, or NULL when not signed in.
+cJSON *kb_core_account_doc(const char *integration);
+
+#ifdef __cplusplus
+}
+#endif

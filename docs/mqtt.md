@@ -16,13 +16,40 @@ Each air conditioner gets a device topic `<prefix>_<unit>`, and the bridge itsel
 | `tele/<prefix>_<XXXX>/LWT` | from bridge, retained | `Online` or `Offline`: the bridge itself (MQTT last will) |
 | `homeassistant/climate/<prefix>_<unit>/config` | from bridge, retained | Home Assistant discovery, when enabled |
 
-## Still to define
+## Unit topic part
 
-- **The `<unit>` part.** It must be ASCII and stable, but unit names come from the Daikin app and are often Chinese or Japanese. Options: a slug from the name with a fallback to the last MAC digits, or a field the person can edit per unit. Once published, it must not change on its own, because automations depend on it.
-- **The full command set** beyond `Power` and `SetTemp`: `Mode`, `FanSpeed`, `Swing`, and optional features. Payload casing and value names should follow Tasmota conventions.
-- **The `STATE` and `RESULT` JSON schemas.**
-- **Home Assistant discovery payload**: climate entity fields, plus optional sensor entities for outdoor temperature.
-- **Commands for units that are not responding**: reply with an error in `RESULT` rather than queueing.
+The `<unit>` part is ASCII and fixed when the unit is added. It is a slug of the unit's name when the name has enough ASCII letters, else the integration plus the end of the unit's local ID (for example `daikin_7f41`). A clash gets a number. Renaming a unit never changes it, because automations depend on it.
+
+## Commands (proposed)
+
+Payloads follow Tasmota: commands are case-insensitive, `ON`, `OFF` and `TOGGLE` switch, and an empty payload asks for the current value. Every command is answered on `stat/<prefix>_<unit>/RESULT` with `{"<Command>": <value>}`, or `{"Command": "Error", "Error": "<code>", "Input": "<Command>"}`, where the code is `offline` (the unit is not responding; the command is not queued), `unsupported` or `bad_value`.
+
+| Command | Payload | Kinds |
+|---|---|---|
+| `Power` | `ON`, `OFF`, `TOGGLE` | all |
+| `SetTemp` | °C, rounded to the unit's step and limits | climate |
+| `Mode` | `auto`, `cool`, `heat`, `dry`, `fan` | climate |
+| `HAMode` | Home Assistant's `off`, `auto`, `cool`, `heat`, `dry`, `fan_only`; anything but `off` also turns the unit on | climate |
+| `ModeName` | one of the unit's mode names, as `STATE` shows them | dehumidifier, air purifier, ventilator |
+| `FanSpeed` | `auto`, `quiet`, `1` to `5` | units whose fan speed can be set |
+| `SwingV`, `SwingH` | `ON`, `OFF`, `TOGGLE` | units with that swing |
+| `TargetHumidity` | % | dehumidifier |
+| `Econo`, `Comfort`, `Powerful`, ... | `ON`, `OFF`, `TOGGLE`: one command per feature the unit has, named as in `STATE` | per unit |
+
+## STATE (proposed)
+
+`tele/<prefix>_<unit>/STATE` carries only what the unit has:
+
+```json
+{"Power": "ON", "Mode": "cool", "HAMode": "cool", "SetTemp": 26, "Temp": 27.5, "OutdoorTemp": 33,
+ "FanSpeed": "auto", "SwingV": "OFF", "Econo": "OFF", "Activity": "cooling"}
+```
+
+Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier) and `PowerW` (units with a power meter). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. The bridge's own `tele/<prefix>_<XXXX>/STATE` has its uptime (`UptimeSec`), free heap (`Heap`), Wi-Fi signal (`RSSI`) and unit count (`Units`).
+
+## Home Assistant discovery (proposed)
+
+When enabled, each unit publishes one retained discovery config: a `climate` entity for air conditioners, `humidifier` (device class `dehumidifier`) for dehumidifiers and `fan` for air purifiers and ventilators, plus `sensor` entities for indoor temperature (kinds other than climate, whose entity shows it), outdoor temperature and PM2.5 when the unit has them. A `fan` entity offers the unit's mode names as preset modes and, when the fan speed can be set, a speed range from 1 to the unit's number of speeds, sent as `FanSpeed`; automatic speed shows as no percentage. Every entity uses the unit's `LWT` for availability, reads `STATE`, and sends the commands above. Removing a unit clears its retained configs.
 
 ## Connection
 

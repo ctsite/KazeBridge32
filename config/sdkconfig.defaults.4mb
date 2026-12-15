@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 4 MB flash: two 1.9 MB app slots, no Matter.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_4mb.csv"
+# Its own release asset and installer manifest: the layout differs from 8 MB.
+CONFIG_KB_OTA_BUILD="esp32-4mb"
+CONFIG_KB_FIRMWARE_NAME="KazeBridge32 (4 MB)"

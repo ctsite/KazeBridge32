@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Start-up: where the page begins, the URL hash for settings pages, and
+// the DOM event wiring.
+
+// Settings screens reachable through the hash (#status, #unit/<id>, ...).
+var SET = {status: 1, unit: 1, info: 1, logs: 1, mqtt: 1, fw: 1, add: 1, pairing: 1};
+
+V.boot = function () { return wait(t('loading')); };
+V.offline = function () {
+  return '<div class="hero badc">' + ic('bang', 36) + '</div><h1>' + T('offTitle') + '</h1><p class="lead">' + T('offLead') + '</p>' +
+    '<div class="live" style="justify-content:center;margin-top:20px">' + spin(16) + '<span>' + T('retrying') + '</span></div>';
+};
+POLL.offline = [3000, 3000, function () { return boot(); }];
+
+function setInfo(d) {
+  S.info = d || {};
+  applyLang(S.picked || S.info.lang || detectLang());
+  document.title = 'KazeBridge32' + (S.info.bridge_id ? ' ' + S.info.bridge_id : '');
+}
+
+function boot() {
+  return api('GET', '/api/info', undefined, {quiet: 1, timeout: 6000}).then(function (r) {
+    if (!r.ok) { if (S.scr !== 'offline') go('offline'); return; }
+    setInfo(r.data);
+    route();
+  });
+}
+
+// Where the page starts, from /api/info:
+//
+//   mode    via      start
+//   setup   hotspot  welcome, or connecting/joined when a join is running or done
+//   setup   home     the setup screen last reached there, discover by default
+//   normal  hotspot  joined: the address to open on the home network
+//   normal  home     create password, login, or the settings page in the hash
+function route() {
+  var i = S.info;
+  if (i.mode === 'setup' && i.via === 'hotspot') {
+    wsStart();
+    syncBridge();
+    api('GET', '/api/wifi/status').then(function (r) {
+      var w = r.ok ? r.data || {} : {};
+      S.wifi = w;
+      if (w.phase === 'joined' && w.ip) { S.ssid = w.ssid || ''; go('joined'); }
+      else if (w.phase === 'joining' || w.phase === 'dhcp') { S.ssid = w.ssid || ''; S.secure = true; go('connecting', 1); }
+      else go('welcome');
+    });
+    return;
+  }
+  if (i.mode === 'setup') {
+    wsStart();
+    syncBridge();
+    var s = /^(discover|choose|pair|done)$/.test(i.setup_screen) ? i.setup_screen : 'discover';
+    if ((s === 'pair' || s === 'done') && !i.platform) s = 'choose';
+    go(s);
+    return;
+  }
+  if (i.via === 'hotspot') { wsStop(); go('joined'); return; }
+  if (!i.admin_set) { wsStop(); go('create'); return; }
+  if (!i.logged_in) { wsStop(); go('login'); return; }
+  wsStart();
+  syncBridge();
+  hashRoute();
+}
+
+// Once the API is open to this page: give the bridge the browser's clock
+// and time zone (for log times before SNTP), and store a language picked
+// on the login screen, where saving it wasn't allowed yet.
+function syncBridge() {
+  if (!S.timeSent) {
+    S.timeSent = true;
+    api('PUT', '/api/time', {tz_offset_min: -new Date().getTimezoneOffset(), now: Math.floor(Date.now() / 1000)}, {quiet: 1});
+  }
+  if (S.picked && S.picked !== S.info.lang) {
+    S.info.lang = S.picked;
+    api('PUT', '/api/lang', {lang: S.picked}, {quiet: 1});
+  }
+}
+
+function hashRoute() {
+  var p = location.hash.replace(/^#\/?/, '').split('/');
+  var s = SET[p[0]] ? p[0] : 'status';
+  var arg = p[1] ? decodeURIComponent(p[1]) : null;
+  if (s === 'unit' && !arg) s = 'status';
+  go(s, arg);
+}
+function nav(h) {
+  if (location.hash === h) hashRoute(); else location.hash = h;
+}
+window.addEventListener('hashchange', function () {
+  if (S.info.mode === 'normal' && S.info.logged_in && !S.wait) hashRoute();
+});
+
+// ---- Actions shared by every screen ----------------------------------------
+
+A.back = function () {
+  var b = BACK[S.scr];
+  if (!b) return;
+  if (b.charAt(0) === '#') nav(b);
+  else if (b === 'pw' && !S.secure) go('wifi');
+  else go(b);
+};
+A.nav = function (h) { nav(h); };
+A.close = function () { S.sheet = null; };
+A.eye = function (id) { S.show[id] = !S.show[id]; };
+A.menu = function () {
+  S.menu = !S.menu;
+  if (S.menu) S.focusId = 'lm-' + S.lang;
+};
+A.menuClose = function () { S.menu = false; };
+// A manual choice is saved on the bridge for every visitor. Before login
+// after setup the bridge refuses it; the page still switches.
+A.lang = function (code) {
+  S.menu = false;
+  S.picked = code;
+  applyLang(code);
+  S.focusId = 'langbtn';
+  api('PUT', '/api/lang', {lang: code}, {quiet: 1}).then(function (r) { if (r.ok) S.info.lang = code; });
+};
+
+// Generic text input: the value lives in S.v[id]. data-flt="d13" keeps
+// up to 13 digits, "pfx" keeps MQTT prefix characters.
+I.v = function (v, el) {
+  var f = el.getAttribute('data-flt'), x = v;
+  if (f && f.charAt(0) === 'd') x = v.replace(/\D/g, '').slice(0, +f.slice(1) || 99);
+  else if (f === 'pfx') x = v.replace(/[^A-Za-z0-9_-]/g, '');
+  if (x !== v) el.value = x;
+  S.v[el.id] = x;
+  S.err = null;
+  S.mqErr = null;
+  if (S.sheet) S.sheet.err = null;
+};
+
+// ---- Wiring ----------------------------------------------------------------
+
+function start() {
+  app = document.getElementById('app');
+  S.v = {};
+  S.show = {};
+  S.sel = {};
+  S.disc = {candidates: []};
+  S.nets = [];
+  S.wifi = {};
+  S.units = [];
+  S.logs = [];
+  S.logHold = [];
+  applyLang(detectLang());
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-a]') : null;
+    if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+    var a = el.getAttribute('data-a');
+    if (a === 'stay' || !A[a]) return;
+    if (el.tagName === 'A') e.preventDefault();
+    A[a](el.getAttribute('data-v'), el);
+    R();
+  });
+  document.addEventListener('input', function (e) {
+    var el = e.target, k = el.getAttribute && el.getAttribute('data-i');
+    // Drawn at once, not on the next frame: Enter right after typing (or
+    // autofill) must find the submit button already enabled.
+    if (k && I[k]) { I[k](el.value, el); draw(); }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target, a = f.getAttribute('data-f'), b = f.querySelector('[type=submit]');
+    e.preventDefault();
+    if (a && A[a] && !(b && b.disabled)) { A[a](null, f); R(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    if (S.menu) { S.menu = false; S.focusId = 'langbtn'; R(); } else if (S.sheet) { S.sheet = null; R(); }
+  });
+  document.getElementById('f-bin').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (f) fwUpload(f);
+  });
+  document.getElementById('f-bak').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (f) restoreCheck(f);
+  });
+
+  R();
+  boot();
+  setInterval(tick, 1000);
+}
+start();

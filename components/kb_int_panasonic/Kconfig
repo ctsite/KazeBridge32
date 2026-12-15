@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Panasonic"
+
+    config KB_INT_PANASONIC
+        bool "Panasonic (Taiwan) appliances: Smart App cloud and the local Wi-Fi module"
+        default y
+        help
+            Air conditioners, dehumidifiers, air purifiers and heat exchangers of a Panasonic
+            Smart App account. Official images include every integration.
+            Turn this off only in a custom build, for example to save flash.
+
+endmenu

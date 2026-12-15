@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "esp_netif.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "kb_net.h"
+
+typedef struct {
+    SemaphoreHandle_t lock;
+    esp_netif_t *sta;
+    esp_netif_t *ap;
+    uint8_t mac[6];
+    char bridge_id[5];
+    char ap_ssid[24];
+    char display_name[24];
+    char host[24];
+
+    bool setup_done;
+    bool ap_on;
+    int64_t ap_off_at_us;
+    esp_timer_handle_t ap_timer;
+
+    bool joining;
+    int attempts;
+    kb_wifi_phase_t phase;
+    kb_wifi_error_t error;
+    char join_ssid[33];
+    char join_pass[65];
+    bool got_ip;
+    int64_t lost_since_us;
+    uint32_t backoff_ms;
+    esp_timer_handle_t dhcp_timer;
+    esp_timer_handle_t reconnect_timer;
+
+    bool sntp_started;
+    bool sntp_synced;
+
+    struct {
+        kb_net_listener_t cb;
+        void *ctx;
+    } listeners[4];
+    int n_listeners;
+} kb_net_t;
+
+extern kb_net_t g_net;
+
+void net_notify(void);
+void net_scan_done(void);
+void net_dns_start(void);
+void net_dns_stop(void);
+void net_mdns_up(void);
+void net_sntp_up(void);
+void net_improv_on_result(bool ok);
+

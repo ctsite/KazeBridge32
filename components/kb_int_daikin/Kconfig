@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Daikin"
+
+    config KB_INT_DAIKIN
+        bool "Daikin air conditioners on their local Wi-Fi adapters"
+        default y
+        help
+            dsiot, BRP069, AirBase, BRP072C and SkyFi adapters on the local
+            network. Official images include every integration. Turn this
+            off only in a custom build, for example to save flash.
+
+    config KB_INT_DAIKIN_TIMEOUT_MS
+        int "Request timeout (ms)"
+        depends on KB_INT_DAIKIN
+        range 2000 60000
+        default 20000
+        help
+            How long a request to an adapter may wait for the connection and
+            for each part of the reply. Discovery uses shorter waits.
+
+    config KB_INT_DAIKIN_MAX_REPLY
+        int "Largest reply read (bytes)"
+        depends on KB_INT_DAIKIN
+        range 4096 65536
+        default 16384
+        help
+            Replies are collected in one buffer of at most this size. A dsiot
+            metadata reply that does not fit is skipped and defaults are
+            used; any other reply that does not fit fails the request.
+
+    config KB_INT_DAIKIN_REDISCOVER
+        bool "Look for adapters that moved to another address"
+        depends on KB_INT_DAIKIN
+        default y
+        help
+            When a unit stops answering, look for its adapter's MAC with a
+            short UDP discovery (at most every 10 minutes) and store the new
+            address.
+
+endmenu

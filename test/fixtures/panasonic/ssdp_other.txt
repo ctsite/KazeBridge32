@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+CACHE-CONTROL: max-age=120
+LOCATION: http://192.0.2.1:49152/rootDesc.xml
+SERVER: Router UPnP/1.1
+ST: upnp:rootdevice
+USN: uuid:00000000-0000-0000-0000-000000000001::upnp:rootdevice
+

@@ -1,0 +1,1 @@
+ret=OK,model=NOTSUPPORT,type=N,humd=0,s_humd=0,en_zone=8,en_filter_sign=1,acled=1,land=0,elec=0,temp=1,m_dtct=0,ac_dst=--,dmnd=0,en_temp_setting=1,en_frate=1,en_fdir=0,en_rtemp_a=0,en_spmode=0,en_ipw_sep=0,en_scdltmr=0,en_mompow=0,en_patrol=0,en_airside=0,en_quick_timer=0,en_auto=1,en_dry=1,en_common_zone=1,cool_l=16,cool_h=32,heat_l=16,heat_h=32,frate_steps=3,en_frate_auto=1

@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Core of the bridge's web UI: strings, the HTTP API, the state-to-DOM
+// renderer and live updates. The build wraps all files in one function
+// scope and defines I18N (the three string tables) before this file.
+
+// ---- State -------------------------------------------------------------
+
+// The whole UI state. Views read it; actions change it and call R().
+var S = {
+  scr: 'boot', arg: null, info: {}, lang: 'en', now: Date.now(),
+  sheet: null, menu: false, toast: '', toastUntil: 0, wait: null,
+  wsUp: false, busy: {}, copied: '', copiedUntil: 0
+};
+
+// Screen registry, filled by the screen files.
+var V = {};      // view: () => HTML string
+var ENTER = {};  // called when a screen opens, with its argument
+var POLL = {};   // [ms with live updates, ms without, fn returning a promise]
+var EV = {};     // WebSocket event handlers by type
+var A = {};      // click and submit actions by name
+var I = {};      // input handlers by name
+
+// ---- Strings -----------------------------------------------------------
+
+var LANGS = {en: ['EN', 'English', 'en'], 'zh-Hant': ['繁中', '繁體中文', 'zh-Hant-TW'], ja: ['日本語', '日本語', 'ja']};
+var L = I18N.en;
+
+// Translated string with {name} placeholders filled in. Unknown keys fall
+// back to English, then to the key itself.
+function t(k, v) {
+  var s = L[k];
+  if (s == null) s = I18N.en[k];
+  if (s == null) return k;
+  if (!v || typeof s !== 'string') return s;
+  return s.replace(/\{(\w+)\}/g, function (m, n) { return v[n] == null ? m : v[n]; });
+}
+// Count strings are separate keys: k0 (when present), k1 and kN.
+function tn(k, n, v) {
+  v = v || {};
+  v.n = n;
+  var key = n === 1 ? k + '1' : (n === 0 && (k + '0') in I18N.en ? k + '0' : k + 'N');
+  return t(key, v);
+}
+// Escaped variants for building HTML.
+function T(k, v) { return esc(t(k, v)); }
+function Tn(k, n, v) { return esc(tn(k, n, v)); }
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+}
+
+function detectLang() {
+  var a = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  var tag = String(a[0] || '').toLowerCase();
+  if (tag.indexOf('ja') === 0) return 'ja';
+  if (/^zh-(tw|hk|mo|hant)/.test(tag)) return 'zh-Hant';
+  return 'en';
+}
+
+function applyLang(code) {
+  if (!LANGS[code]) code = 'en';
+  S.lang = code;
+  L = I18N[code];
+  document.documentElement.lang = LANGS[code][2];
+}
+
+// The language of a user-supplied text such as an SSID, when its script
+// gives it away, so the browser picks matching CJK glyphs.
+function textLang(s) {
+  s = String(s || '');
+  if (/[぀-ヿ]/.test(s)) return 'ja';
+  if (/[가-힯]/.test(s)) return 'ko';
+  if (/[一-鿿]/.test(s)) return S.lang === 'ja' ? 'ja' : 'zh-Hant';
+  return '';
+}
+function langAttr(s) { var l = textLang(s); return l ? ' lang="' + l + '"' : ''; }
+
+// ---- Formatting --------------------------------------------------------
+
+function num(x) { return x == null ? '' : String(Math.round(x * 10) / 10); }
+function deg(x) { return num(x) + '°'; }
+function kb(b) { return b == null ? '—' : Math.round(b / 1024) + ' KB'; }
+function mb(b) { return b == null ? '—' : num(b / 1048576) + ' MB'; }
+function dur(s) {
+  s = Math.max(0, Math.floor(s || 0));
+  var d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+  return d ? t('uptD', {d: d, h: h, m: m}) : h ? t('uptH', {h: h, m: m}) : t('uptM', {m: m});
+}
+// "12 s", "4 min", "2 h", used by the ago strings.
+function ago(k, s) {
+  s = Math.max(0, Math.floor(s));
+  return s < 60 ? t(k + 'S', {n: s}) : s < 3600 ? t(k + 'M', {n: Math.floor(s / 60)}) : t(k + 'H', {n: Math.floor(s / 3600)});
+}
+function when(at) {
+  if (!at) return t('notSynced');
+  try { return new Date(at * 1000).toLocaleString(LANGS[S.lang][2]); } catch (e) { return new Date(at * 1000).toString(); }
+}
+// Seconds since rx (ms) added to a value received then.
+function since(rx) { return (S.now - (rx || S.now)) / 1000; }
+function rssiText(r, lvl) { return r == null ? '—' : t('rssiV', {v: r, l: t('lvl.' + (lvl || 'weak'))}); }
+function platText(p, n) {
+  if (!p) return t('platNone');
+  return tn(p === 'matter' ? 'platMt' : 'platHk', n || 0);
+}
+function bridgeName() { return 'KazeBridge32 ' + (S.info.bridge_id || ''); }
+
+// ---- HTTP API ----------------------------------------------------------
+
+var LOGIN_SCREENS = {login: 1, create: 1};
+
+// Calls the bridge and always resolves, with {ok, status, data, error}.
+// status 0 means no answer. A 401 opens the login screen unless o.quiet.
+function api(method, path, body, o) {
+  o = o || {};
+  var init = {method: method, headers: {}, credentials: 'same-origin', cache: 'no-store'};
+  if (method !== 'GET') init.headers['X-KazeBridge'] = '1';
+  if (body !== undefined) {
+    if (typeof Blob !== 'undefined' && body instanceof Blob) {
+      init.body = body;
+      init.headers['Content-Type'] = o.type || 'application/octet-stream';
+    } else {
+      init.body = JSON.stringify(body);
+      init.headers['Content-Type'] = 'application/json';
+    }
+  }
+  return timed(fetch(path, init), o.timeout || 15000).then(function (r) {
+    var ct = r.headers.get('Content-Type') || '';
+    var read = o.blob && r.ok ? r.blob() : /json/.test(ct) ? r.json() : r.text();
+    return read.then(null, function () { return null; }).then(function (d) {
+      var res = {ok: r.ok, status: r.status, data: d, headers: r.headers,
+        error: r.ok ? null : (d && d.error) || 'http_' + r.status};
+      if (r.status === 401 && !o.quiet) needLogin();
+      return res;
+    });
+  }, function () {
+    return {ok: false, status: 0, data: null, error: 'network'};
+  });
+}
+
+function timed(p, ms) {
+  return new Promise(function (res, rej) {
+    var tm = setTimeout(function () { rej(new Error('timeout')); }, ms);
+    p.then(function (v) { clearTimeout(tm); res(v); }, function (e) { clearTimeout(tm); rej(e); });
+  });
+}
+
+function enc(id) { return encodeURIComponent(id); }
+
+// Session ended or never started: ask for the password. A restart in
+// progress keeps its own screen; the login comes when the bridge is back.
+function needLogin() {
+  if (S.info.mode !== 'normal' || S.wait) return;
+  S.info.logged_in = false;
+  wsStop();
+  if (!LOGIN_SCREENS[S.scr]) go(S.info.admin_set === false ? 'create' : 'login');
+}
+
+// Shows an error code as a short message at the bottom.
+function toast(msg) {
+  S.toast = msg;
+  S.toastUntil = Date.now() + 4000;
+  R();
+}
+function errText(r) {
+  if (!r.status) return t('e.network');
+  return ('e.' + r.error) in I18N.en ? t('e.' + r.error, {n: r.data && r.data.retry_s}) : t('e.generic', {code: r.error});
+}
+// A 401 has already opened the login screen, which says enough.
+function fail(r) { if (r.status !== 401) toast(errText(r)); }
+
+// ---- Rendering ---------------------------------------------------------
+
+var app, raf = 0, lastScr = '';
+
+function R() {
+  if (!raf) raf = (window.requestAnimationFrame || setTimeout)(draw);
+}
+
+function draw() {
+  raf = 0;
+  var d = document.createElement('div');
+  d.innerHTML = view();
+  morph(app, d);
+  if (S.scr !== lastScr) {
+    // Move focus to the new screen's title, except on the first screen.
+    var h = app.querySelector('.main h1');
+    if (h && lastScr && lastScr !== 'boot' && lastScr !== 'offline') { h.setAttribute('tabindex', '-1'); h.focus(); }
+    lastScr = S.scr;
+    window.scrollTo(0, 0);
+  }
+  if (S.focusId) {
+    var f = document.getElementById(S.focusId);
+    S.focusId = null;
+    if (f) f.focus();
+  }
+  document.body.style.overflow = S.sheet || S.wait ? 'hidden' : '';
+}
+
+// Patches the live DOM to match a freshly rendered tree, so focused inputs,
+// their caret and scroll positions survive every re-render. Nodes whose
+// tag, id or data-k differ are replaced.
+function morph(a, b) {
+  var bc = Array.prototype.slice.call(b.childNodes), i;
+  for (i = 0; i < bc.length; i++) {
+    var n = bc[i], o = a.childNodes[i];
+    if (!o) { a.appendChild(n); continue; }
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName ||
+        (n.nodeType === 1 && (o.id !== n.id || o.getAttribute('data-k') !== n.getAttribute('data-k')))) {
+      a.replaceChild(n, o);
+      continue;
+    }
+    if (n.nodeType !== 1) {
+      if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;
+      continue;
+    }
+    var j, at = o.attributes, was = o.getAttribute('value');
+    for (j = at.length - 1; j >= 0; j--) if (!n.hasAttribute(at[j].name)) o.removeAttribute(at[j].name);
+    at = n.attributes;
+    for (j = 0; j < at.length; j++) if (o.getAttribute(at[j].name) !== at[j].value) o.setAttribute(at[j].name, at[j].value);
+    if (o.nodeName === 'INPUT') {
+      // Only a value changed by the page is pushed into the field, so
+      // whatever the browser filled in itself stays.
+      var val = n.getAttribute('value') || '';
+      if (val !== (was || '') && o.value !== val) o.value = val;
+    } else if (o.nodeName !== 'TEXTAREA') {
+      morph(o, n);
+    }
+  }
+  while (a.childNodes.length > bc.length) a.removeChild(a.lastChild);
+}
+
+// Opens a screen. Setup screens and the login screens live in state only;
+// settings screens are also in the URL hash (see nav()).
+function go(scr, arg) {
+  S.scr = scr;
+  S.arg = arg == null ? null : arg;
+  S.sheet = null;
+  S.menu = false;
+  S.lastPoll = Date.now();
+  if (ENTER[scr]) ENTER[scr](S.arg);
+  R();
+}
+
+// ---- Copying -----------------------------------------------------------
+
+// The page is served over plain http, where navigator.clipboard doesn't
+// exist. Copy through a selected textarea, synchronously inside the click;
+// if the browser refuses, show the text in a sheet to copy by hand.
+function copyText(text, key) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.appendChild(ta);
+  ta.select();
+  try { ta.setSelectionRange(0, text.length); } catch (e) { /* not every browser */ }
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  if (ok) {
+    S.copied = key;
+    S.copiedUntil = Date.now() + 1800;
+  } else {
+    S.sheet = {k: 'text', text: text};
+  }
+  R();
+}
+function copyLabel(key, label) { return S.copied === key ? T('copied') : label; }
+
+// Saves a Blob as a file through a temporary link.
+function saveBlob(blob, name) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+}
+
+// ---- Live updates ------------------------------------------------------
+
+var ws = null, wsTry = 0, wsTimer = 0, wsOff = true;
+
+function wsStart() {
+  wsOff = false;
+  if (ws || !window.WebSocket) return;
+  try {
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws');
+  } catch (e) { ws = null; wsRetry(); return; }
+  ws.onopen = function () { wsTry = 0; S.wsUp = true; R(); };
+  ws.onmessage = function (e) {
+    var m;
+    try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m && EV[m.type]) { EV[m.type](m); R(); }
+  };
+  ws.onclose = function () {
+    ws = null;
+    if (S.wsUp) { S.wsUp = false; R(); }
+    wsRetry();
+  };
+}
+function wsRetry() {
+  clearTimeout(wsTimer);
+  if (!wsOff) wsTimer = setTimeout(wsStart, Math.min(15000, 1000 * Math.pow(2, wsTry++)));
+}
+function wsStop() {
+  wsOff = true;
+  clearTimeout(wsTimer);
+  if (ws) { ws.onclose = null; try { ws.close(); } catch (e) { /* closed */ } ws = null; }
+  S.wsUp = false;
+}
+
+// Once a second: relative times tick, and the open screen polls its GET
+// endpoints at its own pace, slower while the WebSocket is up.
+function tick() {
+  S.now = Date.now();
+  if (S.toast && S.now > S.toastUntil) S.toast = '';
+  if (S.copied && S.now > S.copiedUntil) S.copied = '';
+  var p = S.wait ? POLL.wait : POLL[S.scr];
+  if (p && !S.polling) {
+    var every = S.wsUp ? p[0] : p[1];
+    if (typeof every === 'function') every = every();
+    if (every && S.now - (S.lastPoll || 0) >= every) {
+      S.lastPoll = S.now;
+      S.polling = true;
+      var done = function () { S.polling = false; R(); };
+      p[2]().then(done, done);
+    }
+  }
+  R();
+}
+
+// ---- Restarts ----------------------------------------------------------
+
+// Waits for the bridge to restart and come back, then starts over from
+// /api/info (which needs no session). then: the hash to open afterwards.
+function waitRestart(msg, then) {
+  wsStop();
+  S.sheet = null;
+  S.wait = {msg: msg, then: then || '', from: Date.now(), down: false};
+  R();
+}
+POLL.wait = [2000, 2000, function () {
+  var w = S.wait;
+  return api('GET', '/api/info', undefined, {quiet: 1, timeout: 3000}).then(function (r) {
+    if (!S.wait) return;
+    if (!r.ok) { w.down = true; return; }
+    // Back once it went away and answers again, or after 25 s in case the
+    // restart was quicker than one poll.
+    if (w.down || Date.now() - w.from > 25000) {
+      S.wait = null;
+      if (w.then) location.hash = w.then;
+      boot();
+    }
+  });
+}];

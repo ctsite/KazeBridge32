@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+menu "KazeBridge32 button"
+
+    config KB_BUTTON_GPIO
+        int "Button GPIO"
+        range 0 48
+        default 9 if IDF_TARGET_ESP32C6
+        default 0
+        help
+            The button that clears the admin password when held for 10
+            seconds. Active low. The boot button of most boards.
+
+endmenu

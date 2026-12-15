@@ -31,7 +31,14 @@ Title "Status" with a pulsing **Live** indicator: the page receives updates with
 | Platform | Apple Home, 2 controllers / Matter, 2 ecosystems |
 | MQTT | Connected / Connecting… / Off |
 
-The section ends with **Bridge Information**, which opens the page below.
+The unit list ends with **Add Devices**, which runs the same discovery as [setup](setup-flow.md#discover) and adds the chosen units without leaving the settings pages.
+
+The section ends with links:
+
+- **Pairing Code**: the current HomeKit setup code or Matter pairing code with its QR code, as on the setup [pair](setup-flow.md#pair) screen, for adding the bridge to a home app again.
+- **Switch to Matter…** (or **Switch to Apple Home…**), see [Switching platform](#switching-platform).
+- **Bridge Information**, which opens the page below.
+- **Sign Out**.
 
 ## Bridge information
 
@@ -47,6 +54,8 @@ Everything about the bridge itself on one page, for troubleshooting and bug repo
 | Services | Platform, with controllers or ecosystems. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
 
 **Last restart reason.** Power on, reset button, firmware update, rollback, platform switch, watchdog, crash, or power supply too weak (brownout). The chip reports every deliberate restart only as a software restart, so the firmware records its own reason just before restarting and shows that.
+
+**Restart Bridge**, after a confirmation, restarts the bridge; the page waits for it and reloads.
 
 **Copy Information** copies the page as English text for bug reports. The copy leaves out the Wi-Fi network name, the BSSID, the IP addresses, the MAC address and the MQTT broker's host, and keeps the bridge ID. It shows "Copied" briefly.
 
@@ -71,7 +80,7 @@ Buttons:
 - Filters: All, Warnings (warnings and errors), Errors.
 - Pause / Resume freezes the list without losing lines.
 - Log lines are always in English, whatever language the page uses, so they are easy to search and paste into an issue. The bridge keeps the last 64 KB in memory.
-- Tags in use: `boot`, `wifi`, `poll`, `http`, `mqtt`, `hap`, `matter`, `ota`. Add new tags to this list.
+- Tags in use: `boot`, `wifi`, `poll`, `cloud`, `http`, `mqtt`, `hap`, `matter`, `ota`. `cloud` covers account sign-in and cloud connections. Add new tags to this list.
 
 ## MQTT
 
@@ -87,8 +96,8 @@ A status line above the form: "Connected to host:port", "Connecting to host:port
 | Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone |
 | Username | text | |
 | Password | password | |
-| Topic prefix | `[A-Za-z0-9_-]` | `kaze` |
-| Telemetry every (s) | digits | 60 |
+| Topic prefix | `[A-Za-z0-9_-]`, 1 to 16 characters | `kaze` |
+| Telemetry every (s) | digits, 10 to 3600 | 60 |
 | Home Assistant discovery | switch | on |
 
 Below the form, a preview lists the topics of the first unit with the current prefix, so people can see the effect before saving. "Save" shows "Saving…" while the bridge reconnects.
@@ -124,7 +133,7 @@ All end with "X is still running." A permanent footnote says that only firmware 
 
 Tasmota-style backup and restore, on the Firmware tab below the firmware actions.
 
-- **Back Up Settings** asks for the admin password again, then downloads `kazebridge32-<id>-<date>.json`. The file holds every settings document as stored, keys unknown to this version included ([architecture.md](architecture.md#compatibility-across-versions)). It also records the bridge ID and the firmware version that wrote it.
+- **Back Up Settings** asks for the admin password again (wrong attempts count toward the sign-in limit), then downloads `kazebridge32-<id>-<date>.json`. The file holds every settings document as stored, keys unknown to this version included ([architecture.md](architecture.md#compatibility-across-versions)). It also records the bridge ID and the firmware version that wrote it.
 - **Secrets are included:** the Wi-Fi password, adapter keys, the MQTT password, cloud account sign-ins and the admin password hash. The file is plain JSON, so the button says so: "This file contains your Wi-Fi password and device keys. Keep it private." Access tokens are left out, because the bridge gets new ones by signing in.
 - **Not included:** the pairing codes in `fctry`, and the HomeKit pairings and Matter fabrics, which belong to the platform SDKs. Restoring onto the same bridge leaves its pairing alone. Restoring onto another bridge, or onto one that was erased, works like a fresh bridge: remove the old accessory from the home apps and pair again.
 - **Restore Settings** takes such a file and shows what it holds before changing anything: bridge ID, firmware version, network name, number of units. "Restore and Restart" replaces the settings and restarts the bridge. The admin password is then the one stored in the backup, and the page says so.
@@ -135,4 +144,4 @@ Tasmota-style backup and restore, on the Firmware tab below the firmware actions
 
 ## Switching platform
 
-The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The tabs above have no place for this yet. It needs a home, probably on Status next to the Platform row; see [roadmap.md](roadmap.md#open-questions).
+The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The page puts it on Status, in the Bridge section under the Platform row: "Switch to Matter…" asks first: the bridge restarts with the other platform; remove "KazeBridge32 xxxx" from the home app first, and pair again with the code shown afterwards; devices and settings are kept. It then calls `PUT /api/platform`, waits for the restart and opens the pairing code. A platform the image doesn't carry is not offered.

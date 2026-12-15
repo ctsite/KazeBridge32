@@ -1,0 +1,1 @@
+ret=OK,mode=3,stemp=25.0,shum=0,f_rate=A

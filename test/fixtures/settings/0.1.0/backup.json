@@ -1,0 +1,20 @@
+{
+  "kazebridge32_backup": 1,
+  "bridge_id": "0A1B",
+  "firmware": "0.1.0",
+  "created_at": 1765700000,
+  "docs": {
+    "net": {"ssid": "Home Network", "pass": "example-password"},
+    "setup": {"done": true, "screen": "done"},
+    "ui": {"lang": "zh-Hant", "tz": 480},
+    "admin": {"salt": "00112233445566778899aabbccddeeff", "iter": 10000, "hash": "0000000000000000000000000000000000000000000000000000000000000000"},
+    "plat": {"platform": "homekit", "next_aid": 4},
+    "mqtt": {"enabled": true, "host": "broker.example", "port": 1883, "tls": false, "user": "", "pass": "", "prefix": "kaze", "tele": 60, "ha": true},
+    "u00": {"id": "daikin:001122334455", "integ": "daikin", "kind": "climate", "name": "Living Room", "aid": 2, "ep": 0, "mqtt": "living_room",
+            "proto": "DSIOT", "ip": "192.0.2.10", "mac": "00:11:22:33:44:55", "fw": "3.0.0", "model": "", "cloud": false,
+            "cfg": {"ip": "192.0.2.10", "proto": "dsiot"}},
+    "u01": {"id": "daikin:001122334466", "integ": "daikin", "kind": "climate", "name": "主臥室", "aid": 3, "ep": 0, "mqtt": "daikin_334466",
+            "proto": "BRP069", "ip": "192.0.2.11", "mac": "00:11:22:33:44:66", "fw": "1.14.0", "model": "", "cloud": false,
+            "cfg": {"ip": "192.0.2.11", "proto": "brp069"}}
+  }
+}

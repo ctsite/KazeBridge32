@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "cJSON.h"
+#include "esp_http_server.h"
+#include "kb_core.h"
+
+#define WEB_MAX_JSON_BODY 4096
+#define WEB_MAX_BACKUP (48 * 1024)
+
+typedef struct {
+    httpd_req_t *req;
+    uint32_t client_ip;   // IPv4, network byte order; 0 when unknown
+    bool hotspot;         // the client is on the setup hotspot
+    bool session;         // a valid admin session
+    bool setup;           // setup mode
+    const char *path;     // after "/api/", without the query
+    char cookie[96];      // Set-Cookie value, kept until the response is sent
+} web_ctx_t;
+
+extern httpd_handle_t g_web;
+
+// Responses. web_json takes ownership of `body` (NULL sends "{}").
+esp_err_t web_json(httpd_req_t *req, int status, cJSON *body);
+esp_err_t web_error(httpd_req_t *req, int status, const char *code);
+esp_err_t web_text(httpd_req_t *req, const char *text);
+const char *web_status_line(int status);
+
+// Request bodies. NULL when missing, too large or malformed.
+char *web_read_body(httpd_req_t *req, size_t max, size_t *len);
+cJSON *web_read_json(httpd_req_t *req);
+
+bool web_setup_mode(void);
+uint32_t web_client_ip(httpd_req_t *req);
+
+// Admin password and sessions (kb_web_auth.c).
+bool auth_admin_set(void);
+bool auth_check_password(const char *password);
+esp_err_t auth_set_password(const char *password);
+bool auth_session_valid(httpd_req_t *req);
+void auth_new_session(web_ctx_t *ctx);  // fills ctx->cookie
+void auth_end_session(web_ctx_t *ctx);  // fills ctx->cookie with an expired one
+void auth_end_all(void);
+int auth_locked_s(uint32_t ip);
+void auth_failed(uint32_t ip);
+void auth_succeeded(uint32_t ip);
+
+// JSON shapes (kb_web_json.c).
+cJSON *json_unit_summary(const kb_unit_info_t *u);
+cJSON *json_unit_detail(const kb_unit_info_t *u);
+cJSON *json_bridge_status(void);
+cJSON *json_bridge_info(void);
+cJSON *json_info(const web_ctx_t *ctx);
+cJSON *json_account(const kb_integration_t *in);
+char *text_bridge_debug(void);
+char *text_unit_debug(const kb_unit_info_t *u);
+int json_controllers(void);
+
+// The API (kb_web_api.c).
+esp_err_t api_dispatch(web_ctx_t *ctx);
+esp_err_t api_logs(httpd_req_t *req);
+
+// WebSocket (kb_web_ws.c).
+void ws_init(void);
+esp_err_t ws_handler(httpd_req_t *req);
+void ws_close_fd(int fd);
+
+// QR code for the pairing payload (kb_web_qr.c).
+cJSON *qr_json(const char *text);

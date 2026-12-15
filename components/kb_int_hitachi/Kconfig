@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Hitachi"
+
+    config KB_INT_HITACHI
+        bool "Hitachi (Taiwan) air conditioners through the AirCloud Home cloud"
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_HITACHI_SESSION_STACK
+        int "Stack of the cloud session task (bytes)"
+        depends on KB_INT_HITACHI
+        default 8192
+        help
+            The session task runs the HTTPS calls to Cognito and the device
+            list, TLS handshakes included. It exists only while a Hitachi
+            account is signed in, and logs its unused stack once after the
+            first sign-in.
+
+    config KB_INT_HITACHI_MQTT_STACK
+        int "Stack of the MQTT client task (bytes)"
+        depends on KB_INT_HITACHI
+        default 6144
+        help
+            esp-mqtt's task for the AWS IoT connection, which does its TLS
+            handshake. It exists only while the connection is up.
+
+    config KB_INT_HITACHI_MAX_THINGS
+        int "Most devices of one Hitachi account"
+        depends on KB_INT_HITACHI
+        range 1 64
+        default 16
+
+endmenu

@@ -1,0 +1,1161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// MQTT with Tasmota's topic layout (docs/mqtt.md). Each unit has a device
+// topic <prefix>_<slug>; the bridge has <prefix>_<bridge ID>.
+//
+//   cmnd/<dt>/<Command>   commands: Power, SetTemp, Mode, HAMode, FanSpeed,
+//                         SwingV, SwingH, TargetHumidity, ModeName and one
+//                         per feature (Econo, Comfort, ...). An empty
+//                         payload asks for the state.
+//   stat/<dt>/RESULT      {"<Command>": value} or {"Command": "Error", ...}
+//   tele/<dt>/STATE       state JSON, after every change and every interval
+//   tele/<dt>/LWT         Online / Offline: whether the unit answers
+//   tele/<bridge>/LWT     Online / Offline: the bridge (MQTT last will)
+//
+// Home Assistant discovery (optional) publishes a climate, humidifier or
+// fan entity per unit (fan for air purifiers and ventilators), and sensors
+// for indoor temperature (kinds other than climate), outdoor temperature
+// and PM2.5.
+
+#include "kb_mqtt.h"
+
+#include <ctype.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "esp_crt_bundle.h"
+#include "esp_log.h"
+#include "esp_tls_errors.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "kb_core.h"
+#include "kb_net.h"
+#include "kb_settings.h"
+#include "mqtt_client.h"
+
+static const char *TAG = "mqtt";
+
+#define MAX_TRACKED CONFIG_KB_MAX_UNITS
+
+typedef struct {
+    bool enabled;
+    char host[64];
+    int port;
+    bool tls;
+    char user[64];
+    char pass[64];
+    char prefix[17];
+    int tele_s;
+    bool ha;
+} cfg_t;
+
+typedef enum {
+    Q_UNIT,       // a unit's state or health changed
+    Q_UNITS,      // units were added, removed or renamed
+    Q_RECONFIG,   // settings changed
+    Q_CONNECTED,
+} q_type_t;
+
+typedef struct {
+    uint8_t type;
+    char id[KB_ID_LEN];
+} q_item_t;
+
+typedef struct {
+    char id[KB_ID_LEN];
+    char dt[64];
+    char kind[16];
+    bool online;
+    bool lwt_sent;
+} tracked_t;
+
+static struct {
+    cfg_t cfg;
+    kb_mqtt_state_t state;
+    char error[20];
+    esp_mqtt_client_handle_t client;
+    bool tls_slot;
+    QueueHandle_t q;
+    TaskHandle_t task;
+    kb_mqtt_listener_t listener;
+    void *listener_ctx;
+    char bridge_dt[32];
+    tracked_t units[MAX_TRACKED];
+    int n_units;
+    int64_t next_tele_ms;
+} s;
+
+// ---- Settings ------------------------------------------------------------------
+
+static void load_cfg(cfg_t *c)
+{
+    memset(c, 0, sizeof(*c));
+    cJSON *d = kb_settings_load("mqtt");
+    c->enabled = kb_json_bool(d, "enabled", false);
+    strlcpy(c->host, kb_json_str(d, "host", ""), sizeof(c->host));
+    c->tls = kb_json_bool(d, "tls", false);
+    c->port = (int)kb_json_num(d, "port", c->tls ? 8883 : 1883);
+    strlcpy(c->user, kb_json_str(d, "user", ""), sizeof(c->user));
+    strlcpy(c->pass, kb_json_str(d, "pass", ""), sizeof(c->pass));
+    strlcpy(c->prefix, kb_json_str(d, "prefix", "kaze"), sizeof(c->prefix));
+    c->tele_s = (int)kb_json_num(d, "tele", 60);
+    c->ha = kb_json_bool(d, "ha", true);
+    cJSON_Delete(d);
+    if (!c->prefix[0]) {
+        strlcpy(c->prefix, "kaze", sizeof(c->prefix));
+    }
+    if (c->tele_s < 10) {
+        c->tele_s = 10;
+    }
+}
+
+const char *kb_mqtt_state_name(kb_mqtt_state_t st)
+{
+    switch (st) {
+    case KB_MQTT_CONNECTING:
+        return "connecting";
+    case KB_MQTT_CONNECTED:
+        return "connected";
+    case KB_MQTT_ERROR:
+        return "error";
+    default:
+        return "off";
+    }
+}
+
+kb_mqtt_state_t kb_mqtt_state(void)
+{
+    return s.state;
+}
+
+const char *kb_mqtt_error(void)
+{
+    return s.error[0] ? s.error : NULL;
+}
+
+void kb_mqtt_set_listener(kb_mqtt_listener_t cb, void *ctx)
+{
+    s.listener_ctx = ctx;
+    s.listener = cb;
+}
+
+static void set_state(kb_mqtt_state_t st, const char *error)
+{
+    bool changed = st != s.state || strcmp(s.error, error ? error : "") != 0;
+    s.state = st;
+    strlcpy(s.error, error ? error : "", sizeof(s.error));
+    if (changed && s.listener) {
+        s.listener(s.listener_ctx);
+    }
+}
+
+cJSON *kb_mqtt_config_json(void)
+{
+    cfg_t c;
+    load_cfg(&c);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "enabled", c.enabled);
+    cJSON_AddStringToObject(o, "host", c.host);
+    cJSON_AddNumberToObject(o, "port", c.port);
+    cJSON_AddBoolToObject(o, "tls", c.tls);
+    cJSON_AddStringToObject(o, "user", c.user);
+    cJSON *pw = cJSON_AddObjectToObject(o, "password");
+    cJSON_AddBoolToObject(pw, "set", c.pass[0] != '\0');
+    cJSON_AddStringToObject(o, "prefix", c.prefix);
+    cJSON_AddNumberToObject(o, "telemetry_s", c.tele_s);
+    cJSON_AddBoolToObject(o, "ha_discovery", c.ha);
+    cJSON_AddStringToObject(o, "state", kb_mqtt_state_name(s.state));
+    if (s.error[0]) {
+        cJSON_AddStringToObject(o, "error", s.error);
+    } else {
+        cJSON_AddNullToObject(o, "error");
+    }
+    char topic[32];
+    snprintf(topic, sizeof(topic), "%s_%s", c.prefix, kb_net_bridge_id());
+    cJSON_AddStringToObject(o, "bridge_topic", topic);
+    memset(&c, 0, sizeof(c));
+    return o;
+}
+
+static bool prefix_ok(const char *p)
+{
+    size_t n = strlen(p);
+    if (n == 0 || n > 16) {
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (!isalnum((unsigned char)p[i]) && p[i] != '_' && p[i] != '-') {
+            return false;
+        }
+    }
+    return true;
+}
+
+esp_err_t kb_mqtt_config_put(const cJSON *b, char *err, size_t err_len)
+{
+    cJSON *d = kb_settings_load_obj("mqtt");
+    if (!d) {
+        strlcpy(err, "storage", err_len);
+        return ESP_FAIL;
+    }
+    const cJSON *v;
+    esp_err_t res = ESP_OK;
+#define FAIL(code)                         \
+    do {                                   \
+        strlcpy(err, code, err_len);       \
+        res = ESP_ERR_INVALID_ARG;         \
+        goto done;                         \
+    } while (0)
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "enabled"))) {
+        if (!cJSON_IsBool(v)) {
+            FAIL("bad_request");
+        }
+        kb_json_set_bool(d, "enabled", cJSON_IsTrue(v));
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "host"))) {
+        if (!cJSON_IsString(v) || strlen(v->valuestring) >= 64 || strchr(v->valuestring, '/')) {
+            FAIL("bad_host");
+        }
+        kb_json_set_str(d, "host", v->valuestring);
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "port"))) {
+        if (!cJSON_IsNumber(v) || v->valueint < 1 || v->valueint > 65535) {
+            FAIL("bad_port");
+        }
+        kb_json_set_num(d, "port", v->valueint);
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "tls"))) {
+        if (!cJSON_IsBool(v)) {
+            FAIL("bad_request");
+        }
+        kb_json_set_bool(d, "tls", cJSON_IsTrue(v));
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "user"))) {
+        if (!cJSON_IsString(v) || strlen(v->valuestring) >= 64) {
+            FAIL("bad_request");
+        }
+        kb_json_set_str(d, "user", v->valuestring);
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "password"))) {
+        if (cJSON_IsNull(v)) {
+            kb_json_set_str(d, "pass", "");
+        } else if (cJSON_IsString(v) && strlen(v->valuestring) < 64) {
+            kb_json_set_str(d, "pass", v->valuestring);
+        } else {
+            FAIL("bad_request");
+        }
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "prefix"))) {
+        if (!cJSON_IsString(v) || !prefix_ok(v->valuestring)) {
+            FAIL("bad_prefix");
+        }
+        kb_json_set_str(d, "prefix", v->valuestring);
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "telemetry_s"))) {
+        if (!cJSON_IsNumber(v) || v->valueint < 10 || v->valueint > 3600) {
+            FAIL("bad_request");
+        }
+        kb_json_set_num(d, "tele", v->valueint);
+    }
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "ha_discovery"))) {
+        if (!cJSON_IsBool(v)) {
+            FAIL("bad_request");
+        }
+        kb_json_set_bool(d, "ha", cJSON_IsTrue(v));
+    }
+    if (kb_json_bool(d, "enabled", false) && !kb_json_str(d, "host", "")[0]) {
+        FAIL("bad_host");
+    }
+    if (kb_settings_save("mqtt", d) != ESP_OK) {
+        FAIL("storage");
+    }
+#undef FAIL
+done:
+    cJSON_Delete(d);
+    if (res == ESP_OK && s.q) {
+        q_item_t it = {.type = Q_RECONFIG};
+        xQueueSend(s.q, &it, pdMS_TO_TICKS(100));
+    }
+    return res;
+}
+
+cJSON *kb_mqtt_info_json(void)
+{
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "state", kb_mqtt_state_name(s.state));
+    if (s.cfg.enabled && s.cfg.host[0]) {
+        char broker[80];
+        snprintf(broker, sizeof(broker), "%s:%d", s.cfg.host, s.cfg.port);
+        cJSON_AddStringToObject(o, "broker", broker);
+        cJSON_AddBoolToObject(o, "tls", s.cfg.tls);
+        cJSON_AddStringToObject(o, "client_id", s.bridge_dt);
+    } else {
+        cJSON_AddNullToObject(o, "broker");
+        cJSON_AddBoolToObject(o, "tls", false);
+        cJSON_AddNullToObject(o, "client_id");
+    }
+    return o;
+}
+
+// ---- Publishing --------------------------------------------------------------------
+
+static void pub(const char *topic, const char *payload, bool retain)
+{
+    if (s.client && s.state == KB_MQTT_CONNECTED) {
+        esp_mqtt_client_publish(s.client, topic, payload, 0, retain ? 1 : 0, retain);
+    }
+}
+
+static void pub_json(const char *topic, cJSON *o, bool retain)
+{
+    char *t = cJSON_PrintUnformatted(o);
+    cJSON_Delete(o);
+    if (t) {
+        pub(topic, t, retain);
+        free(t);
+    }
+}
+
+static void unit_dt(const kb_unit_info_t *u, char *out, size_t len)
+{
+    snprintf(out, len, "%s_%s", s.cfg.prefix, u->mqtt);
+}
+
+static const char *on_off(bool v)
+{
+    return v ? "ON" : "OFF";
+}
+
+static void cap_name(const char *in, char *out, size_t len)
+{
+    // "econo" -> "Econo"
+    strlcpy(out, in, len);
+    out[0] = (char)toupper((unsigned char)out[0]);
+}
+
+static const char *ha_mode(const kb_unit_info_t *u)
+{
+    if (!u->state.power) {
+        return "off";
+    }
+    switch ((kb_mode_t)u->state.mode) {
+    case KB_MODE_COOL:
+        return "cool";
+    case KB_MODE_HEAT:
+        return "heat";
+    case KB_MODE_DRY:
+        return "dry";
+    case KB_MODE_FAN:
+        return "fan_only";
+    default:
+        return "auto";
+    }
+}
+
+static void add_num(cJSON *o, const char *name, float v)
+{
+    if (!isnan(v)) {
+        cJSON_AddNumberToObject(o, name, roundf(v * 10) / 10);
+    }
+}
+
+static cJSON *state_json(const kb_unit_info_t *u)
+{
+    const kb_state_t *st = &u->state;
+    const kb_caps_t *c = &u->caps;
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "Power", on_off(st->power));
+    if (u->kind == KB_KIND_CLIMATE) {
+        cJSON_AddStringToObject(o, "Mode", kb_mode_name((kb_mode_t)st->mode));
+        cJSON_AddStringToObject(o, "HAMode", ha_mode(u));
+        add_num(o, "SetTemp", kb_state_setpoint(st));
+    } else if (st->mode < c->modes && st->mode < KB_MAX_MODES) {
+        cJSON_AddStringToObject(o, "ModeName", c->mode_names[st->mode]);
+    }
+    if (c->room_temp) {
+        add_num(o, "Temp", st->room_temp);
+    }
+    if (c->outdoor_temp) {
+        add_num(o, "OutdoorTemp", st->outdoor_temp);
+    }
+    if (c->humidity) {
+        add_num(o, "Humidity", st->humidity);
+    }
+    if (c->target_humidity_max) {
+        add_num(o, "TargetHumidity", st->target_humidity);
+    }
+    if (c->fan_control) {
+        cJSON_AddStringToObject(o, "FanSpeed", kb_fan_name(st->fan));
+    }
+    if (c->swing_v) {
+        cJSON_AddStringToObject(o, "SwingV", on_off(st->swing_v));
+    }
+    if (c->swing_h) {
+        cJSON_AddStringToObject(o, "SwingH", on_off(st->swing_h));
+    }
+    for (int b = 0; b < KB_FEAT_COUNT_; b++) {
+        uint32_t bit = 1u << b;
+        if (c->features & bit) {
+            char name[16];
+            cap_name(kb_feature_name(bit), name, sizeof(name));
+            cJSON_AddStringToObject(o, name, on_off(st->features & bit));
+        }
+    }
+    if (c->pm25 && st->pm25 >= 0) {
+        cJSON_AddNumberToObject(o, "PM25", st->pm25);
+    }
+    if (u->kind == KB_KIND_DEHUMIDIFIER) {
+        cJSON_AddStringToObject(o, "TankFull", on_off(st->tank_full));
+    }
+    if (c->power_meter) {
+        add_num(o, "PowerW", st->power_w);
+    }
+    cJSON_AddStringToObject(o, "Activity", kb_activity_name(kb_activity(u->kind, st)));
+    return o;
+}
+
+static void publish_state(const kb_unit_info_t *u)
+{
+    if (!u->supported || !u->state_valid) {
+        return;
+    }
+    char dt[64], topic[144];
+    unit_dt(u, dt, sizeof(dt));
+    snprintf(topic, sizeof(topic), "tele/%s/STATE", dt);
+    pub_json(topic, state_json(u), false);
+}
+
+static tracked_t *track(const kb_unit_info_t *u)
+{
+    for (int i = 0; i < s.n_units; i++) {
+        if (strcmp(s.units[i].id, u->id) == 0) {
+            return &s.units[i];
+        }
+    }
+    if (s.n_units >= MAX_TRACKED) {
+        return NULL;
+    }
+    tracked_t *t = &s.units[s.n_units++];
+    memset(t, 0, sizeof(*t));
+    strlcpy(t->id, u->id, sizeof(t->id));
+    unit_dt(u, t->dt, sizeof(t->dt));
+    strlcpy(t->kind, kb_kind_name(u->kind), sizeof(t->kind));
+    return t;
+}
+
+static void publish_lwt(const kb_unit_info_t *u, bool force)
+{
+    tracked_t *t = track(u);
+    if (!t) {
+        return;
+    }
+    bool online = u->health.state == KB_HEALTH_ONLINE || u->health.state == KB_HEALTH_ERRORS;
+    if (force || !t->lwt_sent || online != t->online) {
+        char topic[144];
+        snprintf(topic, sizeof(topic), "tele/%s/LWT", t->dt);
+        pub(topic, online ? "Online" : "Offline", true);
+        t->online = online;
+        t->lwt_sent = true;
+    }
+}
+
+// ---- Home Assistant discovery ----------------------------------------------------------
+
+static cJSON *ha_device(const kb_unit_info_t *u, const char *uid)
+{
+    cJSON *d = cJSON_CreateObject();
+    cJSON *ids = cJSON_AddArrayToObject(d, "identifiers");
+    cJSON_AddItemToArray(ids, cJSON_CreateString(uid));
+    cJSON_AddStringToObject(d, "name", u->name);
+    cJSON_AddStringToObject(d, "manufacturer", u->brand[0] ? u->brand : u->integration);
+    cJSON_AddStringToObject(d, "model", u->model[0] ? u->model : u->protocol);
+    if (u->firmware[0]) {
+        cJSON_AddStringToObject(d, "sw_version", u->firmware);
+    }
+    char via[48];
+    snprintf(via, sizeof(via), "kazebridge32_%s", kb_net_bridge_id());
+    cJSON_AddStringToObject(d, "via_device", via);
+    return d;
+}
+
+static void ha_common(cJSON *o, const kb_unit_info_t *u, const char *dt, const char *uid, const char *suffix)
+{
+    char buf[96];
+    snprintf(buf, sizeof(buf), "%s%s", uid, suffix);
+    cJSON_AddStringToObject(o, "unique_id", buf);
+    cJSON *av = cJSON_AddArrayToObject(o, "availability");
+    cJSON *a1 = cJSON_CreateObject();
+    snprintf(buf, sizeof(buf), "tele/%s/LWT", dt);
+    cJSON_AddStringToObject(a1, "topic", buf);
+    cJSON_AddStringToObject(a1, "payload_available", "Online");
+    cJSON_AddStringToObject(a1, "payload_not_available", "Offline");
+    cJSON_AddItemToArray(av, a1);
+    cJSON *a2 = cJSON_CreateObject();
+    snprintf(buf, sizeof(buf), "tele/%s/LWT", s.bridge_dt);
+    cJSON_AddStringToObject(a2, "topic", buf);
+    cJSON_AddStringToObject(a2, "payload_available", "Online");
+    cJSON_AddStringToObject(a2, "payload_not_available", "Offline");
+    cJSON_AddItemToArray(av, a2);
+    cJSON_AddStringToObject(o, "availability_mode", "all");
+    cJSON_AddItemToObject(o, "device", ha_device(u, uid));
+}
+
+static void topic_into(cJSON *o, const char *key, const char *dir, const char *dt, const char *leaf)
+{
+    char buf[96];
+    snprintf(buf, sizeof(buf), "%s/%s/%s", dir, dt, leaf);
+    cJSON_AddStringToObject(o, key, buf);
+}
+
+static void ha_sensor(const kb_unit_info_t *u, const char *dt, const char *uid, const char *suffix, const char *name,
+                      const char *dev_class, const char *unit, const char *field, bool present)
+{
+    char topic[176];
+    snprintf(topic, sizeof(topic), "homeassistant/sensor/%s%s/config", dt, suffix);
+    if (!present) {
+        pub(topic, "", true);
+        return;
+    }
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "name", name);
+    cJSON_AddStringToObject(o, "device_class", dev_class);
+    cJSON_AddStringToObject(o, "unit_of_measurement", unit);
+    cJSON_AddStringToObject(o, "state_class", "measurement");
+    topic_into(o, "state_topic", "tele", dt, "STATE");
+    char tmpl[64];
+    snprintf(tmpl, sizeof(tmpl), "{{ value_json.%s }}", field);
+    cJSON_AddStringToObject(o, "value_template", tmpl);
+    ha_common(o, u, dt, uid, suffix);
+    pub_json(topic, o, true);
+}
+
+static void ha_climate(const kb_unit_info_t *u, const char *dt, const char *uid, cJSON *o)
+{
+    const kb_caps_t *c = &u->caps;
+    cJSON *modes = cJSON_AddArrayToObject(o, "modes");
+    cJSON_AddItemToArray(modes, cJSON_CreateString("off"));
+    static const char *ha[] = {"auto", "cool", "heat", "dry", "fan_only"};
+    for (int m = 0; m < KB_MODE_COUNT; m++) {
+        if (c->modes & KB_MODE_BIT(m)) {
+            cJSON_AddItemToArray(modes, cJSON_CreateString(ha[m]));
+        }
+    }
+    topic_into(o, "mode_command_topic", "cmnd", dt, "HAMode");
+    topic_into(o, "mode_state_topic", "tele", dt, "STATE");
+    cJSON_AddStringToObject(o, "mode_state_template", "{{ value_json.HAMode }}");
+    topic_into(o, "temperature_command_topic", "cmnd", dt, "SetTemp");
+    topic_into(o, "temperature_state_topic", "tele", dt, "STATE");
+    cJSON_AddStringToObject(o, "temperature_state_template", "{{ value_json.SetTemp }}");
+    if (c->room_temp) {
+        topic_into(o, "current_temperature_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "current_temperature_template", "{{ value_json.Temp }}");
+    }
+    if (c->humidity) {
+        topic_into(o, "current_humidity_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "current_humidity_template", "{{ value_json.Humidity }}");
+    }
+    if (c->fan_control) {
+        cJSON *fans = cJSON_AddArrayToObject(o, "fan_modes");
+        if (c->fan_auto) {
+            cJSON_AddItemToArray(fans, cJSON_CreateString("auto"));
+        }
+        if (c->fan_quiet) {
+            cJSON_AddItemToArray(fans, cJSON_CreateString("quiet"));
+        }
+        for (int l = 1; l <= c->fan_levels && l <= 5; l++) {
+            cJSON_AddItemToArray(fans, cJSON_CreateString(kb_fan_name((uint8_t)(KB_FAN_QUIET + l))));
+        }
+        topic_into(o, "fan_mode_command_topic", "cmnd", dt, "FanSpeed");
+        topic_into(o, "fan_mode_state_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "fan_mode_state_template", "{{ value_json.FanSpeed }}");
+    }
+    if (c->swing_v) {
+        cJSON *sw = cJSON_AddArrayToObject(o, "swing_modes");
+        cJSON_AddItemToArray(sw, cJSON_CreateString("on"));
+        cJSON_AddItemToArray(sw, cJSON_CreateString("off"));
+        topic_into(o, "swing_mode_command_topic", "cmnd", dt, "SwingV");
+        topic_into(o, "swing_mode_state_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "swing_mode_state_template", "{{ value_json.SwingV | lower }}");
+    }
+    topic_into(o, "action_topic", "tele", dt, "STATE");
+    cJSON_AddStringToObject(o, "action_template", "{{ value_json.Activity }}");
+    cJSON_AddNumberToObject(o, "min_temp", c->setpoint_min);
+    cJSON_AddNumberToObject(o, "max_temp", c->setpoint_max);
+    cJSON_AddNumberToObject(o, "temp_step", c->setpoint_step);
+    cJSON_AddNumberToObject(o, "precision", 0.5);
+    cJSON_AddStringToObject(o, "temperature_unit", "C");
+    (void)uid;
+}
+
+static void ha_humidifier(const kb_unit_info_t *u, const char *dt, cJSON *o)
+{
+    const kb_caps_t *c = &u->caps;
+    cJSON_AddStringToObject(o, "device_class", "dehumidifier");
+    topic_into(o, "command_topic", "cmnd", dt, "Power");
+    topic_into(o, "state_topic", "tele", dt, "STATE");
+    cJSON_AddStringToObject(o, "state_value_template", "{{ value_json.Power }}");
+    cJSON_AddStringToObject(o, "payload_on", "ON");
+    cJSON_AddStringToObject(o, "payload_off", "OFF");
+    topic_into(o, "target_humidity_command_topic", "cmnd", dt, "TargetHumidity");
+    topic_into(o, "target_humidity_state_topic", "tele", dt, "STATE");
+    cJSON_AddStringToObject(o, "target_humidity_state_template", "{{ value_json.TargetHumidity }}");
+    if (c->humidity) {
+        topic_into(o, "current_humidity_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "current_humidity_template", "{{ value_json.Humidity }}");
+    }
+    if (c->target_humidity_max) {
+        cJSON_AddNumberToObject(o, "min_humidity", c->target_humidity_min);
+        cJSON_AddNumberToObject(o, "max_humidity", c->target_humidity_max);
+    }
+    if (c->modes) {
+        cJSON *m = cJSON_AddArrayToObject(o, "modes");
+        for (int i = 0; i < c->modes && i < KB_MAX_MODES; i++) {
+            cJSON_AddItemToArray(m, cJSON_CreateString(c->mode_names[i]));
+        }
+        topic_into(o, "mode_command_topic", "cmnd", dt, "ModeName");
+        topic_into(o, "mode_state_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "mode_state_template", "{{ value_json.ModeName }}");
+    }
+}
+
+static void ha_fan(const kb_unit_info_t *u, const char *dt, cJSON *o)
+{
+    const kb_caps_t *c = &u->caps;
+    topic_into(o, "command_topic", "cmnd", dt, "Power");
+    topic_into(o, "state_topic", "tele", dt, "STATE");
+    cJSON_AddStringToObject(o, "state_value_template", "{{ value_json.Power }}");
+    cJSON_AddStringToObject(o, "payload_on", "ON");
+    cJSON_AddStringToObject(o, "payload_off", "OFF");
+    if (c->modes) {
+        cJSON *m = cJSON_AddArrayToObject(o, "preset_modes");
+        for (int i = 0; i < c->modes && i < KB_MAX_MODES; i++) {
+            cJSON_AddItemToArray(m, cJSON_CreateString(c->mode_names[i]));
+        }
+        topic_into(o, "preset_mode_command_topic", "cmnd", dt, "ModeName");
+        topic_into(o, "preset_mode_state_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "preset_mode_value_template", "{{ value_json.ModeName }}");
+    }
+    if (c->fan_control && c->fan_levels) {
+        // Home Assistant sends the level 1..levels, which FanSpeed takes as
+        // it is; automatic and quiet show as no percentage.
+        topic_into(o, "percentage_command_topic", "cmnd", dt, "FanSpeed");
+        topic_into(o, "percentage_state_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "percentage_value_template",
+                                "{{ value_json.FanSpeed | int(0) if value_json.FanSpeed | int(0) > 0 else 'None' }}");
+        cJSON_AddNumberToObject(o, "speed_range_min", 1);
+        cJSON_AddNumberToObject(o, "speed_range_max", c->fan_levels);
+    }
+}
+
+static const char *ha_component(kb_kind_t k)
+{
+    switch (k) {
+    case KB_KIND_DEHUMIDIFIER:
+        return "humidifier";
+    case KB_KIND_AIR_PURIFIER:
+    case KB_KIND_VENTILATOR:
+        return "fan";
+    default:
+        return "climate";
+    }
+}
+
+static void publish_discovery(const kb_unit_info_t *u, bool remove)
+{
+    char dt[64], uid[64], topic[176];
+    unit_dt(u, dt, sizeof(dt));
+    snprintf(uid, sizeof(uid), "kazebridge32_%s_%s", kb_net_bridge_id(), u->mqtt);
+    snprintf(topic, sizeof(topic), "homeassistant/%s/%s/config", ha_component(u->kind), dt);
+    bool present = !remove && s.cfg.ha && u->supported;
+    if (!present) {
+        pub(topic, "", true);
+        ha_sensor(u, dt, uid, "_temp", NULL, NULL, NULL, NULL, false);
+        ha_sensor(u, dt, uid, "_outdoor", NULL, NULL, NULL, NULL, false);
+        ha_sensor(u, dt, uid, "_pm25", NULL, NULL, NULL, NULL, false);
+        return;
+    }
+    if (!u->state_valid) {
+        return; // capabilities come with the first answer
+    }
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNullToObject(o, "name");
+    ha_common(o, u, dt, uid, "");
+    switch (u->kind) {
+    case KB_KIND_DEHUMIDIFIER:
+        ha_humidifier(u, dt, o);
+        break;
+    case KB_KIND_AIR_PURIFIER:
+    case KB_KIND_VENTILATOR:
+        ha_fan(u, dt, o);
+        break;
+    default:
+        ha_climate(u, dt, uid, o);
+        break;
+    }
+    pub_json(topic, o, true);
+    // A climate entity shows the room temperature itself.
+    ha_sensor(u, dt, uid, "_temp", "Indoor temperature", "temperature", "°C", "Temp",
+              u->kind != KB_KIND_CLIMATE && u->caps.room_temp);
+    ha_sensor(u, dt, uid, "_outdoor", "Outdoor temperature", "temperature", "°C", "OutdoorTemp", u->caps.outdoor_temp);
+    ha_sensor(u, dt, uid, "_pm25", "PM2.5", "pm25", "µg/m³", "PM25", u->caps.pm25);
+}
+
+// ---- Commands -----------------------------------------------------------------------
+
+static void result(const char *dt, const char *cmd, const char *value, const char *error)
+{
+    char topic[144];
+    snprintf(topic, sizeof(topic), "stat/%.64s/RESULT", dt);
+    cJSON *o = cJSON_CreateObject();
+    if (error) {
+        cJSON_AddStringToObject(o, "Command", "Error");
+        cJSON_AddStringToObject(o, "Error", error);
+        cJSON_AddStringToObject(o, "Input", cmd);
+    } else {
+        cJSON_AddStringToObject(o, cmd, value);
+    }
+    pub_json(topic, o, false);
+}
+
+static int parse_on_off(const char *v, bool current)
+{
+    if (!strcasecmp(v, "ON") || !strcmp(v, "1") || !strcasecmp(v, "true")) {
+        return 1;
+    }
+    if (!strcasecmp(v, "OFF") || !strcmp(v, "0") || !strcasecmp(v, "false")) {
+        return 0;
+    }
+    if (!strcasecmp(v, "TOGGLE") || !strcmp(v, "2")) {
+        return current ? 0 : 1;
+    }
+    return -1;
+}
+
+static void handle_command(const char *dt, const char *cmd, const char *val)
+{
+    tracked_t *t = NULL;
+    for (int i = 0; i < s.n_units; i++) {
+        if (strcmp(s.units[i].dt, dt) == 0) {
+            t = &s.units[i];
+        }
+    }
+    if (!t) {
+        return;
+    }
+    kb_unit_info_t *u = malloc(sizeof(*u));
+    if (!u || !kb_core_unit_find(t->id, u)) {
+        free(u);
+        return;
+    }
+    if (!val[0]) {
+        publish_state(u);
+        free(u);
+        return;
+    }
+    kb_change_t c;
+    kb_change_init(&c);
+    const char *bad = NULL;
+    const kb_caps_t *caps = &u->caps;
+    if (!strcasecmp(cmd, "Power")) {
+        int v = parse_on_off(val, u->state.power);
+        if (v < 0) {
+            bad = "bad_value";
+        } else {
+            c.mask = KB_CHG_POWER;
+            c.power = v;
+        }
+    } else if (!strcasecmp(cmd, "SetTemp")) {
+        char *end;
+        float f = strtof(val, &end);
+        if (end == val || u->kind != KB_KIND_CLIMATE) {
+            bad = "bad_value";
+        } else {
+            c.mask = KB_CHG_SETPOINT;
+            c.setpoint = kb_caps_clamp_setpoint(caps, f);
+            c.setpoint_mode = -1;
+        }
+    } else if (!strcasecmp(cmd, "Mode") || !strcasecmp(cmd, "HAMode")) {
+        char low[16];
+        strlcpy(low, val, sizeof(low));
+        for (char *p = low; *p; p++) {
+            *p = (char)tolower((unsigned char)*p);
+        }
+        if (!strcmp(low, "off")) {
+            c.mask = KB_CHG_POWER;
+            c.power = false;
+        } else {
+            int m = kb_mode_from_name(!strcmp(low, "fan_only") ? "fan" : low);
+            if (m < 0 || u->kind != KB_KIND_CLIMATE || !(caps->modes & KB_MODE_BIT(m))) {
+                bad = "bad_value";
+            } else {
+                c.mask = KB_CHG_MODE | (!strcasecmp(cmd, "HAMode") ? KB_CHG_POWER : 0);
+                c.mode = (uint8_t)m;
+                c.power = true;
+            }
+        }
+    } else if (!strcasecmp(cmd, "ModeName")) {
+        int found = -1;
+        for (int i = 0; i < caps->modes && i < KB_MAX_MODES; i++) {
+            if (!strcmp(caps->mode_names[i], val)) {
+                found = i;
+            }
+        }
+        if (found < 0 || u->kind == KB_KIND_CLIMATE) {
+            bad = "bad_value";
+        } else {
+            c.mask = KB_CHG_MODE;
+            c.mode = (uint8_t)found;
+        }
+    } else if (!strcasecmp(cmd, "FanSpeed")) {
+        char low[8];
+        strlcpy(low, val, sizeof(low));
+        for (char *p = low; *p; p++) {
+            *p = (char)tolower((unsigned char)*p);
+        }
+        int f = kb_fan_from_name(low);
+        if (f < 0 || !caps->fan_control) {
+            bad = "bad_value";
+        } else {
+            c.mask = KB_CHG_FAN;
+            c.fan = (uint8_t)f;
+        }
+    } else if (!strcasecmp(cmd, "SwingV") || !strcasecmp(cmd, "SwingH")) {
+        bool vert = !strcasecmp(cmd, "SwingV");
+        int v = parse_on_off(val, vert ? u->state.swing_v : u->state.swing_h);
+        if (v < 0 || !(vert ? caps->swing_v : caps->swing_h)) {
+            bad = "bad_value";
+        } else if (vert) {
+            c.mask = KB_CHG_SWING_V;
+            c.swing_v = v;
+        } else {
+            c.mask = KB_CHG_SWING_H;
+            c.swing_h = v;
+        }
+    } else if (!strcasecmp(cmd, "TargetHumidity")) {
+        char *end;
+        float f = strtof(val, &end);
+        if (end == val || !caps->target_humidity_max) {
+            bad = "bad_value";
+        } else {
+            if (f < caps->target_humidity_min) {
+                f = caps->target_humidity_min;
+            }
+            if (f > caps->target_humidity_max) {
+                f = caps->target_humidity_max;
+            }
+            c.mask = KB_CHG_TARGET_HUMIDITY;
+            c.target_humidity = f;
+        }
+    } else {
+        char low[16];
+        strlcpy(low, cmd, sizeof(low));
+        for (char *p = low; *p; p++) {
+            *p = (char)tolower((unsigned char)*p);
+        }
+        uint32_t bit = kb_feature_from_name(low);
+        if (!bit || !(caps->features & bit)) {
+            bad = "unknown_command";
+        } else {
+            int v = parse_on_off(val, (u->state.features & bit) != 0);
+            if (v < 0) {
+                bad = "bad_value";
+            } else {
+                c.mask = KB_CHG_FEATURES;
+                c.feature_mask = bit;
+                c.feature_values = v ? bit : 0;
+            }
+        }
+    }
+    if (!bad) {
+        esp_err_t err = kb_core_command(u->id, &c, NULL, NULL);
+        if (err == ESP_ERR_INVALID_STATE) {
+            bad = "offline";
+        } else if (err != ESP_OK) {
+            bad = "unsupported";
+        }
+    }
+    if (bad) {
+        ESP_LOGW(TAG, "%s: %s %s refused (%s)", u->name, cmd, val, bad);
+    }
+    result(dt, cmd, val, bad);
+    free(u);
+}
+
+// ---- Connection ------------------------------------------------------------------------
+
+static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg;
+    (void)base;
+    esp_mqtt_event_handle_t ev = data;
+    switch ((esp_mqtt_event_id_t)id) {
+    case MQTT_EVENT_CONNECTED: {
+        ESP_LOGI(TAG, "Connected to %s:%d", s.cfg.host, s.cfg.port);
+        set_state(KB_MQTT_CONNECTED, NULL);
+        char topic[128];
+        snprintf(topic, sizeof(topic), "tele/%s/LWT", s.bridge_dt);
+        esp_mqtt_client_publish(s.client, topic, "Online", 0, 1, 1);
+        snprintf(topic, sizeof(topic), "cmnd/%s_+/+", s.cfg.prefix);
+        esp_mqtt_client_subscribe(s.client, topic, 0);
+        q_item_t it = {.type = Q_CONNECTED};
+        xQueueSend(s.q, &it, 0);
+        break;
+    }
+    case MQTT_EVENT_DISCONNECTED:
+        if (s.state == KB_MQTT_CONNECTED) {
+            ESP_LOGW(TAG, "Disconnected");
+        }
+        if (s.state != KB_MQTT_ERROR) {
+            set_state(KB_MQTT_CONNECTING, NULL);
+        }
+        break;
+    case MQTT_EVENT_ERROR: {
+        const char *code = "unreachable";
+        if (ev->error_handle) {
+            if (ev->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED) {
+                code = ev->error_handle->connect_return_code == MQTT_CONNECTION_REFUSE_BAD_USERNAME ||
+                               ev->error_handle->connect_return_code == MQTT_CONNECTION_REFUSE_NOT_AUTHORIZED
+                           ? "auth"
+                           : "refused";
+            } else if (ev->error_handle->esp_tls_last_esp_err == ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME) {
+                code = "dns";
+            } else if (ev->error_handle->esp_tls_stack_err || ev->error_handle->esp_tls_cert_verify_flags) {
+                code = "tls";
+            }
+        }
+        if (strcmp(s.error, code) != 0) {
+            ESP_LOGW(TAG, "Connection to %s:%d failed: %s", s.cfg.host, s.cfg.port, code);
+        }
+        set_state(KB_MQTT_ERROR, code);
+        break;
+    }
+    case MQTT_EVENT_DATA: {
+        // cmnd/<dt>/<Command>
+        if (ev->topic_len < 6 || ev->topic_len > 120 || ev->data_len > 64 || ev->current_data_offset) {
+            break;
+        }
+        char topic[176], val[72];
+        memcpy(topic, ev->topic, ev->topic_len);
+        topic[ev->topic_len] = '\0';
+        memcpy(val, ev->data, ev->data_len);
+        val[ev->data_len] = '\0';
+        char *dt = topic + 5;
+        char *slash = strchr(dt, '/');
+        if (strncmp(topic, "cmnd/", 5) != 0 || !slash) {
+            break;
+        }
+        *slash = '\0';
+        handle_command(dt, slash + 1, val);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+static void stop_client(void)
+{
+    if (s.client) {
+        char topic[128];
+        snprintf(topic, sizeof(topic), "tele/%s/LWT", s.bridge_dt);
+        if (s.state == KB_MQTT_CONNECTED) {
+            esp_mqtt_client_publish(s.client, topic, "Offline", 0, 1, 1);
+        }
+        esp_mqtt_client_stop(s.client);
+        esp_mqtt_client_destroy(s.client);
+        s.client = NULL;
+    }
+    if (s.tls_slot) {
+        kb_core_tls_release();
+        s.tls_slot = false;
+    }
+    s.n_units = 0;
+    set_state(KB_MQTT_OFF, NULL);
+}
+
+static void start_client(void)
+{
+    load_cfg(&s.cfg);
+    snprintf(s.bridge_dt, sizeof(s.bridge_dt), "%s_%s", s.cfg.prefix, kb_net_bridge_id());
+    if (!s.cfg.enabled || !s.cfg.host[0]) {
+        return;
+    }
+    if (s.cfg.tls) {
+        s.tls_slot = kb_core_tls_acquire(10000);
+        if (!s.tls_slot) {
+            ESP_LOGW(TAG, "No TLS session free; MQTT waits");
+            set_state(KB_MQTT_ERROR, "tls");
+            return;
+        }
+    }
+    char lwt[64];
+    snprintf(lwt, sizeof(lwt), "tele/%s/LWT", s.bridge_dt);
+    esp_mqtt_client_config_t cfg = {
+        .broker.address.hostname = s.cfg.host,
+        .broker.address.port = (uint32_t)s.cfg.port,
+        .broker.address.transport = s.cfg.tls ? MQTT_TRANSPORT_OVER_SSL : MQTT_TRANSPORT_OVER_TCP,
+        .credentials.client_id = s.bridge_dt,
+        .credentials.username = s.cfg.user[0] ? s.cfg.user : NULL,
+        .credentials.authentication.password = s.cfg.pass[0] ? s.cfg.pass : NULL,
+        .session.last_will.topic = lwt,
+        .session.last_will.msg = "Offline",
+        .session.last_will.qos = 1,
+        .session.last_will.retain = true,
+        .session.keepalive = 60,
+        .network.reconnect_timeout_ms = 10000,
+        .buffer.size = 2048,
+        .buffer.out_size = 2048,
+        .task.stack_size = 6144,
+    };
+    if (s.cfg.tls) {
+        cfg.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+    }
+    s.client = esp_mqtt_client_init(&cfg);
+    if (!s.client) {
+        set_state(KB_MQTT_ERROR, "no_memory");
+        return;
+    }
+    esp_mqtt_client_register_event(s.client, MQTT_EVENT_ANY, on_event, NULL);
+    set_state(KB_MQTT_CONNECTING, NULL);
+    ESP_LOGI(TAG, "Connecting to %s:%d%s", s.cfg.host, s.cfg.port, s.cfg.tls ? " (TLS)" : "");
+    esp_mqtt_client_start(s.client);
+}
+
+// ---- The task ---------------------------------------------------------------------------
+
+static void sync_all(bool discovery)
+{
+    kb_unit_info_t *u = malloc(sizeof(*u));
+    if (!u) {
+        return;
+    }
+    // Units that went away: clear their retained topics.
+    for (int i = 0; i < s.n_units;) {
+        if (!kb_core_unit_find(s.units[i].id, u)) {
+            char topic[176];
+            snprintf(topic, sizeof(topic), "tele/%s/LWT", s.units[i].dt);
+            pub(topic, "", true);
+            snprintf(topic, sizeof(topic), "homeassistant/%s/%s/config",
+                     ha_component(kb_kind_from_name(s.units[i].kind)), s.units[i].dt);
+            pub(topic, "", true);
+            snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_outdoor/config", s.units[i].dt);
+            pub(topic, "", true);
+            snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_pm25/config", s.units[i].dt);
+            pub(topic, "", true);
+            s.units[i] = s.units[--s.n_units];
+        } else {
+            i++;
+        }
+    }
+    for (int i = 0; i < kb_core_unit_count(); i++) {
+        if (!kb_core_unit_get(i, u)) {
+            continue;
+        }
+        publish_lwt(u, true);
+        if (discovery) {
+            publish_discovery(u, false);
+        }
+        publish_state(u);
+    }
+    free(u);
+}
+
+static void publish_bridge_tele(void)
+{
+    char topic[128];
+    snprintf(topic, sizeof(topic), "tele/%s/STATE", s.bridge_dt);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "UptimeSec", (double)(esp_timer_get_time() / 1000000));
+    cJSON_AddNumberToObject(o, "Heap", esp_get_free_heap_size());
+    cJSON_AddNumberToObject(o, "RSSI", kb_net_rssi());
+    cJSON_AddNumberToObject(o, "Units", kb_core_unit_count());
+    pub_json(topic, o, false);
+}
+
+static void mqtt_task(void *arg)
+{
+    (void)arg;
+    start_client();
+    bool discovered = false;
+    while (true) {
+        q_item_t it;
+        int64_t now = esp_timer_get_time() / 1000;
+        int64_t wait = s.next_tele_ms > now ? s.next_tele_ms - now : 1000;
+        if (xQueueReceive(s.q, &it, pdMS_TO_TICKS(wait > 60000 ? 60000 : wait)) == pdTRUE) {
+            switch (it.type) {
+            case Q_RECONFIG:
+                stop_client();
+                discovered = false;
+                start_client();
+                break;
+            case Q_CONNECTED:
+                sync_all(true);
+                discovered = true;
+                s.next_tele_ms = esp_timer_get_time() / 1000 + (int64_t)s.cfg.tele_s * 1000;
+                break;
+            case Q_UNITS:
+                if (s.state == KB_MQTT_CONNECTED) {
+                    sync_all(true);
+                }
+                break;
+            case Q_UNIT:
+                if (s.state == KB_MQTT_CONNECTED) {
+                    kb_unit_info_t *u = malloc(sizeof(*u));
+                    if (u && kb_core_unit_find(it.id, u)) {
+                        tracked_t *t = track(u);
+                        bool first = t && !t->lwt_sent;
+                        publish_lwt(u, false);
+                        if (first || !discovered) {
+                            publish_discovery(u, false);
+                        }
+                        publish_state(u);
+                    }
+                    free(u);
+                }
+                break;
+            }
+        }
+        now = esp_timer_get_time() / 1000;
+        if (s.state == KB_MQTT_CONNECTED && now >= s.next_tele_ms) {
+            s.next_tele_ms = now + (int64_t)s.cfg.tele_s * 1000;
+            publish_bridge_tele();
+            sync_all(false);
+        }
+    }
+}
+
+static void on_core(kb_event_t ev, const char *unit_id, void *ctx)
+{
+    (void)ctx;
+    if (!s.q || s.state != KB_MQTT_CONNECTED) {
+        return;
+    }
+    q_item_t it = {0};
+    if (ev == KB_EV_STATE || ev == KB_EV_HEALTH) {
+        it.type = Q_UNIT;
+        strlcpy(it.id, unit_id ? unit_id : "", sizeof(it.id));
+    } else if (ev == KB_EV_UNITS) {
+        it.type = Q_UNITS;
+    } else {
+        return;
+    }
+    xQueueSend(s.q, &it, 0);
+}
+
+esp_err_t kb_mqtt_start(void)
+{
+    if (s.q) {
+        return ESP_OK;
+    }
+    s.q = xQueueCreate(16, sizeof(q_item_t));
+    kb_core_subscribe(on_core, NULL);
+    if (xTaskCreate(mqtt_task, "kb_mqtt", 4608, NULL, 3, &s.task) != pdPASS) {
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}

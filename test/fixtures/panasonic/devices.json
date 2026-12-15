@@ -1,0 +1,1626 @@
+{
+ "State": "success",
+ "StateMsg": "",
+ "MVersion": "20240101000000",
+ "GroupList": [],
+ "AreaList": [
+  {
+   "AreaID": "0",
+   "AreaName": "",
+   "AreaNo": "0",
+   "AreaIcon": "1"
+  }
+ ],
+ "GwList": [
+  {
+   "GWID": "00000000AB01",
+   "ModelID": "CZ-T006",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "00000000AB0100000000000000000000000000000000",
+   "NickName": "\u9664\u6fd5\u6a5f",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "4",
+   "ModelType": "GXW",
+   "Model": "F-Y24GX",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
+  },
+  {
+   "GWID": "00000000AB02",
+   "ModelID": "CZ-T006",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "00000000AB0200000000000000000000000000000000",
+   "NickName": "Air \"Purifier\"",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "8",
+   "ModelType": "FPX",
+   "Model": "F-P00X",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
+  },
+  {
+   "GWID": "00-00-00-00-ab-03",
+   "ModelID": "CZ-T006",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "00000000AB0300000000000000000000000000000000",
+   "NickName": "\u51b7\u6c23",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "1",
+   "ModelType": "CSX",
+   "Model": "CS-X00",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
+  },
+  {
+   "GWID": "00000000AB04",
+   "ModelID": "CZ-T006",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "00000000AB0400000000000000000000000000000000",
+   "NickName": "\u6d17\u8863\u6a5f",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "3",
+   "ModelType": "WMX",
+   "Model": "NA-X00",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
+  },
+  {
+   "GWID": "Ab0+Cd1/Ef2=",
+   "ModelID": "",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "Ab0Cd1Ef200000000000000000000000000000000",
+   "NickName": "\u5167\u5efa\u7121\u7dda\u7db2\u8def",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "1",
+   "ModelType": "CSY",
+   "Model": "CS-Y00",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
+  },
+  {
+   "GWID": "00000000AB06",
+   "ModelID": "CZ-T006",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "00000000AB0600000000000000000000000000000000",
+   "NickName": "\u820a\u578b\u6e05\u6de8\u6a5f",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "8",
+   "ModelType": "OLDPUR",
+   "Model": "F-P00Y",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
+  },
+  {
+   "GWID": "00000000AB07",
+   "ModelID": "CZ-T006",
+   "AreaID": "0",
+   "SeqNo": "0",
+   "Auth": "00000000AB0700000000000000000000000000000000",
+   "NickName": "\u5168\u71b1\u4ea4\u63db\u5668",
+   "City": "",
+   "Area": "",
+   "LatLng": "",
+   "DeviceType": "14",
+   "ModelType": "FYZ",
+   "Model": "FY-00Z",
+   "Function": {
+    "SetSchedule": "1"
+   },
+   "Attribute": {
+    "Year": "0"
+   },
+   "Devices": [
+    {
+     "DeviceID": 1,
+     "Name": "",
+     "IsAvailable": 1
+    }
+   ]
+  }
+ ],
+ "CommandList": [
+  {
+   "ModelType": "GXW",
+   "JSON": [
+    {
+     "DeviceType": 4,
+     "DeviceName": "\u9664\u6fd5\u6a5f",
+     "ModelType": "GXW",
+     "ProtocalType": "SAANET",
+     "ProtocalVersion": "4",
+     "Timestamp": "202108170824",
+     "list": [
+      {
+       "CommandType": "0x00",
+       "CommandName": "\u96fb\u6e90",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u505c\u6b62",
+         0
+        ],
+        [
+         "\u904b\u8f49",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x01",
+       "CommandName": "\u529f\u80fd\u9078\u64c7",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u9023\u7e8c\u9664\u6fd5",
+         0
+        ],
+        [
+         "\u81ea\u52d5\u9664\u6fd5",
+         1
+        ],
+        [
+         "\u9632\u9709\u6291\u83cc",
+         2
+        ],
+        [
+         "\u9001\u98a8\u6a21\u5f0f",
+         3
+        ],
+        [
+         "\u8863\u7269\u4e7e\u71e5",
+         4
+        ],
+        [
+         "\u4fdd\u6301\u4e7e\u71e5",
+         5
+        ],
+        [
+         "\u6fd5\u5ea6\u8a2d\u5b9a",
+         6
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x04",
+       "CommandName": "\u6fd5\u5ea6\u8a2d\u5b9a",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "40%",
+         0
+        ],
+        [
+         "45%",
+         1
+        ],
+        [
+         "50%",
+         2
+        ],
+        [
+         "55%",
+         3
+        ],
+        [
+         "60%",
+         4
+        ],
+        [
+         "65%",
+         5
+        ],
+        [
+         "70%",
+         6
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x0E",
+       "CommandName": "\u98a8\u91cf",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u81ea\u52d5",
+         0
+        ],
+        [
+         "\u6025\u901f",
+         1
+        ],
+        [
+         "\u6a19\u6e96",
+         2
+        ],
+        [
+         "\u975c\u97f3",
+         3
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x09",
+       "CommandName": "\u98a8\u5411",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u56fa\u5b9a",
+         0
+        ],
+        [
+         "\u4e0b\u65b9\u5411",
+         1
+        ],
+        [
+         "\u4e0a\u65b9\u5411",
+         2
+        ],
+        [
+         "\u5ee3\u89d2",
+         3
+        ],
+        [
+         "\u4e0b\u5439",
+         4
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x18",
+       "CommandName": "\u64cd\u4f5c\u63d0\u793a\u97f3",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u958b\u555f",
+         0
+        ],
+        [
+         "\u95dc\u9589",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x02",
+       "CommandName": "\u6642\u9593\u5230\u95dc",
+       "ParameterType": "range",
+       "ParameterUnit": "\u5c0f\u6642",
+       "Parameters": [
+        [
+         "Min",
+         0
+        ],
+        [
+         "Max",
+         12
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x55",
+       "CommandName": "\u6642\u9593\u5230\u958b",
+       "ParameterType": "range",
+       "ParameterUnit": "\u5c0f\u6642",
+       "Parameters": [
+        [
+         "Min",
+         0
+        ],
+        [
+         "Max",
+         12
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x0D",
+       "CommandName": "nanoeX(\u812b\u81ed)",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc\u9589",
+         0
+        ],
+        [
+         "\u958b\u555f",
+         1
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "JSON": [
+    {
+     "DeviceType": 8,
+     "DeviceName": "\u7a7a\u6c23\u6e05\u6de8\u6a5f",
+     "ModelType": "FPX",
+     "ProtocalType": "SAANET",
+     "ProtocalVersion": "4",
+     "Timestamp": "202301010000",
+     "list": [
+      {
+       "CommandType": "0x00",
+       "CommandName": "\u96fb\u6e90",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x01",
+       "CommandName": "\u98a8\u91cf",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u81ea\u52d5",
+         0
+        ],
+        [
+         "\u975c\u97f3",
+         1
+        ],
+        [
+         "\u6a19\u6e96",
+         2
+        ],
+        [
+         "\u6025\u901f",
+         3
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x07",
+       "CommandName": "nanoeX",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x50",
+       "CommandName": "PM2.5",
+       "ParameterType": "",
+       "ParameterUnit": "",
+       "Parameters": []
+      },
+      {
+       "CommandType": "0x53",
+       "CommandName": "PM2.5 Level",
+       "ParameterType": "",
+       "ParameterUnit": "",
+       "Parameters": []
+      },
+      {
+       "CommandType": "0x0d",
+       "CommandName": "\u95dc\u6a5f\u5b9a\u6642",
+       "ParameterType": "range",
+       "ParameterUnit": "\u5c0f\u6642",
+       "Parameters": [
+        [
+         "Min",
+         0
+        ],
+        [
+         "Max",
+         8
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "ModelType": "FPX"
+  },
+  {
+   "ModelType": "CSX",
+   "JSON": [
+    {
+     "DeviceType": 1,
+     "DeviceName": "\u51b7\u6c23",
+     "ModelType": "CSX",
+     "ProtocalType": "SAANET",
+     "ProtocalVersion": "4",
+     "Timestamp": "202301010000",
+     "list": [
+      {
+       "CommandType": "0x00",
+       "CommandName": "\u96fb\u6e90",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x01",
+       "CommandName": "\u904b\u8f49\u6a21\u5f0f",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u51b7\u6c23",
+         0
+        ],
+        [
+         "\u9664\u6fd5",
+         1
+        ],
+        [
+         "\u9001\u98a8",
+         2
+        ],
+        [
+         "\u81ea\u52d5",
+         3
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x02",
+       "CommandName": "\u98a8\u91cf",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u81ea\u52d5",
+         0
+        ],
+        [
+         "1",
+         1
+        ],
+        [
+         "2",
+         2
+        ],
+        [
+         "3",
+         3
+        ],
+        [
+         "4",
+         4
+        ],
+        [
+         "5",
+         5
+        ],
+        [
+         "6",
+         6
+        ],
+        [
+         "7",
+         7
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x03",
+       "CommandName": "\u6eab\u5ea6\u8a2d\u5b9a",
+       "ParameterType": "range",
+       "ParameterUnit": "\u00b0C",
+       "Parameters": [
+        [
+         "Min",
+         16
+        ],
+        [
+         "Max",
+         30
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x11",
+       "CommandName": "\u98a8\u5411(\u4e0a\u4e0b)",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u81ea\u52d5",
+         0
+        ],
+        [
+         "1",
+         1
+        ],
+        [
+         "2",
+         2
+        ],
+        [
+         "3",
+         3
+        ],
+        [
+         "4",
+         4
+        ],
+        [
+         "5",
+         5
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x0f",
+       "CommandName": "\u98a8\u5411(\u5de6\u53f3)",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "1",
+         1
+        ],
+        [
+         "2",
+         2
+        ],
+        [
+         "3",
+         3
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x08",
+       "CommandName": "nanoeX",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x1A",
+       "CommandName": "\u6025\u901f\u904b\u8f49",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x21",
+       "CommandName": "\u5ba4\u5916\u6eab\u5ea6",
+       "ParameterType": "",
+       "ParameterUnit": "",
+       "Parameters": []
+      },
+      {
+       "CommandType": "0x30",
+       "CommandName": "\u9577\u6e05\u55ae",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u9805\u76ee000",
+         0
+        ],
+        [
+         "\u9805\u76ee001",
+         1
+        ],
+        [
+         "\u9805\u76ee002",
+         2
+        ],
+        [
+         "\u9805\u76ee003",
+         3
+        ],
+        [
+         "\u9805\u76ee004",
+         4
+        ],
+        [
+         "\u9805\u76ee005",
+         5
+        ],
+        [
+         "\u9805\u76ee006",
+         6
+        ],
+        [
+         "\u9805\u76ee007",
+         7
+        ],
+        [
+         "\u9805\u76ee008",
+         8
+        ],
+        [
+         "\u9805\u76ee009",
+         9
+        ],
+        [
+         "\u9805\u76ee010",
+         10
+        ],
+        [
+         "\u9805\u76ee011",
+         11
+        ],
+        [
+         "\u9805\u76ee012",
+         12
+        ],
+        [
+         "\u9805\u76ee013",
+         13
+        ],
+        [
+         "\u9805\u76ee014",
+         14
+        ],
+        [
+         "\u9805\u76ee015",
+         15
+        ],
+        [
+         "\u9805\u76ee016",
+         16
+        ],
+        [
+         "\u9805\u76ee017",
+         17
+        ],
+        [
+         "\u9805\u76ee018",
+         18
+        ],
+        [
+         "\u9805\u76ee019",
+         19
+        ],
+        [
+         "\u9805\u76ee020",
+         20
+        ],
+        [
+         "\u9805\u76ee021",
+         21
+        ],
+        [
+         "\u9805\u76ee022",
+         22
+        ],
+        [
+         "\u9805\u76ee023",
+         23
+        ],
+        [
+         "\u9805\u76ee024",
+         24
+        ],
+        [
+         "\u9805\u76ee025",
+         25
+        ],
+        [
+         "\u9805\u76ee026",
+         26
+        ],
+        [
+         "\u9805\u76ee027",
+         27
+        ],
+        [
+         "\u9805\u76ee028",
+         28
+        ],
+        [
+         "\u9805\u76ee029",
+         29
+        ],
+        [
+         "\u9805\u76ee030",
+         30
+        ],
+        [
+         "\u9805\u76ee031",
+         31
+        ],
+        [
+         "\u9805\u76ee032",
+         32
+        ],
+        [
+         "\u9805\u76ee033",
+         33
+        ],
+        [
+         "\u9805\u76ee034",
+         34
+        ],
+        [
+         "\u9805\u76ee035",
+         35
+        ],
+        [
+         "\u9805\u76ee036",
+         36
+        ],
+        [
+         "\u9805\u76ee037",
+         37
+        ],
+        [
+         "\u9805\u76ee038",
+         38
+        ],
+        [
+         "\u9805\u76ee039",
+         39
+        ],
+        [
+         "\u9805\u76ee040",
+         40
+        ],
+        [
+         "\u9805\u76ee041",
+         41
+        ],
+        [
+         "\u9805\u76ee042",
+         42
+        ],
+        [
+         "\u9805\u76ee043",
+         43
+        ],
+        [
+         "\u9805\u76ee044",
+         44
+        ],
+        [
+         "\u9805\u76ee045",
+         45
+        ],
+        [
+         "\u9805\u76ee046",
+         46
+        ],
+        [
+         "\u9805\u76ee047",
+         47
+        ],
+        [
+         "\u9805\u76ee048",
+         48
+        ],
+        [
+         "\u9805\u76ee049",
+         49
+        ],
+        [
+         "\u9805\u76ee050",
+         50
+        ],
+        [
+         "\u9805\u76ee051",
+         51
+        ],
+        [
+         "\u9805\u76ee052",
+         52
+        ],
+        [
+         "\u9805\u76ee053",
+         53
+        ],
+        [
+         "\u9805\u76ee054",
+         54
+        ],
+        [
+         "\u9805\u76ee055",
+         55
+        ],
+        [
+         "\u9805\u76ee056",
+         56
+        ],
+        [
+         "\u9805\u76ee057",
+         57
+        ],
+        [
+         "\u9805\u76ee058",
+         58
+        ],
+        [
+         "\u9805\u76ee059",
+         59
+        ],
+        [
+         "\u9805\u76ee060",
+         60
+        ],
+        [
+         "\u9805\u76ee061",
+         61
+        ],
+        [
+         "\u9805\u76ee062",
+         62
+        ],
+        [
+         "\u9805\u76ee063",
+         63
+        ],
+        [
+         "\u9805\u76ee064",
+         64
+        ],
+        [
+         "\u9805\u76ee065",
+         65
+        ],
+        [
+         "\u9805\u76ee066",
+         66
+        ],
+        [
+         "\u9805\u76ee067",
+         67
+        ],
+        [
+         "\u9805\u76ee068",
+         68
+        ],
+        [
+         "\u9805\u76ee069",
+         69
+        ],
+        [
+         "\u9805\u76ee070",
+         70
+        ],
+        [
+         "\u9805\u76ee071",
+         71
+        ],
+        [
+         "\u9805\u76ee072",
+         72
+        ],
+        [
+         "\u9805\u76ee073",
+         73
+        ],
+        [
+         "\u9805\u76ee074",
+         74
+        ],
+        [
+         "\u9805\u76ee075",
+         75
+        ],
+        [
+         "\u9805\u76ee076",
+         76
+        ],
+        [
+         "\u9805\u76ee077",
+         77
+        ],
+        [
+         "\u9805\u76ee078",
+         78
+        ],
+        [
+         "\u9805\u76ee079",
+         79
+        ],
+        [
+         "\u9805\u76ee080",
+         80
+        ],
+        [
+         "\u9805\u76ee081",
+         81
+        ],
+        [
+         "\u9805\u76ee082",
+         82
+        ],
+        [
+         "\u9805\u76ee083",
+         83
+        ],
+        [
+         "\u9805\u76ee084",
+         84
+        ],
+        [
+         "\u9805\u76ee085",
+         85
+        ],
+        [
+         "\u9805\u76ee086",
+         86
+        ],
+        [
+         "\u9805\u76ee087",
+         87
+        ],
+        [
+         "\u9805\u76ee088",
+         88
+        ],
+        [
+         "\u9805\u76ee089",
+         89
+        ],
+        [
+         "\u9805\u76ee090",
+         90
+        ],
+        [
+         "\u9805\u76ee091",
+         91
+        ],
+        [
+         "\u9805\u76ee092",
+         92
+        ],
+        [
+         "\u9805\u76ee093",
+         93
+        ],
+        [
+         "\u9805\u76ee094",
+         94
+        ],
+        [
+         "\u9805\u76ee095",
+         95
+        ],
+        [
+         "\u9805\u76ee096",
+         96
+        ],
+        [
+         "\u9805\u76ee097",
+         97
+        ],
+        [
+         "\u9805\u76ee098",
+         98
+        ],
+        [
+         "\u9805\u76ee099",
+         99
+        ],
+        [
+         "\u9805\u76ee100",
+         100
+        ],
+        [
+         "\u9805\u76ee101",
+         101
+        ],
+        [
+         "\u9805\u76ee102",
+         102
+        ],
+        [
+         "\u9805\u76ee103",
+         103
+        ],
+        [
+         "\u9805\u76ee104",
+         104
+        ],
+        [
+         "\u9805\u76ee105",
+         105
+        ],
+        [
+         "\u9805\u76ee106",
+         106
+        ],
+        [
+         "\u9805\u76ee107",
+         107
+        ],
+        [
+         "\u9805\u76ee108",
+         108
+        ],
+        [
+         "\u9805\u76ee109",
+         109
+        ],
+        [
+         "\u9805\u76ee110",
+         110
+        ],
+        [
+         "\u9805\u76ee111",
+         111
+        ],
+        [
+         "\u9805\u76ee112",
+         112
+        ],
+        [
+         "\u9805\u76ee113",
+         113
+        ],
+        [
+         "\u9805\u76ee114",
+         114
+        ],
+        [
+         "\u9805\u76ee115",
+         115
+        ],
+        [
+         "\u9805\u76ee116",
+         116
+        ],
+        [
+         "\u9805\u76ee117",
+         117
+        ],
+        [
+         "\u9805\u76ee118",
+         118
+        ],
+        [
+         "\u9805\u76ee119",
+         119
+        ],
+        [
+         "\u9805\u76ee120",
+         120
+        ],
+        [
+         "\u9805\u76ee121",
+         121
+        ],
+        [
+         "\u9805\u76ee122",
+         122
+        ],
+        [
+         "\u9805\u76ee123",
+         123
+        ],
+        [
+         "\u9805\u76ee124",
+         124
+        ],
+        [
+         "\u9805\u76ee125",
+         125
+        ],
+        [
+         "\u9805\u76ee126",
+         126
+        ],
+        [
+         "\u9805\u76ee127",
+         127
+        ],
+        [
+         "\u9805\u76ee128",
+         128
+        ],
+        [
+         "\u9805\u76ee129",
+         129
+        ],
+        [
+         "\u9805\u76ee130",
+         130
+        ],
+        [
+         "\u9805\u76ee131",
+         131
+        ],
+        [
+         "\u9805\u76ee132",
+         132
+        ],
+        [
+         "\u9805\u76ee133",
+         133
+        ],
+        [
+         "\u9805\u76ee134",
+         134
+        ],
+        [
+         "\u9805\u76ee135",
+         135
+        ],
+        [
+         "\u9805\u76ee136",
+         136
+        ],
+        [
+         "\u9805\u76ee137",
+         137
+        ],
+        [
+         "\u9805\u76ee138",
+         138
+        ],
+        [
+         "\u9805\u76ee139",
+         139
+        ],
+        [
+         "\u9805\u76ee140",
+         140
+        ],
+        [
+         "\u9805\u76ee141",
+         141
+        ],
+        [
+         "\u9805\u76ee142",
+         142
+        ],
+        [
+         "\u9805\u76ee143",
+         143
+        ],
+        [
+         "\u9805\u76ee144",
+         144
+        ],
+        [
+         "\u9805\u76ee145",
+         145
+        ],
+        [
+         "\u9805\u76ee146",
+         146
+        ],
+        [
+         "\u9805\u76ee147",
+         147
+        ],
+        [
+         "\u9805\u76ee148",
+         148
+        ],
+        [
+         "\u9805\u76ee149",
+         149
+        ],
+        [
+         "\u9805\u76ee150",
+         150
+        ],
+        [
+         "\u9805\u76ee151",
+         151
+        ],
+        [
+         "\u9805\u76ee152",
+         152
+        ],
+        [
+         "\u9805\u76ee153",
+         153
+        ],
+        [
+         "\u9805\u76ee154",
+         154
+        ],
+        [
+         "\u9805\u76ee155",
+         155
+        ],
+        [
+         "\u9805\u76ee156",
+         156
+        ],
+        [
+         "\u9805\u76ee157",
+         157
+        ],
+        [
+         "\u9805\u76ee158",
+         158
+        ],
+        [
+         "\u9805\u76ee159",
+         159
+        ],
+        [
+         "\u9805\u76ee160",
+         160
+        ],
+        [
+         "\u9805\u76ee161",
+         161
+        ],
+        [
+         "\u9805\u76ee162",
+         162
+        ],
+        [
+         "\u9805\u76ee163",
+         163
+        ],
+        [
+         "\u9805\u76ee164",
+         164
+        ],
+        [
+         "\u9805\u76ee165",
+         165
+        ],
+        [
+         "\u9805\u76ee166",
+         166
+        ],
+        [
+         "\u9805\u76ee167",
+         167
+        ],
+        [
+         "\u9805\u76ee168",
+         168
+        ],
+        [
+         "\u9805\u76ee169",
+         169
+        ],
+        [
+         "\u9805\u76ee170",
+         170
+        ],
+        [
+         "\u9805\u76ee171",
+         171
+        ],
+        [
+         "\u9805\u76ee172",
+         172
+        ],
+        [
+         "\u9805\u76ee173",
+         173
+        ],
+        [
+         "\u9805\u76ee174",
+         174
+        ],
+        [
+         "\u9805\u76ee175",
+         175
+        ],
+        [
+         "\u9805\u76ee176",
+         176
+        ],
+        [
+         "\u9805\u76ee177",
+         177
+        ],
+        [
+         "\u9805\u76ee178",
+         178
+        ],
+        [
+         "\u9805\u76ee179",
+         179
+        ],
+        [
+         "\u9805\u76ee180",
+         180
+        ],
+        [
+         "\u9805\u76ee181",
+         181
+        ],
+        [
+         "\u9805\u76ee182",
+         182
+        ],
+        [
+         "\u9805\u76ee183",
+         183
+        ],
+        [
+         "\u9805\u76ee184",
+         184
+        ],
+        [
+         "\u9805\u76ee185",
+         185
+        ],
+        [
+         "\u9805\u76ee186",
+         186
+        ],
+        [
+         "\u9805\u76ee187",
+         187
+        ],
+        [
+         "\u9805\u76ee188",
+         188
+        ],
+        [
+         "\u9805\u76ee189",
+         189
+        ],
+        [
+         "\u9805\u76ee190",
+         190
+        ],
+        [
+         "\u9805\u76ee191",
+         191
+        ],
+        [
+         "\u9805\u76ee192",
+         192
+        ],
+        [
+         "\u9805\u76ee193",
+         193
+        ],
+        [
+         "\u9805\u76ee194",
+         194
+        ],
+        [
+         "\u9805\u76ee195",
+         195
+        ],
+        [
+         "\u9805\u76ee196",
+         196
+        ],
+        [
+         "\u9805\u76ee197",
+         197
+        ],
+        [
+         "\u9805\u76ee198",
+         198
+        ],
+        [
+         "\u9805\u76ee199",
+         199
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ModelType": "FYZ",
+   "JSON": [
+    {
+     "DeviceType": 14,
+     "DeviceName": "\u5168\u71b1\u4ea4\u63db\u5668",
+     "ModelType": "FYZ",
+     "ProtocalType": "SAANET",
+     "ProtocalVersion": "4",
+     "Timestamp": "202301010000",
+     "list": [
+      {
+       "CommandType": "0x00",
+       "CommandName": "\u96fb\u6e90",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u95dc",
+         0
+        ],
+        [
+         "\u958b",
+         1
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x15",
+       "CommandName": "\u63db\u6c23\u6a21\u5f0f",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u5168\u71b1\u4ea4\u63db",
+         0
+        ],
+        [
+         "\u666e\u901a\u63db\u6c23",
+         1
+        ],
+        [
+         "\u81ea\u52d5",
+         2
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x56",
+       "CommandName": "\u9001\u98a8",
+       "ParameterType": "enum",
+       "ParameterUnit": "",
+       "Parameters": [
+        [
+         "\u81ea\u52d5",
+         0
+        ],
+        [
+         "\u5f31",
+         1
+        ],
+        [
+         "\u5f37",
+         3
+        ],
+        [
+         "\u4e2d",
+         2
+        ]
+       ]
+      },
+      {
+       "CommandType": "0x04",
+       "CommandName": "\u5ba4\u5167\u6eab\u5ea6",
+       "ParameterType": "",
+       "ParameterUnit": "",
+       "Parameters": []
+      },
+      {
+       "CommandType": "0x05",
+       "CommandName": "\u5ba4\u5916\u6eab\u5ea6",
+       "ParameterType": "",
+       "ParameterUnit": "",
+       "Parameters": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

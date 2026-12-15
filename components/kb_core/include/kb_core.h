@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// kb_core: the brand-neutral device layer and the single owner of unit
+// state. HomeKit, Matter, MQTT and the web UI read units and send changes
+// through this header only, never through an integration.
+
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "cJSON.h"
+#include "esp_err.h"
+#include "kb_integration.h"
+#include "kb_kinds.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define KB_MAX_UNITS CONFIG_KB_MAX_UNITS
+
+typedef enum {
+    KB_HEALTH_UNKNOWN = 0,   // not polled yet
+    KB_HEALTH_ONLINE,
+    KB_HEALTH_ERRORS,        // answering, with errors in the last hour
+    KB_HEALTH_OFFLINE,       // not responding
+} kb_health_state_t;
+
+const char *kb_health_name(kb_health_state_t h); // "unknown", "online", "errors", "offline"
+
+typedef struct {
+    kb_health_state_t state;
+    int64_t last_ok_ms;          // uptime (ms) of the last successful answer; 0 = never
+    int64_t last_try_ms;         // uptime (ms) of the last request
+    uint32_t resp_ms;            // duration of the last successful request
+    uint16_t errors_today;
+    char last_error[KB_ERR_LEN];
+    int64_t last_error_ms;       // uptime (ms) of the last error; 0 = none
+    bool answered_locally;       // answered over the local network since start
+    bool via_cloud;              // the last answer came through a vendor cloud
+} kb_health_t;
+
+// A copy of everything known about one unit.
+typedef struct {
+    char id[KB_ID_LEN];
+    char integration[16];
+    char brand[24];
+    char name[KB_NAME_LEN];
+    kb_kind_t kind;
+    char protocol[KB_PROTO_LEN];
+    char ip[KB_IP_LEN];
+    char mac[KB_MAC_LEN];
+    char firmware[KB_FW_LEN];
+    char model[KB_MODEL_LEN];
+    char mqtt[33];               // ASCII topic part, fixed when the unit was added
+    uint16_t aid;                // HomeKit accessory ID, stable
+    uint16_t endpoint;           // Matter endpoint ID, stable
+    bool supported;              // this firmware has the unit's integration and kind
+    bool cloud;                  // reached through a vendor cloud
+    bool state_valid;            // at least one successful poll
+    kb_state_t state;
+    kb_caps_t caps;
+    bool caps_known;             // caps from a poll, or kept from an earlier run
+    kb_health_t health;
+} kb_unit_info_t;
+
+// ---- Life cycle (main) -------------------------------------------------
+
+esp_err_t kb_core_init(void);                                   // after kb_settings
+esp_err_t kb_core_register(const kb_integration_t *integration); // before kb_core_start
+esp_err_t kb_core_start(void);                                  // open units, start their tasks, start accounts
+
+// ---- Units -------------------------------------------------------------
+
+int kb_core_unit_count(void);
+bool kb_core_unit_get(int index, kb_unit_info_t *out);
+bool kb_core_unit_find(const char *id, kb_unit_info_t *out);
+
+// Look up by stable platform IDs.
+bool kb_core_unit_by_aid(uint16_t aid, kb_unit_info_t *out);
+bool kb_core_unit_by_endpoint(uint16_t endpoint, kb_unit_info_t *out);
+
+// Queue a change for a unit. Returns at once; the unit's task merges it
+// with others and writes it. `done` (may be NULL) runs in the unit task
+// with the outcome; it must not block.
+typedef void (*kb_done_cb)(const char *unit_id, esp_err_t result, void *ctx);
+esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb done, void *ctx);
+
+// Poll a unit now ("Poll Now"). The result arrives as an event and a log line.
+esp_err_t kb_core_poll_now(const char *id);
+
+// Rename a unit (the name shown in the UI and given to new platform
+// accessories). The MQTT topic part does not change.
+esp_err_t kb_core_unit_rename(const char *id, const char *name);
+
+// Remove a unit: its task stops and its document is deleted. Its platform
+// IDs are never handed out again.
+esp_err_t kb_core_unit_remove(const char *id);
+
+// Store the Matter endpoint a platform gave the unit (kept for good).
+esp_err_t kb_core_unit_set_endpoint(const char *id, uint16_t endpoint);
+
+// Units the OTA self-test waits for: those that answered over the local
+// network. Fills `ids` (comma-separated) and returns how many.
+int kb_core_local_units(char *ids, size_t len);
+
+// ---- Events --------------------------------------------------------------
+
+typedef enum {
+    KB_EV_STATE = 0,      // a unit's state or caps changed
+    KB_EV_HEALTH,         // a unit's health changed (also after every poll)
+    KB_EV_UNITS,          // units were added, removed or renamed
+    KB_EV_DISCOVERY,      // the candidate list changed, or discovery finished
+    KB_EV_ACCOUNT,        // an account was signed in or out, or its session state changed
+} kb_event_t;
+
+// Called from kb_core's tasks. Must return quickly and must not call
+// kb_core_command() synchronously in a way that waits for the result.
+typedef void (*kb_event_cb)(kb_event_t event, const char *unit_id, void *ctx);
+esp_err_t kb_core_subscribe(kb_event_cb cb, void *ctx);
+
+// ---- Discovery and adding units ---------------------------------------------
+
+// Start discovery in every integration at once. ESP_ERR_INVALID_STATE
+// when one is running already.
+esp_err_t kb_core_discover_start(void);
+bool kb_core_discover_running(void);
+
+// Look for a unit of one integration at one address (another subnet, a
+// device that doesn't answer broadcasts). Runs in the discovery task; the
+// result shows in kb_core_candidates_json()'s "probe" member.
+esp_err_t kb_core_probe_start(const char *integration, const char *address);
+
+// The API's /api/units/discovered object: {"running", "candidates": [...],
+// "probe": {...} | null} (http-api.md).
+cJSON *kb_core_candidates_json(void);
+
+// Check a credential for a candidate. ESP_ERR_INVALID_ARG = rejected,
+// ESP_ERR_NOT_FOUND = no such candidate, other = could not reach it.
+esp_err_t kb_core_candidate_credential(const char *id, const char *secret, char *err, size_t err_len);
+
+// Add candidates as units. Already added ones are skipped.
+esp_err_t kb_core_add_units(const char *const *ids, int count);
+
+// ---- Integrations and accounts -------------------------------------------
+
+int kb_core_integration_count(void);
+const kb_integration_t *kb_core_integration_get(int index);
+const kb_integration_t *kb_core_integration_find(const char *id);
+int kb_core_integration_units(const char *id);   // units of that integration
+
+typedef enum {
+    KB_ACCOUNT_NONE = 0,     // not signed in
+    KB_ACCOUNT_CONNECTING,
+    KB_ACCOUNT_CONNECTED,
+    KB_ACCOUNT_ERROR,
+} kb_account_state_t;
+
+const char *kb_account_state_name(kb_account_state_t s);
+
+esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password,
+                                  char *err, size_t err_len);
+esp_err_t kb_core_account_sign_out(const char *integration);
+kb_account_state_t kb_core_account_state(const char *integration, char *user, size_t user_len);
+
+// For integrations: report the account session's state.
+void kb_core_account_set_state(const char *integration, kb_account_state_t state, const char *error);
+
+// ---- Helpers shared by the platform layers ----------------------------------
+
+// The MQTT topic part for a new unit: an ASCII slug of the name, or the
+// integration plus the last 6 characters of its local id.
+void kb_core_make_mqtt_slug(const char *integration, const char *local_id, const char *name,
+                            char *out, size_t out_len);
+
+#ifdef __cplusplus
+}
+#endif

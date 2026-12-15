@@ -1,0 +1,1 @@
+ret=OK,pow=1,mode=2,stemp=23,shum=--,dt1=21,dt2=23,dt3=22,dt4=--,dt5=--,dt7=22,dh1=--,dh2=--,dh3=--,dh7=--,f_rate=3,dfr1=1,dfr2=3,dfr3=1,dfr7=1,f_dir=0,dfd1=0,dfd2=0,dfd3=0,dfd7=0,f_auto=0,auto1=0,auto2=0,auto3=1,auto7=1,f_airside=0

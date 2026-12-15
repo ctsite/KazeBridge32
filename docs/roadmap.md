@@ -23,6 +23,7 @@
 | Unit tasks | One task per unit | A unit waiting out a timeout never delays another ([architecture.md](architecture.md#data-flow)) |
 | OTA self-test | Counts only units that answer on the local network | An internet or vendor outage must not roll back a working image ([firmware-update.md](firmware-update.md#self-test-after-an-update)) |
 | Panasonic path | Cloud and local together, as in the reference plugin: the cloud for the device list, names and command lists; the local module for status and commands, with the cloud as fallback | The local module reports no names or command lists ([architecture.md](architecture.md#integrations)) |
+| Panasonic device types | The air-handling types only: air conditioners, dehumidifiers, air purifiers and heat exchangers (全熱交換器, ERV). Washers, dryers, refrigerators, fans and smart switches are shown in discovery as unsupported | Maintainer's choice: the bridge is for air conditioning and air handling ([panasonic-protocols.md](panasonic-protocols.md#supported-devices)) |
 | Repository | `tasict/KazeBridge32` on GitHub | Brand-neutral like the product. Fixed before the first release, because the OTA release check is built with this slug and a later rename would leave shipped firmware unable to find updates |
 | Bridge names | Every name carries the bridge ID, the last 4 hex digits of the base MAC: hotspot, `kazebridge32-xxxx.local`, platform name, MQTT | Several ESP32 devices can share one network ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)) |
 
@@ -47,10 +48,32 @@ After the Daikin release, the next integrations are planned:
    - **Local:** status and commands go to the CZ-T006/T007 Wi-Fi module's TaiSEIA endpoint. The module is found by SSDP, matched to its cloud device by MAC through `/device.xml`, and spoken to over HTTP on TCP 57223.
    - **Fallback:** the cloud, when a local request fails or the module can't be reached.
 
-   It brings the first new device kinds, dehumidifier and air purifier, with their HomeKit, Matter and MQTT mappings. It is also the first integration with an account. So it is where the integration interface gets settled, account credentials included, and the first time discovery shows two integrations side by side ([setup-flow.md](setup-flow.md#discover)). Reference: [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app).
+   It brings the first new device kinds, dehumidifier, air purifier and heat exchanger (ventilator), with their HomeKit, Matter and MQTT mappings. It is also the first integration with an account. So it is where the integration interface gets settled, account credentials included, and the first time discovery shows two integrations side by side ([setup-flow.md](setup-flow.md#discover)). Reference: [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app).
 10. **Hitachi (Taiwan).** No local protocol is known, so under the local-first rule it goes through Hitachi's cloud: AWS Cognito sign-in, AWS IoT Core MQTT over WebSocket. It is the first cloud-only integration, and the first whose state the cloud pushes (below). If a local path turns up, it takes precedence. Reference: [homebridge-jci-hitachi-platform](https://github.com/tasict/homebridge-jci-hitachi-platform).
 
 BRP072C, AirBase and SkyFi can follow in later releases if a spike shows they need more work.
+
+## Proposed defaults in the first implementation
+
+The first full implementation had to pick an answer for several open questions below. These are proposals, chosen to be conservative, and wait for confirmation; change them freely before the first release.
+
+| Question | Proposed default |
+|---|---|
+| Unit limit per chip | 12 on the classic ESP32, 24 on chips with more RAM (`CONFIG_KB_MAX_UNITS`). The setup page shows `unit_limit` when it is reached. To be set again from measurements |
+| Bridge-wide TLS limit | A counting semaphore in `kb_core` with 2 slots without PSRAM, 4 with it (`CONFIG_KB_TLS_SLOTS`). Hitachi's permanent connection holds one slot while connected; discovery, sign-in, BRP072C, the Panasonic cloud, MQTT over TLS and OTA share the rest |
+| Hotspot after the saved network is lost | It comes back after 5 minutes without the network and goes away 5 minutes after the network returns |
+| Self-provisioned codes | HomeKit setup code and ID, Matter passcode, discriminator and salt are made on first boot and kept in the `fctry` partition, so they survive settings resets and restores; only erasing the flash changes them |
+| Capabilities cache | A unit's last known capabilities are kept in its document (`caps`), so HomeKit and Matter can build its accessory before it first answers after a restart |
+| Outdoor temperature in HomeKit | A Temperature Sensor service on the unit's own accessory, not a separate accessory |
+| Matter and mDNS | Matter names its mDNS host after the MAC; the bridge adds `kazebridge32-xxxx` as a delegated host so the documented name still answers |
+| Matter device types | Climate units are Thermostats, air purifiers are Air Purifiers and ventilators are Fans (both on and off only). Dehumidifiers are not exposed over Matter until controllers show a device type for them |
+| Modes in HomeKit | Dehumidifier and ventilator modes are not shown in HomeKit (the reference adds one switch per mode); they can be set over MQTT |
+| Matter vendor and product ID | The test IDs of the default device instance provider, until the project has its own |
+| Cloud-reached flag | Kept in RAM and shown live; only the way a unit was added is stored |
+| Panasonic cloud budget | At least 2 s between cloud requests across the bridge, and none for 60 s after an HTTP 429 ([panasonic-protocols.md](panasonic-protocols.md)) |
+| Switching platform | On the Status page's Bridge section: "Switch to …", a confirmation, a restart, then the pairing page. The other platform's pairing data stays on the bridge, so switching back may need no new pairing |
+| Access in setup mode | Only the setup endpoints are open while setup runs; status, logs, MQTT, firmware, backup, restore and restart need the admin session from the start ([http-api.md](http-api.md#access-rules)) |
+| Rejected account passwords | Panasonic and Hitachi stop signing in again after the cloud rejects the stored password, until someone signs in from settings, so a changed password can't lock the account |
 
 ## Open questions
 
@@ -68,9 +91,8 @@ BRP072C, AirBase and SkyFi can follow in later releases if a spike shows they ne
   - what the setup page shows when the unit limit is reached.
 - **One integration failing**: a crash or heap fragmentation in one integration restarts the bridge and takes every brand offline with it. Host tests and health per integration help. Should an integration also be possible to switch off in settings?
 - **Daikin cloud-only adapters** are listed but can't be added today. Under the local-first rule, Daikin's cloud API could serve them later as a separate, cloud-marked path.
-- **Switching platform**: where it lives in the settings pages, and whether the other platform's pairing data is kept.
 - **Setup handoff**: what starts the 5-minute hotspot timer, how long to wait for a handoff that never happens, and how the handoff behaves with Android's "no internet" prompts and with routers that isolate clients ([setup-flow.md](setup-flow.md#open-questions)).
 - **Setup hotspot**: open or protected by a printed password, and when it returns after the saved network is lost.
 - **Factory reset**: the 10-second hold clears only the admin password. Is there also a full reset (for example a longer hold), and what does it clear?
-- **MQTT unit IDs** for non-ASCII unit names, and the full command set ([mqtt.md](mqtt.md#still-to-define)).
+- **MQTT unit IDs and commands**: the proposed topic part for non-ASCII names, command set, `STATE` schema and Home Assistant discovery wait for confirmation ([mqtt.md](mqtt.md#commands-proposed)).
 - **Self-provisioned codes**: when someone flashes the firmware themselves there is no printed label, so the pairing codes must be generated on first boot and shown only in the UI.

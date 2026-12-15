@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+idf_component_register(
+    SRCS "src/kb_button.c"
+    INCLUDE_DIRS "include"
+    PRIV_REQUIRES kb_settings esp_driver_gpio log freertos)

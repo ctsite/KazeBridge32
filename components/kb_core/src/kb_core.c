@@ -1,0 +1,1219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The unit registry and the per-unit tasks. Each unit has its own task, so
+// a unit waiting out a timeout never delays another. The task runs that
+// unit's requests strictly one at a time with the integration's minimum
+// gap, merges commands that arrive while a request runs into the next
+// write, and keeps the unit's health.
+
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+#include <time.h>
+
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_timer.h"
+#include "kb_core_priv.h"
+#include "kb_settings.h"
+
+static const char *TAG = "poll";
+
+kb_core_t g_core;
+
+#define OFFLINE_AFTER_MS (90 * 1000)
+#define ERRORS_WINDOW_MS (60 * 60 * 1000)
+#define OPEN_RETRY_MS (30 * 1000)
+#define REPOLL_AFTER_WRITE_MS 2000
+
+int64_t core_now_ms(void)
+{
+    return esp_timer_get_time() / 1000;
+}
+
+static int day_key(void)
+{
+    time_t now = time(NULL);
+    if (now > 1700000000) {
+        struct tm tm;
+        localtime_r(&now, &tm);
+        return tm.tm_year * 400 + tm.tm_yday;
+    }
+    return -(int)(core_now_ms() / (24LL * 3600 * 1000)) - 1;
+}
+
+const char *kb_health_name(kb_health_state_t h)
+{
+    switch (h) {
+    case KB_HEALTH_ONLINE:
+        return "online";
+    case KB_HEALTH_ERRORS:
+        return "errors";
+    case KB_HEALTH_OFFLINE:
+        return "offline";
+    default:
+        return "unknown";
+    }
+}
+
+const char *kb_account_state_name(kb_account_state_t s)
+{
+    switch (s) {
+    case KB_ACCOUNT_CONNECTING:
+        return "connecting";
+    case KB_ACCOUNT_CONNECTED:
+        return "connected";
+    case KB_ACCOUNT_ERROR:
+        return "error";
+    default:
+        return "none";
+    }
+}
+
+void core_emit(kb_event_t ev, const char *unit_id)
+{
+    kb_event_cb cbs[KB_MAX_SUBSCRIBERS];
+    void *ctxs[KB_MAX_SUBSCRIBERS];
+    int n;
+    core_lock();
+    n = g_core.n_subs;
+    for (int i = 0; i < n; i++) {
+        cbs[i] = g_core.subs[i].cb;
+        ctxs[i] = g_core.subs[i].ctx;
+    }
+    core_unlock();
+    for (int i = 0; i < n; i++) {
+        cbs[i](ev, unit_id, ctxs[i]);
+    }
+}
+
+esp_err_t kb_core_subscribe(kb_event_cb cb, void *ctx)
+{
+    core_lock();
+    if (g_core.n_subs >= KB_MAX_SUBSCRIBERS) {
+        core_unlock();
+        return ESP_ERR_NO_MEM;
+    }
+    g_core.subs[g_core.n_subs].cb = cb;
+    g_core.subs[g_core.n_subs].ctx = ctx;
+    g_core.n_subs++;
+    core_unlock();
+    return ESP_OK;
+}
+
+int core_integ_index(const char *id)
+{
+    for (int i = 0; i < g_core.n_integ; i++) {
+        if (strcmp(g_core.integ[i]->id, id) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+kb_unit_t *core_find_unit(const char *id)
+{
+    for (int i = 0; i < g_core.n_units; i++) {
+        if (strcmp(g_core.units[i]->info.id, id) == 0) {
+            return g_core.units[i];
+        }
+    }
+    return NULL;
+}
+
+bool core_unit_exists(const char *id)
+{
+    core_lock();
+    bool found = core_find_unit(id) != NULL;
+    core_unlock();
+    return found;
+}
+
+// ---- Worker tasks --------------------------------------------------------
+
+typedef struct {
+    esp_err_t (*fn)(void *);
+    void *arg;
+    esp_err_t result;
+    SemaphoreHandle_t done;
+    bool abandoned;
+} worker_t;
+
+static void worker_task(void *p)
+{
+    worker_t *w = p;
+    w->result = w->fn(w->arg);
+    core_lock();
+    bool abandoned = w->abandoned;
+    if (!abandoned) {
+        xSemaphoreGive(w->done);
+    }
+    core_unlock();
+    if (abandoned) {
+        vSemaphoreDelete(w->done);
+        free(w->arg);
+        free(w);
+    }
+    vTaskDelete(NULL);
+}
+
+esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void *arg, uint32_t stack, uint32_t timeout_ms)
+{
+    worker_t *w = calloc(1, sizeof(*w));
+    if (!w) {
+        return ESP_ERR_NO_MEM;
+    }
+    w->fn = fn;
+    w->arg = arg;
+    w->done = xSemaphoreCreateBinary();
+    if (xTaskCreate(worker_task, "kb_worker", stack, w, 5, NULL) != pdPASS) {
+        vSemaphoreDelete(w->done);
+        free(w);
+        return ESP_ERR_NO_MEM;
+    }
+    if (xSemaphoreTake(w->done, pdMS_TO_TICKS(timeout_ms)) == pdTRUE) {
+        esp_err_t r = w->result;
+        vSemaphoreDelete(w->done);
+        free(w);
+        return r;
+    }
+    // The worker still runs; it frees itself and its argument when done.
+    core_lock();
+    w->abandoned = true;
+    core_unlock();
+    return ESP_ERR_TIMEOUT;
+}
+
+// ---- Unit documents ----------------------------------------------------
+
+static void info_from_doc(kb_unit_info_t *info, const cJSON *doc)
+{
+    strlcpy(info->id, kb_json_str(doc, "id", ""), sizeof(info->id));
+    strlcpy(info->integration, kb_json_str(doc, "integ", ""), sizeof(info->integration));
+    strlcpy(info->name, kb_json_str(doc, "name", ""), sizeof(info->name));
+    info->kind = kb_kind_from_name(kb_json_str(doc, "kind", ""));
+    strlcpy(info->protocol, kb_json_str(doc, "proto", ""), sizeof(info->protocol));
+    strlcpy(info->ip, kb_json_str(doc, "ip", ""), sizeof(info->ip));
+    strlcpy(info->mac, kb_json_str(doc, "mac", ""), sizeof(info->mac));
+    strlcpy(info->firmware, kb_json_str(doc, "fw", ""), sizeof(info->firmware));
+    strlcpy(info->model, kb_json_str(doc, "model", ""), sizeof(info->model));
+    strlcpy(info->mqtt, kb_json_str(doc, "mqtt", ""), sizeof(info->mqtt));
+    info->aid = (uint16_t)kb_json_num(doc, "aid", 0);
+    info->endpoint = (uint16_t)kb_json_num(doc, "ep", 0);
+    info->cloud = kb_json_bool(doc, "cloud", false);
+    if (!info->integration[0]) {
+        const char *colon = strchr(info->id, ':');
+        if (colon) {
+            size_t n = (size_t)(colon - info->id);
+            if (n >= sizeof(info->integration)) {
+                n = sizeof(info->integration) - 1;
+            }
+            memcpy(info->integration, info->id, n);
+            info->integration[n] = '\0';
+        }
+    }
+}
+
+// ---- Capabilities kept between runs ---------------------------------------
+// A cache, not a choice: dropped and rebuilt from the device whenever it
+// can't be read. Lets the platforms build a unit's accessory at boot,
+// before its first answer.
+
+static cJSON *caps_to_json(const kb_caps_t *c)
+{
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "modes", c->modes);
+    cJSON *names = cJSON_AddArrayToObject(o, "names");
+    for (int i = 0; i < KB_MAX_MODES && c->mode_names[i][0]; i++) {
+        cJSON_AddItemToArray(names, cJSON_CreateString(c->mode_names[i]));
+    }
+    int flags = (c->fan_control << 0) | (c->fan_auto << 1) | (c->fan_quiet << 2) | (c->swing_v << 3) |
+                (c->swing_h << 4) | (c->room_temp << 5) | (c->outdoor_temp << 6) | (c->humidity << 7) |
+                (c->pm25 << 8) | (c->power_meter << 9);
+    cJSON_AddNumberToObject(o, "flags", flags);
+    cJSON_AddNumberToObject(o, "levels", c->fan_levels);
+    cJSON_AddNumberToObject(o, "sp_min", c->setpoint_min);
+    cJSON_AddNumberToObject(o, "sp_max", c->setpoint_max);
+    cJSON_AddNumberToObject(o, "sp_step", c->setpoint_step);
+    cJSON_AddNumberToObject(o, "th_min", c->target_humidity_min);
+    cJSON_AddNumberToObject(o, "th_max", c->target_humidity_max);
+    cJSON_AddNumberToObject(o, "th_step", c->target_humidity_step);
+    cJSON_AddNumberToObject(o, "features", c->features);
+    return o;
+}
+
+static bool caps_from_json(const cJSON *o, kb_caps_t *c)
+{
+    if (!cJSON_IsObject(o) || !cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(o, "flags"))) {
+        return false;
+    }
+    kb_caps_init(c);
+    c->modes = (uint8_t)kb_json_num(o, "modes", 0);
+    int i = 0;
+    const cJSON *n;
+    cJSON_ArrayForEach(n, cJSON_GetObjectItemCaseSensitive(o, "names"))
+    {
+        if (i < KB_MAX_MODES && cJSON_IsString(n)) {
+            strlcpy(c->mode_names[i++], n->valuestring, KB_MODE_NAME_LEN);
+        }
+    }
+    int f = (int)kb_json_num(o, "flags", 0);
+    c->fan_control = f & 1;
+    c->fan_auto = (f >> 1) & 1;
+    c->fan_quiet = (f >> 2) & 1;
+    c->swing_v = (f >> 3) & 1;
+    c->swing_h = (f >> 4) & 1;
+    c->room_temp = (f >> 5) & 1;
+    c->outdoor_temp = (f >> 6) & 1;
+    c->humidity = (f >> 7) & 1;
+    c->pm25 = (f >> 8) & 1;
+    c->power_meter = (f >> 9) & 1;
+    c->fan_levels = (uint8_t)kb_json_num(o, "levels", 0);
+    c->setpoint_min = (float)kb_json_num(o, "sp_min", c->setpoint_min);
+    c->setpoint_max = (float)kb_json_num(o, "sp_max", c->setpoint_max);
+    c->setpoint_step = (float)kb_json_num(o, "sp_step", c->setpoint_step);
+    c->target_humidity_min = (uint8_t)kb_json_num(o, "th_min", 0);
+    c->target_humidity_max = (uint8_t)kb_json_num(o, "th_max", 0);
+    c->target_humidity_step = (uint8_t)kb_json_num(o, "th_step", 0);
+    c->features = (uint32_t)kb_json_num(o, "features", 0);
+    return true;
+}
+
+kb_unit_t *core_unit_from_doc(const char *key, cJSON *doc)
+{
+    kb_unit_t *u = calloc(1, sizeof(*u));
+    if (!u) {
+        return NULL;
+    }
+    strlcpy(u->key, key, sizeof(u->key));
+    u->doc = doc;
+    info_from_doc(&u->info, doc);
+    kb_state_init(&u->info.state);
+    kb_caps_init(&u->info.caps);
+    u->info.caps_known = caps_from_json(cJSON_GetObjectItemCaseSensitive(doc, "caps"), &u->info.caps);
+    u->day_key = day_key();
+    if (!cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(doc, "cfg"))) {
+        kb_json_obj(doc, "cfg");
+    }
+    return u;
+}
+
+// ---- Calls an integration makes -----------------------------------------
+
+const char *kb_unit_id(const kb_unit_t *unit)
+{
+    return unit->info.id;
+}
+
+const char *kb_unit_local_id(const kb_unit_t *unit)
+{
+    const char *colon = strchr(unit->info.id, ':');
+    return colon ? colon + 1 : unit->info.id;
+}
+
+static bool set_field(cJSON *doc, char *dst, size_t len, const char *doc_key, const char *value)
+{
+    if (!value || strcmp(dst, value) == 0) {
+        return false;
+    }
+    strlcpy(dst, value, len);
+    kb_json_set_str(doc, doc_key, dst);
+    return true;
+}
+
+void kb_unit_set_info(kb_unit_t *unit, const char *ip, const char *mac, const char *protocol, const char *firmware,
+                      const char *model)
+{
+    core_lock();
+    kb_unit_info_t *i = &unit->info;
+    bool changed = false;
+    changed |= set_field(unit->doc, i->ip, sizeof(i->ip), "ip", ip);
+    changed |= set_field(unit->doc, i->mac, sizeof(i->mac), "mac", mac);
+    changed |= set_field(unit->doc, i->protocol, sizeof(i->protocol), "proto", protocol);
+    changed |= set_field(unit->doc, i->firmware, sizeof(i->firmware), "fw", firmware);
+    changed |= set_field(unit->doc, i->model, sizeof(i->model), "model", model);
+    if (changed && !unit->removing) {
+        kb_settings_save(unit->key, unit->doc);
+    }
+    core_unlock();
+}
+
+void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...)
+{
+    char buf[KB_ERR_LEN];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    core_lock();
+    strlcpy(unit->info.health.last_error, buf, sizeof(unit->info.health.last_error));
+    core_unlock();
+}
+
+void kb_unit_set_gap(kb_unit_t *unit, uint32_t min_gap_ms)
+{
+    unit->gap_ms = min_gap_ms;
+}
+
+void kb_unit_set_poll_interval(kb_unit_t *unit, uint32_t poll_ms)
+{
+    unit->poll_ms = poll_ms;
+}
+
+void kb_unit_set_via_cloud(kb_unit_t *unit, bool via_cloud)
+{
+    // RAM only: a module that drops in and out must not cost a flash
+    // write each time. The stored "cloud" is how the unit was added.
+    core_lock();
+    unit->info.health.via_cloud = via_cloud;
+    unit->info.cloud = via_cloud;
+    core_unlock();
+}
+
+esp_err_t kb_unit_save_cfg(kb_unit_t *unit)
+{
+    cJSON *copy = unit->cfg ? cJSON_Duplicate(unit->cfg, true) : NULL;
+    if (!copy) {
+        return ESP_ERR_NO_MEM;
+    }
+    core_lock();
+    cJSON_ReplaceItemInObjectCaseSensitive(unit->doc, "cfg", copy);
+    esp_err_t err = unit->removing ? ESP_OK : kb_settings_save(unit->key, unit->doc);
+    core_unlock();
+    return err;
+}
+
+kb_unit_t *kb_unit_find(const char *integration, const char *local_id)
+{
+    char id[KB_ID_LEN];
+    snprintf(id, sizeof(id), "%s:%s", integration, local_id);
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    core_unlock();
+    return u;
+}
+
+void kb_unit_request_poll(kb_unit_t *unit)
+{
+    unit->poll_now = true;
+    if (unit->task) {
+        xTaskNotifyGive(unit->task);
+    }
+}
+
+// ---- Health ------------------------------------------------------------------
+
+static void health_success(kb_unit_t *u, uint32_t resp_ms)
+{
+    kb_health_t *h = &u->info.health;
+    int64_t now = core_now_ms();
+    h->last_ok_ms = now;
+    h->last_try_ms = now;
+    h->resp_ms = resp_ms;
+    if (!h->via_cloud) {
+        h->answered_locally = true;
+    }
+    u->failures = 0;
+    h->state = (h->last_error_ms && now - h->last_error_ms < ERRORS_WINDOW_MS) ? KB_HEALTH_ERRORS : KB_HEALTH_ONLINE;
+}
+
+static void health_failure(kb_unit_t *u, esp_err_t err)
+{
+    kb_health_t *h = &u->info.health;
+    int64_t now = core_now_ms();
+    int dk = day_key();
+    if (dk != u->day_key) {
+        u->day_key = dk;
+        h->errors_today = 0;
+    }
+    h->errors_today++;
+    h->last_try_ms = now;
+    h->last_error_ms = now;
+    if (!h->last_error[0]) {
+        strlcpy(h->last_error, esp_err_to_name(err), sizeof(h->last_error));
+    }
+    u->failures++;
+    uint32_t limit = u->poll_ms * 3 > OFFLINE_AFTER_MS ? u->poll_ms * 3 : OFFLINE_AFTER_MS;
+    bool offline = h->last_ok_ms == 0 ? u->failures >= 2 : (now - h->last_ok_ms > (int64_t)limit || u->failures >= 3);
+    h->state = offline ? KB_HEALTH_OFFLINE : KB_HEALTH_ERRORS;
+}
+
+// ---- The unit task -----------------------------------------------------------
+
+static void wait_gap(kb_unit_t *u)
+{
+    int64_t ready = u->last_req_end_ms + u->gap_ms;
+    int64_t now = core_now_ms();
+    if (ready > now) {
+        vTaskDelay(pdMS_TO_TICKS(ready - now));
+    }
+}
+
+static void describe_change(const kb_change_t *c, char *out, size_t len)
+{
+    size_t n = 0;
+    out[0] = '\0';
+#define ADD(...) n += (size_t)snprintf(out + n, n < len ? len - n : 0, __VA_ARGS__)
+    if (c->mask & KB_CHG_POWER) {
+        ADD("power %s ", c->power ? "on" : "off");
+    }
+    if (c->mask & KB_CHG_MODE) {
+        ADD("mode %u ", c->mode);
+    }
+    if (c->mask & KB_CHG_SETPOINT) {
+        ADD("setpoint %.1f ", (double)c->setpoint);
+    }
+    if (c->mask & KB_CHG_FAN) {
+        ADD("fan %s ", kb_fan_name(c->fan));
+    }
+    if (c->mask & KB_CHG_SWING_V) {
+        ADD("vertical swing %s ", c->swing_v ? "on" : "off");
+    }
+    if (c->mask & KB_CHG_SWING_H) {
+        ADD("horizontal swing %s ", c->swing_h ? "on" : "off");
+    }
+    if (c->mask & KB_CHG_FEATURES) {
+        ADD("features 0x%lx=0x%lx ", (unsigned long)c->feature_mask, (unsigned long)c->feature_values);
+    }
+    if (c->mask & KB_CHG_TARGET_HUMIDITY) {
+        ADD("target humidity %.0f%% ", (double)c->target_humidity);
+    }
+#undef ADD
+    if (n > 0 && n <= len) {
+        out[n - 1] = '\0';
+    }
+}
+
+static void run_command(kb_unit_t *u)
+{
+    core_lock();
+    kb_change_t chg = u->pending;
+    u->has_pending = false;
+    int nw = u->n_waiters;
+    struct {
+        kb_done_cb cb;
+        void *ctx;
+    } waiters[KB_MAX_WAITERS];
+    memcpy(waiters, u->waiters, sizeof(waiters[0]) * (size_t)nw);
+    u->n_waiters = 0;
+    kb_state_t cur = u->info.state;
+    u->info.health.last_error[0] = '\0';
+    core_unlock();
+
+    char what[96];
+    describe_change(&chg, what, sizeof(what));
+    wait_gap(u);
+    int64_t t0 = core_now_ms();
+    esp_err_t err = u->integ->apply(u, u->drv, &cur, &chg);
+    int64_t t1 = core_now_ms();
+    u->last_req_end_ms = t1;
+
+    core_lock();
+    if (err == ESP_OK) {
+        kb_state_apply(&u->info.state, &chg);
+        health_success(u, (uint32_t)(t1 - t0));
+    } else if (err == ESP_ERR_NOT_SUPPORTED || err == ESP_ERR_INVALID_ARG) {
+        // The unit can't do this (or refused the value): a fact about the
+        // command, not about whether the unit answers.
+    } else {
+        health_failure(u, err);
+    }
+    u->next_poll_ms = t1 + (err == ESP_OK ? REPOLL_AFTER_WRITE_MS : 1000);
+    char name[KB_NAME_LEN], error[KB_ERR_LEN], id[KB_ID_LEN];
+    strlcpy(name, u->info.name, sizeof(name));
+    strlcpy(error, u->info.health.last_error, sizeof(error));
+    strlcpy(id, u->info.id, sizeof(id));
+    core_unlock();
+
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "%s: %s", name, what);
+    } else {
+        ESP_LOGW(TAG, "%s: command failed (%s): %s", name, what, error);
+    }
+    core_emit(KB_EV_STATE, id);
+    core_emit(KB_EV_HEALTH, id);
+    for (int i = 0; i < nw; i++) {
+        waiters[i].cb(id, err, waiters[i].ctx);
+    }
+}
+
+static void run_poll(kb_unit_t *u)
+{
+    core_lock();
+    kb_state_t st = u->info.state;
+    kb_caps_t caps = u->info.caps;
+    bool manual = u->poll_now;
+    u->poll_now = false;
+    kb_health_state_t before = u->info.health.state;
+    u->info.health.last_error[0] = '\0';
+    core_unlock();
+
+    wait_gap(u);
+    int64_t t0 = core_now_ms();
+    esp_err_t err = u->integ->poll(u, u->drv, &st, &caps);
+    int64_t t1 = core_now_ms();
+    u->last_req_end_ms = t1;
+
+    if (err == KB_POLL_SKIPPED) {
+        core_lock();
+        u->next_poll_ms = t1 + u->poll_ms;
+        core_unlock();
+        return;
+    }
+
+    core_lock();
+    bool state_changed = false;
+    if (err == ESP_OK) {
+        bool caps_changed = !u->info.caps_known || memcmp(&caps, &u->info.caps, sizeof(caps)) != 0;
+        state_changed = !u->info.state_valid || caps_changed || memcmp(&st, &u->info.state, sizeof(st)) != 0;
+        u->info.state = st;
+        u->info.caps = caps;
+        u->info.state_valid = true;
+        u->info.caps_known = true;
+        if (caps_changed && !u->removing) {
+            kb_json_set_item(u->doc, "caps", caps_to_json(&caps));
+            kb_settings_save(u->key, u->doc);
+        }
+        health_success(u, (uint32_t)(t1 - t0));
+    } else {
+        health_failure(u, err);
+    }
+    kb_health_state_t after = u->info.health.state;
+    u->next_poll_ms = t1 + u->poll_ms;
+    char name[KB_NAME_LEN], error[KB_ERR_LEN], id[KB_ID_LEN];
+    strlcpy(name, u->info.name, sizeof(name));
+    strlcpy(error, u->info.health.last_error, sizeof(error));
+    strlcpy(id, u->info.id, sizeof(id));
+    uint32_t resp = (uint32_t)(t1 - t0);
+    bool log_offline = after == KB_HEALTH_OFFLINE && !u->logged_offline;
+    if (after == KB_HEALTH_OFFLINE) {
+        u->logged_offline = true;
+    } else if (err == ESP_OK) {
+        u->logged_offline = false;
+    }
+    core_unlock();
+
+    if (err != ESP_OK) {
+        if (log_offline) {
+            ESP_LOGE(TAG, "%s: not responding: %s", name, error);
+        } else {
+            ESP_LOGW(TAG, "%s: poll failed: %s", name, error);
+        }
+    } else if (before == KB_HEALTH_OFFLINE) {
+        ESP_LOGI(TAG, "%s: answers again", name);
+    } else if (manual) {
+        ESP_LOGI(TAG, "%s: polled in %lu ms", name, (unsigned long)resp);
+    } else if (before == KB_HEALTH_UNKNOWN) {
+        ESP_LOGI(TAG, "%s: first answer in %lu ms", name, (unsigned long)resp);
+    }
+    if (state_changed) {
+        core_emit(KB_EV_STATE, id);
+    }
+    core_emit(KB_EV_HEALTH, id);
+}
+
+static void unit_task(void *arg)
+{
+    kb_unit_t *u = arg;
+    bool opened = false;
+    int64_t open_at = 0;
+
+    while (!u->removing) {
+        int64_t now = core_now_ms();
+        if (!opened && now >= open_at) {
+            // The integration works on its own copy, so it can change it
+            // without the lock while other tasks read or save the document.
+            core_lock();
+            if (!u->cfg) {
+                u->cfg = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(u->doc, "cfg"), true);
+            }
+            core_unlock();
+            esp_err_t err = u->cfg ? u->integ->open(u, u->cfg, &u->drv) : ESP_ERR_NO_MEM;
+            if (err == ESP_OK) {
+                opened = true;
+                u->next_poll_ms = 0;
+            } else {
+                core_lock();
+                if (!u->info.health.last_error[0]) {
+                    snprintf(u->info.health.last_error, sizeof(u->info.health.last_error), "Open failed: %s",
+                             esp_err_to_name(err));
+                }
+                health_failure(u, err);
+                core_unlock();
+                ESP_LOGW(TAG, "%s: %s", u->info.name, u->info.health.last_error);
+                open_at = now + OPEN_RETRY_MS;
+                core_emit(KB_EV_HEALTH, u->info.id);
+            }
+            continue;
+        }
+        core_lock();
+        bool do_cmd = opened && u->has_pending;
+        bool do_poll = opened && (u->poll_now || now >= u->next_poll_ms);
+        int64_t wake = opened ? u->next_poll_ms : open_at;
+        core_unlock();
+        if (do_cmd) {
+            run_command(u);
+        } else if (do_poll) {
+            run_poll(u);
+        } else {
+            int64_t wait = wake - core_now_ms();
+            if (wait < 10) {
+                wait = 10;
+            }
+            if (wait > 60000) {
+                wait = 60000;
+            }
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait));
+        }
+    }
+
+    if (opened && u->integ->close) {
+        u->integ->close(u, u->drv);
+    }
+    // Fail whatever still waits, then free the unit: it is no longer in
+    // the registry.
+    for (int i = 0; i < u->n_waiters; i++) {
+        u->waiters[i].cb(u->info.id, ESP_ERR_INVALID_STATE, u->waiters[i].ctx);
+    }
+    core_lock();
+    cJSON_Delete(u->doc);
+    cJSON_Delete(u->cfg);
+    core_unlock();
+    free(u);
+    vTaskDelete(NULL);
+}
+
+esp_err_t core_start_unit(kb_unit_t *u)
+{
+    if (!u->integ || u->task) {
+        return ESP_OK;
+    }
+    core_lock();
+    cJSON *cfg = cJSON_GetObjectItemCaseSensitive(u->doc, "cfg");
+    uint32_t stack = u->integ->unit_stack_for ? u->integ->unit_stack_for(cfg) : 0;
+    core_unlock();
+    if (!stack) {
+        stack = u->integ->unit_stack ? u->integ->unit_stack : 4096;
+    }
+    u->gap_ms = u->integ->min_gap_ms;
+    u->poll_ms = u->integ->poll_ms ? u->integ->poll_ms : 30000;
+    char name[16];
+    snprintf(name, sizeof(name), "kb_%s", u->key);
+    if (xTaskCreate(unit_task, name, stack, u, 4, &u->task) != pdPASS) {
+        ESP_LOGE(TAG, "%s: no memory for its task (%lu bytes)", u->info.name, (unsigned long)stack);
+        u->task = NULL;
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+// ---- Life cycle ----------------------------------------------------------------
+
+static void load_unit(const char *key, void *ctx)
+{
+    (void)ctx;
+    if (!kb_settings_is_unit_key(key)) {
+        return;
+    }
+    cJSON *doc = kb_settings_load(key);
+    if (!cJSON_IsObject(doc)) {
+        // Kept as it is: a later version may understand it.
+        ESP_LOGW("boot", "Unit document %s can't be read by this version; kept as is", key);
+        cJSON_Delete(doc);
+        return;
+    }
+    if (g_core.n_units >= CONFIG_KB_MAX_UNITS) {
+        ESP_LOGW("boot", "Unit limit reached; %s is not loaded", key);
+        cJSON_Delete(doc);
+        return;
+    }
+    kb_unit_t *u = core_unit_from_doc(key, doc);
+    if (u) {
+        g_core.units[g_core.n_units++] = u;
+    } else {
+        cJSON_Delete(doc);
+    }
+}
+
+esp_err_t kb_core_init(void)
+{
+    g_core.lock = xSemaphoreCreateRecursiveMutex();
+    g_core.tls = xSemaphoreCreateCounting(CONFIG_KB_TLS_SLOTS, CONFIG_KB_TLS_SLOTS);
+    uint8_t mac[6] = {0};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(g_core.mac_hex, sizeof(g_core.mac_hex), "%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3],
+             mac[4], mac[5]);
+    core_lock();
+    kb_settings_foreach("u", load_unit, NULL);
+    core_unlock();
+    core_discovery_init();
+    return ESP_OK;
+}
+
+esp_err_t kb_core_register(const kb_integration_t *integration)
+{
+    if (!integration || !integration->id || g_core.n_integ >= KB_MAX_INTEGRATIONS) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    core_lock();
+    g_core.integ[g_core.n_integ++] = integration;
+    core_unlock();
+    return ESP_OK;
+}
+
+static void start_accounts(void)
+{
+    for (int i = 0; i < g_core.n_integ; i++) {
+        const kb_integration_t *in = g_core.integ[i];
+        if (!in->account || !in->account_start) {
+            continue;
+        }
+        char key[16];
+        snprintf(key, sizeof(key), "a_%s", in->id);
+        cJSON *doc = kb_settings_load(key);
+        if (cJSON_IsObject(doc)) {
+            g_core.acct[i].state = KB_ACCOUNT_CONNECTING;
+            ESP_LOGI("cloud", "%s account: starting session", in->brand);
+            in->account_start(doc);
+        }
+        cJSON_Delete(doc);
+    }
+}
+
+esp_err_t kb_core_start(void)
+{
+    core_lock();
+    for (int i = 0; i < g_core.n_units; i++) {
+        kb_unit_t *u = g_core.units[i];
+        int idx = core_integ_index(u->info.integration);
+        u->integ = idx >= 0 ? g_core.integ[idx] : NULL;
+        u->info.supported = u->integ != NULL && u->info.kind != KB_KIND_UNKNOWN;
+        if (!u->info.supported) {
+            u->integ = NULL;
+            ESP_LOGW("boot", "%s (%s) is not supported by this version; kept as is", u->info.name, u->info.id);
+        } else {
+            strlcpy(u->info.brand, u->integ->brand, sizeof(u->info.brand));
+        }
+    }
+    g_core.started = true;
+    core_unlock();
+    start_accounts();
+    core_lock();
+    for (int i = 0; i < g_core.n_units; i++) {
+        core_start_unit(g_core.units[i]);
+    }
+    core_unlock();
+    ESP_LOGI("boot", "%d units, %d integrations", g_core.n_units, g_core.n_integ);
+    return ESP_OK;
+}
+
+// ---- Reading units -------------------------------------------------------------
+
+int kb_core_unit_count(void)
+{
+    return g_core.n_units;
+}
+
+bool kb_core_unit_get(int index, kb_unit_info_t *out)
+{
+    core_lock();
+    bool ok = index >= 0 && index < g_core.n_units;
+    if (ok) {
+        *out = g_core.units[index]->info;
+    }
+    core_unlock();
+    return ok;
+}
+
+bool kb_core_unit_find(const char *id, kb_unit_info_t *out)
+{
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    if (u && out) {
+        *out = u->info;
+    }
+    core_unlock();
+    return u != NULL;
+}
+
+bool kb_core_unit_by_aid(uint16_t aid, kb_unit_info_t *out)
+{
+    bool found = false;
+    core_lock();
+    for (int i = 0; i < g_core.n_units && !found; i++) {
+        if (g_core.units[i]->info.aid == aid) {
+            *out = g_core.units[i]->info;
+            found = true;
+        }
+    }
+    core_unlock();
+    return found;
+}
+
+bool kb_core_unit_by_endpoint(uint16_t endpoint, kb_unit_info_t *out)
+{
+    bool found = false;
+    core_lock();
+    for (int i = 0; i < g_core.n_units && !found; i++) {
+        if (g_core.units[i]->info.endpoint == endpoint) {
+            *out = g_core.units[i]->info;
+            found = true;
+        }
+    }
+    core_unlock();
+    return found;
+}
+
+esp_err_t kb_core_unit_set_endpoint(const char *id, uint16_t endpoint)
+{
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    esp_err_t err = ESP_ERR_NOT_FOUND;
+    if (u) {
+        u->info.endpoint = endpoint;
+        kb_json_set_num(u->doc, "ep", endpoint);
+        err = kb_settings_save(u->key, u->doc);
+    }
+    core_unlock();
+    return err;
+}
+
+int kb_core_local_units(char *ids, size_t len)
+{
+    int n = 0;
+    size_t used = 0;
+    if (len) {
+        ids[0] = '\0';
+    }
+    core_lock();
+    for (int i = 0; i < g_core.n_units; i++) {
+        kb_unit_info_t *info = &g_core.units[i]->info;
+        if (info->health.answered_locally && info->supported) {
+            int w = snprintf(ids + used, used < len ? len - used : 0, "%s%s", n ? "," : "", info->id);
+            if (w > 0 && used + (size_t)w < len) {
+                used += (size_t)w;
+                n++;
+            }
+        }
+    }
+    core_unlock();
+    return n;
+}
+
+// ---- Changing units --------------------------------------------------------------
+
+esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb done, void *ctx)
+{
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    if (!u) {
+        core_unlock();
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (!u->info.supported || !u->task) {
+        core_unlock();
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    if (u->info.health.state == KB_HEALTH_OFFLINE) {
+        core_unlock();
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (u->has_pending) {
+        kb_change_merge(&u->pending, change);
+    } else {
+        u->pending = *change;
+        u->has_pending = true;
+    }
+    if (done) {
+        if (u->n_waiters < KB_MAX_WAITERS) {
+            u->waiters[u->n_waiters].cb = done;
+            u->waiters[u->n_waiters].ctx = ctx;
+            u->n_waiters++;
+        } else {
+            core_unlock();
+            done(id, ESP_OK, ctx);
+            core_lock();
+        }
+    }
+    xTaskNotifyGive(u->task);
+    core_unlock();
+    return ESP_OK;
+}
+
+esp_err_t kb_core_poll_now(const char *id)
+{
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    esp_err_t err = ESP_ERR_NOT_FOUND;
+    if (u && u->task) {
+        u->poll_now = true;
+        xTaskNotifyGive(u->task);
+        err = ESP_OK;
+    } else if (u) {
+        err = ESP_ERR_NOT_SUPPORTED;
+    }
+    core_unlock();
+    return err;
+}
+
+esp_err_t kb_core_unit_rename(const char *id, const char *name)
+{
+    if (!name || !name[0]) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    if (!u) {
+        core_unlock();
+        return ESP_ERR_NOT_FOUND;
+    }
+    strlcpy(u->info.name, name, sizeof(u->info.name));
+    kb_json_set_str(u->doc, "name", u->info.name);
+    esp_err_t err = kb_settings_save(u->key, u->doc);
+    core_unlock();
+    core_emit(KB_EV_UNITS, id);
+    return err;
+}
+
+esp_err_t kb_core_unit_remove(const char *id)
+{
+    core_lock();
+    int idx = -1;
+    for (int i = 0; i < g_core.n_units; i++) {
+        if (strcmp(g_core.units[i]->info.id, id) == 0) {
+            idx = i;
+            break;
+        }
+    }
+    if (idx < 0) {
+        core_unlock();
+        return ESP_ERR_NOT_FOUND;
+    }
+    kb_unit_t *u = g_core.units[idx];
+    memmove(&g_core.units[idx], &g_core.units[idx + 1], sizeof(g_core.units[0]) * (size_t)(g_core.n_units - idx - 1));
+    g_core.n_units--;
+    kb_settings_erase(u->key);
+    u->removing = true;
+    char name[KB_NAME_LEN];
+    strlcpy(name, u->info.name, sizeof(name));
+    if (u->task) {
+        // The task closes the unit and frees it.
+        xTaskNotifyGive(u->task);
+    } else {
+        cJSON_Delete(u->doc);
+        free(u);
+    }
+    core_unlock();
+    ESP_LOGI(TAG, "%s (%s) removed", name, id);
+    core_emit(KB_EV_UNITS, id);
+    return ESP_OK;
+}
+
+// ---- Integrations and accounts ----------------------------------------------------
+
+int kb_core_integration_count(void)
+{
+    return g_core.n_integ;
+}
+
+const kb_integration_t *kb_core_integration_get(int index)
+{
+    return index >= 0 && index < g_core.n_integ ? g_core.integ[index] : NULL;
+}
+
+const kb_integration_t *kb_core_integration_find(const char *id)
+{
+    int i = core_integ_index(id);
+    return i >= 0 ? g_core.integ[i] : NULL;
+}
+
+int kb_core_integration_units(const char *id)
+{
+    int n = 0;
+    core_lock();
+    for (int i = 0; i < g_core.n_units; i++) {
+        if (strcmp(g_core.units[i]->info.integration, id) == 0) {
+            n++;
+        }
+    }
+    core_unlock();
+    return n;
+}
+
+typedef struct {
+    const kb_integration_t *integ;
+    char user[96];
+    char password[96];
+    char err[64];
+} sign_in_job_t;
+
+static esp_err_t sign_in_work(void *arg)
+{
+    sign_in_job_t *job = arg;
+    cJSON *doc = cJSON_CreateObject();
+    esp_err_t err = job->integ->account_sign_in(job->user, job->password, doc, job->err, sizeof(job->err));
+    if (err == ESP_OK) {
+        if (!cJSON_GetObjectItemCaseSensitive(doc, "user")) {
+            kb_json_set_str(doc, "user", job->user);
+        }
+        if (!cJSON_GetObjectItemCaseSensitive(doc, "pass")) {
+            kb_json_set_str(doc, "pass", job->password);
+        }
+        char key[16];
+        snprintf(key, sizeof(key), "a_%s", job->integ->id);
+        err = kb_settings_save(key, doc);
+    }
+    if (err == ESP_OK && job->integ->account_start) {
+        if (job->integ->account_stop) {
+            job->integ->account_stop();
+        }
+        int i = core_integ_index(job->integ->id);
+        if (i >= 0) {
+            g_core.acct[i].state = KB_ACCOUNT_CONNECTING;
+        }
+        job->integ->account_start(doc);
+    }
+    cJSON_Delete(doc);
+    return err;
+}
+
+esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password, char *err,
+                                  size_t err_len)
+{
+    const kb_integration_t *in = kb_core_integration_find(integration);
+    if (!in || !in->account || !in->account_sign_in) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    sign_in_job_t *job = calloc(1, sizeof(*job));
+    if (!job) {
+        return ESP_ERR_NO_MEM;
+    }
+    job->integ = in;
+    strlcpy(job->user, user ? user : "", sizeof(job->user));
+    strlcpy(job->password, password ? password : "", sizeof(job->password));
+    ESP_LOGI("cloud", "%s account: signing in", in->brand);
+    esp_err_t res = core_run_in_worker(sign_in_work, job, 10240, 45000);
+    if (res == ESP_ERR_TIMEOUT) {
+        // The worker owns the job now.
+        if (err_len) {
+            strlcpy(err, "Timeout", err_len);
+        }
+        return res;
+    }
+    if (err_len) {
+        strlcpy(err, job->err, err_len);
+    }
+    if (res == ESP_OK) {
+        ESP_LOGI("cloud", "%s account: signed in", in->brand);
+    } else {
+        ESP_LOGW("cloud", "%s account: sign-in failed: %s", in->brand, job->err[0] ? job->err : esp_err_to_name(res));
+    }
+    memset(job->password, 0, sizeof(job->password));
+    free(job);
+    core_emit(KB_EV_ACCOUNT, NULL);
+    return res;
+}
+
+esp_err_t kb_core_account_sign_out(const char *integration)
+{
+    int i = core_integ_index(integration);
+    if (i < 0) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    const kb_integration_t *in = g_core.integ[i];
+    if (in->account_stop) {
+        in->account_stop();
+    }
+    char key[16];
+    snprintf(key, sizeof(key), "a_%s", in->id);
+    kb_settings_erase(key);
+    snprintf(key, sizeof(key), "t_%s", in->id);
+    kb_settings_erase(key);
+    g_core.acct[i].state = KB_ACCOUNT_NONE;
+    g_core.acct[i].error[0] = '\0';
+    ESP_LOGI("cloud", "%s account: signed out", in->brand);
+    core_emit(KB_EV_ACCOUNT, NULL);
+    return ESP_OK;
+}
+
+kb_account_state_t kb_core_account_state(const char *integration, char *user, size_t user_len)
+{
+    int i = core_integ_index(integration);
+    if (user_len) {
+        user[0] = '\0';
+    }
+    if (i < 0) {
+        return KB_ACCOUNT_NONE;
+    }
+    char key[16];
+    snprintf(key, sizeof(key), "a_%s", integration);
+    cJSON *doc = kb_settings_load(key);
+    if (!doc) {
+        return KB_ACCOUNT_NONE;
+    }
+    if (user_len) {
+        strlcpy(user, kb_json_str(doc, "user", ""), user_len);
+    }
+    cJSON_Delete(doc);
+    return g_core.acct[i].state == KB_ACCOUNT_NONE ? KB_ACCOUNT_CONNECTING : g_core.acct[i].state;
+}
+
+void kb_core_account_set_state(const char *integration, kb_account_state_t state, const char *error)
+{
+    int i = core_integ_index(integration);
+    if (i < 0) {
+        return;
+    }
+    bool changed = g_core.acct[i].state != state;
+    g_core.acct[i].state = state;
+    strlcpy(g_core.acct[i].error, error ? error : "", sizeof(g_core.acct[i].error));
+    if (changed) {
+        core_emit(KB_EV_ACCOUNT, NULL);
+    }
+}
+
+cJSON *kb_core_account_tokens_load(const char *integration)
+{
+    char key[16];
+    snprintf(key, sizeof(key), "t_%s", integration);
+    return kb_settings_load(key);
+}
+
+esp_err_t kb_core_account_tokens_save(const char *integration, const cJSON *tokens)
+{
+    char key[16];
+    snprintf(key, sizeof(key), "t_%s", integration);
+    return tokens ? kb_settings_save(key, tokens) : kb_settings_erase(key);
+}
+
+cJSON *kb_core_account_doc(const char *integration)
+{
+    char key[16];
+    snprintf(key, sizeof(key), "a_%s", integration);
+    return kb_settings_load(key);
+}
+
+// ---- Bridge-wide services ------------------------------------------------------------
+
+bool kb_core_tls_acquire(uint32_t timeout_ms)
+{
+    return xSemaphoreTake(g_core.tls, pdMS_TO_TICKS(timeout_ms)) == pdTRUE;
+}
+
+void kb_core_tls_release(void)
+{
+    xSemaphoreGive(g_core.tls);
+}
+
+const char *kb_core_bridge_mac_hex(void)
+{
+    return g_core.mac_hex;
+}
+
+bool kb_core_clock_synced(void)
+{
+    return time(NULL) > 1700000000;
+}

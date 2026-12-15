@@ -4,7 +4,7 @@ These pages will be written as each feature ships, so they describe what the fir
 
 | Page | Covers |
 |---|---|
-| `installation.md` | Supported boards, flashing the first image over USB |
+| [installation.md](installation.md) | Supported boards, building and flashing over USB |
 | `first-setup.md` | Joining the setup hotspot, choosing Wi-Fi, adding air conditioners, pairing |
 | `supported-adapters.md` | Which Daikin adapters work, and how to tell them apart |
 | `homekit-or-matter.md` | Choosing a platform, switching later |

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+menu "KazeBridge32 device core"
+
+    config KB_MAX_UNITS
+        int "Units per bridge"
+        range 1 64
+        default 12 if IDF_TARGET_ESP32
+        default 24
+        help
+            The most units one bridge serves, whatever their brands. Each
+            unit has its own task, whose stack is the largest cost.
+
+    config KB_TLS_SLOTS
+        int "TLS sessions open at once for integrations"
+        range 1 8
+        default 2 if !SPIRAM
+        default 4
+        help
+            Every TLS request of an integration, and a cloud integration's
+            permanent session, holds one slot. Requests over the limit wait
+            their turn.
+
+endmenu

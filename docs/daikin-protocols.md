@@ -4,13 +4,29 @@ KazeBridge32 talks to Daikin Wi-Fi adapters on the local network only. This page
 
 ## Discovery
 
-- Send the UDP broadcast `DAIKIN_UDP/common/basic_info` from source port 30000 to port 30050.
-- Repeat the probe 3 times, because UDP replies get lost.
-- Parse each reply like `basic_info`: a comma-separated `key=value` list.
-- dsiot, BRP069 and AirBase units answer it.
-- A reply with `en_secure=1` is a BRP072C-style adapter that needs its 13-digit key.
-- A reply with `protocol=DGC`, adapter firmware below 2.8 and no `en_secure` is a **cloud-only** adapter. It is listed in the setup flow but cannot be added.
-- The unit name in `basic_info` is URL-encoded UTF-8. Decode it before showing or storing it.
+- Send the UDP broadcast `DAIKIN_UDP/common/basic_info` from source port 30000 to port 30050. If port 30000 is taken, any source port is used.
+- Send it to `255.255.255.255` and to the home network's directed broadcast, because some routers filter the former.
+- Repeat the probe 3 times, 1.2 s apart, because UDP replies get lost. The UDP phase takes 45 % of the discovery time, between 1.5 and 4 s.
+- Parse each reply like `basic_info`: a comma-separated `key=value` list. Replies are deduplicated by IP and by MAC; at most 16 adapters are kept per scan.
+- dsiot, BRP069, AirBase and BRP072C units answer it. SkyFi adapters don't; they are added by address.
+- A reply with `en_secure=1` is a BRP072C-style adapter that needs its 13-digit key. It is reported at once, without HTTP.
+- A reply with `protocol=DGC`, adapter firmware below 2.8 and no `en_secure` is a **cloud-only** adapter. It is listed in the setup flow (`reason: cloud_only`) but cannot be added.
+- The unit name in `basic_info` is URL-encoded UTF-8. Decode it before showing or storing it. When it is malformed, the raw text is kept; when it is empty, the name is `Daikin` plus the last 4 MAC digits.
+- Every other unit is then probed over HTTP until the discovery time runs out, each request waiting at most 2 s: dsiot (`POST /dsiot/multireq`; an HTTP 429 also means dsiot), then BRP069 (`common/basic_info` and `aircon/get_control_info` with `ret=OK`), then AirBase (the same under `skyfi/`). A unit whose protocol isn't settled in time is reported without one, and its first poll finds it.
+
+### Adding by address
+
+`probe` takes `host`, `host:port` or `[v6]:port`:
+
+- A port other than 80 and 443 means SkyFi: `ac.cgi` with an empty password. Anything that answers HTTP there is reported as a SkyFi unit that needs its password, or as ready if it answers with its state.
+- Otherwise the UDP probe is sent to the address itself (IPv4 only). An answer is handled as in discovery.
+- Without one, the HTTP probes above run on port 80. If none answers, SkyFi is tried on port 2000.
+
+### Credentials
+
+- BRP072C: the key must be 13 digits. `GET https://<ip>/common/register_terminal?key=<key>` with this bridge's `X-Daikin-uuid`; HTTP 200 accepts it, HTTP 403 rejects it.
+- SkyFi: `ac.cgi?pass=<password>`. An answer with `opmode` accepts it; any other HTTP answer rejects it.
+- Keys and passwords never appear in the log; requests are logged by path only.
 
 ## Protocol families
 
@@ -22,7 +38,22 @@ KazeBridge32 talks to Daikin Wi-Fi adapters on the local network only. This page
 | **BRP072C** (secure adapters) | HTTPS | BRP069 paths, plus `X-Daikin-uuid` header | Register once with `GET /common/register_terminal?key=<13 digits>`. A wrong key returns HTTP 403 |
 | **SkyFi** (ducted) | HTTP, port 2000 | `ac.cgi`, `zones.cgi`, `set.cgi`, `setzone.cgi` | Password as the first query parameter `pass`; `&`-separated replies; no MAC address |
 
-Probe order per unit: dsiot first, then BRP069. When a key is stored for the unit, BRP072C goes first. SkyFi is tried first for a non-digit key and last for a digit-only one.
+A unit's protocol is stored in its cfg (`proto`) when it is added. A unit stored without one (the discovery deadline passed) is probed on its first poll in the order above, and the result is saved. A stored key means BRP072C, a stored password SkyFi. A `proto` value this firmware doesn't know (written by a newer one) is kept as it is; the protocol is then detected again on every start without overwriting it.
+
+### The unit's cfg
+
+The integration's object in the unit document. Keys are only ever added, never repurposed, and keys this firmware doesn't know are kept.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `ip` | string | Address of the adapter, IP or host name. Updated when the adapter is found at a new address |
+| `port` | number | Only when not the protocol's default (80, 443 for BRP072C, 2000 for SkyFi) |
+| `proto` | string | `dsiot`, `brp069`, `airbase`, `brp072c` or `skyfi`; missing until settled |
+| `key` | string | BRP072C adapter key, 13 digits |
+| `pass` | string | SkyFi password, at most 64 bytes |
+| `whole` | bool | The unit refused a half-degree setpoint and took the whole one: setpoints are rounded to whole degrees |
+
+Unit IDs are `daikin:<adapter MAC, 12 lowercase hex digits>`. SkyFi reports no MAC, so its ID is `daikin:skyfi-<host>`, the host's dots and other non-alphanumeric characters turned into `-`, with `-<port>` appended for a port other than 2000.
 
 ## Rules that bite
 
@@ -34,9 +65,72 @@ Probe order per unit: dsiot first, then BRP069. When a key is stored for the uni
 - **BRP072C registration slots.** An adapter keeps about 10 registered terminals. Derive the `X-Daikin-uuid` deterministically, for example from the bridge's MAC, so reflashing does not use up a slot. Register again after any failed request, because an adapter reboot forgets the registration.
 - **Fetch only what you need from dsiot.** The whole `/dsiot/edge` tree is about 28 KB of JSON. Poll only the resources needed, and parse in a streaming or bounded way to fit ESP32 RAM.
 
+## What the firmware does
+
+### Requests
+
+- One session per poll or command. Over plain HTTP every request asks for `Connection: close`, since small adapter servers handle kept connections badly. Over HTTPS the connection is kept for the session, and a kept connection that fails at once is retried on a new one.
+- The User-Agent is the official app's. dsiot posts send `Accept: application/json; charset=UTF-8`.
+- A reply without `Content-Length` (and not chunked) ends when the adapter closes the connection. `esp_http_client` reports that as incomplete data; the integration takes it as the whole reply.
+- kb_core keeps the gap before a poll or command; the integration keeps it between the requests inside one (150 ms for the BRP069 family, 500 ms for dsiot, 300 ms for SkyFi).
+- Requests time out after `CONFIG_KB_INT_DAIKIN_TIMEOUT_MS` (20 s) per connect and per read.
+- Each reply is collected in one buffer that grows to at most `CONFIG_KB_INT_DAIKIN_MAX_REPLY` (16 KB). A larger reply fails the request ("Reply over 16 KB"), except dsiot metadata, which is then skipped.
+- Errors shown on the unit page: `Timeout after 20 s`, `Connection failed`, `No answer (…)`, `HTTP <status>`, `HTTP 429, retried after 2 s`, `Refused by the unit (rsc <n>)` or `(ret=<ret>)`, `Another adapter answers at <ip>`, `No TLS slot free`, `Adapter key needed`.
+
+### dsiot
+
+- Replies are read in place by a small JSON scanner; no JSON tree is built, so a reply costs its own size and no more.
+- The first poll reads the adapter info (`adp_i`, `adp_d`, `dev_i`), then the indoor and outdoor status resources without `filter=pv`, which carry the metadata (`md`) as well as the values. Other polls read both status resources with `filter=pv` in one request. The adapter info is read again every 60 polls and after a failed poll, the metadata every 720 polls. Only one unit at a time reads metadata; a unit that finds another reading it uses `filter=pv` and tries next poll.
+- The MAC in `adp_i` must match the unit ID, otherwise the poll fails with "Another adapter answers at <ip>".
+- HTTP 429 is retried once after 2 s.
+- Metadata: the mode property's `mx` is a little-endian bitmask of accepted mode codes; the setpoint properties' `mi`/`mx` give the range (their union is the unit's range, 10–32 °C when unknown); a swing property is offered when it exists and its `mx` accepts code `0x0F`; the outdoor power property's `md.st` is the step (low nibble × 10^(signed high nibble)). Missing metadata means "allowed".
+- Mode codes (first byte of `e_3001/p_01`): 0 fan, 1 heat, 2 cool, 3 auto, 5 dry. Fan codes: `0A` auto, `0B` quiet, `03`–`07` levels 1–5. Swing is on when the first byte is `0F`.
+- Readings: room temperature `e_A00B/p_01` (whole degrees), humidity `e_A00B/p_02` (0–100, else absent), outdoor temperature `e_1003/e_A00D/p_01` (half degrees), all little-endian two's complement.
+- Compressor: run flag `e_1003/e_2006/p_01` and frequency `p_04` must agree. `00` with 0 Hz (or no frequency) is stopped; `01` with a frequency above 0 is running, but only on a single split (`dev_i` `is_multi=0`, `n_inu=1`), since otherwise the outdoor unit may run for another room. Anything else is unknown.
+- Live power: with `adp_i` `func/en_ipower=1` and the metadata step known, the 3-byte little-endian count `e_1003/e_A005/p_01` times the step, in watts.
+- Writes, each one request to the indoor resource, checked by its `rsc` (2xxx accepted; a reply without one counts as accepted):
+  - settings: `e_3003/p_2D` = `02` plus the `e_3001` properties for the mode the unit is in after the change: mode, setpoint (`round(t × 2)` as 2-digit lowercase hex; the cooling setpoint also sends `p_0B=0A` and `p_0C=01`), fan speed, swing (first byte flipped, the rest kept, `0000` when there is none);
+  - power: `e_3003/p_2D` = `00` (on) or `01` (off) plus `e_A002/p_01`;
+  - Econo and Comfort: `e_3003/p_24` and `p_1D` alone.
+  Switching off goes first and switching on last. Only properties the status reported are written. A setpoint may be written for another mode than the current one.
+- Powerful is not offered: every local write to `e_1003/e_3002/p_44` was refused on the units tested.
+
+### BRP069, AirBase, BRP072C
+
+- A poll reads `basic_info` and `model_info` once (`basic_info` again every 120 polls and after a failed poll, for the LED, the firmware and the MAC), then `get_control_info` and `get_sensor_info`. The MAC in `basic_info` must match the unit ID.
+- Modes: BRP069 reads 0, 1 and 7 as auto, 2 dry, 3 cool, 4 heat, 6 fan, and writes auto as 0. AirBase: 0 fan, 1 heat, 2 cool, 3 auto, 7 dry.
+- Setpoint per mode from the memory keys: BRP069 `dt1` auto, `dt2` dry, `dt3` cool, `dt4` heat; AirBase `dt1` heat, `dt2` cool, `dt3` auto, `dt7` dry. `stemp` wins for the current mode. Range 10–32 °C.
+- Fan: BRP069 `f_rate` `A` auto, `B` quiet, `3`–`7` levels 1–5, offered when `f_rate` is reported. AirBase has three speeds, offered as levels 1–3 (`f_rate` 1, 3, 5), or two (`frate_steps=2`: 1 and 5), plus the separate `f_auto` flag; fan control is off with `en_frate=0` or `en_linear_zone=1`, auto with `en_frate_auto=0`. These flags are read from `model_info`, `basic_info` or the control info, whichever has them.
+- Swing: split `f_dir_ud`/`f_dir_lr` (`S` or `0`) when reported, else the combined `f_dir` (0 off, 1 vertical, 2 horizontal, 3 both), which offers both axes. AirBase has no swing.
+- Writes re-read the control info, put the change on top, fill what the change leaves out from the per-mode memory of the mode after the change (`dt`, `dh`, `dfr`, and AirBase `auto<mode>`), and send `pow`, `mode`, `stemp`, `shum`, plus `f_rate` and the vane keys the unit reports. AirBase always sends `f_airside`, `f_auto`, `f_dir`, `f_rate` (one character), `lpw=` (empty), `mode`, `pow`, `shum` and `stemp`. Nothing is sent when the control info lacks `pow`, `mode` or `stemp`.
+- Choosing a mode switches the unit on, unless the same change switches it off. A setpoint can only be set for the mode the unit is in (or is put in by the same change).
+- Setpoints are sent as `%.1f`, rounded half up to 0.5 °C, or to whole degrees for a unit marked `whole`.
+- `PARAM NG` retry: only for a change of the setpoint alone, to x.5 strictly between 18 and 30 °C, in a mode with a setpoint, on a unit not known to take half degrees. The control info is read again; if any key of the refused command changed meanwhile, there is no retry. Otherwise the same command goes again with the setpoint rounded half up. The next poll settles it: a retried value read back marks the unit `whole` (saved in cfg), an accepted half degree read back marks it as taking half degrees (until restart).
+- Special modes, offered when the control info has `adv`: Powerful (`set_special_mode?spmode_kind=1&set_spmode=0|1`), Econo (`spmode_kind=2`) and Streamer (`en_streamer=0|1`), read from the `/`-separated `adv` codes `2`, `12` and `13`. The adapter LED, offered when `basic_info` has `led`: `common/set_led?led=0|1`.
+- Compressor: only "stopped", when `cmpfreq` is 0 after it was seen above 0. Nothing says whether the outdoor unit runs for another room.
+- AirBase: every path under `skyfi/`. Outdoor temperature only when `otemp` is a number.
+- BRP072C: the same over HTTPS on port 443, with `X-Daikin-uuid` on every request. The uuid is a version 3 UUID (OID namespace) of `kazebridge32-<bridge MAC>`, written as 32 hex digits. `register_terminal` runs before the first request of a unit task and again after any failed request. Each request holds one of kb_core's TLS slots. The unit task gets 8 KB of stack instead of 5 KB.
+
+### SkyFi
+
+- `ac.cgi?pass=<password>` is the state: `&`-separated, `opmode` 1 on; `acmode` 1, 3 and 9 auto, 2 heat, 4 dry, 8 cool, 16 fan; `settemp` the one setpoint for every mode with one; `fanspeed` 1–3, offered as levels 1–3, with `fanflags=3` meaning automatic; `roomtemp`; `outsidetemp`.
+- `set.cgi?pass=…&p=1&t=<°C>&f=<speed>&m=<acmode>` takes the whole state, from a fresh read with the change on top; the fan is speed + 4 while automatic. Switching off is `p=0` alone, and a setpoint or fan change while the unit stays off is not sent. Choosing a mode switches the unit on. Setpoints are whole degrees. The answer must be the new state.
+
+### Moved adapters
+
+With `CONFIG_KB_INT_DAIKIN_REDISCOVER`, a unit that failed 3 polls in a row with a timeout or connection failure, or that found another adapter at its address, is looked for by its MAC with a 3 s UDP discovery, at most every 10 minutes and only when no discovery is running. When it answers at a new IP, cfg `ip` is updated and saved, and the poll is tried again.
+
+### Not ported yet
+
+- Energy history (BRP069 `get_week_power`/`get_year_power`, dsiot `i_power`), which also needs the adapter clock.
+- Zones (AirBase `get_zone_setting`, SkyFi `zones.cgi`/`setzone.cgi`).
+- Demand control (BRP069 `get_demand_control`).
+- dsiot motion detection (`e_3003/p_27`), outdoor unit quiet, the humidify mode (`0800`).
+
 ## ESP32-specific risks
 
-- **BRP072C TLS.** The Node.js implementation needs legacy TLS options to talk to these adapters: TLS 1.0 allowed, legacy renegotiation, `SECLEVEL=0`, certificate not verified. ESP-IDF 5's mbedTLS supports TLS 1.2 and 1.3 only. Whether these adapters accept TLS 1.2 from mbedTLS must be tested on real hardware **before** BRP072C support is promised. This is the first hardware spike in [roadmap.md](roadmap.md).
+- **BRP072C TLS.** The Node.js implementation needs legacy TLS options to talk to these adapters: TLS 1.0 allowed, legacy renegotiation, `SECLEVEL=0`, certificate not verified. ESP-IDF 5's mbedTLS supports TLS 1.2 and 1.3 only. The firmware asks for TLS 1.2 without certificate verification (no CA given, with `CONFIG_ESP_TLS_INSECURE` and `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`). Whether these adapters accept TLS 1.2 from mbedTLS must be tested on real hardware **before** BRP072C support is promised. This is the first hardware spike in [roadmap.md](roadmap.md).
+- **Unverified on hardware:** dsiot settings written together in one `e_3001` request (the reference sends each change on its own), `filter=pv` on the outdoor resource, and the HTTP 429 retry timing.
 - **Memory.** Each TLS session costs tens of KB. Do not hold a BRP072C session, an MQTT TLS session and a GitHub download open at the same time unless the RAM budget allows it.
 - **Clock.** Some BRP069 features (energy history) depend on the adapter's clock. The bridge needs SNTP before it can set it.
 

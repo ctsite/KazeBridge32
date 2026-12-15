@@ -1,0 +1,1452 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A fake KazeBridge32 for working on the web UI without hardware.
+
+    python3 tools/mock_server.py [--port 8080] [--scenario key=value,...]
+
+Builds the page with tools/build_web.py, serves it, and answers the whole
+HTTP API of docs/http-api.md, including the /api/ws WebSocket, with made-up
+data. Standard library only.
+
+Every value here is fake: the network names, the 192.0.2.x (TEST-NET-1)
+addresses, the 02:00:00 MAC addresses, the pairing codes and the versions.
+
+Hotspot or home network: a request to http://localhost:<port> counts as
+coming from the setup hotspot, and one to http://127.0.0.1:<port> as coming
+from the home network. The bridge reports 127.0.0.1:<port> as its home
+address, so the "joined" screen's automatic move can be acted out in one
+desktop browser. Override with via=hotspot or via=home.
+
+Scenarios pick the outcome of each action. Set them with --scenario, or
+while running with GET /api/mock?key=value (from the address bar) or POST
+/api/mock {"key": "value"}. GET /api/mock/reset starts over.
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import random
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "web" / "dist"
+
+SCENARIOS = {
+    "mode": (["setup", "normal"], "start in setup mode or after setup"),
+    "admin": (["unset", "set"], "admin password already set (password: kazebridge)"),
+    "via": (["auto", "hotspot", "home"], "where requests come from; auto: by host name"),
+    "wifi": (["ok", "wrong_password", "not_found", "no_ip"], "outcome of joining Wi-Fi"),
+    "credential": (["ok", "rejected", "unreachable"], "adapter key check (13 equal digits are always rejected)"),
+    "account": (["ok", "rejected", "unreachable"], "cloud account sign-in"),
+    "probe": (["found", "not_found"], "Add by IP Address"),
+    "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "not_firmware"],
+               "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
+    "update": (["available", "latest", "check_failed"], "Check for Updates"),
+    "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build)"),
+    "integrations": (["daikin", "all"], "Daikin only, or Daikin plus account integrations"),
+    "sessions": (["drop", "keep"], "whether a restart ends login sessions"),
+    "mqtt": (["ok", "error"], "MQTT connection result"),
+}
+DEFAULTS = {k: v[0][0] for k, v in SCENARIOS.items()}
+
+ADMIN_PASSWORD = "kazebridge"
+BRIDGE_ID = "0A1B"
+VERSION = "0.1.0"
+PREVIOUS = "0.0.9"
+LATEST = "0.2.0"
+HOSTNAME = "kazebridge32-%s.local" % BRIDGE_ID.lower()
+
+NETWORKS = [
+    {"ssid": "Home Network", "rssi": -48, "level": 3, "secure": True, "channel": 6},
+    {"ssid": "Home Network IoT", "rssi": -55, "level": 3, "secure": True, "channel": 6},
+    {"ssid": "我家的網路", "rssi": -63, "level": 2, "secure": True, "channel": 11},
+    {"ssid": "ゲストWi-Fi", "rssi": -69, "level": 2, "secure": True, "channel": 1},
+    {"ssid": "A Very Long Network Name That Does Not Fit On One Line", "rssi": -74, "level": 1, "secure": True, "channel": 3},
+    {"ssid": "Open Network", "rssi": -80, "level": 1, "secure": False, "channel": 1},
+]
+
+
+def now():
+    return time.time()
+
+
+def fake_qr(size, seed):
+    """A QR-looking module matrix: finder patterns, timing lines and noise.
+
+    It doesn't scan; it shows whether the page draws the matrix the right
+    way round (three finders, dark module next to the bottom-left one).
+    """
+    rnd = random.Random(seed)
+    g = [[rnd.random() < 0.45 for _ in range(size)] for _ in range(size)]
+
+    def finder(ox, oy):
+        for y in range(-1, 8):
+            for x in range(-1, 8):
+                X, Y = ox + x, oy + y
+                if 0 <= X < size and 0 <= Y < size:
+                    r = max(abs(x - 3), abs(y - 3))
+                    g[Y][X] = 0 <= x < 7 and 0 <= y < 7 and (r == 3 or r <= 1)
+
+    finder(0, 0)
+    finder(size - 7, 0)
+    finder(0, size - 7)
+    for i in range(8, size - 8):
+        g[6][i] = g[i][6] = i % 2 == 0
+    g[size - 8][8] = True
+    rows = bytearray()
+    for y in range(size):
+        for b in range(0, size, 8):
+            byte = 0
+            for i in range(8):
+                x = b + i
+                byte = (byte << 1) | (1 if x < size and g[y][x] else 0)
+            rows.append(byte)
+    return base64.b64encode(bytes(rows)).decode()
+
+
+class Bridge:
+    """The fake bridge's whole state. One lock guards it."""
+
+    def __init__(self, scenario, port):
+        self.sc = dict(scenario)
+        self.port = port
+        self.lock = threading.RLock()
+        self.ws = []
+        self.down_until = 0
+        self.reset()
+
+    # ---- state -----------------------------------------------------------
+
+    def reset(self):
+        sc = self.sc
+        normal = sc["mode"] == "normal"
+        self.mode = sc["mode"]
+        self.admin_set = sc["admin"] == "set"
+        self.admin_password = ADMIN_PASSWORD
+        self.sessions = {}
+        self.failed_logins = 0
+        self.lang = None
+        self.platform = "homekit" if normal else None
+        # When the fake controllers "pair": at once after setup, a few seconds
+        # after a platform is chosen during setup.
+        self.paired_at = 0 if normal else None
+        self.setup_screen = None
+        self.started = now()
+        self.boot_count = 7
+        self.restart_reason = "power_on"
+        self.version, self.previous = VERSION, PREVIOUS
+        self.slot = "ota_0"
+        self.ota = {"phase": "idle", "pct": None, "error": None, "version": None}
+        self.scan = {"scanning": False, "networks": []}
+        self.wifi = {"phase": "idle", "error": None, "ssid": None, "ip": None, "hostname": HOSTNAME}
+        self.joined_at = 0
+        if normal:
+            self.wifi.update(phase="joined", ssid="Home Network", ip=self.home_ip())
+            self.joined_at = now() - 3600
+        self.disc_running = False
+        self.probe = None
+        self.candidates = []
+        self.accounts = {}
+        self.integrations = [{"id": "daikin", "brand": "Daikin", "probe": True, "account": None}]
+        if sc["integrations"] == "all":
+            self.integrations += [
+                {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
+                {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email"},
+            ]
+            for g in self.integrations[1:]:
+                self.accounts[g["id"]] = {"state": "none", "user": None}
+        self.mqtt = {"enabled": normal, "host": "192.0.2.10", "port": 1883, "tls": False, "user": "mock",
+                     "password_set": True, "prefix": "kaze", "telemetry_s": 60, "ha_discovery": True,
+                     "state": "connected" if normal else "off", "error": None}
+        self.units = []
+        if normal:
+            for c in self.all_candidates("daikin")[:3]:
+                self.units.append(self.unit_from(c))
+            self.units[1]["errors_today"] = 2
+            self.units[1]["last_error"] = "HTTP 429, retried after 2 s"
+            self.units[2]["health"] = "offline"
+            self.units[2]["last_ok"] = now() - 260
+            self.units[2]["errors_today"] = 14
+            self.units[2]["last_error"] = "Timeout after 20 s"
+            self.units.append({
+                "id": "fujitsu:2c3d4e5f6a7b", "integration": "fujitsu", "name": "Old Unit", "brand": "Fujitsu",
+                "kind": "climate", "protocol": "", "cloud": False, "supported": False, "health": "unknown",
+                "last_ok": None, "errors_today": 0, "state": None, "ip": None, "mac": None, "firmware": None,
+                "last_error": None, "mqtt_topic": "kaze_old_unit"})
+            if sc["integrations"] == "all":
+                for c in self.all_candidates("panasonic")[:2]:
+                    self.units.append(self.unit_from(c))
+        self.seq = 0
+        self.logs = []
+        self.log("I", "boot", "KazeBridge32 %s (mock), ESP32, restart reason: power_on" % self.version)
+        self.log("I", "wifi", "hotspot KazeBridge32-%s up" % BRIDGE_ID if not normal else
+                 "got IP %s, RSSI -58 dBm" % self.home_ip())
+        if normal:
+            self.log("I", "hap", "HomeKit bridge started, 2 controllers")
+            self.log("I", "mqtt", "connected to 192.0.2.10:1883")
+            self.log("W", "poll", "office  timeout after 20 s (retry 3/3)")
+            self.log("E", "poll", "office  connect failed: EHOSTUNREACH")
+
+    def home_ip(self):
+        return "127.0.0.1:%d" % self.port
+
+    def all_candidates(self, integration):
+        base = {
+            "daikin": [
+                ("daikin:020000a10001", "Living Room", "DSIOT", "192.0.2.41", "ready", None, False),
+                ("daikin:020000a10002", "Bedroom", "BRP072C", "192.0.2.42", "needs_credential", {"type": "digits", "length": 13}, False),
+                ("daikin:020000a10003", "Office", "BRP069", "192.0.2.45", "ready", None, False),
+                ("daikin:020000a10004", "和室", "AirBase", "192.0.2.46", "ready", None, False),
+                ("daikin:020000a10005", "Guest Room", "", "192.0.2.48", "unsupported", None, False),
+            ],
+            "panasonic": [
+                ("panasonic:mock-dh-01", "Dehumidifier", "TaiSEIA", "192.0.2.61", "ready", None, False),
+                ("panasonic:mock-ap-01", "Air Purifier", "Cloud", None, "ready", None, True),
+                ("panasonic:mock-erv-01", "全熱交換器", "TaiSEIA", "192.0.2.62", "ready", None, False),
+            ],
+            "hitachi": [
+                ("hitachi:mock-ac-01", "Study", "Cloud", None, "ready", None, True),
+            ],
+        }[integration]
+        kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator"}
+        brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi"}[integration]
+        out = []
+        for cid, name, proto, ip, status, cred, cloud in base:
+            out.append({
+                "id": cid, "integration": integration, "brand": brand,
+                "kind": kinds.get(cid.split(":")[1], "climate"), "name": name, "protocol": proto, "ip": ip,
+                "status": status, "credential": cred, "credential_ok": False,
+                "reason": "cloud_only" if status == "unsupported" else None, "cloud": cloud, "added": False,
+            })
+        return out
+
+    def unit_from(self, c):
+        n = len(self.units)
+        kind = c["kind"]
+        if kind == "dehumidifier":
+            state = {"power": True, "mode": None, "mode_name": "Continuous", "humidity": 62, "target_humidity": 55,
+                     "tank_full": n % 2 == 0, "setpoint": None, "room": None, "outdoor": None, "fan": None,
+                     "swing_v": False, "swing_h": False, "activity": "drying", "pm25": None, "power_w": None,
+                     "features": {}}
+        elif kind == "air_purifier":
+            state = {"power": True, "mode": None, "mode_name": "Auto", "pm25": 12, "humidity": None,
+                     "target_humidity": None, "tank_full": False, "setpoint": None, "room": None, "outdoor": None,
+                     "fan": "auto", "swing_v": False, "swing_h": False, "activity": "fan", "power_w": None,
+                     "features": {}}
+        elif kind == "ventilator":
+            state = {"power": True, "mode": None, "mode_name": "全熱交換", "fan": "2", "room": 24, "outdoor": 18,
+                     "humidity": None, "target_humidity": None, "tank_full": False, "setpoint": None,
+                     "swing_v": False, "swing_h": False, "activity": "fan", "pm25": None, "power_w": None,
+                     "features": {}}
+        else:
+            modes = ["cool", "heat", "cool", "dry"]
+            state = {"power": n != 1, "mode": modes[n % 4], "setpoint": 26 - n, "room": 27.5 - n * 0.5,
+                     "outdoor": 31, "humidity": None, "target_humidity": None, "fan": ["auto", "quiet", "3"][n % 3],
+                     "swing_v": False, "swing_h": False, "activity": "cooling", "pm25": None, "tank_full": False,
+                     "mode_name": None, "power_w": None, "features": {"econo": False}}
+        slug = "".join(ch if ch.isalnum() else "_" for ch in c["name"].lower()) if c["name"].isascii() else "unit%d" % (n + 1)
+        return {
+            "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
+            "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "health": "online",
+            "last_ok": now() - 5 - n * 3, "errors_today": 0, "state": state,
+            "ip": c["ip"], "mac": "02:00:00:a1:00:%02x" % (n + 1), "firmware": ["3.12.3", "1.14.48", "3.3.6"][n % 3],
+            "resp_ms": 150 + n * 60, "last_error": None, "last_error_at": None,
+            "mqtt_topic": "%s_%s" % (self.mqtt["prefix"], slug),
+        }
+
+    def summary(self, u):
+        t = now()
+        last = u.get("last_ok")
+        s = {k: u.get(k) for k in ("id", "name", "brand", "kind", "protocol", "cloud", "supported", "health",
+                                   "errors_today", "state")}
+        s["updated_s"] = int(t - last) if last else None
+        s["silent_s"] = int(t - (last or self.started)) if u.get("health") == "offline" else None
+        if s["errors_today"] and s["health"] == "online":
+            s["health"] = "errors"
+        return s
+
+    def detail(self, u):
+        d = self.summary(u)
+        d.update({
+            "ip": u.get("ip"), "mac": u.get("mac"), "firmware": u.get("firmware"), "model": "",
+            "integration": u.get("integration"), "updated_at": int(u["last_ok"]) if u.get("last_ok") else None,
+            "resp_ms": u.get("resp_ms") if u.get("health") != "offline" else None,
+            "last_error": u.get("last_error"), "last_error_s": 3600 if u.get("last_error") else None,
+            "mqtt_topic": u.get("mqtt_topic"),
+            "caps": {"modes": ["auto", "cool", "heat", "dry", "fan"], "mode_names": [],
+                     "fan": ["auto", "quiet", "1", "2", "3", "4", "5"], "swing_v": True, "swing_h": False,
+                     "room": True, "outdoor": True, "humidity": False, "setpoint_min": 18, "setpoint_max": 32,
+                     "setpoint_step": 0.5, "features": ["econo"], "pm25": False},
+        })
+        return d
+
+    def unit(self, uid):
+        for u in self.units:
+            if u["id"] == uid:
+                return u
+        return None
+
+    def info(self, via, logged_in):
+        ints = []
+        for g in self.integrations:
+            acct = None
+            if g["account"]:
+                a = self.accounts[g["id"]]
+                acct = {"user_label": g["account"], "state": a["state"], "user": a["user"]}
+            ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,
+                         "units": sum(1 for u in self.units if u["integration"] == g["id"])})
+        joined = self.wifi["phase"] == "joined"
+        return {
+            "name": "KazeBridge32", "bridge_id": BRIDGE_ID, "hostname": HOSTNAME,
+            "ip": self.wifi["ip"] if joined else None, "hotspot": "KazeBridge32-%s" % BRIDGE_ID, "via": via,
+            "version": self.version, "chip": "ESP32", "mode": self.mode, "setup_screen": self.setup_screen,
+            "wifi_ssid": self.wifi["ssid"] if joined else None, "lang": self.lang, "platform": self.platform,
+            "platforms": ["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"],
+            "admin_set": self.admin_set, "logged_in": logged_in, "integrations": ints,
+        }
+
+    def controllers(self):
+        if not self.platform or self.paired_at is None or now() < self.paired_at:
+            return 0
+        return 2 if self.mode == "normal" else 1
+
+    def bridge_summary(self):
+        return {
+            "version": self.version, "uptime_s": int(now() - self.started), "rssi": -58 - random.randint(0, 3),
+            "rssi_level": "good", "heap_free": 184320 - random.randint(0, 4096), "heap_min": 144384,
+            "platform": self.platform, "controllers": self.controllers(),
+            "mqtt": self.mqtt["state"] if self.mqtt["enabled"] else "off", "hotspot": self.mode == "setup",
+        }
+
+    def log(self, lv, tag, msg):
+        with self.lock:
+            self.seq += 1
+            t = time.localtime()
+            line = {"seq": self.seq, "t": time.strftime("%H:%M:%S", t), "lv": lv, "tag": tag, "msg": msg}
+            self.logs.insert(0, line)
+            del self.logs[400:]
+        self.emit(dict(line, type="log"))
+
+    # ---- WebSocket fan-out ------------------------------------------------
+
+    def emit(self, event):
+        data = json.dumps(event, ensure_ascii=False).encode("utf-8")
+        frame = ws_frame(data)
+        for c in list(self.ws):
+            try:
+                with c[1]:
+                    c[0].sendall(frame)
+            except OSError:
+                self.drop_ws(c)
+
+    def drop_ws(self, c):
+        try:
+            self.ws.remove(c)
+        except ValueError:
+            pass
+        try:
+            c[0].close()
+        except OSError:
+            pass
+
+    # ---- simulated restarts -------------------------------------------------
+
+    def restart(self, reason, then=None, down_s=4):
+        """Goes away for a few seconds like a real restart, then comes back."""
+        def run():
+            time.sleep(0.5)
+            with self.lock:
+                self.down_until = now() + down_s
+                for c in list(self.ws):
+                    self.drop_ws(c)
+            time.sleep(down_s)
+            with self.lock:
+                if self.sc["sessions"] == "drop":
+                    self.sessions = {}
+                self.started = now()
+                self.boot_count += 1
+                self.restart_reason = reason
+                if then:
+                    then()
+            self.log("I", "boot", "KazeBridge32 %s (mock), ESP32, restart reason: %s" % (self.version, reason))
+        threading.Thread(target=run, daemon=True).start()
+
+    def is_down(self):
+        return now() < self.down_until
+
+    # ---- background activity ---------------------------------------------------
+
+    def ticker(self):
+        n = 0
+        while True:
+            time.sleep(1)
+            n += 1
+            if self.is_down():
+                continue
+            if n % 4 == 0 and self.units:
+                with self.lock:
+                    live = [u for u in self.units if u.get("supported") and u.get("health") != "offline"]
+                    if live:
+                        u = random.choice(live)
+                        u["last_ok"] = now()
+                        if u["state"] and u["state"].get("room") is not None:
+                            u["state"]["room"] = round(u["state"]["room"] + random.choice([-0.5, 0, 0.5]), 1)
+                        u["resp_ms"] = random.randint(120, 700)
+                        ev = {"type": "unit", "unit": self.summary(u)}
+                if live:
+                    self.emit(ev)
+                    self.log("I", "poll", "%-8s %s ok %d ms" % (u["name"][:8], u["protocol"] or "-", u["resp_ms"]))
+            if n % 13 == 0 and self.units:
+                self.log("W", "http", "bedroom HTTP 429, retry in 2 s")
+            if n % 10 == 0:
+                b = self.bridge_summary()
+                self.emit({"type": "bridge", "heap_free": b["heap_free"], "heap_min": b["heap_min"],
+                           "rssi": b["rssi"], "uptime_s": b["uptime_s"]})
+
+
+def ws_frame(data, opcode=0x1):
+    n = len(data)
+    if n < 126:
+        head = struct.pack("!BB", 0x80 | opcode, n)
+    elif n < 65536:
+        head = struct.pack("!BBH", 0x80 | opcode, 126, n)
+    else:
+        head = struct.pack("!BBQ", 0x80 | opcode, 127, n)
+    return head + data
+
+
+def later(s, fn):
+    t = threading.Timer(s, fn)
+    t.daemon = True
+    t.start()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "KazeBridge32-mock"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):
+        if self.server.verbose:
+            sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+
+    @property
+    def b(self):
+        return self.server.bridge
+
+    # ---- plumbing ----------------------------------------------------------
+
+    def via(self):
+        v = self.b.sc["via"]
+        if v != "auto":
+            return v
+        host = (self.headers.get("Host") or "").split(":")[0]
+        return "hotspot" if host == "localhost" else "home"
+
+    def session(self):
+        cookie = self.headers.get("Cookie") or ""
+        for part in cookie.split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "kb_session" and v in self.b.sessions:
+                self.b.sessions[v] = now()
+                return v
+        return None
+
+    def body(self):
+        # Read once in route(), so an early error answer never leaves the
+        # body in the connection for the next request to trip over.
+        return self._body
+
+    def json_body(self):
+        try:
+            return json.loads(self.body() or b"{}")
+        except ValueError:
+            return None
+
+    def send(self, code, data=None, ctype="application/json", headers=None):
+        if isinstance(data, (dict, list)):
+            raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        elif isinstance(data, str):
+            raw = data.encode("utf-8")
+        else:
+            raw = data or b""
+        self.send_response(code)
+        self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith(("application/json", "text/")) else ""))
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(raw)
+
+    def err(self, code, error, **extra):
+        d = {"error": error}
+        d.update(extra)
+        self.send(code, d)
+
+    def page(self):
+        self.server.rebuild_if_changed()
+        raw = (DIST / "index.html.gz").read_bytes()
+        self.send(200, raw, "text/html", {"Content-Encoding": "gzip"})
+
+    # ---- dispatch ----------------------------------------------------------
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        self.route("GET")
+
+    def do_POST(self):
+        self.route("POST")
+
+    def do_PUT(self):
+        self.route("PUT")
+
+    def do_PATCH(self):
+        self.route("PATCH")
+
+    def do_DELETE(self):
+        self.route("DELETE")
+
+    def do_OPTIONS(self):
+        self.send(204, b"", headers={"Access-Control-Allow-Origin": "*"})
+
+    def route(self, method):
+        url = urlsplit(self.path)
+        path = url.path
+        n = int(self.headers.get("Content-Length") or 0)
+        self._body = self.rfile.read(n) if n > 0 else b""
+        if self.b.is_down() and not path.startswith("/api/mock"):
+            # Act like a bridge that is restarting: no answer at all.
+            self.close_connection = True
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            return
+        if not path.startswith("/api/"):
+            return self.page()
+        if path.startswith("/api/mock"):
+            return self.mock(method, path, url.query)
+        if method != "GET" and self.headers.get("X-KazeBridge") != "1":
+            return self.err(403, "csrf")
+        if path.startswith("/api/accounts/") and method in ("POST", "DELETE"):
+            return self.account(method, unquote(path[len("/api/accounts/"):]))
+        parts = [unquote(p) for p in path[len("/api/"):].split("/")]
+        name = "api_" + "_".join(p for p in parts if p and ":" not in p).replace("-", "_")
+        args = [p for p in parts if ":" in p]
+        fn = getattr(self, "%s_%s" % (method.lower(), name), None)
+        if fn is None:
+            return self.err(404, "not_found")
+        return fn(*args)
+
+    # Access rules (docs/http-api.md#access-rules), simplified.
+    def need(self, kind):
+        b, via = self.b, self.via()
+        if kind == "hotspot":
+            if via != "hotspot":
+                self.err(403, "hotspot_only")
+                return False
+            if b.mode != "setup" and not self.session():
+                self.err(401, "login_required")
+                return False
+            return True
+        if kind == "setup":
+            if b.mode != "setup":
+                self.err(403, "setup_finished")
+                return False
+            return True
+        if kind == "setup_or_admin":
+            if b.mode == "setup":
+                return True
+            kind = "admin"
+        if kind == "admin":
+            # Admin endpoints need a session in setup mode too.
+            if not self.session():
+                self.err(401, "login_required")
+                return False
+            return True
+        return True
+
+    # ---- mock control --------------------------------------------------------
+
+    def mock(self, method, path, query):
+        b = self.b
+        if path == "/api/mock/reset":
+            with b.lock:
+                b.reset()
+            return self.send(200, {"scenario": b.sc, "reset": True})
+        changes = {}
+        if method == "GET":
+            changes = {k: v[-1] for k, v in parse_qs(query).items()}
+        elif method == "POST":
+            changes = self.json_body() or {}
+        bad = {k: v for k, v in changes.items() if k not in SCENARIOS or v not in SCENARIOS[k][0]}
+        if bad:
+            return self.send(400, {"error": "bad_scenario", "bad": bad,
+                                   "choices": {k: v[0] for k, v in SCENARIOS.items()}})
+        with b.lock:
+            b.sc.update(changes)
+            if {"mode", "admin", "integrations"} & set(changes):
+                b.reset()
+        print("mock: scenario %s" % fmt_scenario(b.sc))
+        return self.send(200, {"scenario": b.sc, "choices": {k: v[0] for k, v in SCENARIOS.items()}})
+
+    # ---- common ---------------------------------------------------------------
+
+    def get_api_info(self):
+        logged = self.b.mode == "normal" and bool(self.session())
+        self.send(200, self.b.info(self.via(), logged))
+
+    def get_api_reach(self):
+        b, via = self.b, self.via()
+        # Pretend the phone needs a few seconds to switch networks.
+        if via == "home" and b.mode == "setup" and now() - b.joined_at < 6:
+            via = "hotspot"
+        self.send(200, {"via": via}, headers={"Access-Control-Allow-Origin": "*"})
+
+    def get_api_lang(self):
+        self.send(200, {"lang": self.b.lang})
+
+    def put_api_time(self):
+        if not self.need("setup_or_admin"):
+            return
+        d = self.json_body()
+        if d is None:
+            return self.err(400, "bad_request")
+        tz = d.get("tz_offset_min")
+        if isinstance(tz, int) and -840 <= tz <= 840:
+            self.b.tz = tz
+        self.send(200, {})
+
+    def put_api_lang(self):
+        if self.b.mode == "normal" and not self.session():
+            return self.err(401, "login_required")
+        d = self.json_body()
+        if d is None or d.get("lang") not in ("en", "zh-Hant", "ja", None):
+            return self.err(400, "bad_request")
+        self.b.lang = d["lang"]
+        self.send(200, {"lang": self.b.lang})
+
+    # ---- WebSocket ---------------------------------------------------------
+
+    def get_api_ws(self):
+        b = self.b
+        if b.mode == "normal" and not self.session():
+            return self.err(401, "login_required")
+        key = self.headers.get("Sec-WebSocket-Key")
+        if not key or "websocket" not in (self.headers.get("Upgrade") or "").lower():
+            return self.err(400, "bad_request")
+        accept = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        self.send_response(101, "Switching Protocols")
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", accept)
+        self.end_headers()
+        self.wfile.flush()
+        sock = self.connection
+        client = (sock, threading.Lock())
+        with client[1]:
+            sock.sendall(ws_frame(json.dumps({"type": "hello", "seq": b.seq}).encode()))
+        b.ws.append(client)
+        try:
+            while True:
+                head = self.rfile.read(2)
+                if len(head) < 2:
+                    break
+                op, ln = head[0] & 0x0F, head[1] & 0x7F
+                if ln == 126:
+                    ln = struct.unpack("!H", self.rfile.read(2))[0]
+                elif ln == 127:
+                    ln = struct.unpack("!Q", self.rfile.read(8))[0]
+                mask = self.rfile.read(4) if head[1] & 0x80 else b""
+                self.rfile.read(ln)
+                if op == 0x8:
+                    with client[1]:
+                        sock.sendall(ws_frame(b"", 0x8))
+                    break
+                if op == 0x9:
+                    with client[1]:
+                        sock.sendall(ws_frame(b"", 0xA))
+        except OSError:
+            pass
+        b.drop_ws(client)
+        self.close_connection = True
+
+    # ---- Wi-Fi (hotspot) --------------------------------------------------------
+
+    def post_api_wifi_scan(self):
+        if not self.need("hotspot"):
+            return
+        b = self.b
+        b.scan["scanning"] = True
+
+        def done():
+            nets = [dict(n, rssi=n["rssi"] - random.randint(0, 3)) for n in NETWORKS]
+            b.scan = {"scanning": False, "networks": nets}
+        later(1.6, done)
+        self.send(202, {})
+
+    def get_api_wifi_scan(self):
+        if self.need("hotspot"):
+            self.send(200, self.b.scan)
+
+    def post_api_wifi_connect(self):
+        if not self.need("hotspot"):
+            return
+        d = self.json_body()
+        if not d or not d.get("ssid"):
+            return self.err(400, "bad_request")
+        b, outcome = self.b, self.b.sc["wifi"]
+        b.wifi = {"phase": "joining", "error": None, "ssid": d["ssid"], "ip": None, "hostname": HOSTNAME}
+        b.log("I", "wifi", "joining %s" % d["ssid"])
+
+        def ev():
+            w = b.wifi
+            b.emit({"type": "wifi", "phase": w["phase"], "error": w["error"], "ip": w["ip"]})
+
+        def step1():
+            if outcome in ("wrong_password", "not_found"):
+                b.wifi.update(phase="failed", error=outcome)
+                b.log("W", "wifi", "join failed: %s" % outcome)
+            else:
+                b.wifi.update(phase="dhcp")
+                later(1.4, step2)
+            ev()
+
+        def step2():
+            if outcome == "no_ip":
+                b.wifi.update(phase="failed", error="no_ip")
+                b.log("W", "wifi", "no DHCP lease after 30 s")
+            else:
+                b.wifi.update(phase="joined", ip=b.home_ip())
+                b.joined_at = now()
+                b.log("I", "wifi", "got IP %s, RSSI -58 dBm" % b.home_ip())
+            ev()
+        later(1.8, step1)
+        self.send(202, {})
+
+    def get_api_wifi_status(self):
+        if self.need("hotspot"):
+            self.send(200, self.b.wifi)
+
+    # ---- discovery, credentials, accounts ------------------------------------------
+
+    def post_api_units_discover(self):
+        if not self.need("setup_or_admin"):
+            return
+        b = self.b
+        if b.disc_running:
+            return self.err(409, "busy")
+        b.disc_running = True
+        b.probe = None
+        b.log("I", "poll", "discovery started")
+        found = []
+        for g in b.integrations:
+            if g["account"] and b.accounts[g["id"]]["state"] != "connected":
+                continue
+            found += b.all_candidates(g["id"])
+        known = {c["id"]: c for c in b.candidates}
+        b.candidates = [c for c in b.candidates if c["id"] not in {f["id"] for f in found}]
+        b.emit({"type": "discovery", "running": True})
+
+        def add(i):
+            with b.lock:
+                if i < len(found):
+                    c = known.get(found[i]["id"], found[i])
+                    c["added"] = b.unit(c["id"]) is not None
+                    b.candidates.append(c)
+                    later(0.5, lambda: add(i + 1))
+                else:
+                    b.disc_running = False
+                    b.log("I", "poll", "discovery finished, %d found" % len(b.candidates))
+            b.emit({"type": "discovery", "running": b.disc_running})
+        later(1.2, lambda: add(0))
+        self.send(202, {})
+
+    def get_api_units_discovered(self):
+        if self.need("setup_or_admin"):
+            b = self.b
+            for c in b.candidates:
+                c["added"] = b.unit(c["id"]) is not None
+            self.send(200, {"running": b.disc_running, "candidates": b.candidates, "probe": b.probe})
+
+    def post_api_units_probe(self):
+        if not self.need("setup_or_admin"):
+            return
+        d = self.json_body() or {}
+        b = self.b
+        g = next((g for g in b.integrations if g["id"] == d.get("integration")), None)
+        if not g or not g["probe"] or not d.get("address"):
+            return self.err(400, "bad_request")
+        if b.disc_running:
+            return self.err(409, "busy")
+        b.disc_running = True
+        b.probe = {"integration": g["id"], "address": d["address"][:63], "result": "running"}
+
+        def done():
+            with b.lock:
+                if b.sc["probe"] == "found":
+                    n = len(b.candidates) + 1
+                    b.candidates.append({
+                        "id": "daikin:0200009%05d" % n, "integration": "daikin", "brand": "Daikin", "kind": "climate",
+                        "name": "Unit at %s" % d["address"], "protocol": "SkyFi", "ip": d["address"],
+                        "status": "ready", "credential": None, "credential_ok": False, "reason": None,
+                        "cloud": False, "added": False})
+                b.probe = dict(b.probe, result=b.sc["probe"])
+                b.disc_running = False
+            b.emit({"type": "discovery", "running": b.disc_running})
+        later(1.5, done)
+        self.send(202, {})
+
+    def post_api_units_credential(self, uid):
+        if not self.need("setup_or_admin"):
+            return
+        d = self.json_body() or {}
+        secret = str(d.get("secret") or "")
+        time.sleep(1.2)
+        b = self.b
+        c = next((c for c in b.candidates if c["id"] == uid), None)
+        if not c:
+            return self.err(404, "not_found")
+        outcome = b.sc["credential"]
+        if len(set(secret)) == 1:
+            outcome = "rejected"
+        if outcome == "rejected":
+            b.log("W", "http", "%s: adapter answered 403 to the key" % c["name"])
+            return self.err(403, "credential_rejected")
+        if outcome == "unreachable":
+            return self.err(504, "unreachable")
+        c["credential_ok"] = True
+        c["status"] = "ready"
+        b.log("I", "http", "%s: key accepted" % c["name"])
+        self.send(200, {})
+
+    def put_api_units(self):
+        if not self.need("setup_or_admin"):
+            return
+        d = self.json_body() or {}
+        b = self.b
+        added = missing = 0
+        with b.lock:
+            for uid in d.get("ids") or []:
+                if b.unit(uid):
+                    continue
+                c = next((c for c in b.candidates if c["id"] == uid), None)
+                if c and c["status"] == "ready":
+                    b.units.append(b.unit_from(c))
+                    c["added"] = True
+                    added += 1
+                    b.log("I", "poll", "added %s (%s)" % (c["name"], c["protocol"] or "cloud"))
+                else:
+                    missing += 1
+        if missing and not added:
+            return self.err(404, "not_found")
+        b.emit({"type": "units"})
+        self.send(200, {})
+
+    # /api/accounts/{integration}: the generic router only knows unit IDs.
+    def account(self, method, gid):
+        if not self.need("setup_or_admin"):
+            return
+        b = self.b
+        if gid not in b.accounts:
+            return self.err(404, "not_found")
+        a = b.accounts[gid]
+        if method == "DELETE":
+            a.update(state="none", user=None)
+            b.emit({"type": "account", "integration": gid, "state": "none"})
+            return self.send(200, {})
+        d = self.json_body() or {}
+        a.update(state="connecting")
+        b.emit({"type": "account", "integration": gid, "state": "connecting"})
+        time.sleep(1.5)
+        outcome = b.sc["account"]
+        if outcome != "ok":
+            a.update(state="error")
+            b.emit({"type": "account", "integration": gid, "state": "error"})
+            if outcome == "rejected":
+                return self.err(403, "account_rejected")
+            return self.err(504, "unreachable")
+        a.update(state="connected", user=d.get("user") or "user@example.com")
+        b.log("I", "http", "%s account signed in" % gid)
+        with b.lock:
+            for c in b.all_candidates(gid):
+                if not any(x["id"] == c["id"] for x in b.candidates):
+                    c["added"] = b.unit(c["id"]) is not None
+                    b.candidates.append(c)
+        b.emit({"type": "account", "integration": gid, "state": "connected"})
+        b.emit({"type": "discovery", "running": b.disc_running})
+        self.send(200, {})
+
+    # ---- platform and pairing ------------------------------------------------
+
+    def put_api_platform(self):
+        b = self.b
+        if not self.need("setup_or_admin"):
+            return
+        d = self.json_body() or {}
+        p = d.get("platform")
+        if p not in b.info("home", True)["platforms"]:
+            return self.err(400, "bad_request")
+        if p == b.platform:
+            return self.send(200, {})
+        if b.mode == "setup" and not b.platform:
+            b.paired_at = now() + 12
+            b.ready_at = now() + 2
+            b.platform = p
+            b.log("I", "hap" if p == "homekit" else "matter", "%s started" % p)
+            return self.send(200, {})
+
+        def switch():
+            b.platform = p
+            b.paired_at = now() + 20
+        b.log("I", "boot", "switching platform to %s, restarting" % p)
+        b.restart("platform_switch", switch)
+        self.send(202, {})
+
+    def get_api_pairing(self):
+        if not self.need("setup_or_admin"):
+            return
+        b = self.b
+        if not b.platform:
+            return self.err(409, "no_platform")
+        if now() < getattr(b, "ready_at", 0):
+            return self.err(503, "not_ready")
+        hk = b.platform == "homekit"
+        self.send(200, {
+            "platform": b.platform,
+            "code": "111-22-333" if hk else "1111-222-3333",
+            "setup_uri": "X-HM://0000MOCK%s" % BRIDGE_ID if hk else None,
+            "qr": {"size": 25, "modules": fake_qr(25, 7 if hk else 11)},
+            "factory": False,
+            "paired": b.controllers() > 0,
+            "controllers": b.controllers(),
+        })
+
+    def put_api_setup_screen(self):
+        if not self.need("setup"):
+            return
+        d = self.json_body() or {}
+        self.b.setup_screen = d.get("screen")
+        self.send(200, {})
+
+    def post_api_setup_finish(self):
+        if not self.need("setup"):
+            return
+        b = self.b
+        b.mode = "normal"
+        b.log("I", "wifi", "setup finished, hotspot off in 5 min")
+        self.send(200, {})
+
+    # ---- admin -----------------------------------------------------------------
+
+    def new_session(self):
+        sid = base64.urlsafe_b64encode(os.urandom(18)).decode()
+        b = self.b
+        b.sessions[sid] = now()
+        while len(b.sessions) > 4:
+            del b.sessions[min(b.sessions, key=b.sessions.get)]
+        return {"Set-Cookie": "kb_session=%s; HttpOnly; SameSite=Strict; Path=/" % sid}
+
+    def post_api_admin_password(self):
+        b = self.b
+        d = self.json_body() or {}
+        if b.admin_set:
+            return self.err(409, "password_set")
+        if len(d.get("password") or "") < 8:
+            return self.err(400, "bad_request")
+        b.admin_set = True
+        b.admin_password = d["password"]
+        b.log("I", "http", "admin password set")
+        self.send(200, {}, headers=self.new_session())
+
+    def post_api_login(self):
+        b = self.b
+        d = self.json_body() or {}
+        if b.failed_logins >= 5:
+            return self.err(429, "too_many_attempts", retry_s=30)
+        if d.get("password") != b.admin_password:
+            b.failed_logins += 1
+            if b.failed_logins >= 5:
+                later(30, lambda: setattr(b, "failed_logins", 0))
+            b.log("W", "http", "wrong admin password")
+            return self.err(403, "wrong_password")
+        b.failed_logins = 0
+        self.send(200, {}, headers=self.new_session())
+
+    def post_api_logout(self):
+        sid = self.session()
+        if sid:
+            self.b.sessions.pop(sid, None)
+        self.send(200, {}, headers={"Set-Cookie": "kb_session=; Max-Age=0; Path=/"})
+
+    # ---- status and units -----------------------------------------------------------
+
+    def get_api_status(self):
+        if self.need("admin"):
+            b = self.b
+            self.send(200, {"bridge": b.bridge_summary(), "units": [b.summary(u) for u in b.units]})
+
+    def get_api_bridge(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        s = b.bridge_summary()
+        on = b.mqtt["enabled"] and bool(b.mqtt["host"])
+        ints = [{k: g[k] for k in ("id", "brand", "units", "account")} for g in b.info("home", True)["integrations"]]
+        self.send(200, {
+            "firmware": {"version": b.version, "slot": b.slot, "built": "2026-12-15 10:00:00", "idf": "v5.5-mock",
+                         "matter": "mock" if b.sc["platforms"] == "both" else None, "homekit": "mock",
+                         "image_size": 1500000, "slot_size": 3932160},
+            "running": {"uptime_s": s["uptime_s"], "started_at": int(b.started), "restart_reason": b.restart_reason,
+                        "boot_count": b.boot_count, "clock_synced": True},
+            "hardware": {"chip": "ESP32", "revision": "3.1", "cores": 2, "mhz": 240, "flash": 8388608, "psram": 0,
+                         "mac": "02:00:00:00:0a:1b", "bridge_id": BRIDGE_ID},
+            "memory": {"heap_free": s["heap_free"], "heap_min": s["heap_min"], "heap_largest": 110592, "psram_free": None},
+            "network": {"ssid": b.wifi["ssid"], "rssi": s["rssi"], "rssi_level": "good", "channel": 6,
+                        "bssid": "02:00:00:00:00:01", "hostname": "kazebridge32-%s.local" % BRIDGE_ID.lower(),
+                        "ip": "192.0.2.30", "netmask": "255.255.255.0", "gateway": "192.0.2.1", "dns": "192.0.2.1",
+                        "hotspot": b.mode == "setup"},
+            "services": {"platform": b.platform, "controllers": s["controllers"],
+                         "mqtt": {"state": s["mqtt"], "broker": "%s:%d" % (b.mqtt["host"], b.mqtt["port"]) if on else None,
+                                  "tls": on and b.mqtt["tls"], "client_id": "%s_%s" % (b.mqtt["prefix"], BRIDGE_ID) if on else None},
+                         "integrations": ints},
+        })
+
+    def get_api_bridge_debug(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        s = b.bridge_summary()
+        text = "\n".join([
+            "KazeBridge32 %s (slot %s), mock" % (b.version, b.slot),
+            "bridge ID %s, ESP32 rev 3.1, 2 cores, 240 MHz, flash 8 MB, PSRAM none" % BRIDGE_ID,
+            "uptime %d s, restart reason %s, boot count %d" % (s["uptime_s"], b.restart_reason, b.boot_count),
+            "heap free %d, lowest %d, largest 110592" % (s["heap_free"], s["heap_min"]),
+            "Wi-Fi RSSI %d dBm, channel 6" % s["rssi"],
+            "platform %s, %d controllers; MQTT %s" % (b.platform, s["controllers"], s["mqtt"]),
+            "units: %d" % len(b.units),
+        ]) + "\n"
+        self.send(200, text, "text/plain")
+
+    def get_api_units(self, uid):
+        if not self.need("admin"):
+            return
+        u = self.b.unit(uid)
+        if not u:
+            return self.err(404, "not_found")
+        self.send(200, self.b.detail(u))
+
+    def get_api_units_debug(self, uid):
+        if not self.need("admin"):
+            return
+        u = self.b.unit(uid)
+        if not u:
+            return self.err(404, "not_found")
+        d = self.b.detail(u)
+        lines = ["%s: %s" % (k, json.dumps(d[k], ensure_ascii=False)) for k in
+                 ("id", "protocol", "health", "updated_s", "errors_today", "last_error", "resp_ms", "firmware", "state")]
+        self.send(200, "KazeBridge32 %s unit debug (mock)\n%s\n" % (self.b.version, "\n".join(lines)), "text/plain")
+
+    def patch_api_units(self, uid):
+        if not self.need("admin"):
+            return
+        u = self.b.unit(uid)
+        d = self.json_body() or {}
+        if not u:
+            return self.err(404, "not_found")
+        if not (d.get("name") or "").strip():
+            return self.err(400, "bad_request")
+        u["name"] = d["name"].strip().encode("utf-8")[:63].decode("utf-8", "ignore")
+        self.b.emit({"type": "units"})
+        self.send(200, {})
+
+    def delete_api_units(self, uid):
+        if not self.need("admin"):
+            return
+        b = self.b
+        u = b.unit(uid)
+        if not u:
+            return self.err(404, "not_found")
+        b.units.remove(u)
+        b.log("I", "poll", "removed %s" % u["name"])
+        b.emit({"type": "units"})
+        self.send(200, {})
+
+    def post_api_units_poll(self, uid):
+        if not self.need("admin"):
+            return
+        b = self.b
+        u = b.unit(uid)
+        if not u:
+            return self.err(404, "not_found")
+
+        def done():
+            if u.get("health") == "offline":
+                b.log("E", "poll", "%-8s connect failed: EHOSTUNREACH" % u["name"][:8])
+                u["errors_today"] += 1
+            else:
+                u["last_ok"] = now()
+                b.log("I", "poll", "%-8s %s ok %d ms" % (u["name"][:8], u["protocol"] or "-", u.get("resp_ms") or 0))
+            b.emit({"type": "unit", "unit": b.summary(u)})
+        later(0.9, done)
+        self.send(202, {})
+
+    def post_api_units_command(self, uid):
+        if not self.need("admin"):
+            return
+        u = self.b.unit(uid)
+        if not u:
+            return self.err(404, "not_found")
+        if u.get("health") == "offline":
+            return self.err(409, "offline")
+        d = self.json_body() or {}
+        if u["state"]:
+            u["state"].update({k: v for k, v in d.items() if k in u["state"]})
+        self.b.emit({"type": "unit", "unit": self.b.summary(u)})
+        self.send(202, {})
+
+    def post_api_restart(self):
+        if not self.need("admin"):
+            return
+        self.b.log("I", "boot", "restart requested from the settings page")
+        self.b.restart("restart")
+        self.send(202, {})
+
+    # ---- logs and MQTT ------------------------------------------------------------
+
+    def get_api_logs(self):
+        if self.need("admin"):
+            self.send(200, {"lines": self.b.logs})
+
+    def mqtt_view(self):
+        m = self.b.mqtt
+        return {"enabled": m["enabled"], "host": m["host"], "port": m["port"], "tls": m["tls"], "user": m["user"],
+                "password": {"set": m["password_set"]}, "prefix": m["prefix"], "telemetry_s": m["telemetry_s"],
+                "ha_discovery": m["ha_discovery"], "state": m["state"] if m["enabled"] else "off",
+                "error": m["error"], "bridge_topic": "%s_%s" % (m["prefix"], BRIDGE_ID)}
+
+    def get_api_mqtt(self):
+        if self.need("admin"):
+            self.send(200, self.mqtt_view())
+
+    def put_api_mqtt(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        d = self.json_body()
+        if d is None:
+            return self.err(400, "bad_request")
+        # The bridge's checks, in its order.
+        host = d.get("host", b.mqtt["host"])
+        if not isinstance(host, str) or len(host.encode()) >= 64 or "/" in host:
+            return self.err(400, "bad_host")
+        port = d.get("port", b.mqtt["port"])
+        if not isinstance(port, int) or not 1 <= port <= 65535:
+            return self.err(400, "bad_port")
+        for k in ("user", "password"):
+            if d.get(k) is not None and (not isinstance(d[k], str) or len(d[k].encode()) >= 64):
+                return self.err(400, "bad_request")
+        prefix = d.get("prefix", b.mqtt["prefix"])
+        if (not isinstance(prefix, str) or not 1 <= len(prefix) <= 16
+                or any(not (ch.isascii() and (ch.isalnum() or ch in "-_")) for ch in prefix)):
+            return self.err(400, "bad_prefix")
+        tele = d.get("telemetry_s", b.mqtt["telemetry_s"])
+        if not isinstance(tele, int) or not 10 <= tele <= 3600:
+            return self.err(400, "bad_request")
+        if d.get("enabled", b.mqtt["enabled"]) and not host:
+            return self.err(400, "bad_host")
+        m = b.mqtt
+        old_prefix = m["prefix"]
+        for k in ("enabled", "host", "port", "tls", "user", "prefix", "telemetry_s", "ha_discovery"):
+            if k in d:
+                m[k] = d[k]
+        if "password" in d:
+            m["password_set"] = d["password"] is not None
+        for u in b.units:
+            if u.get("mqtt_topic", "").startswith(old_prefix + "_"):
+                u["mqtt_topic"] = m["prefix"] + u["mqtt_topic"][len(old_prefix):]
+        if not m["enabled"]:
+            m.update(state="off", error=None)
+            b.emit({"type": "mqtt", "state": "off", "error": None})
+            return self.send(202, {})
+        m.update(state="connecting", error=None)
+        b.emit({"type": "mqtt", "state": "connecting", "error": None})
+
+        def done():
+            if b.sc["mqtt"] == "error" or m["host"] == "fail":
+                m.update(state="error", error="refused")
+                b.log("E", "mqtt", "connect to %s:%s failed: connection refused" % (m["host"], m["port"]))
+            else:
+                m.update(state="connected", error=None)
+                b.log("I", "mqtt", "connected to %s:%s" % (m["host"], m["port"]))
+            b.emit({"type": "mqtt", "state": m["state"], "error": m["error"]})
+        later(1.6, done)
+        self.send(202, {})
+
+    # ---- firmware ------------------------------------------------------------------
+
+    def firmware_view(self):
+        b = self.b
+        return {"version": b.version, "slot": b.slot, "previous": b.previous, "can_rollback": bool(b.previous),
+                "source": "github.com/tasict/KazeBridge32", "chip": "ESP32", "ota": b.ota}
+
+    def get_api_firmware(self):
+        if self.need("admin"):
+            self.send(200, self.firmware_view())
+
+    def post_api_firmware_check(self):
+        if not self.need("admin"):
+            return
+        time.sleep(0.9)
+        u = self.b.sc["update"]
+        if u == "check_failed":
+            return self.err(502, "check_failed")
+        if u == "latest" or self.b.version == LATEST:
+            return self.send(200, {"latest": self.b.version, "available": False, "notes": []})
+        self.send(200, {"latest": LATEST, "available": True,
+                        "notes": ["Mock release note: faster reconnects", "Mock release note: new log lines",
+                                  "Mock release note: fixes a made-up bug"]})
+
+    def ota_event(self):
+        o = self.b.ota
+        self.b.emit(dict(o, type="ota"))
+
+    def install(self, version, phase, start_pct=0):
+        """Download (or upload) progress, signature check, restart, self-test."""
+        b = self.b
+
+        def run():
+            if phase == "download":
+                for pct in range(start_pct, 101, 10):
+                    b.ota.update(phase="download", pct=pct, version=version, error=None)
+                    self.ota_event()
+                    time.sleep(0.4)
+            b.ota.update(phase="verify", pct=None)
+            self.ota_event()
+            time.sleep(1.0)
+            b.ota.update(phase="restart")
+            self.ota_event()
+            b.log("I", "ota", "image %s verified, restarting" % version)
+
+            def swap():
+                b.previous, b.version = b.version, version
+                b.slot = "ota_1" if b.slot == "ota_0" else "ota_0"
+                b.ota.update(phase="confirm")
+
+                def confirmed():
+                    b.ota.update(phase="done")
+                    b.log("I", "ota", "running %s, marked valid" % version)
+                    self.ota_event()
+                later(3, confirmed)
+            b.restart("update", swap)
+        threading.Thread(target=run, daemon=True).start()
+
+    def post_api_firmware_install(self):
+        if not self.need("admin"):
+            return
+        if self.b.ota["phase"] in ("download", "upload", "verify", "restart", "confirm"):
+            return self.err(409, "busy")
+        self.b.log("I", "ota", "downloading %s" % LATEST)
+        self.install(LATEST, "download")
+        self.send(202, {})
+
+    def post_api_firmware_upload(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        data = self.body()
+        outcome = b.sc["upload"]
+        if outcome == "auto":
+            if not data or data[0] != 0xE9:
+                outcome = "not_firmware"
+            elif b"UNSIGNED" in data:
+                outcome = "unsigned"
+            elif b"BADSIG" in data:
+                outcome = "bad_signature"
+            elif b"CHIP-S3" in data:
+                outcome = "wrong_chip"
+            else:
+                outcome = "ok"
+        time.sleep(1.0)
+        if outcome != "ok":
+            b.log("W", "ota", "rejected upload (%d bytes): %s, boot slot unchanged" % (len(data), outcome))
+            if outcome == "wrong_chip":
+                return self.err(400, "wrong_chip", image_chip="ESP32-S3", chip="ESP32")
+            return self.err(400, outcome)
+        b.log("I", "ota", "upload of %d bytes verified" % len(data))
+        b.ota.update(phase="restart", version="0.1.1-upload", pct=None, error=None)
+
+        def swap():
+            b.previous, b.version = b.version, "0.1.1-upload"
+            b.slot = "ota_1" if b.slot == "ota_0" else "ota_0"
+            b.ota.update(phase="confirm")
+
+            def confirmed():
+                b.ota.update(phase="done")
+                self.ota_event()
+            later(3, confirmed)
+        b.restart("update", swap)
+        self.send(200, {})
+
+    def post_api_firmware_rollback(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        if not b.previous:
+            return self.err(409, "no_previous")
+
+        def swap():
+            b.previous, b.version = b.version, b.previous
+            b.slot = "ota_1" if b.slot == "ota_0" else "ota_0"
+            b.ota = {"phase": "idle", "pct": None, "error": None, "version": None}
+        b.log("W", "ota", "rolling back to %s" % b.previous)
+        b.restart("rollback", swap)
+        self.send(202, {})
+
+    # ---- settings backup -------------------------------------------------------------
+
+    def post_api_backup(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        d = self.json_body() or {}
+        if b.failed_logins >= 5:
+            return self.err(429, "too_many_attempts", retry_s=30)
+        if d.get("password") != b.admin_password:
+            b.failed_logins += 1
+            if b.failed_logins >= 5:
+                later(30, lambda: setattr(b, "failed_logins", 0))
+            return self.err(403, "wrong_password")
+        b.failed_logins = 0
+        doc = {"kazebridge32_backup": 1, "bridge_id": BRIDGE_ID, "firmware": b.version, "created_at": int(now()),
+               "docs": {"net": {"ssid": b.wifi["ssid"] or "Home Network", "pass": "mock-password"},
+                        "mqtt": {"host": b.mqtt["host"], "port": b.mqtt["port"]}}}
+        for i, u in enumerate(b.units):
+            doc["docs"]["u%02d" % i] = {"id": u["id"], "name": u["name"]}
+        name = "kazebridge32-%s-%s.json" % (BRIDGE_ID.lower(), time.strftime("%Y-%m-%d"))
+        self.send(200, json.dumps(doc, ensure_ascii=False, indent=1), "application/json",
+                  {"Content-Disposition": 'attachment; filename="%s"' % name})
+
+    def parse_backup(self):
+        try:
+            d = json.loads(self.body() or b"null")
+        except ValueError:
+            return None
+        if not isinstance(d, dict) or d.get("kazebridge32_backup") != 1 or not isinstance(d.get("docs"), dict):
+            return None
+        return d
+
+    def post_api_restore_check(self):
+        if not self.need("admin"):
+            return
+        d = self.parse_backup()
+        if not d:
+            return self.err(400, "not_a_backup")
+        docs = d["docs"]
+        units = sum(1 for k in docs if k.startswith("u") and k[1:].isdigit())
+        fw = str(d.get("firmware") or "")
+        self.send(200, {"bridge_id": d.get("bridge_id"), "firmware": fw, "created_at": d.get("created_at"),
+                        "network": (docs.get("net") or {}).get("ssid"), "units": units,
+                        "same_bridge": d.get("bridge_id") == BRIDGE_ID,
+                        "newer": fw > self.b.version})
+
+    def post_api_restore(self):
+        if not self.need("admin"):
+            return
+        if not self.parse_backup():
+            return self.err(400, "not_a_backup")
+        self.b.log("I", "boot", "settings restored, restarting")
+        self.b.restart("restore")
+        self.send(202, {})
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, addr, bridge, verbose):
+        super().__init__(addr, Handler)
+        self.bridge = bridge
+        self.verbose = verbose
+        self.built_at = 0
+        self.build_lock = threading.Lock()
+
+    def sources_mtime(self):
+        files = list((ROOT / "web" / "src").glob("*")) + list((ROOT / "web" / "i18n").glob("*.json"))
+        return max((f.stat().st_mtime for f in files), default=0)
+
+    def rebuild_if_changed(self):
+        with self.build_lock:
+            m = self.sources_mtime()
+            if m <= self.built_at and (DIST / "index.html.gz").exists():
+                return
+            build()
+            self.built_at = m
+
+
+def build():
+    r = subprocess.run([sys.executable, "-B", str(ROOT / "tools" / "build_web.py")])
+    if r.returncode:
+        print("mock: build_web.py failed; serving the last good build", file=sys.stderr)
+
+
+def fmt_scenario(sc):
+    return ",".join("%s=%s" % (k, v) for k, v in sc.items() if v != DEFAULTS[k]) or "(defaults)"
+
+
+def parse_scenario(text):
+    sc = dict(DEFAULTS)
+    for item in filter(None, (text or "").split(",")):
+        k, _, v = item.partition("=")
+        k, v = k.strip(), v.strip()
+        if k not in SCENARIOS or v not in SCENARIOS[k][0]:
+            raise SystemExit("unknown scenario %r; choices:\n%s" % (item, scenario_help()))
+        sc[k] = v
+    return sc
+
+
+def scenario_help():
+    return "\n".join("  %-13s %-60s %s" % (k, "|".join(v[0]), v[1]) for k, v in SCENARIOS.items())
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Fake KazeBridge32 for web UI work.",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog="scenarios (first value is the default):\n" + scenario_help())
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--bind", default="127.0.0.1", help="address to listen on (default 127.0.0.1)")
+    ap.add_argument("--scenario", default="", help="comma-separated key=value pairs, see below")
+    ap.add_argument("-v", "--verbose", action="store_true", help="log every request")
+    args = ap.parse_args()
+
+    sc = parse_scenario(args.scenario)
+    bridge = Bridge(sc, args.port)
+    server = Server((args.bind, args.port), bridge, args.verbose)
+    server.rebuild_if_changed()
+    threading.Thread(target=bridge.ticker, daemon=True).start()
+    sys.stdout.reconfigure(line_buffering=True)
+    print("mock: serving on http://localhost:%d (as the setup hotspot) and http://127.0.0.1:%d (as the home network)"
+          % (args.port, args.port))
+    print("mock: scenario %s; admin password when set: %s" % (fmt_scenario(sc), ADMIN_PASSWORD))
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

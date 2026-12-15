@@ -1,0 +1,650 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Matter bridge: an Aggregator with one bridged endpoint per unit,
+// commissioned over the network only. Climate units are Thermostats,
+// air purifiers are Air Purifiers and ventilators are Fans (both on and
+// off only). Dehumidifiers have no Matter device type that controllers
+// show yet, so they stay HomeKit and MQTT only.
+//
+// Endpoint IDs are kept in each unit's document, so a unit keeps its
+// endpoint across restarts and updates. The passcode, discriminator and
+// salt are made on first use and kept in the factory partition.
+
+#include "kb_matter.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <app/server/Server.h>
+#include <crypto/CHIPCryptoPAL.h>
+#include <esp_matter.h>
+#include <esp_matter_providers.h>
+#include <lib/support/Span.h>
+#include <platform/CommissionableDataProvider.h>
+#include <setup_payload/OnboardingCodesUtil.h>
+
+#include "esp_log.h"
+#include "esp_random.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "kb_core.h"
+#include "kb_net.h"
+#include "kb_settings.h"
+
+using namespace esp_matter;
+using namespace chip::app::Clusters;
+
+static const char *TAG = "matter";
+
+// ---- Commissioning data -----------------------------------------------------
+
+namespace {
+
+constexpr uint32_t kIterations = 1000;
+
+class BridgeCommissionableData : public chip::DeviceLayer::CommissionableDataProvider {
+public:
+    CHIP_ERROR Init(uint32_t passcode, uint16_t discriminator, const uint8_t salt[16])
+    {
+        mPasscode = passcode;
+        mDiscriminator = discriminator;
+        memcpy(mSalt, salt, sizeof(mSalt));
+        chip::Crypto::Spake2pVerifier verifier;
+        ReturnErrorOnFailure(verifier.Generate(kIterations, chip::ByteSpan(mSalt), mPasscode));
+        chip::MutableByteSpan out(mVerifier);
+        ReturnErrorOnFailure(verifier.Serialize(out));
+        mVerifierLen = out.size();
+        return CHIP_NO_ERROR;
+    }
+    CHIP_ERROR GetSetupDiscriminator(uint16_t &d) override
+    {
+        d = mDiscriminator;
+        return CHIP_NO_ERROR;
+    }
+    CHIP_ERROR SetSetupDiscriminator(uint16_t) override { return CHIP_ERROR_NOT_IMPLEMENTED; }
+    CHIP_ERROR GetSpake2pIterationCount(uint32_t &n) override
+    {
+        n = kIterations;
+        return CHIP_NO_ERROR;
+    }
+    CHIP_ERROR GetSpake2pSalt(chip::MutableByteSpan &buf) override
+    {
+        return chip::CopySpanToMutableSpan(chip::ByteSpan(mSalt), buf);
+    }
+    CHIP_ERROR GetSpake2pVerifier(chip::MutableByteSpan &buf, size_t &len) override
+    {
+        len = mVerifierLen;
+        return chip::CopySpanToMutableSpan(chip::ByteSpan(mVerifier, mVerifierLen), buf);
+    }
+    CHIP_ERROR GetSetupPasscode(uint32_t &p) override
+    {
+        p = mPasscode;
+        return CHIP_NO_ERROR;
+    }
+    CHIP_ERROR SetSetupPasscode(uint32_t) override { return CHIP_ERROR_NOT_IMPLEMENTED; }
+
+private:
+    uint32_t mPasscode = 0;
+    uint16_t mDiscriminator = 0;
+    uint8_t mSalt[16] = {};
+    uint8_t mVerifier[chip::Crypto::kSpake2p_VerifierSerialized_Length] = {};
+    size_t mVerifierLen = 0;
+};
+
+struct mt_unit_t {
+    char id[KB_ID_LEN];
+    uint16_t ep;
+    kb_kind_t kind;
+    bool removed;
+    bool pushed;          // what was last reported, to report changes only
+    bool reachable;
+    kb_state_t state;
+};
+
+enum q_type_t : uint8_t { Q_STATE, Q_UNITS };
+
+struct q_item_t {
+    uint8_t type;
+    char id[KB_ID_LEN];
+};
+
+BridgeCommissionableData s_data;
+node_t *s_node;
+endpoint_t *s_aggregator;
+mt_unit_t *s_units[CONFIG_KB_MAX_UNITS];
+int s_n;
+QueueHandle_t s_q;
+bool s_started;
+uint32_t s_passcode;
+uint16_t s_discriminator;
+
+} // namespace
+
+static bool passcode_ok(uint32_t p)
+{
+    if (p == 0 || p > 99999998 || p == 12345678 || p == 87654321) {
+        return false;
+    }
+    for (uint32_t d = 1; d <= 9; d++) {
+        if (p == d * 11111111) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void hex_encode(const uint8_t *in, size_t n, char *out)
+{
+    for (size_t i = 0; i < n; i++) {
+        sprintf(out + i * 2, "%02x", in[i]);
+    }
+}
+
+static bool hex_decode(const char *in, uint8_t *out, size_t n)
+{
+    if (strlen(in) != n * 2) {
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        unsigned v;
+        if (sscanf(in + i * 2, "%2x", &v) != 1) {
+            return false;
+        }
+        out[i] = (uint8_t)v;
+    }
+    return true;
+}
+
+static esp_err_t load_codes(void)
+{
+    char pass[12], disc[8], salt_hex[40];
+    uint8_t salt[16];
+    if (kb_fctry_get_str("mt_pass", pass, sizeof(pass)) && kb_fctry_get_str("mt_disc", disc, sizeof(disc)) &&
+        kb_fctry_get_str("mt_salt", salt_hex, sizeof(salt_hex)) && hex_decode(salt_hex, salt, sizeof(salt))) {
+        s_passcode = (uint32_t)strtoul(pass, NULL, 10);
+        s_discriminator = (uint16_t)(strtoul(disc, NULL, 10) & 0xFFF);
+    } else {
+        do {
+            s_passcode = esp_random() % 100000000;
+        } while (!passcode_ok(s_passcode));
+        s_discriminator = (uint16_t)(esp_random() & 0xFFF);
+        esp_fill_random(salt, sizeof(salt));
+        snprintf(pass, sizeof(pass), "%08lu", (unsigned long)s_passcode);
+        snprintf(disc, sizeof(disc), "%u", s_discriminator);
+        hex_encode(salt, sizeof(salt), salt_hex);
+        if (kb_fctry_set_str("mt_pass", pass) != ESP_OK || kb_fctry_set_str("mt_disc", disc) != ESP_OK ||
+            kb_fctry_set_str("mt_salt", salt_hex) != ESP_OK) {
+            ESP_LOGE(TAG, "Matter setup code could not be stored; it will change at the next start");
+        }
+        ESP_LOGI(TAG, "New Matter setup code made for this bridge");
+    }
+    if (!passcode_ok(s_passcode)) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    return s_data.Init(s_passcode, s_discriminator, salt) == CHIP_NO_ERROR ? ESP_OK : ESP_FAIL;
+}
+
+// ---- Mapping --------------------------------------------------------------------
+
+// Thermostat SystemMode: 0 off, 1 auto, 3 cool, 4 heat, 7 fan only, 8 dry.
+static uint8_t system_mode(const kb_state_t *st)
+{
+    if (!st->power) {
+        return 0;
+    }
+    switch ((kb_mode_t)st->mode) {
+    case KB_MODE_AUTO:
+        return 1;
+    case KB_MODE_COOL:
+        return 3;
+    case KB_MODE_HEAT:
+        return 4;
+    case KB_MODE_FAN:
+        return 7;
+    case KB_MODE_DRY:
+        return 8;
+    default:
+        return 1;
+    }
+}
+
+static bool has_mode(const kb_unit_info_t *u, kb_mode_t m)
+{
+    return !u->caps_known || !u->caps.modes || (u->caps.modes & KB_MODE_BIT(m));
+}
+
+static int16_t centi(float c)
+{
+    return (int16_t)lroundf(c * 100);
+}
+
+static float setpoint_for(const kb_unit_info_t *u, kb_mode_t m)
+{
+    float v = u->state.setpoint[m];
+    if (isnan(v)) {
+        v = kb_state_setpoint(&u->state);
+    }
+    if (isnan(v)) {
+        v = m == KB_MODE_HEAT ? 22 : 26;
+    }
+    return kb_caps_clamp_setpoint(&u->caps, v);
+}
+
+static mt_unit_t *find_unit(const char *id)
+{
+    for (int i = 0; i < s_n; i++) {
+        if (!strcmp(s_units[i]->id, id)) {
+            return s_units[i];
+        }
+    }
+    return NULL;
+}
+
+// Writes from controllers. Called on the Matter thread with the stack lock.
+static esp_err_t on_attribute(attribute::callback_type_t type, uint16_t endpoint_id, uint32_t cluster_id,
+                              uint32_t attribute_id, esp_matter_attr_val_t *val, void *priv)
+{
+    if (type != attribute::PRE_UPDATE || !priv) {
+        return ESP_OK;
+    }
+    mt_unit_t *m = static_cast<mt_unit_t *>(priv);
+    if (m->removed) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    kb_change_t c;
+    kb_change_init(&c);
+    if (cluster_id == Thermostat::Id) {
+        switch (attribute_id) {
+        case Thermostat::Attributes::SystemMode::Id: {
+            uint8_t sm = val->val.u8;
+            c.mask |= KB_CHG_POWER;
+            c.power = sm != 0;
+            static const struct {
+                uint8_t sm;
+                kb_mode_t mode;
+            } map[] = {{1, KB_MODE_AUTO}, {3, KB_MODE_COOL}, {4, KB_MODE_HEAT}, {7, KB_MODE_FAN}, {8, KB_MODE_DRY}};
+            for (const auto &e : map) {
+                if (e.sm == sm) {
+                    c.mask |= KB_CHG_MODE;
+                    c.mode = (uint8_t)e.mode;
+                }
+            }
+            break;
+        }
+        case Thermostat::Attributes::OccupiedCoolingSetpoint::Id:
+        case Thermostat::Attributes::OccupiedHeatingSetpoint::Id: {
+            kb_unit_info_t *u = static_cast<kb_unit_info_t *>(malloc(sizeof(kb_unit_info_t)));
+            if (!u || !kb_core_unit_find(m->id, u)) {
+                free(u);
+                return ESP_ERR_NOT_FOUND;
+            }
+            bool cool = attribute_id == Thermostat::Attributes::OccupiedCoolingSetpoint::Id;
+            kb_mode_t now = (kb_mode_t)u->state.mode;
+            c.mask |= KB_CHG_SETPOINT;
+            c.setpoint_mode = (uint8_t)(now == KB_MODE_AUTO ? KB_MODE_AUTO : cool ? KB_MODE_COOL : KB_MODE_HEAT);
+            c.setpoint = kb_caps_clamp_setpoint(&u->caps, val->val.i16 / 100.0f);
+            free(u);
+            break;
+        }
+        default:
+            return ESP_OK;
+        }
+    } else if (cluster_id == FanControl::Id && attribute_id == FanControl::Attributes::FanMode::Id) {
+        c.mask |= KB_CHG_POWER;
+        c.power = val->val.u8 != 0;
+    } else {
+        return ESP_OK;
+    }
+    (void)endpoint_id;
+    esp_err_t err = kb_core_command(m->id, &c, NULL, NULL);
+    return err == ESP_OK ? ESP_OK : ESP_FAIL;
+}
+
+static esp_err_t on_identify(identification::callback_type_t type, uint16_t endpoint_id, uint8_t effect_id,
+                             uint8_t effect_variant, void *priv)
+{
+    (void)type;
+    (void)effect_id;
+    (void)effect_variant;
+    (void)priv;
+    ESP_LOGI(TAG, "Identify requested on endpoint %u", endpoint_id);
+    return ESP_OK;
+}
+
+// ---- Endpoints -------------------------------------------------------------------
+
+static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u)
+{
+    uint8_t flags = ENDPOINT_FLAG_DESTROYABLE | ENDPOINT_FLAG_BRIDGE;
+    endpoint_t *ep = u->endpoint ? endpoint::resume(s_node, flags, u->endpoint, m) : NULL;
+    if (!ep) {
+        ep = endpoint::create(s_node, flags, m);
+    }
+    if (!ep) {
+        return NULL;
+    }
+    endpoint::bridged_node::config_t bc;
+    strlcpy(bc.bridged_device_basic_information.unique_id, u->id, sizeof(bc.bridged_device_basic_information.unique_id));
+    endpoint::bridged_node::add(ep, &bc);
+    cluster_t *info = cluster::get(ep, BridgedDeviceBasicInformation::Id);
+    if (info) {
+        char name[33];
+        strlcpy(name, u->name, sizeof(name));
+        cluster::bridged_device_basic_information::attribute::create_node_label(info, name, strlen(name));
+        char vendor[33];
+        strlcpy(vendor, u->brand[0] ? u->brand : u->integration, sizeof(vendor));
+        cluster::bridged_device_basic_information::attribute::create_vendor_name(info, vendor, strlen(vendor));
+    }
+
+    if (u->kind == KB_KIND_AIR_PURIFIER) {
+        endpoint::air_purifier::config_t pc;
+        pc.fan_control.fan_mode = u->state.power ? 3 : 0;
+        pc.fan_control.fan_mode_sequence = 5; // off, high
+        endpoint::air_purifier::add(ep, &pc);
+    } else if (u->kind == KB_KIND_VENTILATOR) {
+        endpoint::fan::config_t fc;
+        fc.fan_control.fan_mode = u->state.power ? 3 : 0;
+        fc.fan_control.fan_mode_sequence = 5; // off, high
+        endpoint::fan::add(ep, &fc);
+    } else {
+        const kb_caps_t *c = &u->caps;
+        bool heat = has_mode(u, KB_MODE_HEAT), cool = has_mode(u, KB_MODE_COOL), aut = has_mode(u, KB_MODE_AUTO);
+        if (!heat && !cool) {
+            heat = cool = true;
+        }
+        endpoint::thermostat::config_t tc;
+        tc.thermostat.local_temperature =
+            isnan(u->state.room_temp) ? nullable<int16_t>() : nullable<int16_t>(centi(u->state.room_temp));
+        tc.thermostat.feature_flags = (heat ? cluster::thermostat::feature::heating::get_id() : 0) |
+                                      (cool ? cluster::thermostat::feature::cooling::get_id() : 0) |
+                                      (aut && heat && cool ? cluster::thermostat::feature::auto_mode::get_id() : 0);
+        tc.thermostat.control_sequence_of_operation = heat && cool ? 4 : cool ? 0 : 2;
+        tc.thermostat.system_mode = system_mode(&u->state);
+        tc.thermostat.features.heating.occupied_heating_setpoint = centi(setpoint_for(u, KB_MODE_HEAT));
+        tc.thermostat.features.cooling.occupied_cooling_setpoint = centi(setpoint_for(u, KB_MODE_COOL));
+        tc.thermostat.features.auto_mode.min_setpoint_dead_band = 0;
+        endpoint::thermostat::add(ep, &tc);
+        cluster_t *th = cluster::get(ep, Thermostat::Id);
+        if (th) {
+            int16_t lo = centi(c->setpoint_min), hi = centi(c->setpoint_max);
+            if (heat) {
+                cluster::thermostat::attribute::create_abs_min_heat_setpoint_limit(th, lo);
+                cluster::thermostat::attribute::create_abs_max_heat_setpoint_limit(th, hi);
+                cluster::thermostat::attribute::create_min_heat_setpoint_limit(th, lo);
+                cluster::thermostat::attribute::create_max_heat_setpoint_limit(th, hi);
+            }
+            if (cool) {
+                cluster::thermostat::attribute::create_abs_min_cool_setpoint_limit(th, lo);
+                cluster::thermostat::attribute::create_abs_max_cool_setpoint_limit(th, hi);
+                cluster::thermostat::attribute::create_min_cool_setpoint_limit(th, lo);
+                cluster::thermostat::attribute::create_max_cool_setpoint_limit(th, hi);
+            }
+        }
+    }
+    endpoint::set_parent_endpoint(ep, s_aggregator);
+    return ep;
+}
+
+static void add_unit(const kb_unit_info_t *u)
+{
+    if (!u->supported || s_n >= CONFIG_KB_MAX_UNITS || find_unit(u->id)) {
+        return;
+    }
+    if (u->kind != KB_KIND_CLIMATE && u->kind != KB_KIND_AIR_PURIFIER && u->kind != KB_KIND_VENTILATOR) {
+        ESP_LOGI(TAG, "%s: no Matter device type for this kind of unit", u->name);
+        return;
+    }
+    mt_unit_t *m = static_cast<mt_unit_t *>(calloc(1, sizeof(mt_unit_t)));
+    if (!m) {
+        return;
+    }
+    strlcpy(m->id, u->id, sizeof(m->id));
+    m->kind = u->kind;
+    // As in esp-matter's bridge example: creating, enabling, reporting and
+    // destroying take the stack lock themselves, and it is not recursive.
+    endpoint_t *ep = new_endpoint(m, u);
+    if (!ep) {
+        ESP_LOGW(TAG, "%s: no endpoint for it", u->name);
+        free(m);
+        return;
+    }
+    m->ep = endpoint::get_id(ep);
+    if (m->ep != u->endpoint) {
+        kb_core_unit_set_endpoint(u->id, m->ep);
+    }
+    endpoint::enable(ep);
+    s_units[s_n++] = m;
+    ESP_LOGI(TAG, "%s is endpoint %u", u->name, m->ep);
+}
+
+static void remove_at(int i)
+{
+    mt_unit_t *m = s_units[i];
+    s_units[i] = s_units[--s_n];
+    m->removed = true;
+    endpoint_t *ep = endpoint::get(s_node, m->ep);
+    if (ep) {
+        endpoint::destroy(s_node, ep);
+    }
+    free(m);
+}
+
+static void report(uint16_t ep, uint32_t cluster, uint32_t attr, esp_matter_attr_val_t v)
+{
+    attribute::report(ep, cluster, attr, &v);
+}
+
+static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
+{
+    bool reachable = u->health.state != KB_HEALTH_OFFLINE;
+    if (!m->pushed || reachable != m->reachable) {
+        report(m->ep, BridgedDeviceBasicInformation::Id, BridgedDeviceBasicInformation::Attributes::Reachable::Id,
+               esp_matter_bool(reachable));
+    }
+    bool same = m->pushed && memcmp(&m->state, &u->state, sizeof(kb_state_t)) == 0;
+    m->pushed = true;
+    m->reachable = reachable;
+    if (!u->state_valid || same) {
+        return;
+    }
+    m->state = u->state;
+    const kb_state_t *st = &u->state;
+    if (m->kind == KB_KIND_AIR_PURIFIER || m->kind == KB_KIND_VENTILATOR) {
+        report(m->ep, FanControl::Id, FanControl::Attributes::FanMode::Id, esp_matter_enum8(st->power ? 3 : 0));
+        report(m->ep, FanControl::Id, FanControl::Attributes::PercentCurrent::Id,
+               esp_matter_uint8(st->power ? 100 : 0));
+        return;
+    }
+    report(m->ep, Thermostat::Id, Thermostat::Attributes::LocalTemperature::Id,
+           esp_matter_nullable_int16(isnan(st->room_temp) ? nullable<int16_t>()
+                                                          : nullable<int16_t>(centi(st->room_temp))));
+    report(m->ep, Thermostat::Id, Thermostat::Attributes::SystemMode::Id, esp_matter_enum8(system_mode(st)));
+    if (has_mode(u, KB_MODE_COOL)) {
+        report(m->ep, Thermostat::Id, Thermostat::Attributes::OccupiedCoolingSetpoint::Id,
+               esp_matter_int16(centi(setpoint_for(u, KB_MODE_COOL))));
+    }
+    if (has_mode(u, KB_MODE_HEAT)) {
+        report(m->ep, Thermostat::Id, Thermostat::Attributes::OccupiedHeatingSetpoint::Id,
+               esp_matter_int16(centi(setpoint_for(u, KB_MODE_HEAT))));
+    }
+}
+
+static void sync_units(void)
+{
+    kb_unit_info_t *u = static_cast<kb_unit_info_t *>(malloc(sizeof(kb_unit_info_t)));
+    if (!u) {
+        return;
+    }
+    for (int i = 0; i < s_n;) {
+        if (!kb_core_unit_find(s_units[i]->id, u)) {
+            ESP_LOGI(TAG, "Endpoint %u removed", s_units[i]->ep);
+            remove_at(i);
+        } else {
+            i++;
+        }
+    }
+    for (int i = 0; i < kb_core_unit_count(); i++) {
+        if (kb_core_unit_get(i, u)) {
+            add_unit(u);
+        }
+    }
+    free(u);
+}
+
+static void push_all(void)
+{
+    kb_unit_info_t *u = static_cast<kb_unit_info_t *>(malloc(sizeof(kb_unit_info_t)));
+    for (int i = 0; u && i < s_n; i++) {
+        if (kb_core_unit_find(s_units[i]->id, u)) {
+            push_state(s_units[i], u);
+        }
+    }
+    free(u);
+}
+
+static void matter_task(void *arg)
+{
+    (void)arg;
+    sync_units();
+    // A first answer may have come before the subscription.
+    push_all();
+    q_item_t it;
+    while (xQueueReceive(s_q, &it, portMAX_DELAY) == pdTRUE) {
+        if (it.type == Q_UNITS) {
+            sync_units();
+            push_all();
+            continue;
+        }
+        mt_unit_t *m = find_unit(it.id);
+        kb_unit_info_t *u = static_cast<kb_unit_info_t *>(malloc(sizeof(kb_unit_info_t)));
+        if (m && u && kb_core_unit_find(it.id, u)) {
+            push_state(m, u);
+        }
+        free(u);
+    }
+}
+
+static void on_core(kb_event_t ev, const char *unit_id, void *ctx)
+{
+    (void)ctx;
+    q_item_t it = {};
+    if ((ev == KB_EV_STATE || ev == KB_EV_HEALTH) && unit_id) {
+        it.type = Q_STATE;
+        strlcpy(it.id, unit_id, sizeof(it.id));
+    } else if (ev == KB_EV_UNITS) {
+        it.type = Q_UNITS;
+    } else {
+        return;
+    }
+    xQueueSend(s_q, &it, 0);
+}
+
+static void on_event(const ChipDeviceEvent *event, intptr_t arg)
+{
+    (void)arg;
+    switch (event->Type) {
+    case chip::DeviceLayer::DeviceEventType::kCommissioningComplete:
+        ESP_LOGI(TAG, "Commissioning complete");
+        break;
+    case chip::DeviceLayer::DeviceEventType::kFabricRemoved:
+        ESP_LOGI(TAG, "A controller was removed");
+        break;
+    case chip::DeviceLayer::DeviceEventType::kDnssdInitialized:
+        kb_net_mdns_delegate();
+        break;
+    default:
+        break;
+    }
+}
+
+// ---- Platform ---------------------------------------------------------------------
+
+static esp_err_t mt_start(void)
+{
+    if (s_started) {
+        return ESP_OK;
+    }
+    esp_err_t err = load_codes();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Matter setup code could not be prepared");
+        return err;
+    }
+    set_custom_commissionable_data_provider(&s_data);
+    node::config_t cfg;
+    s_node = node::create(&cfg, on_attribute, on_identify);
+    if (!s_node) {
+        return ESP_ERR_NO_MEM;
+    }
+    endpoint::aggregator::config_t ac;
+    s_aggregator = endpoint::aggregator::create(s_node, &ac, ENDPOINT_FLAG_NONE, NULL);
+    if (!s_aggregator) {
+        return ESP_ERR_NO_MEM;
+    }
+    err = esp_matter::start(on_event);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Matter failed to start");
+        return err;
+    }
+    s_started = true;
+    kb_net_mdns_delegate();
+    s_q = xQueueCreate(24, sizeof(q_item_t));
+    kb_core_subscribe(on_core, NULL);
+    xTaskCreate(matter_task, "kb_matter", 5120, NULL, 4, NULL);
+    ESP_LOGI(TAG, "Matter bridge started");
+    return ESP_OK;
+}
+
+static int mt_controllers(void)
+{
+    if (!s_started) {
+        return 0;
+    }
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+    return chip::Server::GetInstance().GetFabricTable().FabricCount();
+}
+
+static esp_err_t mt_pairing(kb_pairing_t *out)
+{
+    if (!s_started) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    chip::RendezvousInformationFlags flags(chip::RendezvousInformationFlag::kOnNetwork);
+    char manual[24] = "";
+    char qr[48] = "";
+    {
+        lock::ScopedChipStackLock lock(portMAX_DELAY);
+        chip::MutableCharSpan m(manual, sizeof(manual) - 1);
+        if (GetManualPairingCode(m, flags) == CHIP_NO_ERROR) {
+            manual[m.size()] = '\0';
+        }
+        chip::MutableCharSpan q(qr, sizeof(qr) - 1);
+        if (GetQRCode(q, flags) == CHIP_NO_ERROR) {
+            qr[q.size()] = '\0';
+        }
+    }
+    // 11 digits shown as 4-3-4.
+    if (strlen(manual) == 11) {
+        snprintf(out->code, sizeof(out->code), "%.4s-%.3s-%.4s", manual, manual + 4, manual + 7);
+    } else {
+        strlcpy(out->code, manual, sizeof(out->code));
+    }
+    strlcpy(out->setup_uri, qr, sizeof(out->setup_uri));
+    out->factory = false;
+    out->controllers = mt_controllers();
+    out->paired = out->controllers > 0;
+    return ESP_OK;
+}
+
+static const kb_platform_t s_platform = {
+    .id = "matter",
+    .start = mt_start,
+    .pairing = mt_pairing,
+    .controllers = mt_controllers,
+};
+
+extern "C" const kb_platform_t *kb_matter_platform(void)
+{
+    return &s_platform;
+}

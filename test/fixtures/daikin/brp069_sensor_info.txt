@@ -1,0 +1,1 @@
+ret=OK,htemp=24.0,hhum=-,otemp=29.5,err=0,cmpfreq=36

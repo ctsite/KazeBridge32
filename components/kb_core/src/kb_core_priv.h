@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// kb_core internals shared by its source files.
+
+#pragma once
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "kb_core.h"
+
+#define KB_MAX_INTEGRATIONS 8
+#define KB_MAX_WAITERS 6
+#define KB_MAX_SUBSCRIBERS 10
+
+struct kb_unit {
+    char key[4];                  // settings document key, "u00"
+    cJSON *doc;                   // the unit document; protected by the core lock
+    cJSON *cfg;                   // the integration's working copy of doc.cfg, its own task's only
+    const kb_integration_t *integ; // NULL: not supported by this firmware
+    void *drv;
+    kb_unit_info_t info;          // protected by the core lock
+    TaskHandle_t task;
+
+    kb_change_t pending;
+    bool has_pending;
+    struct {
+        kb_done_cb cb;
+        void *ctx;
+    } waiters[KB_MAX_WAITERS];
+    int n_waiters;
+
+    bool poll_now;
+    bool removing;
+    uint32_t gap_ms;
+    uint32_t poll_ms;
+    int64_t last_req_end_ms;
+    int64_t next_poll_ms;
+    int failures;
+    int day_key;
+    bool logged_offline;
+};
+
+typedef struct {
+    kb_account_state_t state;
+    char error[64];
+} kb_account_rt_t;
+
+typedef struct {
+    SemaphoreHandle_t lock; // recursive
+    const kb_integration_t *integ[KB_MAX_INTEGRATIONS];
+    kb_account_rt_t acct[KB_MAX_INTEGRATIONS];
+    int n_integ;
+    kb_unit_t *units[CONFIG_KB_MAX_UNITS];
+    int n_units;
+    struct {
+        kb_event_cb cb;
+        void *ctx;
+    } subs[KB_MAX_SUBSCRIBERS];
+    int n_subs;
+    SemaphoreHandle_t tls;
+    char mac_hex[13];
+    bool started;
+} kb_core_t;
+
+extern kb_core_t g_core;
+
+static inline void core_lock(void)
+{
+    xSemaphoreTakeRecursive(g_core.lock, portMAX_DELAY);
+}
+
+static inline void core_unlock(void)
+{
+    xSemaphoreGiveRecursive(g_core.lock);
+}
+
+int64_t core_now_ms(void);
+void core_emit(kb_event_t ev, const char *unit_id);
+int core_integ_index(const char *id);
+kb_unit_t *core_find_unit(const char *id); // with the lock held
+esp_err_t core_start_unit(kb_unit_t *u);
+kb_unit_t *core_unit_from_doc(const char *key, cJSON *doc);
+bool core_unit_exists(const char *id);
+
+// Run `fn(arg)` in a temporary task with a large stack and wait for it.
+esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void *arg, uint32_t stack, uint32_t timeout_ms);
+
+void core_discovery_init(void);

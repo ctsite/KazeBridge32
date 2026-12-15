@@ -1,0 +1,1 @@
+ret=OK,err=0,htemp=22,otemp=-

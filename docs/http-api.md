@@ -1,100 +1,361 @@
 # HTTP API (draft)
 
-> **Status: draft.** This is a proposal derived from the screens in [setup-flow.md](setup-flow.md) and [settings-page.md](settings-page.md). Nothing implements it yet. Change it freely until the first release, and keep it in sync with the code afterwards.
+> **Status: draft.** The firmware and the web UI implement this page. Change it freely until the first release, together with both sides, and keep it in sync with the code afterwards. The mock server (`tools/mock_server.py`) implements it too, for UI work without hardware.
 
-The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are UTF-8 JSON unless noted. Long-running actions return `202 Accepted`, and their progress arrives over the WebSocket, or by polling the matching `GET`.
+The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are UTF-8 JSON unless noted. Long-running actions return `202 Accepted`; their progress arrives over the WebSocket, or by polling the matching `GET`.
 
 ## Conventions
 
-- Errors return a 4xx/5xx status with `{"error": "<code>"}`. The `<code>` values are stable strings the UI maps to translated text, for example `wrong_password`, `credential_rejected` or `unsigned`.
-- Secrets (the Wi-Fi password, adapter keys, the MQTT password) are write-only. `GET` responses never include them; they report `"set": true` instead. The settings backup is the one exception, and it needs the admin password again.
-- Units are identified as `<integration>:<id>` ([architecture.md](architecture.md#integrations)), for example `daikin:a45b2c107f41` (adapter MAC in lowercase hex without separators). In paths the ID is URL-encoded.
+- Errors return a 4xx/5xx status with `{"error": "<code>"}`. The `<code>` values are stable strings the UI maps to translated text, for example `wrong_password`, `credential_rejected` or `unsigned`. Codes used by every endpoint:
+  - `401 {"error": "login_required"}`: the endpoint needs an admin session.
+  - `403 {"error": "setup_finished"}`: a setup-only endpoint after setup.
+  - `403 {"error": "hotspot_only"}`: a Wi-Fi setup endpoint called from the home network.
+  - `400 {"error": "bad_request"}`: the body is missing or malformed.
+  - `403 {"error": "csrf"}`: a state-changing request without the `X-KazeBridge: 1` header.
+  - `404 {"error": "not_found"}`, `405 {"error": "bad_method"}`: no such endpoint, unit or integration, or not with this method.
+  - `500 {"error": "storage"}`, `503 {"error": "no_memory"}`: the bridge could not save or had no memory for the request; try again.
+  - `409 {"error": "busy"}`: another request of the same kind is still running (discovery, a firmware install or upload).
+- Every `POST`, `PUT`, `PATCH` and `DELETE` carries the header `X-KazeBridge: 1`. It is cheap CSRF protection on top of `SameSite=Strict`, because a cross-site form can't set it.
+- Secrets (the Wi-Fi password, adapter keys, account passwords, the MQTT password) are write-only. `GET` responses never include them; they report `"set": true` instead. The settings backup is the one exception, and it needs the admin password again.
+- Units are identified as `<integration>:<id>` ([architecture.md](architecture.md#integrations)), for example `daikin:001122aabbcc`. In paths the ID is URL-encoded (`daikin%3A001122aabbcc`).
+- Times: `*_s` fields are seconds (ages or durations); `*_at` fields are Unix times in seconds, or `null` while the clock is not synced.
+- Temperatures are °C as numbers; unknown values are `null`.
+
+## Access rules
+
+| Mode | Client on the hotspot | Client on the home network |
+|---|---|---|
+| Setup, before Wi-Fi is joined | Everything under [Setup](#setup) | n/a |
+| Setup, after the handoff | Wi-Fi endpoints, `/api/reach`, `/api/info` | Everything under [Setup](#setup) except the Wi-Fi endpoints |
+| Normal (after `/api/setup/finish`) | `/api/info`, `/api/reach`, login; the Wi-Fi endpoints with a session | Login, then everything under Admin |
+
+Setup endpoints need no session in setup mode: the Wi-Fi endpoints, discovery, probe, candidate credentials, accounts, adding units, platform, pairing, `PUT /api/lang`, `PUT /api/time` and the WebSocket. The ones after Wi-Fi answer clients on either side; only the Wi-Fi endpoints are limited to the hotspot. After setup they need an admin session. Every other endpoint (status, units, bridge information, logs, MQTT, firmware, backup, restore, restart) always needs an admin session, in setup mode too; `/api/info`, `/api/reach`, `GET /api/lang` and the login endpoints never do. The Wi-Fi endpoints answer hotspot clients only, also after setup. Sessions live in RAM, so every restart ends them and the page signs in again.
 
 ## Common
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/info` | Bridge ID (last 4 MAC hex digits), mDNS hostname, firmware version, `mode` (`setup` or `normal`), saved UI language or `null`, platform, whether an admin password is set |
-| `PUT` | `/api/lang` | `{"lang": "en" \| "zh-Hant" \| "ja" \| null}`. `null` goes back to auto-detection |
-| `GET` | `/api/ws` | WebSocket: log lines, unit state changes, Wi-Fi and OTA progress events |
+| `GET` | `/api/info` | Bridge summary, below. Never needs a session |
+| `GET` | `/api/lang` | `{"lang": "en" \| "zh-Hant" \| "ja" \| null}`: the stored choice, `null` while the page follows the browser |
+| `PUT` | `/api/lang` | `{"lang": "en" \| "zh-Hant" \| "ja" \| null}`. `null` goes back to detection. Needs a session after setup |
+| `GET` | `/api/reach` | `{"via": "hotspot" \| "home"}`: which side the request came from, judged by the client's address. Sends `Access-Control-Allow-Origin: *`, because the `joined` page on `192.168.4.1` calls it on the bridge's home address. Answers in every mode |
+| `PUT` | `/api/time` | `{"tz_offset_min", "now"}`: the browser's UTC offset in minutes east (-840 to 840), stored for log times and "errors today", and its clock as a Unix time, used only while the bridge has no time from the network. Needs a session after setup |
+| `GET` | `/api/ws` | WebSocket, below. Needs a session after setup |
+
+`GET /api/info`:
+
+```json
+{
+  "name": "KazeBridge32",
+  "bridge_id": "7F3A",
+  "hostname": "kazebridge32-7f3a.local",
+  "ip": "192.0.2.42",
+  "hotspot": "KazeBridge32-7F3A",
+  "via": "hotspot",
+  "version": "0.1.0",
+  "chip": "ESP32",
+  "mode": "setup",
+  "setup_screen": "discover",
+  "wifi_ssid": "Home",
+  "lang": null,
+  "platform": "homekit",
+  "platforms": ["homekit", "matter"],
+  "admin_set": false,
+  "logged_in": false,
+  "integrations": [
+    {"id": "daikin", "brand": "Daikin", "probe": true, "account": null, "units": 2},
+    {"id": "panasonic", "brand": "Panasonic", "probe": false, "account": {"user_label": "email", "state": "none", "user": null}, "units": 0}
+  ]
+}
+```
+
+- `mode`: `setup` until `/api/setup/finish`, then `normal`.
+- `setup_screen`: the last setup screen reached on the home network (`discover`, `choose`, `pair` or `done`), or `null`. Opening the bridge's address continues there.
+- `ip`, `wifi_ssid`: the station's address and network, or `null` before joining.
+- `hotspot`: the setup hotspot's name, or `null` while it is off.
+- `platform`: `homekit`, `matter`, or `null` before one is chosen. `platforms` lists the ones this image carries (a 4 MB build has no Matter).
+- `integrations[].account`: `null` when the integration has no account. `state` is `none`, `connecting`, `connected` or `error`.
 
 ## Setup
 
-Setup endpoints exist only until setup finishes. After that they return `403`. The Wi-Fi endpoints answer only to clients on the hotspot. The others also answer on the home network, where setup continues after the [handoff](setup-flow.md#joined).
+Setup endpoints answer only in setup mode, and return `403 setup_finished` afterwards. Exceptions: discovery, credentials, accounts, adding units, `GET /api/pairing` and `PUT /api/platform` also answer after setup with an admin session, for adding units, showing the pairing code and switching platform from the settings pages. The Wi-Fi endpoints also answer after setup, to hotspot clients with an admin session, for when the hotspot came back because the saved network is gone.
 
-**On the hotspot:**
+**On the hotspot** (`403 hotspot_only` from the home network):
 
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/wifi/scan` | Start a scan (`202`) |
-| `GET` | `/api/wifi/scan` | `{"scanning": bool, "networks": [{"ssid", "rssi", "level": 1-3, "secure", "channel"}]}` |
-| `POST` | `/api/wifi/connect` | `{"ssid", "password"}`, starts joining (`202`) |
-| `GET` | `/api/wifi/status` | `{"phase": "joining" \| "dhcp" \| "joined" \| "failed", "error": "wrong_password" \| "not_found" \| "no_ip" \| null, "ip", "hostname"}` |
-
-**On the hotspot and the home network:**
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/reach` | `{"via": "hotspot" \| "home"}`: which side the request came from, judged by the client's address. Sends `Access-Control-Allow-Origin: *`, because the `joined` page on `192.168.4.1` calls it on the bridge's home address to decide when to move there. Answers in every mode, not only during setup |
+| `GET` | `/api/wifi/scan` | `{"scanning": bool, "networks": [{"ssid", "rssi", "level": 1-3, "secure": bool, "channel"}]}`, strongest first, one entry per SSID |
+| `POST` | `/api/wifi/connect` | `{"ssid", "password"}` starts joining (`202`). `password` is `""` for open networks, up to 63 characters, or the key as 64 hex digits |
+| `GET` | `/api/wifi/status` | `{"phase": "idle" \| "joining" \| "dhcp" \| "joined" \| "failed", "error": "wrong_password" \| "not_found" \| "no_ip" \| null, "ssid", "ip", "hostname"}`. `ssid` is the network being joined or joined (`null` before any), `ip` is `null` until joined, `hostname` is the bridge's `.local` name |
 
 **On the home network:**
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/units/discover` | Start discovery in every local integration at once (`202`) |
-| `GET` | `/api/units/discovered` | `[{"id", "integration", "name", "protocol", "ip", "status": "ready" \| "needs_credential" \| "unsupported", "credential": {"type": "digits", "length": 13} \| null, "credential_ok", "reason": "cloud_only" \| null}]`. The integration declares the credential type; the page draws the matching sheet |
-| `POST` | `/api/units/{id}/credential` | `{"secret"}` → `200`, or `403 {"error": "credential_rejected"}` |
-| `PUT` | `/api/units` | `{"ids": [...]}`: the units to add |
-| `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}` |
-| `GET` | `/api/pairing` | `{"platform", "code", "setup_uri", "qr": {"size": n, "modules": "<base64 bitmap>"}}`. `setup_uri` is the QR payload (`X-HM://…` for HomeKit, `MT:…` for Matter); the page uses it for the "Open in Home" link. The page draws the QR code from the module matrix |
+| `POST` | `/api/units/discover` | Start discovery in every integration at once (`202`). `409 {"error": "busy"}` while one runs |
+| `GET` | `/api/units/discovered` | `{"running": bool, "candidates": [...], "probe": {"integration", "address", "result": "running" \| "found" \| "not_found"} \| null}`, below. `running` is also `true` while a probe runs; a new discovery clears `probe` |
+| `POST` | `/api/units/probe` | `{"integration", "address"}`: look for a unit at one address (up to 63 characters), for units discovery can't reach (another subnet, SkyFi). `202`; the result shows in `probe` and what answered joins `candidates`. Only for integrations with `"probe": true` in `/api/info` (`400 bad_request` otherwise). `409 {"error": "busy"}` while discovery or another probe runs |
+| `POST` | `/api/units/{id}/credential` | `{"secret"}` → `200`, `403 {"error": "credential_rejected"}`, or `504 {"error": "unreachable"}` |
+| `PUT` | `/api/units` | `{"ids": [...]}`: add these candidates. Units already added stay. `200` once any is added, or when all were added already. `404 {"error": "not_found"}` when none of the IDs is a candidate ready to add (still `needs_credential`, `unsupported`, or gone after a new discovery). `409 {"error": "unit_limit"}` when the bridge holds as many units as its chip allows |
+| `POST` | `/api/accounts/{integration}` | `{"user", "password"}` → `200` once signed in, `403 {"error": "account_rejected"}`, `504 {"error": "unreachable"}` |
+| `DELETE` | `/api/accounts/{integration}` | Sign out; the integration's units stay but stop answering |
+| `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}`. The platform already chosen and running: `200`, nothing changes. In setup mode the first choice starts at once (`200`, or `500 {"error": "platform_failed"}`). Any other change restarts the bridge into the new platform (`202`): every change after setup, where the bridge must then be paired again, and in setup mode a change once a platform already runs. `400 {"error": "bad_request"}` for a platform this image doesn't have (Matter in 4 MB builds; `/api/info` lists the ones it has) |
+| `GET` | `/api/pairing` | Pairing code and QR, below. `409 {"error": "no_platform"}` before one is chosen, `503 {"error": "not_ready"}` while it is still starting |
+| `PUT` | `/api/setup/screen` | `{"screen"}`: remember the screen reached |
 | `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown |
+
+A candidate in `/api/units/discovered`:
+
+```json
+{
+  "id": "daikin:001122aabbcc",
+  "integration": "daikin",
+  "brand": "Daikin",
+  "kind": "climate",
+  "name": "Living Room",
+  "protocol": "DSIOT",
+  "ip": "192.0.2.60",
+  "status": "ready",
+  "credential": null,
+  "credential_ok": false,
+  "reason": null,
+  "cloud": false,
+  "added": false
+}
+```
+
+- `protocol`: the adapter's protocol, `""` when it isn't known.
+- `status`: `ready`, `needs_credential` or `unsupported`. A candidate whose credential was accepted is `ready`, with `credential_ok: true`.
+- `credential`: `{"type": "digits", "length": 13}` or `{"type": "password", "length": 64}` for a unit that takes a credential, else `null`; the page draws the matching sheet. It stays after the credential is accepted, so the page can still tell a key from a password.
+- `reason`: `cloud_only` for unsupported cloud-only adapters, else `null`.
+- `cloud`: the unit is reached through a vendor cloud.
+- `added`: the unit is already on this bridge.
+
+`GET /api/pairing`:
+
+```json
+{
+  "platform": "homekit",
+  "code": "123-45-678",
+  "setup_uri": "X-HM://0023ISYWY1234",
+  "qr": {"size": 25, "modules": "<base64>"},
+  "factory": false,
+  "paired": false,
+  "controllers": 0
+}
+```
+
+- `modules` is the QR module matrix as base64, row by row, one bit per module, most significant bit first, rows padded to whole bytes. The page draws it as one SVG path.
+- `factory`: the codes come from the factory data (and so are printed on the bridge).
+- `controllers`: HomeKit controllers or Matter fabrics.
 
 ## Admin
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/admin/password` | `{"password"}`. Only allowed while no password is set; logs in as well |
-| `POST` | `/api/login` | `{"password"}` → session cookie (`HttpOnly`, `SameSite=Strict`) |
+| `POST` | `/api/admin/password` | `{"password"}`, at least 8 characters. Only while no password is set (`409 {"error": "password_set"}` otherwise); logs in as well |
+| `POST` | `/api/login` | `{"password"}` → session cookie `kb_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`). `403 {"error": "wrong_password"}`. After 5 wrong attempts, `429 {"error": "too_many_attempts", "retry_s": n}` |
 | `POST` | `/api/logout` | Ends the session |
 
-Everything below needs a session. State-changing requests also need a custom header (for example `X-KazeBridge: 1`) as cheap CSRF protection on top of `SameSite`.
+Sessions end after 7 days, or 30 minutes without a request. The bridge keeps at most 4 sessions; a fifth login ends the oldest.
 
 ## Status and units
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/status` | Bridge rows (firmware, uptime, RSSI, free and lowest heap, platform with controller or fabric count, MQTT state) and a summary per unit |
-| `GET` | `/api/bridge` | Bridge information: firmware, running, hardware, memory, network and services groups ([settings-page.md](settings-page.md#bridge-information)) |
-| `GET` | `/api/bridge/debug` | Plain-text block for "Copy Information", English, without network name, BSSID, IP addresses, MAC and MQTT broker host |
-| `GET` | `/api/units/{id}` | Connection details, health and current state |
-| `POST` | `/api/units/{id}/poll` | Poll now (`202`); the result arrives as a state event and a log line |
-| `GET` | `/api/units/{id}/debug` | Plain-text debug block for "Copy Debug Info" |
-| `PUT` | `/api/platform` | Switch platform; the bridge restarts and must be paired again |
+| `GET` | `/api/status` | `{"bridge": {...}, "units": [unit summary]}`, below |
+| `GET` | `/api/bridge` | Bridge information, below |
+| `GET` | `/api/bridge/debug` | `text/plain`: the "Copy Information" block, English, without network name, BSSID, IP addresses, MAC and MQTT broker host |
+| `GET` | `/api/units/{id}` | Unit detail, below |
+| `PATCH` | `/api/units/{id}` | `{"name"}`: rename. A name longer than 63 bytes of UTF-8 is cut at a character boundary. The MQTT topic stays |
+| `DELETE` | `/api/units/{id}` | Remove the unit from the bridge and from HomeKit or Matter |
+| `POST` | `/api/units/{id}/poll` | Poll now (`202`); the result arrives as a `unit` event and a log line |
+| `POST` | `/api/units/{id}/command` | `{"power", "mode", "mode_name", "setpoint", "fan", "swing_v", "swing_h", "target_humidity", "features": {"econo": true}}`, any subset → `202`. `mode` is for climate units, `mode_name` (one of `caps.mode_names`) for the other kinds. `400 {"error": "bad_request"}` for an empty or malformed body or an unknown value, `409 {"error": "offline"}` when the unit is not responding, `409 {"error": "unsupported"}` for a value the unit doesn't offer |
+| `GET` | `/api/units/{id}/debug` | `text/plain`: the "Copy Debug Info" block |
+| `POST` | `/api/restart` | Restart the bridge (`202`) |
+
+`bridge` in `/api/status`:
+
+```json
+{
+  "version": "0.1.0",
+  "uptime_s": 187980,
+  "rssi": -58,
+  "rssi_level": "good",
+  "heap_free": 184320,
+  "heap_min": 144384,
+  "platform": "homekit",
+  "controllers": 2,
+  "mqtt": "connected",
+  "hotspot": false
+}
+```
+
+- `rssi_level`: `excellent` (≥ -50), `good` (≥ -60), `fair` (≥ -70), `weak`.
+- `mqtt`: `off`, `connecting`, `connected` or `error`.
+
+A unit summary (in `/api/status` and the `unit` event):
+
+```json
+{
+  "id": "daikin:001122aabbcc",
+  "name": "Living Room",
+  "brand": "Daikin",
+  "kind": "climate",
+  "protocol": "DSIOT",
+  "cloud": false,
+  "supported": true,
+  "health": "online",
+  "updated_s": 12,
+  "errors_today": 0,
+  "silent_s": null,
+  "state": {
+    "power": true,
+    "mode": "cool",
+    "setpoint": 26,
+    "room": 27.5,
+    "outdoor": 31,
+    "humidity": null,
+    "target_humidity": null,
+    "fan": "auto",
+    "swing_v": false,
+    "swing_h": false,
+    "activity": "cooling",
+    "pm25": null,
+    "tank_full": false,
+    "mode_name": null,
+    "power_w": null,
+    "features": {"econo": false}
+  }
+}
+```
+
+- `kind`: `climate`, `dehumidifier`, `air_purifier` or `ventilator` (a heat exchanger, whose `room` and `outdoor` are its indoor and outdoor air). A kind added by later firmware shows as `unknown` with `supported: false`.
+- `health`: `unknown` (not polled yet), `online`, `errors` (answering, with errors in the last hour) or `offline` (not responding).
+- `updated_s`: seconds since the last answer, or `null` (never).
+- `silent_s`: while offline, seconds since the last answer (or since start).
+- `supported`: `false` for a unit whose integration or kind this firmware doesn't have ([compatibility](architecture.md#compatibility-across-versions)); its `state` is `null`.
+- `protocol`: as in a candidate, `""` when it isn't known.
+- `state`: `null` before the first answer. `mode` is a climate mode (`auto`, `cool`, `heat`, `dry`, `fan`); for other kinds it is `null` and `mode_name` carries the unit's own mode name. `fan` is `auto`, `quiet` or `1`…`5`, or `null` for a unit without fan control. `activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. `power_w` is the power draw for units that measure it, else `null`. `features` holds the unit's features only (`caps.features`).
+
+`GET /api/units/{id}` adds:
+
+```json
+{
+  "ip": "192.0.2.60",
+  "mac": "00:11:22:aa:bb:cc",
+  "firmware": "3.12.3",
+  "model": "",
+  "integration": "daikin",
+  "updated_at": 1765700000,
+  "resp_ms": 182,
+  "last_error": "HTTP 429, retried after 2 s",
+  "last_error_s": 3600,
+  "mqtt_topic": "kaze_living_room",
+  "caps": {
+    "modes": ["auto", "cool", "heat", "dry", "fan"],
+    "mode_names": [],
+    "fan": ["auto", "quiet", "1", "2", "3", "4", "5"],
+    "swing_v": true,
+    "swing_h": false,
+    "room": true,
+    "outdoor": true,
+    "humidity": false,
+    "setpoint_min": 18,
+    "setpoint_max": 32,
+    "setpoint_step": 0.5,
+    "features": ["econo", "comfort"],
+    "pm25": false
+  }
+}
+```
+
+- `ip`, `mac`, `firmware`: `null` when not known; `model` is `""` then.
+- `caps.room`, `caps.outdoor`, `caps.humidity`, `caps.pm25`: which readings the unit reports. Units with a target humidity add `target_humidity_min`, `target_humidity_max` and `target_humidity_step`.
+
+`GET /api/bridge`:
+
+```json
+{
+  "firmware": {"version": "0.1.0", "slot": "ota_0", "built": "2026-12-15 10:00:00", "idf": "v5.5.5",
+               "matter": "release/v1.6", "homekit": "3b1229f", "image_size": 1500000, "slot_size": 3932160},
+  "running": {"uptime_s": 187980, "started_at": 1765500000, "restart_reason": "power_on", "boot_count": 12, "clock_synced": true},
+  "hardware": {"chip": "ESP32", "revision": "1.0", "cores": 2, "mhz": 240, "flash": 4194304, "psram": 0,
+               "mac": "02:00:00:00:7f:3a", "bridge_id": "7F3A"},
+  "memory": {"heap_free": 184320, "heap_min": 144384, "heap_largest": 110592, "psram_free": null},
+  "network": {"ssid": "Home", "rssi": -58, "rssi_level": "good", "channel": 6, "bssid": "...", "hostname": "kazebridge32-7f3a.local",
+              "ip": "192.0.2.42", "netmask": "255.255.255.0", "gateway": "192.0.2.1", "dns": "192.0.2.1", "hotspot": false},
+  "services": {"platform": "homekit", "controllers": 2, "mqtt": {"state": "connected", "broker": "host:1883", "tls": false, "client_id": "kaze_7F3A"},
+               "integrations": [{"id": "daikin", "brand": "Daikin", "units": 2, "account": null}]}
+}
+```
+
+- `services.mqtt`: `broker` and `client_id` are `null`, and `tls` is `false`, while MQTT is off.
+- `services.integrations[].account`: as in `/api/info`.
+
+`restart_reason`: `power_on`, `reset_button`, `update`, `rollback`, `platform_switch`, `restore`, `restart`, `watchdog`, `crash`, `brownout`, `unknown`.
 
 ## Logs
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/logs` | The current ring buffer as `[{"t", "lv", "tag", "msg"}]`, newest first. New lines arrive over the WebSocket |
+| `GET` | `/api/logs` | The ring buffer as `{"lines": [{"seq", "t", "lv", "tag", "msg"}]}`, newest first. `t` is `"HH:MM:SS"` (wall clock once synced, uptime before). `lv` is `I`, `W` or `E`. New lines arrive over the WebSocket. The log is kept in RAM, so `seq` starts over at every restart |
 
 ## MQTT
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/mqtt` | Settings (password reported as `set`) and connection state |
-| `PUT` | `/api/mqtt` | Save and reconnect; state changes arrive over the WebSocket |
+| `GET` | `/api/mqtt` | `{"enabled", "host", "port", "tls", "user", "password": {"set": bool}, "prefix", "telemetry_s", "ha_discovery", "state", "error", "bridge_topic"}` |
+| `PUT` | `/api/mqtt` | The same fields, any subset; `password` is a string to change it, `null` to clear it, absent to keep it. Saves and reconnects (`202`); state changes arrive over the WebSocket. Errors, all `400`: `bad_host` (empty while enabled, 64 bytes or more, or with a `/`), `bad_port` (not 1 to 65535), `bad_prefix` (not 1 to 16 letters, digits, `-` or `_`), `bad_request` (`telemetry_s` not 10 to 3600, `user` or `password` of 64 bytes or more, a wrong type) |
+
+`state` is `off`, `connecting`, `connected` or `error`. `error` comes with the `error` state as a code, else it is `null`: `unreachable`, `refused` (the broker refused the connection), `auth` (wrong user name or password), `dns` (the host name didn't resolve), `tls` or `no_memory`.
 
 ## Firmware
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/firmware` | Running version and slot, previous version, whether rollback is possible |
-| `POST` | `/api/firmware/check` | `{"latest", "available": bool, "notes": [...]}` |
-| `POST` | `/api/firmware/install` | Download and install the latest release (`202`) |
-| `POST` | `/api/firmware/upload` | Raw `.bin` body, streamed into the OTA slot. Errors: `wrong_chip`, `unsigned`, `bad_signature` |
-| `POST` | `/api/firmware/rollback` | Boot the previous slot |
-| `POST` | `/api/backup` | `{"password"}` → the settings backup as a JSON file download, secrets included. `403 {"error": "wrong_password"}` |
-| `POST` | `/api/restore/check` | Backup file body → `{"bridge_id", "firmware", "network", "units", "same_bridge": bool}`. Error: `not_a_backup` |
+| `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "can_rollback": bool, "source": "github.com/tasict/KazeBridge32", "chip": "ESP32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info` |
+| `POST` | `/api/firmware/check` | `{"latest", "available": bool, "notes": [...]}`. `502 {"error": "check_failed"}` |
+| `POST` | `/api/firmware/install` | Download and install the latest release (`202`). `409 {"error": "busy"}` while an install or upload runs, `502 {"error": "check_failed"}` when no release for this build can be found |
+| `POST` | `/api/firmware/upload` | Raw `.bin` body (`Content-Type: application/octet-stream`), streamed into the OTA slot. `200` then the bridge restarts. Errors are `400`: `wrong_chip` (with `"image_chip"` and `"chip"`, both chip names such as `"ESP32-S3"`), `unsigned`, `bad_signature`, `not_firmware`, and `upload_failed` when the upload broke off; `409` for `busy`, `503` for `no_memory` |
+| `POST` | `/api/firmware/rollback` | Boot the previous slot (`202`). `409 {"error": "no_previous"}` when the other slot holds no usable firmware |
+| `POST` | `/api/backup` | `{"password"}` → the settings backup as a JSON file download (`Content-Disposition: attachment; filename="kazebridge32-7f3a-2026-12-15.json"`, without the date while the clock is not synced), secrets included. `403 {"error": "wrong_password"}`; wrong passwords count toward the login limit, so `429 {"error": "too_many_attempts", "retry_s": n}` as for `/api/login` |
+| `POST` | `/api/restore/check` | Backup file body → `{"bridge_id", "firmware", "created_at", "network", "units", "same_bridge": bool, "newer": bool}`. `400 {"error": "not_a_backup"}` |
 | `POST` | `/api/restore` | Backup file body → `202`; the bridge replaces its settings and restarts |
 
-OTA progress events carry `phase` (`download` \| `upload` \| `verify` \| `restart` \| `confirm` \| `done` \| `rejected`) and, during transfer, `pct`.
+OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upload`, `verify`, `restart`, `confirm`, `done` or `rejected`; `pct` during transfer; `error` with `rejected` (`unsigned`, `bad_signature`, `wrong_chip`, `download_failed`, `not_firmware`); `version` of the image being installed.
+
+## WebSocket
+
+`/api/ws` sends JSON text frames, one event each. The client sends nothing.
+
+| `type` | Fields | When |
+|---|---|---|
+| `hello` | `seq` (latest log line) | On connect |
+| `log` | `seq`, `t`, `lv`, `tag`, `msg` | Every new log line |
+| `unit` | `unit` (unit summary) | A unit's state or health changed |
+| `units` | | Units were added, removed or renamed: re-read `/api/status` |
+| `discovery` | `running` | Candidates changed: re-read `/api/units/discovered` |
+| `account` | `integration`, `state` | An account's state changed |
+| `wifi` | `phase`, `error`, `ip` | Joining progress during setup |
+| `mqtt` | `state`, `error` | MQTT state changed (values as in `/api/mqtt`) |
+| `ota` | `phase`, `pct`, `error`, `version` | Firmware install progress |
+| `bridge` | `heap_free`, `heap_min`, `rssi`, `uptime_s` | Every 10 seconds |
+
+## Settings backup file
+
+```json
+{
+  "kazebridge32_backup": 1,
+  "bridge_id": "7F3A",
+  "firmware": "0.1.0",
+  "created_at": 1765700000,
+  "docs": {
+    "net": {"ssid": "Home", "pass": "..."},
+    "u00": {"id": "daikin:001122aabbcc", "...": "..."}
+  }
+}
+```
+
+`docs` holds every settings document as stored, keyed by its NVS key, unknown keys included ([architecture.md](architecture.md#compatibility-across-versions)). Account access tokens are stored under keys starting with `t_` and are left out.

@@ -1,0 +1,495 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Discovery: every integration scans at once, each in its own short-lived
+// task, and reports candidates. Candidates become units when added. Also
+// credentials for candidates and probing one address.
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "esp_log.h"
+#include "kb_core_priv.h"
+#include "kb_settings.h"
+
+static const char *TAG = "poll";
+
+#define MAX_CANDIDATES 32
+#define DISCOVER_TIMEOUT_MS 8000
+#define DISCOVER_STACK 8192
+
+static struct {
+    kb_candidate_t *items;
+    int n;
+    bool running;
+    int tasks;
+    bool has_probe;
+    char probe_integ[16];
+    char probe_address[64];
+    char probe_result[12];
+} d;
+
+void core_discovery_init(void)
+{
+}
+
+static void free_candidates(void)
+{
+    for (int i = 0; i < d.n; i++) {
+        cJSON_Delete(d.items[i].cfg);
+    }
+    free(d.items);
+    d.items = NULL;
+    d.n = 0;
+}
+
+static kb_candidate_t *find_candidate(const char *id)
+{
+    for (int i = 0; i < d.n; i++) {
+        if (strcmp(d.items[i].id, id) == 0) {
+            return &d.items[i];
+        }
+    }
+    return NULL;
+}
+
+static void on_found(kb_candidate_t *c, void *ctx)
+{
+    (void)ctx;
+    if (!c || !c->id[0]) {
+        if (c) {
+            cJSON_Delete(c->cfg);
+        }
+        return;
+    }
+    core_lock();
+    kb_candidate_t *slot = find_candidate(c->id);
+    if (slot) {
+        // A later report replaces the earlier one, but a verified
+        // credential stays verified.
+        bool ok = slot->credential_ok;
+        cJSON *old = slot->cfg;
+        if (ok && !c->credential_ok) {
+            cJSON_Delete(c->cfg);
+            c->cfg = old;
+            c->credential_ok = true;
+            c->status = KB_CAND_READY;
+        } else {
+            cJSON_Delete(old);
+        }
+        *slot = *c;
+    } else if (d.n < MAX_CANDIDATES) {
+        if (!d.items) {
+            d.items = calloc(MAX_CANDIDATES, sizeof(kb_candidate_t));
+        }
+        if (d.items) {
+            d.items[d.n++] = *c;
+        } else {
+            cJSON_Delete(c->cfg);
+        }
+    } else {
+        cJSON_Delete(c->cfg);
+    }
+    core_unlock();
+    ESP_LOGI(TAG, "Found %s \"%s\" %s %s", c->id, c->name, c->protocol, c->ip);
+    core_emit(KB_EV_DISCOVERY, c->id);
+}
+
+static void discover_task(void *arg)
+{
+    const kb_integration_t *in = arg;
+    esp_err_t err = in->discover(DISCOVER_TIMEOUT_MS, on_found, (void *)in);
+    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
+        ESP_LOGW(TAG, "%s discovery failed: %s", in->brand, esp_err_to_name(err));
+    }
+    core_lock();
+    d.tasks--;
+    bool done = d.tasks == 0;
+    if (done) {
+        d.running = false;
+    }
+    core_unlock();
+    if (done) {
+        ESP_LOGI(TAG, "Discovery finished");
+        core_emit(KB_EV_DISCOVERY, NULL);
+    }
+    vTaskDelete(NULL);
+}
+
+esp_err_t kb_core_discover_start(void)
+{
+    core_lock();
+    if (d.running) {
+        core_unlock();
+        return ESP_ERR_INVALID_STATE;
+    }
+    free_candidates();
+    d.has_probe = false;
+    d.running = true;
+    d.tasks = 1; // held until every task is started
+    core_unlock();
+    ESP_LOGI(TAG, "Discovery started");
+    for (int i = 0; i < g_core.n_integ; i++) {
+        const kb_integration_t *in = g_core.integ[i];
+        if (!in->discover) {
+            continue;
+        }
+        core_lock();
+        d.tasks++;
+        core_unlock();
+        char name[16];
+        snprintf(name, sizeof(name), "disc_%s", in->id);
+        if (xTaskCreate(discover_task, name, DISCOVER_STACK, (void *)in, 4, NULL) != pdPASS) {
+            ESP_LOGE(TAG, "%s discovery: no memory", in->brand);
+            core_lock();
+            d.tasks--;
+            core_unlock();
+        }
+    }
+    core_lock();
+    d.tasks--;
+    bool done = d.tasks == 0;
+    if (done) {
+        d.running = false;
+    }
+    core_unlock();
+    core_emit(KB_EV_DISCOVERY, NULL);
+    return ESP_OK;
+}
+
+bool kb_core_discover_running(void)
+{
+    return d.running;
+}
+
+typedef struct {
+    const kb_integration_t *integ;
+    char address[64];
+} probe_job_t;
+
+static void probe_task(void *arg)
+{
+    probe_job_t *job = arg;
+    esp_err_t err = job->integ->probe(job->address, DISCOVER_TIMEOUT_MS, on_found, (void *)job->integ);
+    core_lock();
+    bool found = err == ESP_OK;
+    strlcpy(d.probe_result, found ? "found" : "not_found", sizeof(d.probe_result));
+    d.running = false;
+    core_unlock();
+    ESP_LOGI(TAG, "%s at %s: %s", job->integ->brand, job->address, found ? "found" : "nothing answered");
+    core_emit(KB_EV_DISCOVERY, NULL);
+    free(job);
+    vTaskDelete(NULL);
+}
+
+esp_err_t kb_core_probe_start(const char *integration, const char *address)
+{
+    const kb_integration_t *in = kb_core_integration_find(integration);
+    if (!in || !in->probe || !address || !address[0]) {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    core_lock();
+    if (d.running) {
+        core_unlock();
+        return ESP_ERR_INVALID_STATE;
+    }
+    probe_job_t *job = calloc(1, sizeof(*job));
+    if (!job) {
+        core_unlock();
+        return ESP_ERR_NO_MEM;
+    }
+    job->integ = in;
+    strlcpy(job->address, address, sizeof(job->address));
+    d.running = true;
+    d.has_probe = true;
+    strlcpy(d.probe_integ, in->id, sizeof(d.probe_integ));
+    strlcpy(d.probe_address, address, sizeof(d.probe_address));
+    strlcpy(d.probe_result, "running", sizeof(d.probe_result));
+    core_unlock();
+    if (xTaskCreate(probe_task, "kb_probe", DISCOVER_STACK, job, 4, NULL) != pdPASS) {
+        core_lock();
+        d.running = false;
+        strlcpy(d.probe_result, "not_found", sizeof(d.probe_result));
+        core_unlock();
+        free(job);
+        return ESP_ERR_NO_MEM;
+    }
+    core_emit(KB_EV_DISCOVERY, NULL);
+    return ESP_OK;
+}
+
+static const char *status_name(kb_cand_status_t s)
+{
+    switch (s) {
+    case KB_CAND_NEEDS_CREDENTIAL:
+        return "needs_credential";
+    case KB_CAND_UNSUPPORTED:
+        return "unsupported";
+    default:
+        return "ready";
+    }
+}
+
+static void add_str_or_null(cJSON *o, const char *name, const char *v)
+{
+    if (v && v[0]) {
+        cJSON_AddStringToObject(o, name, v);
+    } else {
+        cJSON_AddNullToObject(o, name);
+    }
+}
+
+cJSON *kb_core_candidates_json(void)
+{
+    cJSON *root = cJSON_CreateObject();
+    core_lock();
+    cJSON_AddBoolToObject(root, "running", d.running);
+    cJSON *arr = cJSON_AddArrayToObject(root, "candidates");
+    for (int i = 0; i < d.n; i++) {
+        const kb_candidate_t *c = &d.items[i];
+        const kb_integration_t *in = NULL;
+        const char *colon = strchr(c->id, ':');
+        if (colon) {
+            char integ[16];
+            size_t n = (size_t)(colon - c->id);
+            if (n >= sizeof(integ)) {
+                n = sizeof(integ) - 1;
+            }
+            memcpy(integ, c->id, n);
+            integ[n] = '\0';
+            in = kb_core_integration_find(integ);
+        }
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "id", c->id);
+        cJSON_AddStringToObject(o, "integration", in ? in->id : "");
+        cJSON_AddStringToObject(o, "brand", in ? in->brand : "");
+        cJSON_AddStringToObject(o, "kind", kb_kind_name(c->kind));
+        cJSON_AddStringToObject(o, "name", c->name);
+        cJSON_AddStringToObject(o, "protocol", c->protocol);
+        add_str_or_null(o, "ip", c->ip);
+        cJSON_AddStringToObject(o, "status", c->credential_ok ? "ready" : status_name(c->status));
+        // Kept after the credential is accepted, so the page still knows
+        // whether it was a key or a password.
+        if (c->credential.type != KB_CRED_NONE) {
+            cJSON *cr = cJSON_AddObjectToObject(o, "credential");
+            cJSON_AddStringToObject(cr, "type", c->credential.type == KB_CRED_DIGITS ? "digits" : "password");
+            cJSON_AddNumberToObject(cr, "length", c->credential.length);
+        } else {
+            cJSON_AddNullToObject(o, "credential");
+        }
+        cJSON_AddBoolToObject(o, "credential_ok", c->credential_ok);
+        add_str_or_null(o, "reason", c->reason);
+        cJSON_AddBoolToObject(o, "cloud", c->cloud);
+        cJSON_AddBoolToObject(o, "added", core_find_unit(c->id) != NULL);
+        cJSON_AddItemToArray(arr, o);
+    }
+    if (d.has_probe) {
+        cJSON *p = cJSON_AddObjectToObject(root, "probe");
+        cJSON_AddStringToObject(p, "integration", d.probe_integ);
+        cJSON_AddStringToObject(p, "address", d.probe_address);
+        cJSON_AddStringToObject(p, "result", d.probe_result);
+    } else {
+        cJSON_AddNullToObject(root, "probe");
+    }
+    core_unlock();
+    return root;
+}
+
+typedef struct {
+    const kb_integration_t *integ;
+    kb_candidate_t cand;
+    char secret[72];
+    char err[64];
+} cred_job_t;
+
+static esp_err_t cred_work(void *arg)
+{
+    cred_job_t *job = arg;
+    return job->integ->verify_credential(&job->cand, job->secret, job->err, sizeof(job->err));
+}
+
+esp_err_t kb_core_candidate_credential(const char *id, const char *secret, char *err, size_t err_len)
+{
+    core_lock();
+    kb_candidate_t *c = find_candidate(id);
+    if (!c) {
+        core_unlock();
+        return ESP_ERR_NOT_FOUND;
+    }
+    cred_job_t *job = calloc(1, sizeof(*job));
+    if (!job) {
+        core_unlock();
+        return ESP_ERR_NO_MEM;
+    }
+    const char *colon = strchr(id, ':');
+    char integ[16] = {0};
+    if (colon && (size_t)(colon - id) < sizeof(integ)) {
+        memcpy(integ, id, (size_t)(colon - id));
+    }
+    job->integ = kb_core_integration_find(integ);
+    job->cand = *c;
+    job->cand.cfg = c->cfg ? cJSON_Duplicate(c->cfg, true) : cJSON_CreateObject();
+    strlcpy(job->secret, secret ? secret : "", sizeof(job->secret));
+    core_unlock();
+    if (!job->integ || !job->integ->verify_credential) {
+        cJSON_Delete(job->cand.cfg);
+        free(job);
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+
+    esp_err_t res = core_run_in_worker(cred_work, job, 10240, 30000);
+    if (res == ESP_ERR_TIMEOUT) {
+        if (err_len) {
+            strlcpy(err, "Timeout", err_len);
+        }
+        return res; // the worker owns the job now
+    }
+    if (err_len) {
+        strlcpy(err, job->err, err_len);
+    }
+    if (res == ESP_OK) {
+        core_lock();
+        kb_candidate_t *again = find_candidate(id);
+        if (again) {
+            cJSON_Delete(again->cfg);
+            again->cfg = job->cand.cfg;
+            job->cand.cfg = NULL;
+            again->credential_ok = true;
+            again->status = KB_CAND_READY;
+        }
+        core_unlock();
+        ESP_LOGI(TAG, "%s: credential accepted", id);
+        core_emit(KB_EV_DISCOVERY, id);
+    } else {
+        ESP_LOGW(TAG, "%s: credential %s: %s", id, res == ESP_ERR_INVALID_ARG ? "rejected" : "not checked",
+                 job->err[0] ? job->err : esp_err_to_name(res));
+    }
+    cJSON_Delete(job->cand.cfg);
+    memset(job->secret, 0, sizeof(job->secret));
+    free(job);
+    return res;
+}
+
+// The first unit slot key that no document uses, so a document an older
+// version can't read is never overwritten.
+static bool free_slot(char key[4])
+{
+    for (int i = 0; i < 100; i++) {
+        snprintf(key, 4, "u%02d", i);
+        if (!kb_settings_exists(key)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void unique_slug(char *slug, size_t len)
+{
+    char base[33];
+    strlcpy(base, slug, sizeof(base));
+    for (int n = 2; n < 100; n++) {
+        bool taken = false;
+        for (int i = 0; i < g_core.n_units; i++) {
+            if (strcmp(g_core.units[i]->info.mqtt, slug) == 0) {
+                taken = true;
+                break;
+            }
+        }
+        if (!taken) {
+            return;
+        }
+        snprintf(slug, len, "%.28s_%d", base, n);
+    }
+}
+
+esp_err_t kb_core_add_units(const char *const *ids, int count)
+{
+    int added = 0;
+    esp_err_t result = ESP_OK;
+    core_lock();
+    cJSON *plat = kb_settings_load_obj("plat");
+    if (!plat) {
+        core_unlock();
+        return ESP_ERR_INVALID_STATE;
+    }
+    int next_aid = (int)kb_json_num(plat, "next_aid", 2);
+    if (next_aid < 2) {
+        next_aid = 2;
+    }
+    for (int k = 0; k < count; k++) {
+        const char *id = ids[k];
+        if (core_find_unit(id)) {
+            continue;
+        }
+        kb_candidate_t *c = find_candidate(id);
+        if (!c || (c->status != KB_CAND_READY && !c->credential_ok)) {
+            result = ESP_ERR_NOT_FOUND;
+            continue;
+        }
+        if (g_core.n_units >= CONFIG_KB_MAX_UNITS) {
+            result = ESP_ERR_NO_MEM;
+            ESP_LOGW(TAG, "Unit limit (%d) reached; %s not added", CONFIG_KB_MAX_UNITS, id);
+            break;
+        }
+        char key[4];
+        if (!free_slot(key)) {
+            result = ESP_ERR_NO_MEM;
+            break;
+        }
+        const char *colon = strchr(id, ':');
+        char integ[16] = {0};
+        if (colon && (size_t)(colon - id) < sizeof(integ)) {
+            memcpy(integ, id, (size_t)(colon - id));
+        }
+        char slug[33];
+        kb_core_make_mqtt_slug(integ, colon ? colon + 1 : id, c->name, slug, sizeof(slug));
+        unique_slug(slug, sizeof(slug));
+
+        cJSON *doc = cJSON_CreateObject();
+        cJSON_AddStringToObject(doc, "id", id);
+        cJSON_AddStringToObject(doc, "integ", integ);
+        cJSON_AddStringToObject(doc, "kind", kb_kind_name(c->kind));
+        cJSON_AddStringToObject(doc, "name", c->name[0] ? c->name : id);
+        cJSON_AddNumberToObject(doc, "aid", next_aid++);
+        cJSON_AddNumberToObject(doc, "ep", 0);
+        cJSON_AddStringToObject(doc, "mqtt", slug);
+        cJSON_AddStringToObject(doc, "proto", c->protocol);
+        cJSON_AddStringToObject(doc, "ip", c->ip);
+        cJSON_AddStringToObject(doc, "mac", c->mac);
+        cJSON_AddStringToObject(doc, "fw", c->firmware);
+        cJSON_AddStringToObject(doc, "model", c->model);
+        cJSON_AddBoolToObject(doc, "cloud", c->cloud);
+        cJSON_AddItemToObject(doc, "cfg", c->cfg ? cJSON_Duplicate(c->cfg, true) : cJSON_CreateObject());
+        if (kb_settings_save(key, doc) != ESP_OK) {
+            cJSON_Delete(doc);
+            result = ESP_FAIL;
+            continue;
+        }
+        kb_unit_t *u = core_unit_from_doc(key, doc);
+        if (!u) {
+            cJSON_Delete(doc);
+            result = ESP_ERR_NO_MEM;
+            continue;
+        }
+        int idx = core_integ_index(integ);
+        u->integ = idx >= 0 ? g_core.integ[idx] : NULL;
+        u->info.supported = u->integ != NULL;
+        if (u->integ) {
+            strlcpy(u->info.brand, u->integ->brand, sizeof(u->info.brand));
+        }
+        g_core.units[g_core.n_units++] = u;
+        if (g_core.started) {
+            core_start_unit(u);
+        }
+        added++;
+        ESP_LOGI(TAG, "Added %s \"%s\" (%s)", id, u->info.name, slug);
+    }
+    kb_json_set_num(plat, "next_aid", next_aid);
+    kb_settings_save("plat", plat);
+    cJSON_Delete(plat);
+    core_unlock();
+    if (added) {
+        core_emit(KB_EV_UNITS, NULL);
+        core_emit(KB_EV_DISCOVERY, NULL);
+    }
+    return added ? ESP_OK : result;
+}

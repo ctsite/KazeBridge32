@@ -1,0 +1,590 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// First-time setup: welcome to joined on the hotspot, then discover to done
+// on the home network (docs/setup-flow.md). The discover screen is reused
+// as "Add Devices" from the settings pages.
+
+// ---- welcome -------------------------------------------------------------
+
+V.welcome = function () {
+  var h = '<div class="hero app">' + ic('hero', 50) + '</div><h1 class="big">' + T('welcomeTitle') + '</h1><p class="lead">' +
+    T(multi() ? 'welcomeLeadAny' : 'welcomeLead') + '</p><div class="card" style="margin-top:28px">';
+  for (var i = 1; i <= 3; i++) {
+    h += '<div class="r"><span class="num">' + i + '</span><span class="tx"><span class="t1" style="font-size:16px">' + T('intro' + i) +
+      '</span><span class="t2">' + T('intro' + i + 'Sub') + '</span></span></div>';
+  }
+  return h + '</div><div class="grow"></div>' + btn(t('start'), 'start') +
+    '<p class="note ctr">' + T('hotspotLine', {ap: S.info.hotspot || ''}) + '</p>';
+};
+A.start = function () { go('wifi'); };
+
+// ---- wifi ----------------------------------------------------------------
+
+ENTER.wifi = function () { scan(); };
+function scan() {
+  S.scanning = true;
+  api('POST', '/api/wifi/scan').then(function (r) {
+    if (!r.ok && r.status) { S.scanning = false; fail(r); }
+  });
+}
+A.scan = scan;
+POLL.wifi = [1000, 1000, function () {
+  if (!S.scanning) return Promise.resolve();
+  return api('GET', '/api/wifi/scan').then(function (r) {
+    if (r.ok) { S.nets = r.data.networks || []; S.scanning = !!r.data.scanning; }
+  });
+}];
+
+function bars(level) {
+  var o = function (n) { return level >= n ? '1' : '.22'; };
+  return '<svg width="20" height="16" viewBox="0 0 20 16" role="img" aria-label="' + T('sig' + level) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+    '<path d="M1.5 5.5a12 12 0 0 1 17 0" opacity="' + o(3) + '"/><path d="M4.5 8.6a7.6 7.6 0 0 1 11 0" opacity="' + o(2) + '"/>' +
+    '<path d="M7.5 11.6a3.4 3.4 0 0 1 5 0"/><circle cx="10" cy="14.2" r="1.3" fill="currentColor" stroke="none"/></svg>';
+}
+var LOCK = '<svg width="13" height="17" viewBox="0 0 13 17" role="img" aria-label="%"><rect x="1" y="7" width="11" height="9" rx="2" fill="var(--sub)"/>' +
+  '<path d="M3.5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="var(--sub)" stroke-width="1.8"/></svg>';
+
+V.wifi = function () {
+  var h = head(t('wifiTitle'), t('wifiLead')) + '<div class="lh"><span>' + T('nearby') + '</span><button type="button" class="tl" data-a="scan"' +
+    dis(S.scanning) + '>' + T('rescan') + '</button></div><div class="card t0">';
+  var nets = S.nets || [];
+  if (S.scanning) h += wait(t('scanning'));
+  else if (!nets.length) h += '<div class="wait">' + T('noNets') + '</div>';
+  else nets.forEach(function (n, i) {
+    var lvl = Math.max(1, Math.min(3, n.level || 1));
+    h += '<button type="button" class="r" data-a="pick" data-v="' + i + '" style="min-height:54px"><span class="tx el" style="font-size:17px"' +
+      langAttr(n.ssid) + '>' + esc(n.ssid) + '</span>' + (n.secure ? LOCK.replace('%', T('secured')) : '') + bars(lvl) + CHEV + '</button>';
+  });
+  return h + '</div><div class="box">' + T('wifiTip') + '</div>';
+};
+A.pick = function (i) {
+  var n = (S.nets || [])[+i];
+  if (!n) return;
+  S.ssid = n.ssid;
+  S.secure = !!n.secure;
+  S.v.pw = '';
+  if (n.secure) { go('pw'); S.focusId = 'pw'; } else go('connecting');
+};
+
+// ---- pw ------------------------------------------------------------------
+
+V.pw = function () {
+  return head(t('pwTitle', {net: S.ssid}), t('pwLead')) + '<form class="col" data-f="join">' +
+    pwField('pw', t('pwLabel'), 'current-password') + '<div class="grow"></div>' +
+    btn(t('connect'), null, {type: 'submit', off: (S.v.pw || '').length < 8}) + '</form>';
+};
+A.join = function () { go('connecting'); };
+
+// ---- connecting ------------------------------------------------------------
+
+ENTER.connecting = function (resume) {
+  S.wifi = {phase: 'joining', ssid: S.ssid};
+  S.connFails = 0;
+  S.connAt = Date.now();
+  clearTimeout(S.connNext);
+  S.connNext = 0;
+  if (!resume) {
+    api('POST', '/api/wifi/connect', {ssid: S.ssid, password: S.secure ? S.v.pw || '' : ''}).then(function (r) {
+      if (!r.ok && r.status) { fail(r); go(S.secure ? 'pw' : 'wifi'); }
+    });
+  }
+};
+POLL.connecting = [1000, 1000, function () {
+  return api('GET', '/api/wifi/status', undefined, {timeout: 4000}).then(function (r) {
+    if (!r.ok) { S.connFails++; return; }
+    S.connFails = 0;
+    wifiState(r.data);
+  });
+}];
+EV.wifi = function (m) { if (S.scr === 'connecting') wifiState(m); };
+
+// The hotspot may hop channel while the bridge joins, so a failed request
+// only means "keep asking". A result counts once the join had time to start.
+function wifiState(d) {
+  if (!d || d.phase === 'idle' || S.connNext) return;
+  var end = d.phase === 'joined' || d.phase === 'failed';
+  if (end && Date.now() - S.connAt < 1500) return;
+  for (var k in d) if (d[k] != null || k === 'error') S.wifi[k] = d[k];
+  if (d.phase === 'joined') S.connNext = setTimeout(function () { S.connNext = 0; go('joined'); }, 900);
+  else if (d.phase === 'failed') S.connNext = setTimeout(function () { S.connNext = 0; go('error'); }, 1500);
+}
+
+V.connecting = function () {
+  var w = S.wifi, ph = w.phase, e = w.error;
+  var r1 = ph === 'failed' ? (e === 'no_ip' ? 'done' : 'fail') : ph === 'dhcp' || ph === 'joined' ? 'done' : 'active';
+  var r2 = ph === 'joined' ? 'done' : ph === 'dhcp' ? 'active' : ph === 'failed' && e === 'no_ip' ? 'fail' : 'todo';
+  var rows = [[r1, t('conn1', {net: S.ssid}), t('conn1Sub')], [r2, t('conn2'), t('conn2Sub')]];
+  var h = '<div class="hero" style="background:none">' + spin(64) + '</div><h1>' + T('connTitle') + '</h1><p class="lead">' + T('connLead') + '</p><div class="card" style="margin-top:28px">';
+  rows.forEach(function (r) {
+    h += '<div class="r"><span style="width:26px;display:flex;justify-content:center">' + mark(r[0]) + '</span><span class="tx"><span class="t1' +
+      (r[0] === 'fail' ? ' bad' : '') + '" style="font-size:16px">' + esc(r[1]) + '</span><span class="t2">' + esc(r[2]) + '</span></span></div>';
+  });
+  h += '</div>';
+  if (S.connFails > 4) h += '<p class="note ctr">' + T('connLost', {ap: S.info.hotspot || ''}) + '</p>';
+  return h;
+};
+
+// ---- error -----------------------------------------------------------------
+
+V.error = function () {
+  var e = S.wifi.error;
+  if (e !== 'not_found' && e !== 'no_ip') e = 'wrong_password';
+  var x = tl('ew.' + e, {net: S.ssid});
+  var h = '<div class="hero badc">' + ic('bang', 36) + '</div><h1>' + esc(x[0]) + '</h1><p class="lead">' + esc(x[1]) + '</p>' +
+    '<div class="card tips" style="margin-top:26px"><div class="h">' + T('tryThis') + '</div>';
+  for (var i = 3; i < x.length; i++) h += '<div>' + esc(x[i]) + '</div>';
+  return h + '</div><div class="grow"></div>' + btn(x[2], 'retry', {v: e}) + btn(t('otherNet'), 'otherNet', {cls: 'b3'});
+};
+A.retry = function (e) {
+  if (e === 'no_ip') go('connecting');
+  else if (e === 'not_found') go('wifi');
+  else { go(S.secure ? 'pw' : 'wifi'); S.focusId = 'pw'; }
+};
+A.otherNet = function () { go('wifi'); };
+
+// ---- joined ----------------------------------------------------------------
+
+ENTER.joined = function () {
+  if (S.info.mode !== 'setup') return;
+  api('GET', '/api/wifi/status').then(function (r) { if (r.ok) S.wifi = r.data; });
+};
+function joinedAt() {
+  var w = S.wifi || {}, i = S.info;
+  return {ip: w.ip || i.ip, host: w.hostname || i.hostname, net: w.ssid || i.wifi_ssid || S.ssid || ''};
+}
+// The page moves to the bridge's home address once the bridge says this
+// phone reaches it from the home network, not through the hotspot. No
+// custom header, so the cross-origin request needs no preflight.
+POLL.joined = [2000, 2000, function () {
+  var a = joinedAt();
+  if (!a.ip) return Promise.resolve();
+  return timed(fetch('http://' + a.ip + '/api/reach', {mode: 'cors', cache: 'no-store', credentials: 'omit'}), 1800)
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (d && d.via === 'home') location.href = 'http://' + a.ip + '/'; }, function () {});
+}];
+
+V.joined = function () {
+  var a = joinedAt(), set = S.info.mode !== 'setup';
+  var h = '<div class="hero okc">' + ic('check', 40) + '</div><h1>' + (set ? T('joinedSetTitle') : T('joinedTitle', {net: a.net})) + '</h1>' +
+    '<p class="lead">' + T('joinedLead') + '</p>';
+  if (a.ip) {
+    h += '<a class="addr" href="http://' + esc(a.ip) + '/">http://' + esc(a.ip) + (a.host ? '<small>' + T('joinedAlt', {host: a.host}) + '</small>' : '') + '</a>';
+  }
+  h += steps([t('joinedStep1', {net: a.net}), t('joinedStep2')]) +
+    '<div class="live" style="margin:18px 0 0 4px">' + spin(16) + '<span>' + T('joinedWait', {net: a.net}) + '</span></div>' +
+    '<p class="note">' + T('joinedKeep') + '</p><div class="grow"></div>';
+  if (!set) h += btn(t('otherNet'), 'otherNet', {cls: 'b3'});
+  return h;
+};
+
+// ---- discover (and Add Devices) ------------------------------------------------
+
+function cands() { return S.disc && S.disc.candidates || []; }
+function cand(id) {
+  var l = cands();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+function selectable(c) { return !c.added && (c.status === 'ready' || !!c.credential_ok); }
+function isSel(c) { return selectable(c) && S.sel[c.id] !== false; }
+
+function loadDisc() {
+  return api('GET', '/api/units/discovered').then(function (r) {
+    if (r.ok) { S.disc = r.data; probeSeen(); }
+  });
+}
+function startDisc() {
+  S.discRan = true;
+  S.disc = S.disc || {candidates: []};
+  S.disc.running = true;
+  return api('POST', '/api/units/discover').then(function (r) {
+    if (!r.ok && r.status && r.status !== 409) { S.disc.running = false; fail(r); }
+  });
+}
+ENTER.discover = ENTER.add = function () {
+  if (S.scr === 'discover') putScreen('discover');
+  loadDisc().then(function () {
+    if (S.scr === 'add' || !S.discRan || !cands().length) { if (!S.disc.running) startDisc(); }
+    R();
+  });
+};
+POLL.discover = POLL.add = [function () { return S.disc.running || probing() ? 1500 : 6000; }, 1500, loadDisc];
+EV.discovery = function (m) {
+  if (S.disc) S.disc.running = !!m.running;
+  if (S.scr === 'discover' || S.scr === 'add' || S.scr === 'done') loadDisc().then(R);
+};
+EV.account = function (m) {
+  var g = integration(m.integration);
+  if (g && g.account) g.account.state = m.state;
+  if (m.state === 'connected' || m.state === 'none') refreshInfo();
+};
+function refreshInfo() {
+  return api('GET', '/api/info', undefined, {quiet: 1}).then(function (r) { if (r.ok) setInfo(r.data); R(); });
+}
+
+V.discover = V.add = function () {
+  var c = cands(), m = multi(), run = S.disc && S.disc.running, adding = S.scr === 'add';
+  var title = adding ? t('addTitle') : run ? t(m ? 'discFindingAny' : 'discFinding') : tn(m ? 'foundAny' : 'found', c.length);
+  var h = head(title, adding || !S.info.wifi_ssid ? t('addLead') : t('discLead', {net: S.info.wifi_ssid})) + '<div class="card" style="margin-top:22px">';
+  var finding = t(m ? 'findingTextAny' : 'findingText');
+  if (!c.length) h += run ? wait(finding) : '<div class="wait">' + T(m ? 'noneFoundAny' : 'noneFound') + '</div>';
+  else if (!m) h += c.map(candRow).join('');
+  else {
+    var seen = {};
+    integrations().concat(c.map(function (x) { return {id: x.integration, brand: x.brand}; })).forEach(function (g) {
+      if (seen[g.id]) return;
+      seen[g.id] = 1;
+      var mine = c.filter(function (x) { return x.integration === g.id; });
+      if (mine.length) h += '<div class="grp">' + esc(g.brand) + '</div>' + mine.map(candRow).join('');
+    });
+  }
+  if (run && c.length) h += '<div class="r">' + spin(20) + '<span class="tx t2" style="margin:0">' + esc(finding) + '</span></div>';
+  h += '</div><div class="again">' + T('notSeen') + '<button type="button" class="tl" data-a="disc"' + dis(run) + '>' + T('searchAgain') + '</button></div>';
+  if (probeInts().length) h += '<button type="button" class="tl" data-a="probe" style="align-self:center">' + T('probeOpen') + '</button>';
+  h += accountRows();
+
+  var n = c.filter(isSel).length, anyAdded = c.some(function (x) { return x.added; });
+  var label = n ? tn(m ? 'addAny' : 'add', n) : anyAdded && !adding ? t('cont') : t('pickOne');
+  return h + '<div class="grow"></div>' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add, cls: 'mt'});
+};
+
+function candRow(c) {
+  var unsup = c.status === 'unsupported', cr = c.credential || {}, pw = cr.type === 'password';
+  var needKey = c.status === 'needs_credential' && !c.credential_ok && !c.added;
+  var meta = (c.protocol || t('legacy')) + (c.ip ? ' · ' + c.ip : '');
+  var h = '<div class="r' + (unsup ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind) + '</span><span class="tx">' +
+    '<span class="t1 el"' + langAttr(c.name) + '>' + esc(c.name) + '</span><span class="t2">' + esc(meta) + cloudMark(c.cloud) + '</span>';
+  if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
+  else if (needKey) h += '<span class="bdg bw">' + T(pw ? 'needPw' : 'needKey') + '</span>';
+  else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
+  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : 'cantUse') + '</span>';
+  h += '</span>';
+  if (needKey) h += '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
+  else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
+  return h + '</div>';
+}
+A.sel = function (id) {
+  var c = cand(id);
+  if (c) S.sel[id] = !isSel(c);
+};
+A.disc = function () { startDisc(); };
+A.addUnits = function () {
+  var ids = cands().filter(isSel).map(function (c) { return c.id; });
+  var next = function () {
+    if (S.scr === 'add') { nav('#status'); if (ids.length) toast(tn('addedToast', ids.length)); }
+    else go('choose');
+  };
+  if (!ids.length) return next();
+  S.busy.add = true;
+  api('PUT', '/api/units', {ids: ids}).then(function (r) {
+    S.busy.add = false;
+    if (r.ok) next(); else fail(r);
+    R();
+  });
+};
+
+// ---- credential sheet ------------------------------------------------------------
+
+function credOf(c) {
+  var cr = c && c.credential || {type: 'digits', length: 13};
+  return {dig: cr.type !== 'password', len: cr.length || (cr.type === 'password' ? 64 : 13)};
+}
+A.key = function (id) {
+  S.v.kk = '';
+  S.sheet = {k: 'key', id: id};
+  S.focusId = 'kk';
+};
+SHEETS.key = function (sh) {
+  var c = cand(sh.id) || {name: ''}, cr = credOf(c), v = S.v.kk || '';
+  var ready = cr.dig ? v.length === cr.len : v.length > 0;
+  var err = sh.err ? '<span class="bad" id="kk-e" role="alert">' + esc(sh.err) + '</span>' : '<span></span>';
+  return sheetHead(t(cr.dig ? 'keyTitle' : 'pwKeyTitle', {name: c.name}), cr.dig ? t('keyLead', {n: cr.len}) : t('pwKeyLead')) +
+    '<form data-f="verify" class="col"><label class="lbl" for="kk">' + T(cr.dig ? 'keyLabel' : 'pwLabel') + '</label>' +
+    inp('kk', cr.dig ? {cls: 'in key', mode: 'numeric', flt: 'd' + cr.len, ph: new Array(cr.len + 1).join('0'), bad: !!sh.err, desc: 'kk-e'}
+      : {cls: 'in', type: 'password', max: cr.len, bad: !!sh.err, desc: 'kk-e'}) +
+    '<div class="cnt">' + err + (cr.dig ? '<span>' + v.length + ' / ' + cr.len + '</span>' : '') + '</div>' +
+    sheetBtns(sh.busy ? t('verifying') : t('verify'), null, {type: 'submit', off: !ready || sh.busy}) + '</form>';
+};
+A.verify = function () {
+  var sh = S.sheet, id = sh.id, cr = credOf(cand(id));
+  sh.busy = true;
+  // The bridge gives the adapter up to 30 s to answer.
+  api('POST', '/api/units/' + enc(id) + '/credential', {secret: S.v.kk || ''}, {timeout: 40000}).then(function (r) {
+    sh.busy = false;
+    if (r.ok) {
+      var c = cand(id);
+      if (c) c.credential_ok = true;
+      delete S.sel[id];
+      if (S.sheet === sh) S.sheet = null;
+      loadDisc().then(R);
+    } else {
+      sh.err = r.error === 'credential_rejected' ? t(cr.dig ? 'keyErr' : 'keyErrPw') : r.error === 'unreachable' ? t('keyUnreach') : errText(r);
+    }
+    R();
+  });
+};
+
+// ---- account sign-in ------------------------------------------------------------
+
+function accountRows() {
+  var h = '';
+  integrations().forEach(function (g) {
+    var a = g.account;
+    if (!a) return;
+    var st = a.state || 'none';
+    var sub = st === 'connected' ? t('acctAs', {user: a.user || ''}) : st === 'connecting' ? t('acctConnecting') : st === 'error' ? t('acctError') : t('acctHint');
+    h += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '"><span class="tile">' + ic('cloud', 22) + '</span><span class="tx">' +
+      '<span class="t1" style="font-size:16px">' + T(st === 'none' ? 'acctAdd' : 'acctName', {brand: g.brand}) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
+      esc(sub) + '</span></span>' + (st === 'connecting' ? spin(20) : CHEV) + '</button>';
+  });
+  return h ? hd(t('acctHd')) + card(h) : '';
+}
+A.acct = function (id) {
+  S.v.acu = '';
+  S.v.acp = '';
+  S.sheet = {k: 'acct', id: id};
+  var g = integration(id);
+  if (!g.account || g.account.state !== 'connected') S.focusId = 'acu';
+};
+SHEETS.acct = function (sh) {
+  var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label;
+  if (a.state === 'connected') {
+    return sheetHead(t('acctName', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
+      sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy});
+  }
+  var ready = (S.v.acu || '').length && (S.v.acp || '').length;
+  return sheetHead(t('acctTitle', {brand: g.brand}), t('acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
+    '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : 'acctUser') + '</label>' +
+    inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: !!sh.err}) +
+    '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', type: 'password', ac: 'current-password', bad: !!sh.err}) +
+    errLine(sh.err) + sheetBtns(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !ready || sh.busy}) + '</form>';
+};
+A.acctIn = function () {
+  var sh = S.sheet, g = integration(sh.id);
+  sh.busy = true;
+  // The bridge gives the vendor's cloud up to 45 s to sign in.
+  api('POST', '/api/accounts/' + enc(sh.id), {user: S.v.acu, password: S.v.acp}, {timeout: 55000}).then(function (r) {
+    sh.busy = false;
+    if (r.ok) {
+      if (S.sheet === sh) S.sheet = null;
+      S.v.acp = '';
+      refreshInfo().then(loadDisc).then(R);
+      toast(t('acctOk', {brand: g.brand}));
+    } else {
+      sh.err = r.error === 'account_rejected' ? t('acctRejected') : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) : errText(r);
+    }
+    R();
+  });
+};
+A.acctOut = function () {
+  var sh = S.sheet;
+  sh.busy = true;
+  api('DELETE', '/api/accounts/' + enc(sh.id)).then(function (r) {
+    sh.busy = false;
+    if (r.ok) { S.sheet = null; refreshInfo(); } else fail(r);
+    R();
+  });
+};
+
+// ---- add by address -------------------------------------------------------------
+
+function probeInts() { return integrations().filter(function (g) { return g.probe; }); }
+function probing() { return S.sheet && S.sheet.k === 'probe' && S.sheet.busy; }
+A.probe = function () {
+  var l = probeInts();
+  S.v.pra = '';
+  S.sheet = {k: 'probe', id: l.length ? l[0].id : null};
+  S.focusId = 'pra';
+};
+A.probeInt = function (id) { S.sheet.id = id; };
+SHEETS.probe = function (sh) {
+  var l = probeInts(), h = sheetHead(t('probeTitle'), t('probeLead')) + '<form data-f="probeGo" class="col">';
+  if (l.length > 1) {
+    h += '<div class="seg" role="radiogroup" aria-label="' + T('probeBrand') + '">';
+    l.forEach(function (g) {
+      h += '<button type="button" role="radio" aria-checked="' + (sh.id === g.id) + '" data-a="probeInt" data-v="' + esc(g.id) + '">' + esc(g.brand) + '</button>';
+    });
+    h += '</div>';
+  }
+  h += '<label class="lbl" for="pra">' + T('probeLabel') + '</label>' + inp('pra', {cls: 'in', mode: 'url', ph: t('probePh'), bad: !!sh.err, max: 63}) +
+    (sh.busy ? '<div class="live" style="margin-top:10px">' + spin(16) + '<span>' + T('probing', {address: sh.addr}) + '</span></div>' : errLine(sh.err));
+  return h + sheetBtns(t('probeBtn'), null, {type: 'submit', off: !(S.v.pra || '').trim() || sh.busy}) + '</form>';
+};
+A.probeGo = function () {
+  var sh = S.sheet, addr = (S.v.pra || '').trim();
+  sh.busy = true;
+  sh.addr = addr;
+  sh.err = null;
+  api('POST', '/api/units/probe', {integration: sh.id, address: addr}).then(function (r) {
+    if (!r.ok) { sh.busy = false; sh.err = errText(r); }
+    R();
+  });
+};
+// Called whenever the candidates are re-read: settles a running look-up.
+function probeSeen() {
+  var sh = S.sheet, p = S.disc.probe;
+  if (!probing() || !p || p.address !== sh.addr || p.result === 'running') return;
+  sh.busy = false;
+  if (p.result === 'found') { S.sheet = null; toast(t('probeFound')); } else sh.err = t('probeNone', {address: sh.addr});
+}
+
+// ---- choose ----------------------------------------------------------------
+
+ENTER.choose = function () {
+  putScreen('choose');
+  var all = S.info.platforms || [];
+  if (!S.plat) S.plat = S.info.platform || (all.length === 1 ? all[0] : null);
+};
+V.choose = function () {
+  return head(t('chooseTitle'), t('chooseLead')) + '<div class="radio" role="radiogroup" aria-label="' + T('platformsAria') + '">' +
+    platOpt('homekit') + platOpt('matter') + '</div><div class="grow"></div>' +
+    btn(t('cont'), 'platCont', {off: !S.plat || S.busy.plat, cls: 'mt'});
+};
+function hasPlat(p) { return (S.info.platforms || ['homekit']).indexOf(p) >= 0; }
+function platOpt(p) {
+  var has = hasPlat(p), on = S.plat === p, x = t(p === 'matter' ? 'optMatter' : 'optHome');
+  var h = '<button type="button" class="opt" role="radio" aria-checked="' + on + '"' + (has ? ' data-a="plat" data-v="' + p + '"' : ' aria-disabled="true"') + '>' +
+    '<span class="tile" style="width:40px;height:40px">' + ic(p === 'matter' ? 'matter' : 'home', 22) + '</span><span class="tx"><span class="t1" style="display:block">' + esc(x[0]) +
+    '</span><span class="t2" style="display:block">' + esc(x[1]) + '</span><span class="fx">';
+  for (var i = 2; i < x.length; i++) h += '<span><b class="' + (i < 4 ? 'ok">✓' : 'warn">!') + '</b>' + esc(x[i]) + '</span>';
+  h += '</span>' + (has ? '' : '<span class="t2 warn" style="display:block;margin-top:8px">' + T('notInBuild') + '</span>');
+  return h + '</span><span class="ring">' + (on ? ic('tick', 12) : '') + '</span></button>';
+}
+A.plat = function (p) { S.plat = p; };
+A.platCont = function () {
+  var p = S.plat;
+  if (S.info.platform === p) { go('pair'); return; }
+  S.busy.plat = true;
+  api('PUT', '/api/platform', {platform: p}).then(function (r) {
+    S.busy.plat = false;
+    if (!r.ok) fail(r);
+    else {
+      S.info.platform = p;
+      // 202: the other platform was already running, so the bridge
+      // restarts into this one. The page continues at pair afterwards.
+      if (r.status === 202) { putScreen('pair'); waitRestart(t('waitPlat', {to: t('pn.' + p)})); } else go('pair');
+    }
+    R();
+  });
+};
+
+// ---- pair (and the settings pages' Pairing Code) -------------------------------
+
+ENTER.pair = ENTER.pairing = function () {
+  if (S.scr === 'pair') putScreen('pair');
+  S.pairing = null;
+  loadPairing();
+};
+function loadPairing() {
+  return api('GET', '/api/pairing').then(function (r) {
+    if (r.ok) S.pairing = r.data;
+    else if (r.error === 'no_platform') { if (S.scr === 'pair') go('choose'); }
+    else if (r.status && r.error !== 'not_ready') fail(r);
+  });
+}
+// not_ready: the platform stack is still starting; ask again soon.
+function pairEvery() { return S.pairing ? 5000 : 1500; }
+POLL.pair = POLL.pairing = [pairEvery, pairEvery, loadPairing];
+
+// QR module matrix: base64, row by row, one bit per module, MSB first,
+// rows padded to whole bytes.
+function qrBit(q) {
+  var bin = '';
+  try { bin = atob(q.modules); } catch (e) { /* bad matrix: draws blank */ }
+  var rb = Math.ceil(q.size / 8);
+  return function (x, y) { return (bin.charCodeAt(y * rb + (x >> 3)) >> (7 - (x & 7))) & 1; };
+}
+function qrSvg(q) {
+  var n = q.size, bit = qrBit(q), d = '', w = n + 8;
+  for (var y = 0; y < n; y++) {
+    for (var x = 0; x < n;) {
+      if (!bit(x, y)) { x++; continue; }
+      var s = x;
+      while (x < n && bit(x, y)) x++;
+      d += 'M' + s + ' ' + y + 'h' + (x - s) + 'v1h' + (s - x) + 'z';
+    }
+  }
+  return '<svg class="qr" viewBox="-4 -4 ' + w + ' ' + w + '" role="img" aria-label="' + T('qrAria') + '" shape-rendering="crispEdges">' +
+    '<rect x="-4" y="-4" width="' + w + '" height="' + w + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+}
+
+V.pair = V.pairing = function () {
+  var p = S.pairing, setup = S.scr === 'pair';
+  // The title comes first, so focus lands on it while the code loads.
+  if (!p) return head(t((S.plat || S.info.platform) === 'matter' ? 'pairTitleMt' : 'pairTitleHk')) + wait(t('loading'));
+  var hk = p.platform !== 'matter', name = bridgeName();
+  var h = head(t(hk ? 'pairTitleHk' : 'pairTitleMt'), setup ? '' : t('pairLead'));
+  if (p.paired) h += '<div class="alert g">' + ic('tick', 20) + '<span>' + Tn(hk ? 'pairedHk' : 'pairedMt', p.controllers || 0) + '</span></div>';
+  h += '<div class="card mid"><span class="note" style="margin:0">' + T(hk ? 'codeHk' : 'codeMt') + '</span><span class="code" translate="no">' + esc(p.code) +
+    '</span><button type="button" class="tl" data-a="copyCode">' + copyLabel('code', T('copyCode')) + '</button></div>';
+  if (hk && p.setup_uri && isIOS()) {
+    h += '<a class="b mt" href="' + esc(p.setup_uri) + '">' + ic('home', 22) + T('openHome') + '</a><p class="note ctr">' + T('openHomeNote') + '</p>';
+  }
+  h += steps(tl(hk ? 'stepsHk' : 'stepsMt', {name: name}));
+  if (p.qr && p.qr.size) {
+    h += '<div class="card mid">' + qrSvg(p.qr) + '<button type="button" class="tl" data-a="saveQr">' + T('saveQR') + '</button>' +
+      (p.factory ? '<span class="note" style="margin:0">' + T('qrPrinted') + '</span>' : '') + '</div>';
+  }
+  if (setup) h += '<div class="grow"></div>' + btn(t('addedIt'), 'added', {cls: 'mt'});
+  return h;
+};
+A.copyCode = function () { if (S.pairing) copyText(S.pairing.code, 'code'); };
+A.saveQr = function () {
+  var p = S.pairing, q = p.qr, n = q.size, sc = 10, w = (n + 8) * sc, bit = qrBit(q);
+  var cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = w + 50;
+  var g = cv.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, w, w + 50);
+  g.fillStyle = '#000';
+  for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (bit(x, y)) g.fillRect((x + 4) * sc, (y + 4) * sc, sc, sc);
+  g.font = 'bold 28px ui-monospace, Menlo, Consolas, monospace';
+  g.textAlign = 'center';
+  g.fillText(p.code, w / 2, w + 16);
+  var file = 'kazebridge32-' + String(S.info.bridge_id || '').toLowerCase() + '-' + p.platform + '.png';
+  if (cv.toBlob) cv.toBlob(function (b) { saveBlob(b, file); });
+};
+A.added = function () { go('done'); };
+
+// ---- done ------------------------------------------------------------------
+
+ENTER.done = function () {
+  putScreen('done');
+  loadDisc().then(R);
+  refreshInfo();
+};
+V.done = function () {
+  var i = S.info, hk = i.platform !== 'matter', m = multi();
+  var added = cands().filter(function (c) { return c.added; });
+  var names = added.map(function (c) { return c.name; }).join(t('listSep'));
+  var h = '<div class="hero okc">' + ic('check', 40) + '</div><h1 class="big">' + T('doneTitle') + '</h1><p class="lead">' +
+    Tn(m ? 'doneAny' : 'done', added.length, {app: t(hk ? 'appHk' : 'appMt')}) + '</p>';
+  h += card(row(t('sumWifi'), i.wifi_ssid) + row(t(m ? 'sumUnitsAny' : 'sumUnits'), names || t('none')) +
+    row(t('sumPlat'), t('pn.' + (hk ? 'homekit' : 'matter'))) +
+    '<div class="r"><span class="k">' + T('sumPage') + '</span><span class="v">' + esc(i.hostname || '') + '<br>' + esc(i.ip || '') + '</span></div>' +
+    row(t('sumHotspot'), t('hotspotOff')), 'm24');
+  h += '<p class="note">' + T('mgmtNote', {host: i.hostname || '', ip: i.ip || ''}) + '</p><div class="grow"></div>';
+  if (S.finished) return h + '<p class="note ctr">' + T('finishedNote') + '</p>' + btn(t('openSettings'), 'openSettings', {cls: 'mt'});
+  return h + btn(t('openSettings'), 'openSettings', {cls: 'mt', off: S.busy.fin}) + btn(t('finish'), 'finish', {cls: 'b3', off: S.busy.fin});
+};
+// Both buttons end setup: the settings pages only exist after it.
+function finishSetup() {
+  S.busy.fin = true;
+  return api('POST', '/api/setup/finish').then(function (r) {
+    S.busy.fin = false;
+    R();
+    if (r.ok || r.error === 'setup_finished') { S.info.mode = 'normal'; return true; }
+    fail(r);
+    return false;
+  });
+}
+A.finish = function () {
+  if (S.finished) return;
+  finishSetup().then(function (ok) { if (ok) { S.finished = true; R(); } });
+};
+A.openSettings = function () {
+  var after = function () { location.hash = '#status'; boot(); };
+  if (S.finished) after();
+  else finishSetup().then(function (ok) { if (ok) after(); });
+};
