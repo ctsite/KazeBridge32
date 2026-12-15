@@ -60,6 +60,18 @@ LINTED = (
 )
 
 
+# Files that must hold no text in a language: firmware and page sources.
+# UI text lives in i18n/ui/, and a vendor's words in its integration's
+# vocabulary (components/kb_int_panasonic/vocab/). Han, kana, hangul and
+# full-width forms are searched for; other scripts would need adding here.
+TEXT_FREE = (
+    "components/**/*.c", "components/**/*.h", "components/**/*.cpp",
+    "main/*.c", "main/*.h",
+    "web/src/*.js", "web/src/*.css", "site/assets/*.js", "site/assets/*.css",
+)
+TEXT = re.compile("[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef]")
+
+
 class I18nError(Exception):
     pass
 
@@ -366,11 +378,25 @@ def lint_code(reg, root=ROOT):
         raise I18nError("\n  ".join(errors))
 
 
+def lint_text(root=ROOT):
+    """Firmware and page sources hold no text in a language: data does."""
+    errors = []
+    for pattern in TEXT_FREE:
+        for path in sorted(root.glob(pattern)):
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if TEXT.search(line):
+                    errors.append("%s:%d: text in a language; UI text goes in i18n/ui/, a vendor's words "
+                                  "in its vocabulary file" % (path.relative_to(root), n))
+    if errors:
+        raise I18nError("\n  ".join(errors))
+
+
 def check(base=I18N_DIR):
     reg = load_registry(base)
     load_ui(reg, base)
     load_site(reg, base)
     lint_code(reg)
+    lint_text()
     return reg
 
 

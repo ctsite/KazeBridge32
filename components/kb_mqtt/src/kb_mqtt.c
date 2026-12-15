@@ -712,11 +712,15 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
         break;
     }
     pub_json(topic, o, true);
-    // A climate entity shows the room temperature itself.
-    ha_sensor(u, dt, uid, "_temp", "Indoor temperature", "temperature", "°C", "Temp",
-              u->kind != KB_KIND_CLIMATE && u->caps.room_temp);
-    ha_sensor(u, dt, uid, "_outdoor", "Outdoor temperature", "temperature", "°C", "OutdoorTemp", u->caps.outdoor_temp);
-    ha_sensor(u, dt, uid, "_pm25", "PM2.5", "pm25", "µg/m³", "PM25", u->caps.pm25);
+    // A climate entity shows the room temperature itself. Sensors take the
+    // device's own name for them when it gives one; the names below are
+    // for devices that don't, and keep indoor apart from outdoor.
+    const kb_caps_t *c = &u->caps;
+    ha_sensor(u, dt, uid, "_temp", c->name_room[0] ? c->name_room : "Indoor temperature", "temperature", "°C", "Temp",
+              u->kind != KB_KIND_CLIMATE && c->room_temp);
+    ha_sensor(u, dt, uid, "_outdoor", c->name_outdoor[0] ? c->name_outdoor : "Outdoor temperature", "temperature",
+              "°C", "OutdoorTemp", c->outdoor_temp);
+    ha_sensor(u, dt, uid, "_pm25", c->name_pm25[0] ? c->name_pm25 : "PM2.5", "pm25", "µg/m³", "PM25", c->pm25);
 }
 
 // ---- Commands -----------------------------------------------------------------------

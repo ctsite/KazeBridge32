@@ -1,6 +1,6 @@
 # i18n
 
-Every language of the bridge's web UI and of the project site, as data. No code names a language: `tools/build_web.py`, `tools/build_site.py`, `tools/mock_server.py` and the page itself read this folder through `tools/i18n.py`, and the firmware checks only the form of a stored language code. `python3 tools/i18n.py check` fails when code does name one.
+Every language of the bridge's web UI and of the project site, as data. No code names a language: `tools/build_web.py`, `tools/build_site.py`, `tools/mock_server.py` and the page itself read this folder through `tools/i18n.py`, and the firmware checks only the form of a stored language code. `python3 tools/i18n.py check` fails when code does name one, and when firmware or page sources hold text in a language (Han, kana, hangul or full-width forms). A vendor's words, which an integration matches in device data, live in that integration's vocabulary file instead, such as [`components/kb_int_panasonic/vocab/`](../components/kb_int_panasonic/vocab/README.md).
 
 ```
 languages.json   the registry: every language, in menu order

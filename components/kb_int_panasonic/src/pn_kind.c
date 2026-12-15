@@ -270,6 +270,19 @@ void pn_caps(const pn_profile_t *p, const pn_status_t *st, kb_caps_t *caps)
     default:
         break;
     }
+    // The command list's names, for the parts shown separately.
+    if (caps->fan_control) {
+        memcpy(caps->name_fan, p->name_fan, KB_MODE_NAME_LEN);
+    }
+    if (caps->room_temp && p->indoor != PN_NONE) {
+        memcpy(caps->name_room, p->name_indoor, KB_MODE_NAME_LEN);
+    }
+    if (caps->outdoor_temp) {
+        memcpy(caps->name_outdoor, p->name_outdoor, KB_MODE_NAME_LEN);
+    }
+    if (caps->pm25) {
+        memcpy(caps->name_pm25, p->name_pm25, KB_MODE_NAME_LEN);
+    }
 }
 
 static void set_feature(kb_state_t *s, uint32_t bit, bool on)

@@ -142,6 +142,12 @@ typedef struct {
     uint32_t features;                // KB_FEAT_* bits the unit has
     bool pm25;
     bool power_meter;
+    // The device's own names for parts the platforms show separately,
+    // UTF-8, "" when it gives none: then each platform uses its own name.
+    char name_fan[KB_MODE_NAME_LEN];      // the fan speed control
+    char name_room[KB_MODE_NAME_LEN];     // the indoor temperature (ventilator)
+    char name_outdoor[KB_MODE_NAME_LEN];  // the outdoor temperature
+    char name_pm25[KB_MODE_NAME_LEN];
 } kb_caps_t;
 
 // A change requested by a platform. Only fields named in `mask` apply.

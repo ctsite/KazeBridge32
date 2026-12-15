@@ -338,6 +338,10 @@ static void report_device(const pn_devlist_t *dl, const pn_device_t *dev, kb_fou
     u->type = dev->type;
     if (!pn_devlist_profile(dl, dev, &u->prof)) {
         ESP_LOGI(TAG, "Panasonic: no command list for model %s, using the default codes", dev->model_type);
+    } else if (u->prof.by_codes) {
+        // Its words can be added to vocab/vocab.json.
+        ESP_LOGW(TAG, "Panasonic: the command names of model %s match no known word, so its codes decide",
+                 dev->model_type);
     }
     c->cfg = pn_unit_cfg_json(u);
     found(c, ctx); // kb_core takes c->cfg

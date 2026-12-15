@@ -218,7 +218,19 @@ static uint32_t shape_of(const kb_unit_info_t *u)
     FNV(h, c->setpoint_min);
     FNV(h, c->setpoint_max);
     FNV(h, c->setpoint_step);
+    // The device's names for the separate services are set when they are
+    // made, so a new name rebuilds the accessory.
+    h = fnv(h, c->name_fan, strlen(c->name_fan));
+    h = fnv(h, c->name_room, strlen(c->name_room));
+    h = fnv(h, c->name_outdoor, strlen(c->name_outdoor));
     return h | 1u;
+}
+
+// The device's name for a part, else the one given here, for devices that
+// name none.
+static char *part_name(const char *device, const char *fallback)
+{
+    return (char *)(device[0] ? device : fallback);
 }
 
 // ---- Callbacks ------------------------------------------------------------------------------
@@ -573,7 +585,7 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
 
     if (!known || c->fan_control) {
         h->fan = hap_serv_fan_create(u->state.fan != KB_FAN_AUTO);
-        hap_serv_add_char(h->fan, hap_char_name_create("Fan"));
+        hap_serv_add_char(h->fan, hap_char_name_create(part_name(c->name_fan, "Fan")));
         hap_char_t *rs = hap_char_rotation_speed_create(u->state.fan);
         hap_char_float_set_constraints(rs, 0, FAN_STEPS, 1);
         hap_serv_add_char(h->fan, rs);
@@ -584,7 +596,7 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
     }
     if (known && c->outdoor_temp) {
         h->outdoor = hap_serv_temperature_sensor_create(or_zero(u->state.outdoor_temp));
-        hap_serv_add_char(h->outdoor, hap_char_name_create("Outdoor"));
+        hap_serv_add_char(h->outdoor, hap_char_name_create(part_name(c->name_outdoor, "Outdoor")));
         hap_char_float_set_constraints(hap_serv_get_char_by_uuid(h->outdoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100,
                                        100, 0.1f);
         hap_serv_set_read_cb(h->outdoor, read_any);
@@ -676,10 +688,10 @@ static void build_fanv2(hk_unit_t *h, const kb_unit_info_t *u)
     hap_serv_set_priv(h->main, h);
     hap_acc_add_serv(h->acc, h->main);
     if (known && c->room_temp) {
-        h->indoor = temp_sensor(h, "Indoor", u->state.room_temp);
+        h->indoor = temp_sensor(h, part_name(c->name_room, "Indoor"), u->state.room_temp);
     }
     if (known && c->outdoor_temp) {
-        h->outdoor = temp_sensor(h, "Outdoor", u->state.outdoor_temp);
+        h->outdoor = temp_sensor(h, part_name(c->name_outdoor, "Outdoor"), u->state.outdoor_temp);
     }
 }
 

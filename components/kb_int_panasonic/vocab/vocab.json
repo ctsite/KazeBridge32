@@ -1,0 +1,35 @@
+{
+  "commands": {
+    "fan_speed": {"contains": ["風量", "風速"]},
+    "mode": {"contains": ["換氣", "換気", "模式"]},
+    "temperature": {"contains": ["溫", "温"]},
+    "indoor": {"contains": ["內", "内"]},
+    "outdoor": {"contains": ["外"]},
+    "timer": {"contains": ["時", "时", "timer"]},
+    "oscillation": {"contains": ["擺頭", "擺動", "摆头", "首振", "oscillat", "swing"]},
+    "vertical": {"contains": ["上下"]},
+    "nanoe": {"contains": ["nanoe"]},
+    "pm25": {"contains": ["pm2.5", "pm 2.5", "pm25", "pm 25"]},
+    "pm25_level": {"contains": ["level"]}
+  },
+  "values": {
+    "auto": {"contains": ["自動", "auto"]},
+    "swinging": {"contains": ["擺動", "swing"]},
+    "off": {"contains": ["關", "关", "停", "固定"], "exact": ["off"]},
+    "on": {"contains": ["開", "开", "啟", "擺"], "exact": ["on"]}
+  },
+  "speeds": {
+    "靜音": 10,
+    "微風": 15,
+    "微": 15,
+    "弱": 20,
+    "低": 20,
+    "標準": 50,
+    "中": 50,
+    "強": 80,
+    "高": 80,
+    "急速": 100,
+    "最強": 100,
+    "強力": 100
+  }
+}

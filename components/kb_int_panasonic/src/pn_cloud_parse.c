@@ -22,11 +22,6 @@
 #define MAX_MODELS 16
 #define CAPTURE_SIZE 3072
 
-// StateMsg values the reference reacts to (UTF-8).
-static const char MSG_TOKEN_EXPIRED[] = "無法依據您的CPToken,auth取得相關資料";
-static const char MSG_INVALID_REFRESH[] = "無效RefreshToken";
-static const char MSG_CPTOKEN_TIMEOUT[] = "此CPToken已經逾時";
-
 bool pn_cloud_tokens(const char *body, size_t len, char *cp, size_t cp_cap, char *rt, size_t rt_cap)
 {
     cJSON *j = cJSON_ParseWithLength(body, len);
@@ -49,8 +44,9 @@ pn_msg_t pn_cloud_msg(const char *body, size_t len)
     pn_msg_t r = PN_MSG_NONE;
     if (cJSON_IsString(m) && m->valuestring[0]) {
         const char *s = m->valuestring;
-        if (strcmp(s, MSG_TOKEN_EXPIRED) == 0 || strcmp(s, MSG_INVALID_REFRESH) == 0 ||
-            strcmp(s, MSG_CPTOKEN_TIMEOUT) == 0 || strstr(s, "CPToken") || strstr(s, "RefreshToken")) {
+        // The token messages are worded in Chinese, and each names the
+        // token it is about, so that name is matched rather than the text.
+        if (strstr(s, "CPToken") || strstr(s, "RefreshToken")) {
             r = PN_MSG_TOKEN;
         } else if (strcmp(s, "deviceOffline") == 0 || strcmp(s, "deviceNoResponse") == 0) {
             r = PN_MSG_OFFLINE;
@@ -289,6 +285,7 @@ static void dl_end(void *ctx, const pn_js_frame_t *f, int depth)
             memcpy(m->model_type, d->cur_model, sizeof(m->model_type));
             m->type = type;
             m->resolved = d->acc.any;
+            memcpy(d->acc.model_type, d->cur_model, sizeof(d->acc.model_type));
             pn_profile_resolve(&d->acc, type, &m->prof);
         }
     }

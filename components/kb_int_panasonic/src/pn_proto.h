@@ -76,6 +76,58 @@ int pn_status_count(const pn_status_t *st);
 
 // ---- Command lists and per-unit profiles ---------------------------------
 
+// ---- Vocabulary -------------------------------------------------------------
+//
+// What a command list's names mean. The words are data (vocab/vocab.json),
+// turned into a table at build time by vocab/vocab.py; the code names only
+// the roles. A list whose names match none of the words is resolved by its
+// codes alone (pn_profile.c).
+
+typedef enum {
+    // Command names
+    PN_W_FAN_SPEED,
+    PN_W_MODE,
+    PN_W_TEMPERATURE,
+    PN_W_INDOOR,
+    PN_W_OUTDOOR,
+    PN_W_TIMER,
+    PN_W_OSCILLATION,
+    PN_W_VERTICAL,
+    PN_W_NANOE,
+    PN_W_PM25,
+    PN_W_PM25_LEVEL,
+    // Value names
+    PN_W_AUTO,
+    PN_W_SWINGING,
+    PN_W_OFF,
+    PN_W_ON,
+    PN_W_COUNT
+} pn_role_t;
+
+typedef struct {
+    uint8_t role;               // pn_role_t
+    bool exact;                 // the whole name, else a part of it
+    const char *word;           // UTF-8; ASCII letters match in any case
+} pn_word_t;
+
+typedef struct {
+    const char *word;           // a whole value name
+    uint8_t rank;               // slow (1) to fast (255)
+} pn_speed_word_t;
+
+typedef struct {
+    const pn_word_t *words;
+    size_t n_words;
+    const pn_speed_word_t *speeds;
+    size_t n_speeds;
+} pn_vocab_t;
+
+// The vocabulary in use: NULL restores the one built from vocab.json.
+// Tests swap in others; the firmware never does.
+void pn_vocab_use(const pn_vocab_t *vocab);
+bool pn_names(const char *name, pn_role_t role);
+int pn_speed_rank(const char *name); // -1: not a known speed
+
 // A fan speed command: the automatic value, if any, and the manual steps
 // ordered from slowest to fastest. A command with more steps than are kept
 // keeps the slowest, the fastest and evenly spaced ones between.
@@ -84,6 +136,7 @@ typedef struct {
     int16_t auto_value;         // -1: no automatic speed
     uint8_t n;
     int16_t steps[PN_MAX_STEPS];
+    bool ranked;                // ordered by the speed names, not the values (not stored)
 } pn_fan_t;
 
 // Climate louvres, and a fan's oscillation (on and off values).
@@ -116,8 +169,16 @@ typedef struct {
     uint8_t buzzer;
     bool buzzer_inverted;       // 0 means on
     uint8_t pm25;
-    uint8_t outdoor;            // outdoor temperature reading (climate 0x21, ventilator 0x04/0x05)
-    uint8_t indoor;             // ventilator: indoor temperature reading
+    uint8_t outdoor;            // outdoor temperature reading (climate 0x21, ventilator 0x05)
+    uint8_t indoor;             // ventilator: indoor temperature reading (0x04)
+    // The command list's own names for the fan speed and the readings
+    // above, UTF-8, "" when it has none. Home and Home Assistant show them
+    // for the parts they list separately.
+    char name_fan[KB_MODE_NAME_LEN];
+    char name_indoor[KB_MODE_NAME_LEN];
+    char name_outdoor[KB_MODE_NAME_LEN];
+    char name_pm25[KB_MODE_NAME_LEN];
+    bool by_codes;              // resolved by codes: the list's names matched no word
 } pn_profile_t;
 
 // An enum command kept whole, in list order.
@@ -128,13 +189,19 @@ typedef struct {
     char names[KB_MAX_MODES][KB_MODE_NAME_LEN];
 } pn_enum_t;
 
+#define PN_NAMED_MAX 12         // command names kept per model, for the parts Home lists
+
 // Collects what a profile needs while the commands of one model stream by.
+// What a command does is read from its name when the vocabulary knows the
+// name, else from its code (a TaiSEIA service id) and the DeviceType.
 typedef struct {
     int type;                   // DeviceType given with the command list, -1 unknown
+    char model_type[PN_MTYPE_LEN]; // set before resolving, for model rules
     bool any;                   // at least one command seen
     uint32_t listed[4];         // codes that appear in the list
-    bool fan02_ok, fan0e_ok, fan56_ok, fan_named_ok;
-    pn_fan_t fan02, fan0e, fan56, fan_named;
+    uint32_t readings[4];       // codes listed as readings (no parameters)
+    bool fan01_ok, fan02_ok, fan0e_ok, fan56_ok;
+    pn_fan_t fan01, fan02, fan0e, fan56;
     bool modes_ok;
     uint8_t mode_n;
     int16_t mode_values[KB_MAX_MODES];
@@ -145,24 +212,27 @@ typedef struct {
     int16_t hum_values[PN_MAX_HUM];
     uint8_t hum_pct[PN_MAX_HUM];
     pn_swing_t swv, swh;
+    pn_enum_t vmode15;          // ventilator: the ventilation mode enum at 0x15
+    bool fanr_ok;               // fan: a speed at 0x02 listed as a range (Min/Max)
+    pn_fan_t fanr;
+    pn_swing_t osc05;           // fan: the on/off oscillation enum at 0x05
+    // Found by name
+    int vocab_hits;             // command names that matched a word
+    bool fan_named_ok;
+    pn_fan_t fan_named;         // the enum named for the fan speed
+    bool fanr_named;            // fanr was named for the fan speed
+    uint8_t vmode_named_n;
+    pn_enum_t vmode_named[2];   // enums named for a mode
+    uint8_t temp_in, temp_out;  // readings at 0x04/0x05 named for a temperature
+    pn_swing_t osc_h, osc_v;    // enums named for oscillation
     uint8_t nanoe_named;
     uint8_t pm25_named;
-    uint8_t pm25_37;            // climate 0x37 listed as a reading
-    int8_t buzzer_inverted;     // -1 unknown
-    // Ventilator: the first two enums named for a mode (ventilation or
-    // operating mode), which may include the fan speed, and the enum at
-    // 0x15. The mode is chosen from them once the fan speed is known.
-    uint8_t vmode_named_n;
-    pn_enum_t vmode_named[2];
-    pn_enum_t vmode15;
-    uint8_t temp_in, temp_out;  // readings at 0x04/0x05 named for a temperature
-    // Fan: a speed listed as a range (Min/Max), named for air volume, or at
-    // 0x02 when it is not a timer; and oscillation, from an on/off enum
-    // named for oscillation (up and down: vertical, else horizontal), else
-    // the one at 0x05. The labels are in pn_profile.c.
-    bool fanr_ok, fanr_named;
-    pn_fan_t fanr;
-    pn_swing_t osc_h, osc_v, osc05;
+    int8_t buzzer_inverted;     // -1: no value of 0x18 named "on"
+    uint8_t named_n;
+    struct {
+        uint8_t code;
+        char name[KB_MODE_NAME_LEN];
+    } named[PN_NAMED_MAX];      // command names, by code
 } pn_model_acc_t;
 
 void pn_acc_init(pn_model_acc_t *acc);

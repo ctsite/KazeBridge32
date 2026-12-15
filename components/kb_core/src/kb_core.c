@@ -242,7 +242,26 @@ static cJSON *caps_to_json(const kb_caps_t *c)
     cJSON_AddNumberToObject(o, "th_max", c->target_humidity_max);
     cJSON_AddNumberToObject(o, "th_step", c->target_humidity_step);
     cJSON_AddNumberToObject(o, "features", c->features);
+    const char *const parts[][2] = {
+        {"fan", c->name_fan}, {"room", c->name_room}, {"outdoor", c->name_outdoor}, {"pm25", c->name_pm25}};
+    cJSON *part_names = NULL;
+    for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        if (parts[i][1][0]) {
+            if (!part_names) {
+                part_names = cJSON_AddObjectToObject(o, "part_names");
+            }
+            cJSON_AddStringToObject(part_names, parts[i][0], parts[i][1]);
+        }
+    }
     return o;
+}
+
+static void name_from_json(const cJSON *o, const char *key, char *dst)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(o, key);
+    if (cJSON_IsString(it) && it->valuestring) {
+        strlcpy(dst, it->valuestring, KB_MODE_NAME_LEN);
+    }
 }
 
 static bool caps_from_json(const cJSON *o, kb_caps_t *c)
@@ -279,6 +298,11 @@ static bool caps_from_json(const cJSON *o, kb_caps_t *c)
     c->target_humidity_max = (uint8_t)kb_json_num(o, "th_max", 0);
     c->target_humidity_step = (uint8_t)kb_json_num(o, "th_step", 0);
     c->features = (uint32_t)kb_json_num(o, "features", 0);
+    const cJSON *part_names = cJSON_GetObjectItemCaseSensitive(o, "part_names");
+    name_from_json(part_names, "fan", c->name_fan);
+    name_from_json(part_names, "room", c->name_room);
+    name_from_json(part_names, "outdoor", c->name_outdoor);
+    name_from_json(part_names, "pm25", c->name_pm25);
     return true;
 }
 

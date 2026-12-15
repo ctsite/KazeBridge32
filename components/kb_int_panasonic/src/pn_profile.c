@@ -1,30 +1,41 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Command lists and per-unit profiles. Models disagree on command codes and
-// on the order of their enum values, so features are resolved from each
-// model's command list by name where the reference does so, and fall back
-// to the reference's fixed codes for models without a list.
+// Command lists and per-unit profiles. A command's code is a TaiSEIA
+// service id and its DeviceType the TaiSEIA appliance class, but models
+// disagree on codes and on the order of enum values, so what a command does
+// is read first from its name, as the reference does, and then from its
+// code. The words are data: vocab/vocab.json, built into the table
+// pn_vocab.h, holds every word in every language seen, and the code names
+// only roles (PN_W_*). Matching needs no language setting: a name either
+// holds a known word or it doesn't.
 //
-// Command and value names are the vendor's labels, mostly in Traditional
-// Chinese. The labels matched are kept as data in the LABEL_* tables below;
-// comments refer to them by what they mean.
+// Each feature is looked for in this order: a command named for it; then
+// the codes models are known to use, in the order the reference gives; for
+// models without a command list, the reference's fixed codes. A list whose
+// names match no word at all (a wording or language the vocabulary lacks)
+// is resolved by codes alone, and the profile says so (by_codes), so the
+// integration can log it and the words can be added.
+//
+// Value names come first too. A fan speed enum is ordered by its speed
+// words when every manual value has one; else by the value rules: 0 is
+// the automatic value, and the other speeds go from slowest to fastest by
+// value. MODEL_RULES corrects the value rules for models known to break
+// them, by ModelType. A louvre swings at the values named auto or swinging,
+// else at 0; a fan's oscillation is off at the value named off, else 0.
 //
 // Heat exchangers (ERV, type 14) follow the reference's accessory: the fan
-// speed is the enum named for air volume (LABEL_SPEED), else the one at
-// 0x56 (the FY-ZY series) or 0x02 (TaiSEIA's generic register); the
-// ventilation mode is the enum named for a mode (LABEL_MODE), else the one
-// at 0x15 or 0x01, and never the fan speed; 0x04 and 0x05 are temperatures
-// when listed as readings named for temperature (LABEL_TEMPERATURE).
-// Without a command list only power is known.
+// speed is the enum named for it, else at 0x56 (the FY-ZY series), else at
+// 0x02; the ventilation mode is the enum named for a mode, else at 0x15,
+// else the operating mode at 0x01, never the fan speed. 0x04 and 0x05 are
+// the indoor and outdoor temperatures when listed as readings named for a
+// temperature (by codes alone: when listed as readings). Without a command
+// list only power is known.
 //
-// Fans (type 15) have no reference accessory. They are resolved the same
-// way, with TaiSEIA's fan registers as the fallback codes: the speed is the
-// command named for air volume, an enum or a range, else the one at 0x02;
-// the oscillation is an on/off enum named for oscillation
-// (LABEL_OSCILLATION; LABEL_VERTICAL means up and down), else the one at
-// 0x05; the mode is the enum named for a mode, else the one at 0x01, and
-// never the speed or the oscillation. nanoe is found by name. Without a
-// command list only power is known.
+// Fans (type 15) have no reference accessory and no published command
+// list, so they follow TaiSEIA's fan registers where names don't say: the
+// speed at 0x02, an enum or a range (not a range named or measured in a
+// timer's words); the oscillation at 0x05; the mode at 0x01; the ion
+// generator (nanoe) at 0x06. Without a command list only power is known.
 
 #include <ctype.h>
 #include <stdio.h>
@@ -33,6 +44,77 @@
 #include <strings.h>
 
 #include "pn_proto.h"
+#include "pn_vocab.h"
+
+// ---- Vocabulary ---------------------------------------------------------------
+
+static const pn_vocab_t *s_vocab = &PN_VOCAB_BUILTIN;
+
+void pn_vocab_use(const pn_vocab_t *vocab)
+{
+    s_vocab = vocab ? vocab : &PN_VOCAB_BUILTIN;
+}
+
+// A part of s, ASCII letters in any case. Bytes of other UTF-8 characters
+// compare as they are, and a lead byte never equals a continuation byte,
+// so a word only matches whole characters.
+static bool part_of(const char *s, const char *word)
+{
+    size_t n = strlen(word);
+    if (!n) {
+        return false;
+    }
+    for (; *s; s++) {
+        if (strncasecmp(s, word, n) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool pn_names(const char *name, pn_role_t role)
+{
+    if (!name || !*name) {
+        return false;
+    }
+    for (size_t i = 0; i < s_vocab->n_words; i++) {
+        const pn_word_t *w = &s_vocab->words[i];
+        if (w->role == role && (w->exact ? strcasecmp(name, w->word) == 0 : part_of(name, w->word))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether a command name holds any word for what a command is.
+static bool names_command(const char *name)
+{
+    for (int r = PN_W_FAN_SPEED; r <= PN_W_PM25_LEVEL; r++) {
+        if (pn_names(name, (pn_role_t)r)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int pn_speed_rank(const char *name)
+{
+    if (!name || !*name) {
+        return -1;
+    }
+    for (size_t i = 0; i < s_vocab->n_speeds; i++) {
+        if (strcasecmp(name, s_vocab->speeds[i].word) == 0) {
+            return s_vocab->speeds[i].rank;
+        }
+    }
+    // A plain number ranks as itself.
+    for (const char *p = name; *p; p++) {
+        if (!isdigit((unsigned char)*p)) {
+            return -1;
+        }
+    }
+    return atoi(name);
+}
 
 // ---- Strings and identifiers ---------------------------------------------
 
@@ -206,116 +288,6 @@ static bool is_reading(const cJSON *command)
     return str_of(command, "ParameterType")[0] == '\0' && (!p || cJSON_GetArraySize(p) == 0);
 }
 
-static bool contains(const char *hay, const char *needle)
-{
-    return strstr(hay, needle) != NULL;
-}
-
-static bool contains_ci(const char *hay, const char *needle)
-{
-    size_t n = strlen(needle);
-    for (const char *p = hay; *p; p++) {
-        if (strncasecmp(p, needle, n) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// /PM\s*2\.?5/i
-static bool names_pm25(const char *s)
-{
-    for (const char *p = s; *p; p++) {
-        if (strncasecmp(p, "pm", 2) != 0) {
-            continue;
-        }
-        const char *q = p + 2;
-        while (*q == ' ' || *q == '\t') {
-            q++;
-        }
-        if (*q != '2') {
-            continue;
-        }
-        q++;
-        if (*q == '.') {
-            q++;
-        }
-        if (*q == '5') {
-            return true;
-        }
-    }
-    return false;
-}
-
-// ---- Vendor labels ----------------------------------------------------------
-//
-// Parts of names that mark what a command or value is. Most models label in
-// Traditional Chinese; a few use Japanese or Simplified Chinese forms, which
-// are listed next to them. Latin words are matched without case elsewhere.
-
-static const char *const LABEL_SPEED[] = {"風量", "風速", NULL};              // air volume, wind speed
-static const char *const LABEL_MODE[] = {"換氣", "換気", "模式", NULL};       // ventilation, mode
-static const char *const LABEL_TEMPERATURE[] = {"溫", "温", NULL};            // temperature
-static const char *const LABEL_OUTDOOR[] = {"外", NULL};                      // outside
-static const char *const LABEL_INDOOR[] = {"內", "内", NULL};                 // inside
-static const char *const LABEL_AUTO[] = {"自動", NULL};                       // automatic
-static const char *const LABEL_SWINGING[] = {"擺動", NULL};                   // swinging
-static const char *const LABEL_TIMER[] = {"時", "时", NULL};                  // hour, time
-static const char *const LABEL_OSCILLATION[] = {"擺頭", "擺動", "摆头", "首振", NULL}; // head swing
-static const char *const LABEL_VERTICAL[] = {"上下", NULL};                   // up and down
-static const char *const LABEL_OFF[] = {"關", "关", "停", "固定", NULL};      // off, stop, fixed
-static const char *const LABEL_ON[] = {"開", "开", "啟", "擺", NULL};         // on, start, swing
-
-static bool has_label(const char *s, const char *const *labels)
-{
-    for (; *labels; labels++) {
-        if (contains(s, *labels)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool names_temperature(const char *s)
-{
-    return has_label(s, LABEL_TEMPERATURE);
-}
-
-static bool names_mode(const char *s)
-{
-    return has_label(s, LABEL_MODE);
-}
-
-static bool names_speed(const char *s)
-{
-    return has_label(s, LABEL_SPEED);
-}
-
-static bool names_auto(const char *s)
-{
-    return has_label(s, LABEL_AUTO) || contains_ci(s, "auto");
-}
-
-static bool names_timer(const char *s)
-{
-    return has_label(s, LABEL_TIMER) || contains_ci(s, "timer");
-}
-
-static bool names_oscillation(const char *s)
-{
-    return has_label(s, LABEL_OSCILLATION) || contains_ci(s, "oscillat") || contains_ci(s, "swing");
-}
-
-static bool names_off(const char *s)
-{
-    return has_label(s, LABEL_OFF) || strcasecmp(s, "off") == 0;
-}
-
-static bool names_on(const char *s)
-{
-    return has_label(s, LABEL_ON) || strcasecmp(s, "on") == 0;
-}
-
 // Trim ASCII white space and the ideographic space (U+3000).
 static void trim_copy(char *dst, size_t cap, const char *src)
 {
@@ -351,36 +323,6 @@ static bool param_at(const cJSON *pair, char *name, size_t cap, int *value)
         name[0] = '\0';
     }
     return int_of(cJSON_GetArrayItem(pair, 1), value);
-}
-
-// How fast each speed label found in command lists is, relative to the
-// others, from quiet (10) through standard (50) to the fastest (100). The
-// enum values are not ordered consistently: one dehumidifier model lists its
-// speeds fastest first, most others slowest first.
-static const struct {
-    const char *name;
-    int rank;
-} SPEED_RANK[] = {
-    {"靜音", 10}, {"微風", 15}, {"微", 15}, {"弱", 20}, {"低", 20}, {"標準", 50}, {"中", 50},
-    {"強", 80},   {"高", 80},   {"急速", 100}, {"最強", 100}, {"強力", 100},
-};
-
-static int speed_rank(const char *name)
-{
-    for (size_t i = 0; i < sizeof(SPEED_RANK) / sizeof(SPEED_RANK[0]); i++) {
-        if (strcmp(name, SPEED_RANK[i].name) == 0) {
-            return SPEED_RANK[i].rank;
-        }
-    }
-    if (*name) {
-        for (const char *p = name; *p; p++) {
-            if (!isdigit((unsigned char)*p)) {
-                return -1;
-            }
-        }
-        return atoi(name);
-    }
-    return -1;
 }
 
 // Which of n steps the i-th of k kept steps is: the slowest, the fastest
@@ -455,36 +397,44 @@ bool pn_fan_from_command(const cJSON *command, pn_fan_t *out)
         if (!param_at(pair, name, sizeof(name), &value)) {
             continue;
         }
-        if (names_auto(name)) {
+        if (pn_names(name, PN_W_AUTO)) {
             auto_value = value;
         } else if (n < 16) {
             manual[n].value = value;
-            manual[n].rank = speed_rank(name);
-            if (manual[n].rank < 0) {
-                ranked = false;
-            }
+            manual[n].rank = pn_speed_rank(name);
+            ranked = ranked && manual[n].rank >= 0;
             n++;
+        }
+    }
+    if (!ranked) {
+        // The value rules: 0 is automatic unless a name says otherwise,
+        // and the values order the speeds.
+        for (int i = 0; i < n; i++) {
+            if (manual[i].value == 0 && auto_value < 0) {
+                auto_value = 0;
+                memmove(&manual[i], &manual[i + 1], (size_t)(n - i - 1) * sizeof(manual[0]));
+                n--;
+                i--;
+            } else {
+                manual[i].rank = manual[i].value;
+            }
         }
     }
     if (n == 0) {
         return false;
     }
-    if (ranked) {
-        // Stable insertion sort by rank, as the reference's Array.sort.
-        for (int i = 1; i < n; i++) {
-            int j = i;
-            while (j > 0 && manual[j - 1].rank > manual[j].rank) {
-                int v = manual[j].value, r = manual[j].rank;
-                manual[j].value = manual[j - 1].value;
-                manual[j].rank = manual[j - 1].rank;
-                manual[j - 1].value = v;
-                manual[j - 1].rank = r;
-                j--;
-            }
+    // Stable insertion sort, slowest first.
+    for (int i = 1; i < n; i++) {
+        for (int j = i; j > 0 && manual[j - 1].rank > manual[j].rank; j--) {
+            int v = manual[j].value, r = manual[j].rank;
+            manual[j] = manual[j - 1];
+            manual[j - 1].value = v;
+            manual[j - 1].rank = r;
         }
     }
     out->code = code_of(command);
     out->auto_value = (int16_t)auto_value;
+    out->ranked = ranked;
     out->n = (uint8_t)(n < PN_MAX_STEPS ? n : PN_MAX_STEPS);
     for (int i = 0; i < out->n; i++) {
         out->steps[i] = (int16_t)manual[kept_step(i, out->n, n)].value;
@@ -492,26 +442,38 @@ bool pn_fan_from_command(const cJSON *command, pn_fan_t *out)
     return out->code != PN_NONE;
 }
 
+// A climate louvre: it swings at the value named auto or swinging (else at
+// 0), and the first other value is the fixed position written to stop
+// swinging. A louvre without such a value only has positions: no swing.
 static void swing_from_command(const cJSON *command, pn_swing_t *out)
 {
     out->code = PN_NONE;
     if (!is_enum(command)) {
         return;
     }
-    int auto_value = -1, fixed = -1;
+    int values[16];
+    bool swings[16];
+    int n = 0;
+    bool named = false;
     const cJSON *pair;
     cJSON_ArrayForEach(pair, params_of(command))
     {
         char name[32];
         int value;
-        if (!param_at(pair, name, sizeof(name), &value)) {
-            continue;
+        if (n < 16 && param_at(pair, name, sizeof(name), &value)) {
+            values[n] = value;
+            swings[n] = pn_names(name, PN_W_AUTO) || pn_names(name, PN_W_SWINGING);
+            named = named || swings[n];
+            n++;
         }
-        bool swings = names_auto(name) || has_label(name, LABEL_SWINGING) || contains_ci(name, "swing");
-        if (swings && auto_value < 0) {
-            auto_value = value;
-        } else if (!swings && fixed < 0) {
-            fixed = value;
+    }
+    int auto_value = -1, fixed = -1;
+    for (int i = 0; i < n; i++) {
+        bool sw = named ? swings[i] : values[i] == 0;
+        if (sw && auto_value < 0) {
+            auto_value = values[i];
+        } else if (!sw && fixed < 0) {
+            fixed = values[i];
         }
     }
     if (auto_value >= 0 && fixed >= 0) {
@@ -538,7 +500,7 @@ static void osc_from_command(const cJSON *command, pn_swing_t *out)
         int value;
         if (n < 16 && param_at(pair, name, sizeof(name), &value)) {
             values[n] = value;
-            kinds[n] = names_off(name) ? 1 : names_on(name) ? 2 : 0;
+            kinds[n] = pn_names(name, PN_W_OFF) ? 1 : pn_names(name, PN_W_ON) ? 2 : 0;
             n++;
         }
     }
@@ -571,34 +533,76 @@ static void fan_none(pn_fan_t *f)
     f->auto_value = -1;
 }
 
+// Codes whose command names are kept even when the vocabulary doesn't know
+// them, to name the parts Home and Home Assistant show separately: fan
+// speeds (0x01 purifier, 0x02, 0x0E, 0x56), temperatures (0x04, 0x05,
+// 0x21) and PM2.5 (0x37, 0x50, 0x53). Commands named for these parts are
+// kept at any code.
+static const uint8_t NAMED_CODES[] = {0x01, 0x02, 0x04, 0x05, 0x0E, 0x21, 0x37, 0x50, 0x53, 0x56};
+
+static bool named_code(uint8_t code)
+{
+    for (size_t i = 0; i < sizeof(NAMED_CODES); i++) {
+        if (NAMED_CODES[i] == code) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void keep_name(pn_model_acc_t *acc, uint8_t code, const char *name)
+{
+    for (int i = 0; i < acc->named_n; i++) {
+        if (acc->named[i].code == code) {
+            return;
+        }
+    }
+    if (acc->named_n < PN_NAMED_MAX && *name) {
+        acc->named[acc->named_n].code = code;
+        pn_copy_utf8(acc->named[acc->named_n].name, name, KB_MODE_NAME_LEN);
+        acc->named_n++;
+    }
+}
+
 void pn_acc_init(pn_model_acc_t *acc)
 {
     memset(acc, 0, sizeof(*acc));
     acc->type = -1;
+    fan_none(&acc->fan01);
     fan_none(&acc->fan02);
     fan_none(&acc->fan0e);
     fan_none(&acc->fan56);
+    fan_none(&acc->fanr);
     fan_none(&acc->fan_named);
+    acc->vmode15.code = PN_NONE;
     acc->vmode_named[0].code = PN_NONE;
     acc->vmode_named[1].code = PN_NONE;
-    acc->vmode15.code = PN_NONE;
-    acc->temp_in = PN_NONE;
-    acc->temp_out = PN_NONE;
-    fan_none(&acc->fanr);
-    acc->osc_h.code = PN_NONE;
-    acc->osc_v.code = PN_NONE;
-    acc->osc05.code = PN_NONE;
     acc->swv.code = PN_NONE;
     acc->swh.code = PN_NONE;
+    acc->osc05.code = PN_NONE;
+    acc->osc_h.code = PN_NONE;
+    acc->osc_v.code = PN_NONE;
+    acc->temp_in = PN_NONE;
+    acc->temp_out = PN_NONE;
     acc->nanoe_named = PN_NONE;
     acc->pm25_named = PN_NONE;
-    acc->pm25_37 = PN_NONE;
     acc->buzzer_inverted = -1;
+}
+
+static bool bit_set(const uint32_t *bits, uint8_t code)
+{
+    return code < 128 && (bits[code >> 5] & (1u << (code & 31)));
 }
 
 static bool listed(const pn_model_acc_t *acc, uint8_t code)
 {
-    return code < 128 && (acc->listed[code >> 5] & (1u << (code & 31)));
+    return bit_set(acc->listed, code);
+}
+
+// Listed as a reading, with nothing to choose from.
+static bool reading(const pn_model_acc_t *acc, uint8_t code)
+{
+    return bit_set(acc->readings, code);
 }
 
 static void enum_read(const cJSON *command, uint8_t code, pn_enum_t *out)
@@ -625,7 +629,7 @@ static void enum_read(const cJSON *command, uint8_t code, pn_enum_t *out)
 // else 0x04 indoor and 0x05 outdoor, the order the reference lists them in.
 static void temp_add(pn_model_acc_t *acc, uint8_t code, const char *name)
 {
-    bool out = has_label(name, LABEL_OUTDOOR) ? true : has_label(name, LABEL_INDOOR) ? false : code == 0x05;
+    bool out = pn_names(name, PN_W_OUTDOOR) ? true : pn_names(name, PN_W_INDOOR) ? false : code == 0x05;
     uint8_t *want = out ? &acc->temp_out : &acc->temp_in;
     uint8_t *other = out ? &acc->temp_in : &acc->temp_out;
     if (*want == PN_NONE) {
@@ -643,11 +647,79 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
     }
     acc->any = true;
     acc->listed[code >> 5] |= 1u << (code & 31);
-    const char *name = str_of(command, "CommandName");
     bool en = is_enum(command);
+    bool rd = is_reading(command);
+    if (rd) {
+        acc->readings[code >> 5] |= 1u << (code & 31);
+    }
+    char name[64];
+    trim_copy(name, sizeof(name), str_of(command, "CommandName"));
+    bool speed_named = pn_names(name, PN_W_FAN_SPEED);
+    bool temp_named = rd && pn_names(name, PN_W_TEMPERATURE);
+    bool pm25_named = rd && pn_names(name, PN_W_PM25) && !pn_names(name, PN_W_PM25_LEVEL);
+    bool timer = pn_names(name, PN_W_TIMER) || pn_names(str_of(command, "ParameterUnit"), PN_W_TIMER);
+    if (names_command(name)) {
+        acc->vocab_hits++;
+    }
+    if (named_code(code) || speed_named || temp_named || pm25_named) {
+        keep_name(acc, code, name);
+    }
 
+    // By name.
+    if (!acc->fan_named_ok && en && speed_named) {
+        acc->fan_named_ok = pn_fan_from_command(command, &acc->fan_named);
+    }
+    if (!en && speed_named && !acc->fanr_named) {
+        pn_fan_t f;
+        if (fan_from_range(command, &f)) {
+            acc->fanr = f;
+            acc->fanr_ok = true;
+            acc->fanr_named = true;
+        }
+    }
+    if (en && pn_names(name, PN_W_MODE) && acc->vmode_named_n < 2) {
+        enum_read(command, code, &acc->vmode_named[acc->vmode_named_n]);
+        if (acc->vmode_named[acc->vmode_named_n].code != PN_NONE) {
+            acc->vmode_named_n++;
+        }
+    }
+    if ((code == 0x04 || code == 0x05) && temp_named) {
+        temp_add(acc, code, name);
+    }
+    if (en && pn_names(name, PN_W_OSCILLATION)) {
+        pn_swing_t *o = pn_names(name, PN_W_VERTICAL) ? &acc->osc_v : &acc->osc_h;
+        if (o->code == PN_NONE) {
+            osc_from_command(command, o);
+        }
+    }
+    if (acc->nanoe_named == PN_NONE && en && pn_names(name, PN_W_NANOE)) {
+        acc->nanoe_named = code;
+    }
+    if (acc->pm25_named == PN_NONE && pm25_named) {
+        acc->pm25_named = code;
+    }
+    if (code == 0x18 && en) {
+        const cJSON *pair;
+        cJSON_ArrayForEach(pair, params_of(command))
+        {
+            char bname[24];
+            int value;
+            if (param_at(pair, bname, sizeof(bname), &value) && pn_names(bname, PN_W_ON)) {
+                acc->buzzer_inverted = value == 0 ? 1 : 0;
+                break;
+            }
+        }
+    }
+
+    // By code.
+    if (code == 0x01 && en && !acc->fan01_ok) {
+        acc->fan01_ok = pn_fan_from_command(command, &acc->fan01);
+    }
     if (code == 0x02 && !acc->fan02_ok) {
         acc->fan02_ok = pn_fan_from_command(command, &acc->fan02);
+    }
+    if (code == 0x02 && !en && !acc->fanr_ok && !timer) {
+        acc->fanr_ok = fan_from_range(command, &acc->fanr);
     }
     if (code == 0x0E && !acc->fan0e_ok) {
         acc->fan0e_ok = pn_fan_from_command(command, &acc->fan0e);
@@ -655,47 +727,11 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
     if (code == 0x56 && !acc->fan56_ok) {
         acc->fan56_ok = pn_fan_from_command(command, &acc->fan56);
     }
-    if (en && names_mode(name) && acc->vmode_named_n < 2) {
-        enum_read(command, code, &acc->vmode_named[acc->vmode_named_n]);
-        if (acc->vmode_named[acc->vmode_named_n].code != PN_NONE) {
-            acc->vmode_named_n++;
-        }
-    }
     if (code == 0x15 && en && acc->vmode15.code == PN_NONE) {
         enum_read(command, code, &acc->vmode15);
     }
-    if ((code == 0x04 || code == 0x05) && is_reading(command) && names_temperature(name)) {
-        temp_add(acc, code, name);
-    }
-    bool speed_named = names_speed(name);
-    if (!acc->fan_named_ok && en && speed_named) {
-        acc->fan_named_ok = pn_fan_from_command(command, &acc->fan_named);
-    }
-    if (!en && !acc->fanr_named && (speed_named || (code == 0x02 && !acc->fanr_ok && !names_timer(name)))) {
-        pn_fan_t f;
-        if (fan_from_range(command, &f)) {
-            acc->fanr = f;
-            acc->fanr_ok = true;
-            acc->fanr_named = speed_named;
-        }
-    }
-    if (en && names_oscillation(name)) {
-        pn_swing_t *o = has_label(name, LABEL_VERTICAL) ? &acc->osc_v : &acc->osc_h;
-        if (o->code == PN_NONE) {
-            osc_from_command(command, o);
-        }
-    }
     if (code == 0x05 && en && acc->osc05.code == PN_NONE) {
         osc_from_command(command, &acc->osc05);
-    }
-    if (acc->nanoe_named == PN_NONE && en && contains_ci(name, "nanoe")) {
-        acc->nanoe_named = code;
-    }
-    if (acc->pm25_named == PN_NONE && is_reading(command) && names_pm25(name) && !contains_ci(name, "level")) {
-        acc->pm25_named = code;
-    }
-    if (code == 0x37 && is_reading(command)) {
-        acc->pm25_37 = code;
     }
     if (code == 0x01 && en && !acc->modes_ok) {
         const cJSON *pair;
@@ -747,18 +783,6 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
     }
     if (code == 0x0F && acc->swh.code == PN_NONE) {
         swing_from_command(command, &acc->swh);
-    }
-    if (code == 0x18 && en) {
-        const cJSON *pair;
-        cJSON_ArrayForEach(pair, params_of(command))
-        {
-            char bname[24];
-            int value;
-            if (param_at(pair, bname, sizeof(bname), &value) && names_on(bname)) {
-                acc->buzzer_inverted = value == 0 ? 1 : 0;
-                break;
-            }
-        }
     }
 }
 
@@ -853,6 +877,43 @@ static void use_modes(pn_profile_t *p, uint8_t code, uint8_t n, const int16_t *v
     memcpy(p->mode_names, names, sizeof(p->mode_names));
 }
 
+// Models known to break the value rules, by ModelType. A speed enum whose
+// names the vocabulary doesn't rank is ordered by its values, slowest
+// first, as TaiSEIA's levels go; these models list one fastest first.
+static const struct {
+    const char *model_type;
+    uint8_t fastest_first; // a fan speed code listed fastest first
+} MODEL_RULES[] = {
+    {"GXW", 0x0E}, // F-Y24GX dehumidifier: 1 fast, 2 normal, 3 quiet
+};
+
+static void apply_model_rules(const char *model_type, pn_profile_t *p)
+{
+    if (p->fan.ranked) {
+        return; // the names gave the order
+    }
+    for (size_t i = 0; i < sizeof(MODEL_RULES) / sizeof(MODEL_RULES[0]); i++) {
+        if (strcmp(model_type, MODEL_RULES[i].model_type) == 0 && p->fan.code == MODEL_RULES[i].fastest_first) {
+            for (int a = 0, b = p->fan.n - 1; a < b; a++, b--) {
+                int16_t t = p->fan.steps[a];
+                p->fan.steps[a] = p->fan.steps[b];
+                p->fan.steps[b] = t;
+            }
+        }
+    }
+}
+
+// The command list's name for the command the profile uses at `code`.
+static void copy_name(const pn_model_acc_t *acc, uint8_t code, char *dst)
+{
+    for (int i = 0; code != PN_NONE && i < acc->named_n; i++) {
+        if (acc->named[i].code == code) {
+            memcpy(dst, acc->named[i].name, KB_MODE_NAME_LEN);
+            return;
+        }
+    }
+}
+
 static void resolve_erv(const pn_model_acc_t *acc, pn_profile_t *p)
 {
     if (acc->fan_named_ok) {
@@ -877,8 +938,14 @@ static void resolve_erv(const pn_model_acc_t *acc, pn_profile_t *p)
     } else if (acc->modes_ok && fan != 0x01) {
         use_modes(p, 0x01, acc->mode_n, acc->mode_values, acc->mode_names);
     }
-    p->indoor = acc->temp_in;
-    p->outdoor = acc->temp_out;
+    if (acc->vocab_hits) {
+        // As the reference: only readings named for a temperature.
+        p->indoor = acc->temp_in;
+        p->outdoor = acc->temp_out;
+    } else {
+        p->indoor = reading(acc, 0x04) ? 0x04 : PN_NONE;
+        p->outdoor = reading(acc, 0x05) ? 0x05 : PN_NONE;
+    }
 }
 
 static void resolve_fan(const pn_model_acc_t *acc, pn_profile_t *p)
@@ -912,7 +979,7 @@ static void resolve_fan(const pn_model_acc_t *acc, pn_profile_t *p)
     } else if (acc->modes_ok && fan != 0x01 && h != 0x01 && v != 0x01) {
         use_modes(p, 0x01, acc->mode_n, acc->mode_values, acc->mode_names);
     }
-    p->nanoe = acc->nanoe_named;
+    p->nanoe = acc->nanoe_named != PN_NONE ? acc->nanoe_named : listed(acc, 0x06) ? 0x06 : PN_NONE;
 }
 
 void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
@@ -923,6 +990,7 @@ void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
     }
     profile_init(type, p);
     p->from_list = true;
+    p->by_codes = acc->vocab_hits == 0;
     switch (type) {
     case PN_TYPE_CLIMATE:
         p->mode_code = 0x01;
@@ -949,7 +1017,7 @@ void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
         p->swing_h = acc->swh;
         p->nanoe = listed(acc, 0x08) ? 0x08 : acc->nanoe_named;
         p->powerful = listed(acc, 0x1A) ? 0x1A : PN_NONE;
-        p->pm25 = acc->pm25_37 != PN_NONE ? acc->pm25_37 : acc->pm25_named;
+        p->pm25 = reading(acc, 0x37) ? 0x37 : acc->pm25_named;
         p->outdoor = listed(acc, 0x21) ? 0x21 : PN_NONE;
         break;
     case PN_TYPE_DEHUMIDIFIER:
@@ -972,19 +1040,28 @@ void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
         } else {
             default_humidity(p);
         }
+        // The buzzer is inverted when its value named "on" is 0; without
+        // such a name, as the reference assumes for all.
         p->buzzer = 0x18;
         p->buzzer_inverted = acc->buzzer_inverted != 0;
         p->nanoe = 0x0D;
-        p->pm25 = acc->pm25_named;
+        p->pm25 = acc->pm25_named != PN_NONE ? acc->pm25_named : reading(acc, 0x53) ? 0x53 : PN_NONE;
         break;
     case PN_TYPE_AIR_PURIFIER:
+        // Current models: fan 0x01, nanoe 0x07, PM2.5 0x50; earlier ones
+        // 0x0E, 0x0D and 0x53, as in the reference. 0x0E comes first: an
+        // earlier model may list something else, such as a mode, at 0x01.
         if (acc->fan_named_ok) {
             p->fan = acc->fan_named;
+        } else if (acc->fan0e_ok) {
+            p->fan = acc->fan0e;
+        } else if (acc->fan01_ok) {
+            p->fan = acc->fan01;
         } else {
             legacy_fan(&p->fan);
         }
-        p->nanoe = acc->nanoe_named != PN_NONE ? acc->nanoe_named : 0x0D;
-        p->pm25 = acc->pm25_named != PN_NONE ? acc->pm25_named : 0x53;
+        p->nanoe = acc->nanoe_named != PN_NONE ? acc->nanoe_named : listed(acc, 0x07) ? 0x07 : 0x0D;
+        p->pm25 = acc->pm25_named != PN_NONE ? acc->pm25_named : reading(acc, 0x50) ? 0x50 : 0x53;
         break;
     case PN_TYPE_ERV:
         resolve_erv(acc, p);
@@ -995,6 +1072,12 @@ void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
     default:
         break;
     }
+    apply_model_rules(acc->model_type, p);
+    p->fan.ranked = false; // only for the model rules; not stored
+    copy_name(acc, p->fan.code, p->name_fan);
+    copy_name(acc, p->indoor, p->name_indoor);
+    copy_name(acc, p->outdoor, p->name_outdoor);
+    copy_name(acc, p->pm25, p->name_pm25);
 }
 
 // ---- Profiles in unit documents ---------------------------------------------------
@@ -1034,6 +1117,9 @@ cJSON *pn_profile_to_json(const pn_profile_t *p)
     }
     cJSON_AddNumberToObject(o, "v", PN_PROFILE_VERSION);
     cJSON_AddBoolToObject(o, "list", p->from_list);
+    if (p->by_codes) {
+        cJSON_AddBoolToObject(o, "codes", true);
+    }
     if (p->fan.code != PN_NONE) {
         cJSON *f = cJSON_AddObjectToObject(o, "fan");
         cJSON_AddNumberToObject(f, "c", p->fan.code);
@@ -1078,6 +1164,18 @@ cJSON *pn_profile_to_json(const pn_profile_t *p)
     add_code(o, "pm25", p->pm25);
     add_code(o, "outdoor", p->outdoor);
     add_code(o, "indoor", p->indoor);
+    // The command list's names, added in the same version: absent before.
+    const char *const names[][2] = {
+        {"fan", p->name_fan}, {"in", p->name_indoor}, {"out", p->name_outdoor}, {"pm25", p->name_pm25}};
+    cJSON *n = NULL;
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (names[i][1][0]) {
+            if (!n) {
+                n = cJSON_AddObjectToObject(o, "names");
+            }
+            cJSON_AddStringToObject(n, names[i][0], names[i][1]);
+        }
+    }
     return o;
 }
 
@@ -1132,6 +1230,7 @@ bool pn_profile_from_json(const cJSON *j, int type, pn_profile_t *p)
     // the keys it knows.
     profile_init(type, p);
     p->from_list = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "list"));
+    p->by_codes = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "codes"));
 
     const cJSON *f = cJSON_GetObjectItemCaseSensitive(j, "fan");
     p->fan.code = read_code(f, "c");
@@ -1206,6 +1305,11 @@ bool pn_profile_from_json(const cJSON *j, int type, pn_profile_t *p)
     p->pm25 = read_code(j, "pm25");
     p->outdoor = read_code(j, "outdoor");
     p->indoor = read_code(j, "indoor");
+    const cJSON *n = cJSON_GetObjectItemCaseSensitive(j, "names");
+    pn_copy_utf8(p->name_fan, str_of(n, "fan"), KB_MODE_NAME_LEN);
+    pn_copy_utf8(p->name_indoor, str_of(n, "in"), KB_MODE_NAME_LEN);
+    pn_copy_utf8(p->name_outdoor, str_of(n, "out"), KB_MODE_NAME_LEN);
+    pn_copy_utf8(p->name_pm25, str_of(n, "pm25"), KB_MODE_NAME_LEN);
     return true;
 }
 

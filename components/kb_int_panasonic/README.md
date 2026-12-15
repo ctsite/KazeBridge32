@@ -4,6 +4,8 @@ The Panasonic (Taiwan) integration. It signs in to a Panasonic Smart App account
 
 All cloud requests run in one task of the integration, which exists only while there is cloud work, so unit tasks never need a TLS-sized stack. Parsing and encoding code (`pn_proto.h` and the files without ESP-IDF headers) is tested on the host by `test/host/test_panasonic.c`.
 
+What a command does is read from its name first, then from its code. The words live in [`vocab/vocab.json`](vocab/README.md), not in the code; the build turns them into `pn_vocab.h`.
+
 Depends on: `kb_core` only. Enabled with `CONFIG_KB_INT_PANASONIC`.
 
 Spec: [panasonic-protocols.md](../../docs/panasonic-protocols.md), [architecture.md](../../docs/architecture.md#integrations)

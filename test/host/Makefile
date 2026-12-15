@@ -24,6 +24,7 @@ CFLAGS := -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declara
 COMMON_SRCS := common/check.c $(CJSON_DIR)/cJSON.c $(ROOT)/components/kb_core/src/kb_kinds.c
 
 TESTS :=
+.DEFAULT_GOAL := all
 include $(sort $(wildcard *.mk))
 
 .PHONY: all clean $(TESTS)

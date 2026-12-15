@@ -66,6 +66,8 @@ The device list is the largest reply: about 3 KB per model for the command lists
 
 ## Local: TaiSEIA over HTTP
 
+TaiSEIA 101 (CNS 16014) defines how an appliance talks to a plug-in communication module: a wired serial link on the appliance's connector, and the frames and service ids sent over it. The CZ-T006/T007 is such a module. The bridge never touches the wire. It sends the module a TaiSEIA frame inside an HTTP request, and the module passes it to the appliance and returns the answer. So the bridge uses TaiSEIA's frame format and service ids, but not its physical layer. The cloud's `CommandType` is the same service id.
+
 The module is a UPnP-style device on TCP 57223. Every request is a SOAP call:
 
 ```
@@ -112,9 +114,32 @@ When a module stops answering at its address (DHCP may move it), the unit first 
 
 Codes differ between models, so the reference reads each model's command list. Discovery resolves the list into a profile stored in the unit's document (`cfg.prof`). A unit then needs neither the cloud nor the list again. The profile has a version (`v`); newer firmware reads older profiles, and older firmware ignores keys it doesn't know. When a model has no command list, a default profile per type is used. It is the reference's fallback for legacy models.
 
-**Fan speeds** come from the fan code's value names. A value named `自動` or `auto` (any case) is the automatic setting. The other values are the manual steps, ordered from slow to fast. Order them by these names when every name is known: 靜音 10, 微風 15, 微 15, 弱 20, 低 20, 標準 50, 中 50, 強 80, 高 80, 急速 100, 最強 100, 強力 100. Order them by number when every name is numeric. Otherwise keep the list's order. Without a list, the legacy fan has automatic value 0 and steps 3, 2, 1. `kb_core`'s fan scale has 5 levels, so a fan with more steps spreads them over the 5 levels, and quiet maps to the slowest step (proposed).
+**Names first, then codes** (owner's decision, 2026-12-15). A command's code is a TaiSEIA service id and the DeviceType is the TaiSEIA appliance class, but models disagree on codes and on the order of enum values. So, as in the reference, the firmware first reads what a command or value is from its name, and uses the codes models are known to use where names don't say. Each feature is looked for in this order:
 
-**Swing** (louvres): the value named 自動, auto, 擺動 or swing is "swing on"; the first other value is "swing off" (proposed; unverified on hardware).
+1. a command named for it;
+2. the codes in the tables below, in their order;
+3. without a command list, the default profile.
+
+**The vocabulary.** Every word the firmware looks for is data, in [`components/kb_int_panasonic/vocab/vocab.json`](../components/kb_int_panasonic/vocab/README.md). The build turns it into a table, so firmware sources hold no vendor wording (`tools/i18n.py check` fails on text in a language there). Each role, such as `fan_speed`, `auto` or `off`, lists its words in every language and script seen together. Matching needs no language or country setting: a name either holds one of the words or it doesn't.
+
+**Why the language doesn't matter.** The names come from the vendor's cloud for the account's region, not from the user's language. The Smart App cloud is Taiwan's (`ems2.panasonic.com.tw`). Its requests carry no language setting, and its names are Traditional Chinese. A Panasonic service for another region would be a different API, and so a different integration with its own vocabulary. If a list uses a wording the vocabulary lacks, its names match nothing, and the codes decide alone. The profile records this (`codes`), and the bridge logs a warning naming the model. The fix is to add the words to `vocab.json`, with no code change.
+
+**Value rules**, used where value names don't say, and only for these codes:
+- **Fan speed enum** (`0x01` on purifiers, `0x02`, `0x0E`, `0x56`):
+  - The speeds are ordered by their speed words (`speeds` in the vocabulary: quiet ranks below standard, standard below strong) when every manual value has one. Plain numbers rank as themselves.
+  - Otherwise the values order them: `0` is automatic unless a value is named automatic, and the others go from slow to fast by value, as TaiSEIA's own levels do.
+  - When every speed is named, `0` is a speed like the others.
+- **Louvre enum** (`0x0F`, `0x11`): it swings at the value named automatic or swinging, else at `0`. The first other value is the fixed position written to stop it. A louvre enum without such a value only has positions, so it has no swing.
+- **Fan oscillation enum**: off at the value named off, stop or fixed, else `0`. On at the first value named on, else the first other value.
+- **Dehumidifier buzzer** (`0x18`): it is inverted when its value named on is `0`. Without such a name, it is inverted, as the reference assumes.
+
+**Model rules.** `MODEL_RULES` in `pn_profile.c` lists by `ModelType` the models known to break the value rules. Today it has only `GXW` (F-Y24GX), whose dehumidifier fan `0x0E` lists 1 fast, 2 normal, 3 quiet. A model rule corrects only an order the values gave; an order given by speed words stands. So GXW gets steps 3, 2, 1 from its names, or from its rule when its names are unknown. Without a list, the legacy fan has automatic value 0 and steps 3, 2, 1.
+
+**Fan scale.** `kb_core`'s fan scale has 5 levels, so a fan with more steps spreads them over the 5 levels. Quiet maps to the slowest step (proposed).
+
+**Evidence.** Only one list was captured from a real device: the GXW dehumidifier. The words come from the reference, which runs on real devices. The other lists in the tests are synthesized.
+
+**Names for separate parts.** The profile keeps the command list's names (`names`: `fan`, `in`, `out`, `pm25`) for the fan speed command and the temperature and PM2.5 readings it uses, whatever the vocabulary knows of them. They become `kb_core`'s part names, which Home and Home Assistant use for the services and entities they list separately, such as an outdoor temperature sensor named 室外溫度. A profile stored before they were kept has none, and the platforms use their own names.
 
 ### Air conditioner (type 1)
 
@@ -127,9 +152,9 @@ Codes differ between models, so the reference reads each model's command list. D
 | `0x04` | Room temperature |
 | `0x21` | Outdoor temperature, when listed |
 | `0x11`, `0x0F` | Vertical and horizontal louvres, when listed with a swing value |
-| `0x08` | nanoe X, when listed (else found by name) |
+| `0x08` | nanoe X, when listed; else an enum named nanoe |
 | `0x1A` | Powerful (turbo), when listed |
-| `0x37` | PM2.5, when listed (else a code named PM2.5 that is a reading, not a level) |
+| `0x37` | PM2.5, when listed as a reading; else a reading named PM2.5 (not its level) |
 
 ### Dehumidifier (type 4)
 
@@ -141,15 +166,15 @@ Codes differ between models, so the reference reads each model's command list. D
 | `0x07` | Room humidity, % |
 | `0x0A` | Tank full |
 | `0x0E` | Fan speed (from the list, else the legacy fan) |
-| `0x18` | Buzzer. On the models seen, 0 means on, so the value is inverted unless the list names value 1 "on" |
+| `0x18` | Buzzer. Inverted when its value named on is 0 (so on the one model whose list is known), and without such a name, as the reference assumes for all |
 | `0x0D` | nanoe |
-| PM2.5 | A code named PM2.5 that is a reading, when listed |
+| `0x53` | PM2.5: a reading named PM2.5 (not its level), else `0x53` when listed as a reading (the reference's code) |
 
 The reference reads the target humidity as an index (`value × 5 + 40`) but sets it as `percent - 40`. The firmware writes the index of the nearest listed percentage, which is consistent with how it is read. This is unverified on hardware.
 
 ### Air purifier (type 8)
 
-Current models use `0x01` for the fan speed, `0x07` for nanoe and `0x50` for PM2.5; legacy models `0x0E`, `0x0D` and `0x53`. The firmware finds them by name in the command list: 風量 or 風速 for the fan, nanoe, and PM2.5 that is a reading rather than a level. Without a list, it uses the legacy codes and fan.
+Current models use `0x01` for the fan speed, `0x07` for nanoe and `0x50` for PM2.5; legacy models `0x0E`, `0x0D` and `0x53`. The firmware takes the fan speed from the enum named for it, else at `0x0E`, else at `0x01` (an earlier model may list something else at `0x01`); nanoe from the enum named nanoe, else `0x07` when listed, else `0x0D`; PM2.5 from the reading named PM2.5 but not its level, else `0x50` when listed as a reading, else `0x53` (on current models `0x53` is a PM2.5 level, not a reading). Without a list, it uses the legacy codes and fan.
 
 ### Heat exchanger (type 14)
 
@@ -157,24 +182,24 @@ As the reference's accessory resolves it from the command list:
 
 | What | Code |
 |---|---|
-| Fan speed | The enum named 風量 or 風速; else the enum at `0x56` (the FY-ZY series), then `0x02` (TaiSEIA's generic register). Ordered by speed name like the others |
-| Ventilation mode | The enum named 換氣 or 模式; else the enum at `0x15` (FY-ZY), then `0x01`. Never the fan speed command, even when its name says 模式 |
-| Indoor and outdoor temperature | `0x04` and `0x05` when listed as readings whose name contains 溫. A name with 外 is outdoor and one with 內 indoor; otherwise `0x04` is indoor and `0x05` outdoor |
+| Fan speed | The enum named for it, else at `0x56` (the FY-ZY series), else at `0x02` (TaiSEIA's register) |
+| Ventilation mode | An enum named for a mode, else the enum at `0x15` (FY-ZY), else the operating mode at `0x01`. Never the fan speed command |
+| Indoor and outdoor temperature | Readings at `0x04` and `0x05` named for a temperature, indoor or outdoor by their words, else `0x04` indoor and `0x05` outdoor. When the list's names match no word, readings at `0x04` and `0x05` by code |
 
 Without a command list only power is known, as in the reference. The profile keeps the indoor reading under the key `indoor` and the outdoor one under `outdoor`. A profile stored before ventilators were supported has neither, which reads as no temperatures.
 
 ### Electric fan (type 15)
 
-The reference has no fan accessory and no captured command list for one, so this mapping is a proposal. The fallback codes are TaiSEIA's generic fan registers (`0x00` power, `0x01` mode, `0x02` speed, `0x05` oscillation); names come first, as for the other types:
+The reference has no fan accessory and no captured command list for one, so this mapping is a proposal. It uses TaiSEIA's fan registers (`0x00` power, `0x01` mode, `0x02` speed, `0x05` oscillation, `0x06` ion generator):
 
 | What | Code |
 |---|---|
-| Fan speed | The command named 風量 or 風速, an enum or a range (`Min`/`Max`); else the enum at `0x02`, then a range at `0x02` that is not a timer (a name with 時 or "timer"). An enum is ordered by speed name. A range becomes its steps from `max(Min, 1)` to `Max`; more than 8 steps keep the slowest, the fastest and evenly spaced ones between |
-| Oscillation | An enum named 擺頭 or 擺動 (首振 and "oscillation" also match): one with 上下 in its name is the vertical swing, any other the horizontal one; else the enum at `0x05` as the horizontal swing. The off value is the one named 關, 停 or 固定, else `0`; the on value is the first other one named 開 or 擺, else the first other one. An enum without both is no oscillation. Reading it, any value but the off one counts as oscillating, so lists of angles work |
-| Mode | The first enum named 模式 that is neither the speed nor an oscillation; else the enum at `0x01` when that is neither |
-| nanoe | By name, as for the other types |
+| Fan speed | An enum named for it, else a range named for it, else at `0x02`: an enum, or a range (`Min`/`Max`) that isn't named or measured in a timer's words (as the dehumidifier class's off-timer at `0x02` is). A range becomes its steps from `max(Min, 1)` to `Max`; more than 8 steps keep the slowest, the fastest and evenly spaced ones between |
+| Oscillation | An enum named for oscillation: up and down when named so, else side to side. Without one, the enum at `0x05`, side to side. An enum without an off and an on value is no oscillation. Reading it, any value but the off value counts as oscillating |
+| Mode | An enum named for a mode, else the enum at `0x01`; never the speed or oscillation command |
+| nanoe | An enum named nanoe, else `0x06` (TaiSEIA's ion generator) when listed |
 
-Ion, light, timers, temperature and humidity are ignored. Without a command list only power is known. The fan uses the `swing_v`/`swing_h` profile keys of the climate louvres, so no new key was needed.
+Light, timers, temperature and humidity are ignored. TaiSEIA's fan registers have no up-and-down oscillation, so only a named one is found. Without a command list only power is known. The fan uses the `swing_v`/`swing_h` profile keys of the climate louvres, so no new key was needed.
 ### Writes
 
 One `kb_core` change can become several codes. They are sent in this order: power on, mode, setpoint, fan, louvres, features, target humidity, power off. Each write goes to the module first. A write the module refuses or can't receive is sent to the cloud. A climate setpoint is rounded to a whole degree and clamped to the model's range.
@@ -192,8 +217,8 @@ One `kb_core` change can become several codes. They are sent in this order: powe
 |---|---|
 | Unit task stack | 6 KB (no TLS in unit tasks) |
 | Cloud task stack | 8 KB, only while cloud work is pending |
-| Device-list parser, during discovery only | about 4.5 KB (a 3 KB capture buffer and 1 KB for the command list being read), plus about 290 bytes per device and 310 per model, at most 32 devices and 16 models |
-| Per unit, besides its task | about 600 bytes (the unit's resolved profile and addresses) |
+| Device-list parser, during discovery only | about 5 KB (a 3 KB capture buffer and 1.4 KB for the command list being read), plus about 290 bytes per device and 410 per model, at most 32 devices and 16 models |
+| Per unit, besides its task | about 700 bytes (the unit's resolved profile and addresses) |
 | Module table | 8 entries, under 0.5 KB |
 
 ## Fixtures
@@ -202,7 +227,7 @@ One `kb_core` change can become several codes. They are sent in this order: powe
 
 ## Open points
 
-- **Unverified against real devices**: climate fan, louvre, nanoe X and powerful codes; the dehumidifier humidity setter; the purifier's current codes; everything about heat exchangers (the reference has no captured command list for one, so the tests use lists synthesized from its accessory); everything about fans (no public command list exists, so the codes are TaiSEIA's generic registers and the tests use synthesized lists); RefreshToken1; the reply to a wrong password; and whether SSDP answers reach the bridge on every network.
+- **Unverified against real devices**: climate fan, louvre, nanoe X and powerful codes; the dehumidifier humidity setter; the purifier's current codes; everything about heat exchangers (the reference has no captured command list for one, so the tests use lists synthesized from its accessory); everything about fans (no public command list exists, so the codes are TaiSEIA's fan registers and the tests use synthesized lists); the words and value rules for models whose lists nobody has seen (a new wording is logged, and needs words in `vocab.json`; a model breaking the value rules with unknown names needs a `MODEL_RULES` entry); RefreshToken1; the reply to a wrong password; and whether SSDP answers reach the bridge on every network.
 - **Non-MAC GWIDs** (built-in Wi-Fi models) need an ID rule, for example a hash of the GWID, before they can be added. They have no local module, so they would be cloud-only units.
 - **Profiles after a firmware update**: a unit keeps the profile resolved when it was added. A later discovery could refresh it, which needs a way for an integration to update an added unit's document.
 - **Local units after sign-out**: they keep working without the account. Signing out could instead stop them; that needs a decision.

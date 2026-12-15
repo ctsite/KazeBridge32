@@ -8,6 +8,7 @@
 
 #include "check.h"
 #include "pn_proto.h"
+#include "pn_vocab_extra.h"
 
 // ---- Helpers ----------------------------------------------------------------
 
@@ -345,9 +346,10 @@ static void check_devlist(pn_devlist_t *d)
     CHECK_INT(p.fan.code, 0x0E);
     CHECK_INT(p.fan.auto_value, 0);
     CHECK_INT(p.fan.n, 3);
-    CHECK_INT(p.fan.steps[0], 3); // quiet
+    CHECK_INT(p.fan.steps[0], 3); // quiet: by the speed names
     CHECK_INT(p.fan.steps[2], 1); // fastest
     CHECK(p.buzzer_inverted);
+    CHECK_STR(p.name_fan, "風量");
 
     CHECK(pn_devlist_profile(d, find_dev(d, "00000000AB02"), &p));
     CHECK_INT(p.fan.code, 0x01);
@@ -449,22 +451,52 @@ static void test_fan_order(void)
     pn_fan_t f;
     cJSON *c = cJSON_Parse("{\"CommandType\":\"0x0e\",\"CommandName\":\"風量\",\"ParameterType\":\"enum\","
                            "\"Parameters\":[[\"自動\",0],[\"急速\",1],[\"標準\",2],[\"靜音\",3]]}");
+    // The speed names order the steps. This is the GXW list, fastest
+    // first by value.
     CHECK(pn_fan_from_command(c, &f));
     CHECK_INT(f.code, 0x0E);
     CHECK_INT(f.auto_value, 0);
+    CHECK(f.ranked);
     CHECK_INT(f.n, 3);
     CHECK_INT(f.steps[0], 3);
     CHECK_INT(f.steps[1], 2);
     CHECK_INT(f.steps[2], 1);
     cJSON_Delete(c);
 
-    // An unknown name keeps the list order.
-    c = cJSON_Parse("{\"CommandType\":\"0x01\",\"CommandName\":\"風量\",\"ParameterType\":\"enum\","
-                    "\"Parameters\":[[\"Auto\",9],[\"甲\",4],[\"急速\",5],[\"靜音\",6]]}");
+    // Names the vocabulary lacks: the value rules, 0 automatic and the
+    // steps by value (the GXW model rule then turns them round, see
+    // test_vocabulary).
+    c = cJSON_Parse("{\"CommandType\":\"0x0e\",\"CommandName\":\"q\",\"ParameterType\":\"enum\","
+                    "\"Parameters\":[[\"a\",0],[\"b\",1],[\"c\",2],[\"d\",3]]}");
+    CHECK(pn_fan_from_command(c, &f));
+    CHECK_INT(f.auto_value, 0);
+    CHECK(!f.ranked);
+    CHECK_INT(f.n, 3);
+    CHECK_INT(f.steps[0], 1);
+    CHECK_INT(f.steps[2], 3);
+    cJSON_Delete(c);
+
+    // A value named automatic wins over the value rule, and unranked
+    // speeds go by value.
+    c = cJSON_Parse("{\"CommandType\":\"0x01\",\"CommandName\":\"x\",\"ParameterType\":\"enum\","
+                    "\"Parameters\":[[\"Auto\",9],[\"a\",4],[\"b\",6],[\"c\",5]]}");
     CHECK(pn_fan_from_command(c, &f));
     CHECK_INT(f.auto_value, 9);
+    CHECK_INT(f.n, 3);
     CHECK_INT(f.steps[0], 4);
+    CHECK_INT(f.steps[1], 5);
     CHECK_INT(f.steps[2], 6);
+    cJSON_Delete(c);
+
+    // Every speed named: 0 is a speed like the others, not automatic.
+    c = cJSON_Parse("{\"CommandType\":\"0x02\",\"CommandName\":\"x\",\"ParameterType\":\"enum\","
+                    "\"Parameters\":[[\"強\",2],[\"微風\",0],[\"中\",1]]}");
+    CHECK(pn_fan_from_command(c, &f));
+    CHECK_INT(f.auto_value, -1);
+    CHECK_INT(f.n, 3);
+    CHECK_INT(f.steps[0], 0);
+    CHECK_INT(f.steps[1], 1);
+    CHECK_INT(f.steps[2], 2);
     cJSON_Delete(c);
 
     // Numbered steps sort by number, and string values parse.
@@ -896,6 +928,11 @@ static void test_ventilator(void)
     CHECK_STR(p.mode_names[1], "全熱交換");
     CHECK_INT(p.indoor, 0x04);
     CHECK_INT(p.outdoor, 0x05);
+    // The command list's own names, for Home and Home Assistant.
+    CHECK_STR(p.name_fan, "送風");
+    CHECK_STR(p.name_indoor, "室內溫度");
+    CHECK_STR(p.name_outdoor, "室外溫度");
+    CHECK_STR(p.name_pm25, "");
 
     pn_status_t st;
     pn_status_clear(&st);
@@ -970,13 +1007,24 @@ static void test_ventilator(void)
     CHECK(pn_profile_from_json(j, PN_TYPE_ERV, &q));
     CHECK_INT(q.indoor, PN_NONE);
     CHECK_INT(q.outdoor, 0x05);
+    // One stored before the command list's names were kept has none, and
+    // the platforms fall back to their own names.
+    CHECK(cJSON_GetObjectItemCaseSensitive(j, "names") != NULL);
+    cJSON_DeleteItemFromObject(j, "names");
+    CHECK(pn_profile_from_json(j, PN_TYPE_ERV, &q));
+    CHECK_STR(q.name_outdoor, "");
+    CHECK_INT(q.fan.code, 0x56);
+    pn_caps(&q, &st, &caps);
+    CHECK_STR(caps.name_outdoor, "");
+    pn_caps(&p, &st, &caps);
+    CHECK_STR(caps.name_room, "室內溫度");
+    CHECK_STR(caps.name_fan, "送風");
     cJSON_Delete(j);
 
-    // Generic registers. The command named "air volume mode" is the fan
-    // speed, so it is not taken as the mode even though its name says mode;
-    // a reading named only "temperature" at 0x04 is indoor.
+    // TaiSEIA's registers: the fan speed at 0x02 (here without an automatic
+    // value), the operating mode at 0x01 and the indoor temperature at 0x04.
     erv_profile("[" ERV_POWER ","
-                "{'CommandType':'0x02','CommandName':'風量模式','ParameterType':'enum','Parameters':[['低',0],['中',1],['高',2]]},"
+                "{'CommandType':'0x02','CommandName':'風量模式','ParameterType':'enum','Parameters':[['低',1],['中',2],['高',3]]},"
                 "{'CommandType':'0x01','CommandName':'運轉模式','ParameterType':'enum','Parameters':[['熱交換',0],['普通',1]]},"
                 "{'CommandType':'0x04','CommandName':'溫度','ParameterType':'','Parameters':[]}]",
                 &p);
@@ -992,16 +1040,39 @@ static void test_ventilator(void)
     CHECK(!caps.fan_auto);
     CHECK(!caps.outdoor_temp);
 
-    // Names decide indoor and outdoor, not the codes; a setting is no reading.
+    // Names the vocabulary lacks: the codes decide indoor and outdoor; a
+    // setting is no reading and no mode.
+    erv_profile("[" ERV_POWER ","
+                "{'CommandType':'0x04','CommandName':'B','ParameterType':'','Parameters':[]},"
+                "{'CommandType':'0x05','CommandName':'A','ParameterType':'range','Parameters':[['Min',16],['Max',30]]},"
+                "{'CommandType':'0x15','CommandName':'C','ParameterType':'range','Parameters':[['Min',16],['Max',30]]}]",
+                &p);
+    CHECK_INT(p.indoor, 0x04);
+    CHECK_STR(p.name_indoor, "B");
+    CHECK_INT(p.outdoor, PN_NONE);
+    CHECK_STR(p.name_outdoor, "");
+    CHECK_INT(p.mode_code, PN_NONE);
+    CHECK_INT(p.fan.code, PN_NONE);
+
+    CHECK(p.by_codes);
+
+    // Names decide where they say: indoor and outdoor by their words, and
+    // a reading not named for a temperature is none.
     erv_profile("[" ERV_POWER ","
                 "{'CommandType':'0x04','CommandName':'室外溫度','ParameterType':'','Parameters':[]},"
                 "{'CommandType':'0x05','CommandName':'室內溫度','ParameterType':'','Parameters':[]},"
-                "{'CommandType':'0x15','CommandName':'溫度設定','ParameterType':'range','Parameters':[['Min',16],['Max',30]]}]",
+                "{'CommandType':'0x56','CommandName':'送風','ParameterType':'enum','Parameters':[['弱',1],['強',2]]}]",
                 &p);
+    CHECK(!p.by_codes);
     CHECK_INT(p.indoor, 0x05);
     CHECK_INT(p.outdoor, 0x04);
-    CHECK_INT(p.mode_code, PN_NONE);
-    CHECK_INT(p.fan.code, PN_NONE);
+    CHECK_STR(p.name_outdoor, "室外溫度");
+    erv_profile("[" ERV_POWER ","
+                "{'CommandType':'0x04','CommandName':'CO2','ParameterType':'','Parameters':[]},"
+                "{'CommandType':'0x02','CommandName':'風量','ParameterType':'enum','Parameters':[['弱',1],['強',2]]}]",
+                &p);
+    CHECK_INT(p.indoor, PN_NONE);
+    CHECK_INT(p.fan.code, 0x02);
 
     // Without a command list, power only, as in the reference.
     pn_profile_default(PN_TYPE_ERV, &p);
@@ -1123,47 +1194,73 @@ static void test_fan(void)
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     cJSON_Delete(j);
 
-    // A speed listed as a range, a timer at 0x02, vertical oscillation by
-    // angle (anything but stop oscillates; its name says mode but it is no
-    // mode) and horizontal ON/OFF; "wind type" is no mode name, so the mode
-    // is the enum at 0x01.
+    // Names the vocabulary lacks, so TaiSEIA's fan registers: a speed
+    // listed as a range at 0x02 (from 0, which would be off), the mode at
+    // 0x01 and the oscillation at 0x05 with its values in any order.
     list_profile("[" ERV_POWER ","
-                 "{'CommandType':'0x02','CommandName':'時間到關','ParameterType':'range','Parameters':[['Min',0],['Max',12]]},"
-                 "{'CommandType':'0x10','CommandName':'風速','ParameterType':'range','Parameters':[['Min',0],['Max',5]]},"
-                 "{'CommandType':'0x11','CommandName':'上下擺頭模式','ParameterType':'enum','Parameters':[['停止',0],['30度',1],['60度',2]]},"
-                 "{'CommandType':'0x12','CommandName':'左右擺頭','ParameterType':'enum','Parameters':[['ON',1],['OFF',0]]},"
-                 "{'CommandType':'0x01','CommandName':'風型','ParameterType':'enum','Parameters':[['一般',0],['自然',1]]}]",
+                 "{'CommandType':'0x02','CommandName':'x','ParameterType':'range','Parameters':[['Min',0],['Max',5]]},"
+                 "{'CommandType':'0x10','CommandName':'w','ParameterType':'range','Parameters':[['Min',0],['Max',9]]},"
+                 "{'CommandType':'0x11','CommandName':'v','ParameterType':'enum','Parameters':[['s',0],['t',1]]},"
+                 "{'CommandType':'0x05','CommandName':'y','ParameterType':'enum','Parameters':[['ON',1],['OFF',0]]},"
+                 "{'CommandType':'0x01','CommandName':'z','ParameterType':'enum','Parameters':[['一般',0],['自然',1]]}]",
                  PN_TYPE_FAN, &p);
-    CHECK_INT(p.fan.code, 0x10);
+    CHECK(p.by_codes);
+    CHECK_INT(p.fan.code, 0x02);
     CHECK_INT(p.fan.n, 5);
     CHECK_INT(p.fan.steps[0], 1);
     CHECK_INT(p.fan.steps[4], 5);
-    CHECK_INT(p.swing_v.code, 0x11);
-    CHECK_INT(p.swing_v.auto_value, 1);
-    CHECK_INT(p.swing_v.fixed_value, 0);
-    CHECK_INT(p.swing_h.code, 0x12);
+    CHECK_STR(p.name_fan, "x");
+    CHECK_INT(p.swing_v.code, PN_NONE);
+    CHECK_INT(p.swing_h.code, 0x05);
     CHECK_INT(p.swing_h.auto_value, 1);
     CHECK_INT(p.swing_h.fixed_value, 0);
     CHECK_INT(p.mode_code, 0x01);
     CHECK_INT(p.mode_n, 2);
     pn_status_clear(&st);
-    pn_status_set(&st, 0x11, 2);
+    pn_status_set(&st, 0x05, 1);
     kb_state_init(&k);
     pn_state(&p, &st, &k);
-    CHECK(k.swing_v);
+    CHECK(k.swing_h);
     kb_change_init(&c);
-    c.mask = KB_CHG_SWING_V | KB_CHG_FAN;
-    c.swing_v = false;
+    c.mask = KB_CHG_SWING_H | KB_CHG_FAN;
+    c.swing_h = false;
     c.fan = KB_FAN_L2;
     n = pn_writes(&p, &k, &c, w, 8);
     CHECK_INT(n, 2);
-    CHECK_INT(w[0].code, 0x10);
+    CHECK_INT(w[0].code, 0x02);
     CHECK_INT(w[0].value, 2);
-    CHECK_INT(w[1].code, 0x11);
+    CHECK_INT(w[1].code, 0x05);
     CHECK_INT(w[1].value, 0);
 
-    // TaiSEIA's registers when nothing is named: the enum at 0x02 is the
-    // speed and the one at 0x05 the oscillation.
+    // Names first: the range named for the speed, wherever it is, and the
+    // oscillation named up and down.
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x02','CommandName':'x','ParameterType':'range','Parameters':[['Min',0],['Max',5]]},"
+                 "{'CommandType':'0x10','CommandName':'風速','ParameterType':'range','Parameters':[['Min',0],['Max',9]]},"
+                 "{'CommandType':'0x11','CommandName':'上下擺頭','ParameterType':'enum','Parameters':[['停止',0],['30度',1]]},"
+                 "{'CommandType':'0x05','CommandName':'y','ParameterType':'enum','Parameters':[['ON',1],['OFF',0]]}]",
+                 PN_TYPE_FAN, &p);
+    CHECK(!p.by_codes);
+    CHECK_INT(p.fan.code, 0x10);
+    CHECK_INT(p.fan.n, 8);
+    CHECK_STR(p.name_fan, "風速");
+    CHECK_INT(p.swing_v.code, 0x11);
+    CHECK_INT(p.swing_v.auto_value, 1);
+    CHECK_INT(p.swing_v.fixed_value, 0);
+    CHECK_INT(p.swing_h.code, PN_NONE);
+
+    // A range at 0x02 named or measured in a timer's words is no speed.
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x02','CommandName':'x','ParameterType':'range','ParameterUnit':'小時','Parameters':[['Min',0],['Max',8]]}]",
+                 PN_TYPE_FAN, &p);
+    CHECK_INT(p.fan.code, PN_NONE);
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x02','CommandName':'關機定時','ParameterType':'range','Parameters':[['Min',0],['Max',8]]}]",
+                 PN_TYPE_FAN, &p);
+    CHECK_INT(p.fan.code, PN_NONE);
+
+    // A speed enum at 0x02 goes by its speed names, whatever its order in
+    // the list.
     list_profile("[" ERV_POWER ","
                  "{'CommandType':'0x02','CommandName':'段數','ParameterType':'enum','Parameters':[['強',3],['弱',1],['中',2]]},"
                  "{'CommandType':'0x05','CommandName':'左右','ParameterType':'enum','Parameters':[['停',0],['動',1]]}]",
@@ -1176,9 +1273,24 @@ static void test_fan(void)
     CHECK_INT(p.swing_h.auto_value, 1);
     CHECK_INT(p.mode_code, PN_NONE);
 
-    // Only a timer: no speed. An enum with a single value can't oscillate.
+    // An earlier purifier: the fan at 0x0E wins over a mode enum at 0x01,
+    // nanoe at 0x0D and PM2.5 at 0x53 when 0x07 and 0x50 aren't listed.
     list_profile("[" ERV_POWER ","
-                 "{'CommandType':'0x02','CommandName':'定時','ParameterType':'range','Parameters':[['Min',1],['Max',8]]},"
+                 "{'CommandType':'0x01','CommandName':'m','ParameterType':'enum','Parameters':[['a',0],['b',1],['c',2]]},"
+                 "{'CommandType':'0x0E','CommandName':'f','ParameterType':'enum','Parameters':[['x',0],['y',1],['z',2]]},"
+                 "{'CommandType':'0x53','CommandName':'p','ParameterType':'','Parameters':[]}]",
+                 PN_TYPE_AIR_PURIFIER, &p);
+    CHECK_INT(p.fan.code, 0x0E);
+    CHECK_INT(p.fan.auto_value, 0);
+    CHECK_INT(p.fan.n, 2);
+    CHECK_INT(p.nanoe, 0x0D);
+    CHECK_INT(p.pm25, 0x53);
+    CHECK_STR(p.name_pm25, "p");
+
+    // Nothing at 0x02: no speed. An enum with a single value can't
+    // oscillate.
+    list_profile("[" ERV_POWER ","
+                 "{'CommandType':'0x0c','CommandName':'定時','ParameterType':'range','Parameters':[['Min',1],['Max',8]]},"
                  "{'CommandType':'0x05','CommandName':'擺頭','ParameterType':'enum','Parameters':[['關',0]]}]",
                  PN_TYPE_FAN, &p);
     CHECK_INT(p.fan.code, PN_NONE);
@@ -1193,6 +1305,70 @@ static void test_fan(void)
     CHECK_INT(caps.features, 0);
     n = pn_status_codes(&p, codes, 16);
     CHECK_INT(n, 1);
+}
+
+// ---- Vocabulary ----------------------------------------------------------------
+
+static void test_vocabulary(void)
+{
+    pn_profile_t p;
+    const char *list = "[" ERV_POWER ","
+                       "{'CommandType':'0x0B','CommandName':'qzvent','ParameterType':'enum',"
+                       "'Parameters':[['qzfast',1],['qzauto',5],['qzslow',2]]}]";
+
+    // A wording the vocabulary lacks: the codes decide, and there is no
+    // speed at 0x0B.
+    list_profile(list, PN_TYPE_FAN, &p);
+    CHECK(p.by_codes);
+    CHECK_INT(p.fan.code, PN_NONE);
+    CHECK(!pn_names("qzvent", PN_W_FAN_SPEED));
+    CHECK_INT(pn_speed_rank("qzslow"), -1);
+
+    // The same vocabulary with its words added (by vocab.py from the JSON,
+    // see panasonic.mk), and no code changed: the names decide.
+    pn_vocab_use(&PN_VOCAB_EXTRA);
+    list_profile(list, PN_TYPE_FAN, &p);
+    CHECK(!p.by_codes);
+    CHECK_INT(p.fan.code, 0x0B);
+    CHECK_INT(p.fan.auto_value, 5);
+    CHECK_INT(p.fan.n, 2);
+    CHECK_INT(p.fan.steps[0], 2);
+    CHECK_INT(p.fan.steps[1], 1);
+    CHECK_STR(p.name_fan, "qzvent");
+    CHECK(pn_names("QZVENT 1", PN_W_FAN_SPEED)); // ASCII letters in any case
+    pn_vocab_use(NULL);
+    CHECK(!pn_names("qzvent", PN_W_FAN_SPEED));
+
+    // Words match a part of a name, or the whole of it when "exact".
+    CHECK(pn_names("運轉風量", PN_W_FAN_SPEED));
+    CHECK(pn_names("Off", PN_W_OFF));
+    CHECK(!pn_names("Offset", PN_W_OFF));
+    CHECK(pn_names("PM2.5", PN_W_PM25));
+    CHECK(pn_names("PM2.5 level", PN_W_PM25_LEVEL));
+    CHECK(!pn_names("", PN_W_FAN_SPEED));
+    CHECK_INT(pn_speed_rank("靜音"), 10);
+    CHECK_INT(pn_speed_rank("7"), 7);
+
+    // The GXW model rule turns round a speed enum ordered by its values
+    // (names the vocabulary doesn't rank), and only on that model.
+    const char *gxw = "[{'CommandType':'0x0E','CommandName':'q','ParameterType':'enum',"
+                      "'Parameters':[['a',0],['b',1],['c',2],['d',3]]}]";
+    pn_model_acc_t acc;
+    for (int model = 0; model < 2; model++) {
+        pn_acc_init(&acc);
+        cJSON *a = parse_q(gxw);
+        const cJSON *it;
+        cJSON_ArrayForEach(it, a)
+        {
+            pn_acc_add(&acc, it);
+        }
+        cJSON_Delete(a);
+        snprintf(acc.model_type, sizeof(acc.model_type), "%s", model ? "GXW" : "OTHER");
+        pn_profile_resolve(&acc, PN_TYPE_DEHUMIDIFIER, &p);
+        CHECK_INT(p.fan.code, 0x0E);
+        CHECK_INT(p.fan.steps[0], model ? 3 : 1);
+        CHECK_INT(p.fan.steps[2], model ? 1 : 3);
+    }
 }
 
 int main(void)
@@ -1211,5 +1387,6 @@ int main(void)
     test_purifier();
     test_ventilator();
     test_fan();
+    test_vocabulary();
     return check_done();
 }

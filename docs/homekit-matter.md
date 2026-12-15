@@ -44,6 +44,8 @@ Modes HomeKit has no state for (dry, fan) show as auto when the unit has auto, e
 
 The modes of a ventilator or a fan, like a dehumidifier's modes, are not in HomeKit yet (proposed): the reference shows one switch per mode, which adds a row of switches to the accessory. They can be set over MQTT (`ModeName`).
 
+**Names.** The main service carries the unit's name, as the device or its app gives it. The separate services (the fan speed, and the indoor and outdoor temperature sensors) carry the device's own name for them when it gives one, such as a Panasonic command list's 室外溫度; otherwise `Fan`, `Indoor` and `Outdoor` (owner's decision, 2026-12-15: names follow the device, not the web UI's language). A new name from the device rebuilds the accessory under the same ID.
+
 A unit that is not responding answers reads with an error, so Home shows "No Response".
 
 ## Matter
