@@ -19,9 +19,9 @@ The code is split like the other integrations. `src/pn_proto.h` declares everyth
 | 14 | Heat exchanger (ERV) | ventilator |
 | 15 | Electric fan | fan |
 
-The bridge supports these types only. Other types on the account (refrigerators, washers, dryers, smart switches and so on) are **not listed** during discovery: the bridge can't control them, so showing them would only add rows nobody can use. Each one skipped is logged (`Panasonic: skipping a device of type 6, not supported`), so a missing device can still be explained from the log.
+The bridge supports these types only. Discovery still **lists every device on the account** (owner's decision, 2026-12-15): other types (refrigerators, washers, dryers, smart switches and so on) appear as unsupported rows that can't be added, so the person sees the bridge found them and why they can't be added. Each one is also logged (`Panasonic: a device of type 6 is not supported`).
 
-Unit IDs are `panasonic:<GWID>`, where the GWID is the module's MAC address as 12 lowercase hex digits. The cloud writes it with or without separators and in either case; the firmware normalizes it. Some models with built-in Wi-Fi have a GWID that is not a MAC address (base64-like text). They have no ID rule yet, so discovery skips them with a log line (proposed; see [Open points](#open-points)).
+Unit IDs are `panasonic:<GWID>`, where the GWID is the module's MAC address as 12 lowercase hex digits. The cloud writes it with or without separators and in either case; the firmware normalizes it. Some models with built-in Wi-Fi have a GWID that is not a MAC address (base64-like text). They have no ID rule yet, so discovery lists them as unsupported, under a candidate ID that is never stored (`panasonic:gw` and an FNV-1a hash of the GWID; see [Open points](#open-points)).
 
 ## Cloud
 

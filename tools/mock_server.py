@@ -220,13 +220,16 @@ class Bridge:
                 ("panasonic:mock-ap-01", "Air Purifier", "Cloud", None, "ready", None, True),
                 ("panasonic:mock-erv-01", "全熱交換器", "TaiSEIA", "192.0.2.62", "ready", None, False),
                 ("panasonic:mock-fan-01", "電扇", "TaiSEIA", "192.0.2.63", "ready", None, False),
+                # Every device on the account is listed; this one can't be added.
+                ("panasonic:mock-wm-01", "洗衣機", "Smart App", None, "unsupported", None, True),
             ],
             "hitachi": [
                 ("hitachi:mock-ac-01", "Study", "Cloud", None, "ready", None, True),
+                ("hitachi:mock-dh-02", "Dehumidifier", "Cloud", None, "unsupported", None, True),
             ],
         }[integration]
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
-                 "mock-fan-01": "fan"}
+                 "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi"}[integration]
         out = []
         for cid, name, proto, ip, status, cred, cloud in base:
@@ -234,7 +237,8 @@ class Bridge:
                 "id": cid, "integration": integration, "brand": brand,
                 "kind": kinds.get(cid.split(":")[1], "climate"), "name": name, "protocol": proto, "ip": ip,
                 "status": status, "credential": cred, "credential_ok": False,
-                "reason": "cloud_only" if status == "unsupported" else None, "cloud": cloud, "added": False,
+                "reason": "cloud_only" if status == "unsupported" and integration == "daikin" else None,
+                "cloud": cloud, "added": False,
             })
         return out
 

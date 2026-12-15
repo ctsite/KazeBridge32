@@ -58,7 +58,7 @@ Errors come back as HTTP 400 with `{"__type": ..., "message": ...}`:
 ```
 
 - `DeviceType` arrives as a **string** here and as a number elsewhere; parse both.
-- Types: `1` air conditioner, `2` dehumidifier, `3` air purifier. Only air conditioners are supported: the reference recognises the other two but has no payload mapping for them, so discovery leaves them out and logs each one (`Hitachi: skipping a device of type 2, not supported`).
+- Types: `1` air conditioner, `2` dehumidifier, `3` air purifier. Only air conditioners are supported: the reference recognises the other two but has no payload mapping for them, so discovery lists them as unsupported rows that can't be added, like every device on the account (owner's decision, 2026-12-15).
 - `CustomDeviceName` is the name from the vendor app (UTF-8, may be missing).
 - HTTP 401 or 403 means the ID token is no longer accepted; the next call refreshes it.
 

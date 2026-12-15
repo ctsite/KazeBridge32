@@ -128,7 +128,7 @@ A candidate in `/api/units/discovered`:
 - `protocol`: the adapter's protocol, `""` when it isn't known.
 - `status`: `ready`, `needs_credential` or `unsupported`. A candidate whose credential was accepted is `ready`, with `credential_ok: true`.
 - `credential`: `{"type": "digits", "length": 13}` or `{"type": "password", "length": 64}` for a unit that takes a credential, else `null`; the page draws the matching sheet. It stays after the credential is accepted, so the page can still tell a key from a password.
-- `reason`: `cloud_only` for unsupported cloud-only adapters, else `null`.
+- `reason`: `cloud_only` for unsupported cloud-only adapters, else `null`. A device on a vendor account that this firmware can't control, such as a washer, is `unsupported` with `reason: null`: every device an account returns is listed.
 - `cloud`: the unit is reached through a vendor cloud.
 - `added`: the unit is already on this bridge.
 

@@ -103,6 +103,7 @@ The automatic move only works where the page survives the network switch: a norm
   - **Needs adapter key**: a warning badge and an "Enter Key" button that opens the `key` sheet. No switch until the key is verified.
   - **Key verified**: a success badge and the switch, switched on.
   - **Cloud-only adapter**: shown dimmed with "Cloud-only adapter. It can't be controlled on your local network." No switch. These are listed so people understand why the unit is missing later.
+  - **Not supported**: a device on a signed-in account that this firmware can't control, such as a washer, shown dimmed with "This firmware can't control it." No switch. Every device an account returns is listed (owner's decision, 2026-12-15).
 - Under the list: "Don't see yours? Search Again".
 - The bottom button reads "Add N Air Conditioners", "Add 1 Air Conditioner", or "Select at Least One" (disabled when nothing is selected), and goes to `choose`.
 

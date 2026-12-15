@@ -10,6 +10,7 @@
 // or refuses a request. Units whose GWID is the module's MAC are found on
 // the network by SSDP and /device.xml.
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -259,20 +260,50 @@ static void pn_close(kb_unit_t *unit, void *drv)
 
 // ---- Discovery --------------------------------------------------------------------------
 
+// Every device on the account is listed. One the bridge can't control is
+// listed as unsupported, so the person sees why it can't be added.
+static void report_unsupported(const pn_device_t *dev, const char *id, kb_kind_t kind, kb_found_cb found, void *ctx)
+{
+    kb_candidate_t *c = calloc(1, sizeof(*c));
+    if (!c) {
+        return;
+    }
+    snprintf(c->id, sizeof(c->id), PN_INTEGRATION_ID ":%s", id);
+    pn_copy_utf8(c->name, dev->name[0] ? dev->name : dev->model, sizeof(c->name));
+    strlcpy(c->protocol, "Smart App", sizeof(c->protocol));
+    pn_copy_utf8(c->model, dev->model, sizeof(c->model));
+    c->kind = kind;
+    c->cloud = true;
+    c->status = KB_CAND_UNSUPPORTED;
+    found(c, ctx);
+    free(c);
+}
+
 static void report_device(const pn_devlist_t *dl, const pn_device_t *dev, kb_found_cb found, void *ctx)
 {
     char mac[13];
     kb_kind_t kind = pn_kind_for_type(dev->type);
-    if (kind == KB_KIND_UNKNOWN) {
-        // Washers, dryers, fridges and other appliances the bridge can't
-        // control are left out of the list.
-        ESP_LOGI(TAG, "Panasonic: skipping a device of type %d, not supported", dev->type);
+    if (!pn_gwid_mac(dev->gwid, mac)) {
+        // Built-in Wi-Fi models have ids that are no MAC address. No unit
+        // ID rule covers them yet, so they are listed as unsupported, under
+        // a candidate ID that is never stored: "gw" and an FNV-1a hash of
+        // the gateway id.
+        uint32_t h = 2166136261u;
+        for (const char *p = dev->gwid; *p; p++) {
+            h = (h ^ (uint8_t)*p) * 16777619u;
+        }
+        char id[16];
+        snprintf(id, sizeof(id), "gw%08" PRIx32, h);
+        ESP_LOGI(TAG, "Panasonic: a device of type %d has an id that is not a MAC address, listed as unsupported",
+                 dev->type);
+        report_unsupported(dev, id, kind, found, ctx);
         return;
     }
-    if (!pn_gwid_mac(dev->gwid, mac)) {
-        // Built-in Wi-Fi models have ids that are no MAC address. No ID
-        // rule covers them yet, so they are left out.
-        ESP_LOGI(TAG, "Panasonic: skipping a device whose id is not a MAC address (type %d)", dev->type);
+    if (kind == KB_KIND_UNKNOWN) {
+        // Washers, dryers, fridges and other appliances the bridge can't
+        // control.
+        ESP_LOGI(TAG, "Panasonic: a device of type %d is not supported", dev->type);
+        report_unsupported(dev, mac, kind, found, ctx);
         return;
     }
     kb_candidate_t *c = calloc(1, sizeof(*c));

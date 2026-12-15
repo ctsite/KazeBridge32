@@ -206,8 +206,11 @@ function integration(id) {
 }
 // More than one brand in this image: copy names no brand or device kind.
 function multi() { return integrations().length > 1; }
+// A device of a kind this firmware doesn't know (an unsupported row from an
+// account, such as a washer) gets the warning mark, not an appliance.
 function kindIcon(kind, n) {
-  return ic(kind === 'dehumidifier' ? 'drop' : kind === 'air_purifier' || kind === 'ventilator' || kind === 'fan' ? 'fan' : 'ac', n || 24);
+  return ic(kind === 'dehumidifier' ? 'drop' : kind === 'air_purifier' || kind === 'ventilator' || kind === 'fan' ? 'fan' :
+    kind === 'unknown' ? 'bang' : 'ac', n || 24);
 }
 function cloudMark(on) {
   return on ? ' <span class="cl">' + ic('cloud', 14) + T('viaCloud') + '</span>' : '';
