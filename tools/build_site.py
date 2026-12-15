@@ -48,9 +48,9 @@ import i18n  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
-REPO = "https://github.com/tasict/KazeBridge32"
+REPO = "https://github.com/ctsite/KazeBridge32"
 BRANCH = "main"
-BASE = "https://tasict.github.io/KazeBridge32/"
+BASE = "https://ctsite.github.io/KazeBridge32/"
 
 # ESP Web Tools, pinned by version and by the npm tarball's integrity hash.
 # To bump: npm view esp-web-tools@<version> dist.integrity

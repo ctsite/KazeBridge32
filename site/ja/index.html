@@ -7,15 +7,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KazeBridge32：自宅のネットワークで、エアコンを Apple「ホーム」や Matter に</title>
 <meta name="description" content="ESP32 ボード用の無料ファームウェア。ダイキン、パナソニック、日立のエアコンを、ローカルネットワーク優先で HomeKit の Apple「ホーム」や Matter 対応アプリに追加します。Homebridge サーバーは不要です。">
-<link rel="canonical" href="https://tasict.github.io/KazeBridge32/ja/">
-<link rel="alternate" hreflang="en" href="https://tasict.github.io/KazeBridge32/">
-<link rel="alternate" hreflang="zh-TW" href="https://tasict.github.io/KazeBridge32/zh-TW/">
-<link rel="alternate" hreflang="ja" href="https://tasict.github.io/KazeBridge32/ja/">
-<link rel="alternate" hreflang="x-default" href="https://tasict.github.io/KazeBridge32/">
+<link rel="canonical" href="https://ctsite.github.io/KazeBridge32/ja/">
+<link rel="alternate" hreflang="en" href="https://ctsite.github.io/KazeBridge32/">
+<link rel="alternate" hreflang="zh-TW" href="https://ctsite.github.io/KazeBridge32/zh-TW/">
+<link rel="alternate" hreflang="ja" href="https://ctsite.github.io/KazeBridge32/ja/">
+<link rel="alternate" hreflang="x-default" href="https://ctsite.github.io/KazeBridge32/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="KazeBridge32：自宅のネットワークで、エアコンを Apple「ホーム」や Matter に">
 <meta property="og:description" content="ESP32 ボード用の無料ファームウェア。ダイキン、パナソニック、日立のエアコンを、ローカルネットワーク優先で HomeKit の Apple「ホーム」や Matter 対応アプリに追加します。Homebridge サーバーは不要です。">
-<meta property="og:url" content="https://tasict.github.io/KazeBridge32/ja/">
+<meta property="og:url" content="https://ctsite.github.io/KazeBridge32/ja/">
 <meta property="og:locale" content="ja_JP">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
@@ -27,8 +27,8 @@
 <header class="wrap masthead">
   <a class="wordmark" href="../ja/"><img src="../assets/icon.svg" alt="" width="28" height="28">KazeBridge32</a>
   <a class="nav" href="../ja/install/">インストール</a>
-  <a class="nav hide-s" href="https://github.com/tasict/KazeBridge32/tree/main/docs">ドキュメント</a>
-  <a class="nav hide-s" href="https://github.com/tasict/KazeBridge32">ソースコード</a>
+  <a class="nav hide-s" href="https://github.com/ctsite/KazeBridge32/tree/main/docs">ドキュメント</a>
+  <a class="nav hide-s" href="https://github.com/ctsite/KazeBridge32">ソースコード</a>
   <details class="lang">
     <summary aria-label="言語"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.3 3.2 4.8 3.2 7.5s-1 5.2-3.2 7.5c-2.2-2.3-3.2-4.8-3.2-7.5s1-5.2 3.2-7.5z"/></svg><span>日本語</span></summary>
     <ul><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../zh-TW/" hreflang="zh-TW" lang="zh-Hant-TW">繁體中文</a></li><li><a href="../ja/" hreflang="ja" lang="ja" aria-current="page">日本語</a></li></ul>
@@ -43,7 +43,7 @@
       <p class="lede">KazeBridge32 は、小さな ESP32 ボード用のファームウェアです。エアコンを HomeKit で Apple「ホーム」に、Matter で Apple「ホーム」、Google Home、Alexa に追加します。ダイキンは自宅の Wi-Fi で直接通信し、台湾で販売されているパナソニックと日立の機種も扱います。Homebridge サーバーは不要で、ダイキンならクラウドのアカウントもいりません。</p>
       <div class="actions">
         <a class="btn" href="../ja/install/">ブラウザーからインストール</a>
-        <a href="https://github.com/tasict/KazeBridge32">GitHub で見る</a>
+        <a href="https://github.com/ctsite/KazeBridge32">GitHub で見る</a>
       </div>
       <p class="fine">無料のオープンソース。開発中のため、最初のリリースはまだです。</p>
     </div>
@@ -119,7 +119,7 @@
       <h2 id="h-docs">ドキュメント</h2>
       <p>詳しい内容は GitHub のリポジトリにあります。</p>
     </div>
-    <ul class="docs"><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/guide/README.md">ユーザーガイド</a><small>機能の公開に合わせて執筆中</small></li><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/setup-flow.md">初回設定</a><small>ホットスポットからペアリングまでの全画面</small></li><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/firmware-update.md">インストールとアップデート</a><small>Web インストーラー、署名付きアップデート、ロールバック</small></li><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/daikin-protocols.md">ダイキンの通信方式</a><small>使えるアダプターとその理由</small></li><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/panasonic-protocols.md">パナソニックの通信方式</a><small>クラウド、ローカルモジュール、対応する家電</small></li><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/hitachi-protocols.md">日立の通信方式</a><small>クラウドへのログインとエアコンの対応</small></li><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/architecture.md">アーキテクチャ</a><small>コンポーネント、メモリ、バージョンをまたぐ設定</small></li><li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/roadmap.md">ロードマップ</a><small>決定事項、マイルストーン、未解決の課題</small></li></ul>
+    <ul class="docs"><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/README.md">ユーザーガイド</a><small>機能の公開に合わせて執筆中</small></li><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/setup-flow.md">初回設定</a><small>ホットスポットからペアリングまでの全画面</small></li><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/firmware-update.md">インストールとアップデート</a><small>Web インストーラー、署名付きアップデート、ロールバック</small></li><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/daikin-protocols.md">ダイキンの通信方式</a><small>使えるアダプターとその理由</small></li><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/panasonic-protocols.md">パナソニックの通信方式</a><small>クラウド、ローカルモジュール、対応する家電</small></li><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/hitachi-protocols.md">日立の通信方式</a><small>クラウドへのログインとエアコンの対応</small></li><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/architecture.md">アーキテクチャ</a><small>コンポーネント、メモリ、バージョンをまたぐ設定</small></li><li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/roadmap.md">ロードマップ</a><small>決定事項、マイルストーン、未解決の課題</small></li></ul>
     <p class="fine">ドキュメントは現在英語のみです。</p>
   </section>
 </div>
@@ -131,11 +131,11 @@
       <div>
         <p>KazeBridge32 はフリーソフトウェアです。GNU 一般公衆利用許諾書 バージョン 3 またはそれ以降のもとで公開しています。</p>
         <ul>
-          <li><a href="https://github.com/tasict/KazeBridge32">ソースコード</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/releases">リリース</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/roadmap.md">ロードマップ</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/issues">問題を報告</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/blob/main/LICENSE">ライセンス</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32">ソースコード</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/releases">リリース</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/roadmap.md">ロードマップ</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/issues">問題を報告</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/LICENSE">ライセンス</a></li>
         </ul>
       </div>
       <ul class="langs"><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../zh-TW/" hreflang="zh-TW" lang="zh-Hant-TW">繁體中文</a></li><li><a href="../ja/" hreflang="ja" lang="ja" aria-current="page">日本語</a></li></ul>

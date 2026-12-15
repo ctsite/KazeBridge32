@@ -30,7 +30,7 @@ The phases shown on the Firmware tab map to: Downloading/Uploading (writing the 
 
 ## Release source
 
-- The bridge checks the latest GitHub release of the project repository, `tasict/KazeBridge32`. The slug is a build-time setting, so forks point it at their own repository. The project's own slug must never change after the first release.
+- The bridge checks the latest GitHub release of the project repository, `ctsite/KazeBridge32`. The slug is a build-time setting, so forks point it at their own repository. The project's own slug must never change after the first release.
 - Asset naming: `kazebridge32-<version>-<chip>.bin`, signed, with `<chip>` one of `esp32`, `esp32s3` and `esp32c6`. Each build looks only for the asset of its own chip, matching the whole name, never a prefix: the installer parts below start with the same name. Like the slug, the naming is fixed from the first release, because shipped firmware looks for its asset by name. A chip added later only adds a name. Release notes come from the release body and are shown as bullets.
 - The 4 MB custom build for the classic ESP32 (HomeKit only) is attached too, with `esp32-4mb` in place of `<chip>`. Its partition table differs from the 8 MB one, so a bridge running it looks for `kazebridge32-<version>-esp32-4mb.bin` and never installs the `esp32` image, and the other way round. Both are classic ESP32 images, so the chip check alone can't tell them apart.
 - The release also carries the web installer's other parts for each build: bootloader, partition table and initial `otadata` ([below](#first-install-from-the-browser)). The full list, with `<build>` one of `esp32`, `esp32s3`, `esp32c6` and `esp32-4mb`:

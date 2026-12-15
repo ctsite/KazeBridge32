@@ -1225,7 +1225,7 @@ class Handler(BaseHTTPRequestHandler):
     def firmware_view(self):
         b = self.b
         return {"version": b.version, "slot": b.slot, "previous": b.previous, "can_rollback": bool(b.previous),
-                "source": "github.com/tasict/KazeBridge32", "chip": "ESP32", "ota": b.ota}
+                "source": "github.com/ctsite/KazeBridge32", "chip": "ESP32", "ota": b.ota}
 
     def get_api_firmware(self):
         if self.need("admin"):

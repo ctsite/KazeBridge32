@@ -3,7 +3,7 @@ menu "KazeBridge32 firmware updates"
 
     config KB_OTA_REPO
         string "GitHub repository for releases"
-        default "tasict/KazeBridge32"
+        default "ctsite/KazeBridge32"
         help
             Where the bridge looks for new releases. Forks point this at
             their own repository; the project's own value never changes.

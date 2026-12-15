@@ -315,7 +315,7 @@ A unit summary (in `/api/status` and the `unit` event):
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "can_rollback": bool, "source": "github.com/tasict/KazeBridge32", "chip": "ESP32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info` |
+| `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "can_rollback": bool, "source": "github.com/ctsite/KazeBridge32", "chip": "ESP32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info` |
 | `POST` | `/api/firmware/check` | `{"latest", "available": bool, "notes": [...]}`. `502 {"error": "check_failed"}` |
 | `POST` | `/api/firmware/install` | Download and install the latest release (`202`). `409 {"error": "busy"}` while an install or upload runs, `502 {"error": "check_failed"}` when no release for this build can be found |
 | `POST` | `/api/firmware/upload` | Raw `.bin` body (`Content-Type: application/octet-stream`), streamed into the OTA slot. `200` then the bridge restarts. Errors are `400`: `wrong_chip` (with `"image_chip"` and `"chip"`, both chip names such as `"ESP32-S3"`), `unsigned`, `bad_signature`, `not_firmware`, and `upload_failed` when the upload broke off; `409` for `busy`, `503` for `no_memory` |

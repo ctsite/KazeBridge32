@@ -7,15 +7,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>用瀏覽器安裝 KazeBridge32</title>
 <meta name="description" content="用 Chrome 或 Edge，透過 USB 把 KazeBridge32 安裝到 ESP32、ESP32-S3 或 ESP32-C6 開發板上，不需要任何開發工具。">
-<link rel="canonical" href="https://tasict.github.io/KazeBridge32/zh-TW/install/">
-<link rel="alternate" hreflang="en" href="https://tasict.github.io/KazeBridge32/install/">
-<link rel="alternate" hreflang="zh-TW" href="https://tasict.github.io/KazeBridge32/zh-TW/install/">
-<link rel="alternate" hreflang="ja" href="https://tasict.github.io/KazeBridge32/ja/install/">
-<link rel="alternate" hreflang="x-default" href="https://tasict.github.io/KazeBridge32/install/">
+<link rel="canonical" href="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
+<link rel="alternate" hreflang="en" href="https://ctsite.github.io/KazeBridge32/install/">
+<link rel="alternate" hreflang="zh-TW" href="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
+<link rel="alternate" hreflang="ja" href="https://ctsite.github.io/KazeBridge32/ja/install/">
+<link rel="alternate" hreflang="x-default" href="https://ctsite.github.io/KazeBridge32/install/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="用瀏覽器安裝 KazeBridge32">
 <meta property="og:description" content="用 Chrome 或 Edge，透過 USB 把 KazeBridge32 安裝到 ESP32、ESP32-S3 或 ESP32-C6 開發板上，不需要任何開發工具。">
-<meta property="og:url" content="https://tasict.github.io/KazeBridge32/zh-TW/install/">
+<meta property="og:url" content="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
 <meta property="og:locale" content="zh_TW">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
@@ -29,8 +29,8 @@
 <header class="wrap masthead">
   <a class="wordmark" href="../../zh-TW/"><img src="../../assets/icon.svg" alt="" width="28" height="28">KazeBridge32</a>
   <a class="nav" href="../../zh-TW/install/" aria-current="page">安裝</a>
-  <a class="nav hide-s" href="https://github.com/tasict/KazeBridge32/tree/main/docs">文件</a>
-  <a class="nav hide-s" href="https://github.com/tasict/KazeBridge32">原始碼</a>
+  <a class="nav hide-s" href="https://github.com/ctsite/KazeBridge32/tree/main/docs">文件</a>
+  <a class="nav hide-s" href="https://github.com/ctsite/KazeBridge32">原始碼</a>
   <details class="lang">
     <summary aria-label="語言"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.3 3.2 4.8 3.2 7.5s-1 5.2-3.2 7.5c-2.2-2.3-3.2-4.8-3.2-7.5s1-5.2 3.2-7.5z"/></svg><span>繁體中文</span></summary>
     <ul><li><a href="../../install/" hreflang="en" lang="en">English</a></li><li><a href="../../zh-TW/install/" hreflang="zh-TW" lang="zh-Hant-TW" aria-current="page">繁體中文</a></li><li><a href="../../ja/install/" hreflang="ja" lang="ja">日本語</a></li></ul>
@@ -42,7 +42,7 @@
   <section class="install-head" aria-labelledby="h-install">
     <h1 id="h-install">安裝 KazeBridge32</h1>
     <p class="lede">用可傳輸資料的 USB 線把 ESP32 開發板接上這台電腦，選擇要安裝的項目，再按「連線」。全部在瀏覽器裡完成。</p>
-    <div class="notice"><h2>尚未發布版本</h2><p>第一個版本還沒發布。在那之前，你可以<a href="https://github.com/tasict/KazeBridge32#building">自行建置韌體</a>，再以「自行建置」的方式在這裡安裝。</p></div>
+    <div class="notice"><h2>尚未發布版本</h2><p>第一個版本還沒發布。在那之前，你可以<a href="https://github.com/ctsite/KazeBridge32#building">自行建置韌體</a>，再以「自行建置」的方式在這裡安裝。</p></div>
   </section>
 
   <div class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用的映像檔，{size}。&quot;,&quot;own_not_merged&quot;:&quot;這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。&quot;,&quot;own_app&quot;:&quot;這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。&quot;,&quot;own_unknown&quot;:&quot;這個映像檔所用的晶片，安裝程式無法辨識。&quot;,&quot;own_version&quot;:&quot;自行建置&quot;},&quot;wait&quot;:30}'>
@@ -89,7 +89,7 @@
 
   <section class="band-s" id="own" aria-labelledby="h-own">
     <h2 id="h-own">自行建置</h2>
-    <p>依照 <a href="https://github.com/tasict/KazeBridge32#building">README</a> 建置韌體，再產生合併映像檔：<code>tools/build.sh esp32 merge-bin</code> 會寫出 <code>build/esp32/merged-binary.bin</code>。在上方選擇 <strong>自行建置</strong>，再選取這個檔案。</p><p>自行建置的韌體會用你自己的金鑰簽章（<code>tools/build.sh</code> 會產生一把），而橋接器只會透過網路安裝以同一把金鑰簽章的更新。所以執行自行建置版本的橋接器無法透過網路安裝官方更新，反之亦然。想換回官方版本，在這裡安裝官方版本即可。</p>
+    <p>依照 <a href="https://github.com/ctsite/KazeBridge32#building">README</a> 建置韌體，再產生合併映像檔：<code>tools/build.sh esp32 merge-bin</code> 會寫出 <code>build/esp32/merged-binary.bin</code>。在上方選擇 <strong>自行建置</strong>，再選取這個檔案。</p><p>自行建置的韌體會用你自己的金鑰簽章（<code>tools/build.sh</code> 會產生一把），而橋接器只會透過網路安裝以同一把金鑰簽章的更新。所以執行自行建置版本的橋接器無法透過網路安裝官方更新，反之亦然。想換回官方版本，在這裡安裝官方版本即可。</p>
   </section>
 
   <p class="fine credit">安裝程式使用 ESPHome 專案的 <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2，依 <a href="../../assets/esp-web-tools/LICENSE">Apache License 2.0</a> 由本網站提供。</p>
@@ -102,11 +102,11 @@
       <div>
         <p>KazeBridge32 是自由軟體，以 GNU 通用公共授權條款第 3 版或更新版本釋出。</p>
         <ul>
-          <li><a href="https://github.com/tasict/KazeBridge32">原始碼</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/releases">版本發布</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/blob/main/docs/roadmap.md">開發藍圖</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/issues">回報問題</a></li>
-          <li><a href="https://github.com/tasict/KazeBridge32/blob/main/LICENSE">授權條款</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32">原始碼</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/releases">版本發布</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/roadmap.md">開發藍圖</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/issues">回報問題</a></li>
+          <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/LICENSE">授權條款</a></li>
         </ul>
       </div>
       <ul class="langs"><li><a href="../../install/" hreflang="en" lang="en">English</a></li><li><a href="../../zh-TW/install/" hreflang="zh-TW" lang="zh-Hant-TW" aria-current="page">繁體中文</a></li><li><a href="../../ja/install/" hreflang="ja" lang="ja">日本語</a></li></ul>

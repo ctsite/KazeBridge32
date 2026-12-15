@@ -18,7 +18,7 @@ Which builds fit which modules for good, and whether PSRAM is needed, is still b
 On macOS or Linux, with git and Python 3 installed:
 
 ```sh
-git clone https://github.com/tasict/KazeBridge32
+git clone https://github.com/ctsite/KazeBridge32
 cd KazeBridge32
 tools/setup_sdks.sh            # once; add --no-matter if you only build esp32-4mb
 . tools/env.sh
