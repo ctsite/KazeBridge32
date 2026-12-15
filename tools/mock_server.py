@@ -55,11 +55,12 @@ SCENARIOS = {
     "credential": (["ok", "rejected", "unreachable"], "adapter key check (13 equal digits are always rejected)"),
     "account": (["ok", "rejected", "unreachable"], "cloud account sign-in"),
     "probe": (["found", "not_found"], "Add by IP Address"),
-    "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "not_firmware"],
+    "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
     "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build)"),
-    "integrations": (["daikin", "all"], "Daikin only, or Daikin plus account integrations"),
+    "integrations": (["all", "daikin"], "every integration, as official images carry them; or Daikin only, as a custom build"),
+    "accounts": (["none", "signed_in", "error"], "the cloud accounts' state at start (with integrations=all)"),
     "sessions": (["drop", "keep"], "whether a restart ends login sessions"),
     "mqtt": (["ok", "error"], "MQTT connection result"),
 }
@@ -156,9 +157,11 @@ class Bridge:
         self.scan = {"scanning": False, "networks": []}
         self.wifi = {"phase": "idle", "error": None, "ssid": None, "ip": None, "hostname": HOSTNAME}
         self.joined_at = 0
-        if normal:
+        # A page on the home network means the bridge already joined it,
+        # as after Wi-Fi from the web installer.
+        if normal or sc["via"] == "home":
             self.wifi.update(phase="joined", ssid="Home Network", ip=self.home_ip())
-            self.joined_at = now() - 3600
+            self.joined_at = now() - (3600 if normal else 60)
         self.disc_running = False
         self.probe = None
         self.candidates = []
@@ -169,8 +172,10 @@ class Bridge:
                 {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
                 {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email"},
             ]
+            start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
+                     "error": ("error", "me@example.com")}[sc["accounts"]]
             for g in self.integrations[1:]:
-                self.accounts[g["id"]] = {"state": "none", "user": None}
+                self.accounts[g["id"]] = {"state": start[0], "user": start[1]}
         self.mqtt = {"enabled": normal, "host": "192.0.2.10", "port": 1883, "tls": False, "user": "mock",
                      "password_set": True, "prefix": "kaze", "telemetry_s": 60, "ha_discovery": True,
                      "state": "connected" if normal else "off", "error": None}
@@ -217,15 +222,15 @@ class Bridge:
             ],
             "panasonic": [
                 ("panasonic:mock-dh-01", "Dehumidifier", "TaiSEIA", "192.0.2.61", "ready", None, False),
-                ("panasonic:mock-ap-01", "Air Purifier", "Cloud", None, "ready", None, True),
+                ("panasonic:mock-ap-01", "Air Purifier", "Smart App", None, "ready", None, True),
                 ("panasonic:mock-erv-01", "全熱交換器", "TaiSEIA", "192.0.2.62", "ready", None, False),
                 ("panasonic:mock-fan-01", "電扇", "TaiSEIA", "192.0.2.63", "ready", None, False),
                 # Every device on the account is listed; this one can't be added.
                 ("panasonic:mock-wm-01", "洗衣機", "Smart App", None, "unsupported", None, True),
             ],
             "hitachi": [
-                ("hitachi:mock-ac-01", "Study", "Cloud", None, "ready", None, True),
-                ("hitachi:mock-dh-02", "Dehumidifier", "Cloud", None, "unsupported", None, True),
+                ("hitachi:mock-ac-01", "Study", "AirCloud Home", None, "ready", None, True),
+                ("hitachi:mock-dh-02", "Dehumidifier", "AirCloud Home", None, "unsupported", None, True),
             ],
         }[integration]
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
@@ -322,7 +327,8 @@ class Bridge:
             acct = None
             if g["account"]:
                 a = self.accounts[g["id"]]
-                acct = {"user_label": g["account"], "state": a["state"], "user": a["user"]}
+                # The user name only goes to a signed-in page, as on the bridge.
+                acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None}
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,
                          "units": sum(1 for u in self.units if u["integration"] == g["id"])})
         joined = self.wifi["phase"] == "joined"
@@ -334,6 +340,16 @@ class Bridge:
             "platforms": ["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"],
             "admin_set": self.admin_set, "logged_in": logged_in, "integrations": ints,
         }
+
+    def finish(self, why):
+        self.mode = "normal"
+        self.log("I", "http", "setup finished (%s)" % why)
+        self.log("I", "wifi", "setup hotspot turns off in 300 s")
+
+    # The firmware ends setup by itself once a controller pairs.
+    def auto_finish(self):
+        if self.mode == "setup" and self.admin_set and self.controllers() > 0:
+            self.finish("a controller paired")
 
     def controllers(self):
         if not self.platform or self.paired_at is None or now() < self.paired_at:
@@ -572,9 +588,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(404, "not_found")
         return fn(*args)
 
-    # Access rules (docs/http-api.md#access-rules), simplified.
+    # Access rules (docs/http-api.md#access-rules), as in kb_web_api.c:
+    #   hotspot         the Wi-Fi endpoints: hotspot clients; a session after setup
+    #   setup           setup mode only: a hotspot client or a session
+    #   setup_open      open in setup mode (language, clock); a session after setup
+    #   setup_or_admin  a session (setup steps that also work after setup)
+    #   admin           a session
     def need(self, kind):
         b, via = self.b, self.via()
+        b.auto_finish()
         if kind == "hotspot":
             if via != "hotspot":
                 self.err(403, "hotspot_only")
@@ -587,10 +609,15 @@ class Handler(BaseHTTPRequestHandler):
             if b.mode != "setup":
                 self.err(403, "setup_finished")
                 return False
+            if via != "hotspot" and not self.session():
+                self.err(401, "login_required")
+                return False
             return True
-        if kind == "setup_or_admin":
+        if kind == "setup_open":
             if b.mode == "setup":
                 return True
+            kind = "admin"
+        if kind == "setup_or_admin":
             kind = "admin"
         if kind == "admin":
             # Admin endpoints need a session in setup mode too.
@@ -627,8 +654,8 @@ class Handler(BaseHTTPRequestHandler):
     # ---- common ---------------------------------------------------------------
 
     def get_api_info(self):
-        logged = self.b.mode == "normal" and bool(self.session())
-        self.send(200, self.b.info(self.via(), logged))
+        self.b.auto_finish()
+        self.send(200, self.b.info(self.via(), bool(self.session())))
 
     def get_api_reach(self):
         b, via = self.b, self.via()
@@ -641,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {"lang": self.b.lang})
 
     def put_api_time(self):
-        if not self.need("setup_or_admin"):
+        if not self.need("setup_open"):
             return
         d = self.json_body()
         if d is None:
@@ -667,7 +694,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_api_ws(self):
         b = self.b
-        if b.mode == "normal" and not self.session():
+        if not (b.mode == "setup" and self.via() == "hotspot") and not self.session():
             return self.err(401, "login_required")
         key = self.headers.get("Sec-WebSocket-Key")
         if not key or "websocket" not in (self.headers.get("Upgrade") or "").lower():
@@ -970,8 +997,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.need("setup"):
             return
         b = self.b
-        b.mode = "normal"
-        b.log("I", "wifi", "setup finished, hotspot off in 5 min")
+        if not b.admin_set:
+            return self.err(409, "no_password")
+        b.finish("by the page")
         self.send(200, {})
 
     # ---- admin -----------------------------------------------------------------
@@ -989,6 +1017,8 @@ class Handler(BaseHTTPRequestHandler):
         d = self.json_body() or {}
         if b.admin_set:
             return self.err(409, "password_set")
+        if b.mode == "setup" and self.via() == "hotspot":
+            return self.err(403, "home_network_only")
         if len(d.get("password") or "") < 8:
             return self.err(400, "bad_request")
         b.admin_set = True
@@ -1302,6 +1332,8 @@ class Handler(BaseHTTPRequestHandler):
                 outcome = "bad_signature"
             elif b"CHIP-S3" in data:
                 outcome = "wrong_chip"
+            elif b"FLASH-4MB" in data:
+                outcome = "wrong_build"
             else:
                 outcome = "ok"
         time.sleep(1.0)
@@ -1309,6 +1341,8 @@ class Handler(BaseHTTPRequestHandler):
             b.log("W", "ota", "rejected upload (%d bytes): %s, boot slot unchanged" % (len(data), outcome))
             if outcome == "wrong_chip":
                 return self.err(400, "wrong_chip", image_chip="ESP32-S3", chip="ESP32")
+            if outcome == "wrong_build":
+                return self.err(400, "wrong_build", image_flash="4MB", flash="8MB")
             return self.err(400, outcome)
         b.log("I", "ota", "upload of %d bytes verified" % len(data))
         b.ota.update(phase="restart", version="0.1.1-upload", pct=None, error=None)

@@ -85,9 +85,17 @@ jobs:
           [ "$missing" = 0 ]
           (cd assets && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
 
+      # release.json is what bridges read to find updates
+      # (releases/latest/download/release.json, docs/firmware-update.md#release-source).
+      # It is attached after every image, so it never names a missing file.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/notes.md"
+          mkdir -p "$RUNNER_TEMP/last"
+          python3 tools/make_manifest.py release-json --version "$TAG" --assets assets \
+            --repo "$GITHUB_REPOSITORY" --notes "$RUNNER_TEMP/notes.md" --out "$RUNNER_TEMP/last/release.json"
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-from-tag assets/*
+          gh release upload "$TAG" "$RUNNER_TEMP/last/release.json"

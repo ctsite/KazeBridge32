@@ -81,6 +81,10 @@ void kb_sys_set_restart_reason(const char *reason);
 // The reason recorded before this start ("" when none), read once at init.
 const char *kb_sys_recorded_restart_reason(void);
 
+// Why this start happened: the recorded reason, else the chip's own
+// (power_on, reset_button, restart, crash, watchdog, brownout, unknown).
+const char *kb_sys_restart_reason(void);
+
 // Small persistent values for the firmware's own bookkeeping (OTA
 // self-test, previous version). Not settings: not in backups.
 esp_err_t kb_sys_set_str(const char *key, const char *value);

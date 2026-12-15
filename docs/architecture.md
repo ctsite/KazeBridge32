@@ -1,39 +1,56 @@
 # Architecture
 
-KazeBridge32 is ESP-IDF firmware for a chip of the ESP32 family (ESP32, ESP32-S3, ESP32-C6) that sits on the home Wi-Fi network. It talks to Daikin Wi-Fi adapters over their local HTTP(S) protocols and exposes them to Apple Home (HomeKit) or Matter, and optionally to MQTT. A web UI served by the bridge handles first-time setup and later settings.
+KazeBridge32 is ESP-IDF firmware for a chip of the ESP32 family (ESP32, ESP32-S3, ESP32-C6) that sits on the home Wi-Fi network. It reaches devices through three integrations: Daikin Wi-Fi adapters over their local HTTP(S) protocols, Panasonic (Taiwan) appliances through their CZ-T006/T007 Wi-Fi module on the local network with the Panasonic cloud for the device list and as a fallback, and Hitachi (Taiwan) air conditioners through Hitachi's cloud. It exposes them to Apple Home (HomeKit) or Matter, and optionally to MQTT. A web UI served by the bridge handles first-time setup and later settings.
 
-This page describes the **planned** design. Code does not exist yet, so update this page whenever the code diverges from it.
+This page describes the design as the firmware implements it. The firmware is written but has not run on real hardware yet. Update this page in the same change as code that diverges from it.
 
 ## Repository layout
 
 ```
-CMakeLists.txt, sdkconfig.defaults, partitions.csv   ESP-IDF project root (to be added)
-main/            app_main: boot sequence and wiring between components
-components/      one ESP-IDF component per responsibility (below)
-web/             web UI source, built into one gzipped HTML file
-tools/           build and release helpers (web bundle, signing, factory data)
-test/            host-side tests and anonymized device fixtures
-docs/            specifications, developer docs, and the user guide
-site/            project website (GitHub Pages; English, 繁體中文, 日本語)
+CMakeLists.txt     ESP-IDF project root: reads the build options, links Matter in or leaves it out
+partitions_*.csv   partition tables: partitions_8mb.csv, and partitions_4mb.csv for 4 MB builds without Matter
+config/            sdkconfig defaults and the build options (user_config.h)
+main/              app_main: boot sequence and wiring between components
+components/        one ESP-IDF component per responsibility (below)
+web/               web UI source, built into one gzipped HTML file
+i18n/              the languages and UI strings of the web UI and the site, as data
+tools/             SDK setup, build, build options, web bundle, site and release helpers
+test/              host-side tests, device fixtures and settings fixtures
+docs/              specifications, developer docs, and the user guide
+site/              project website (GitHub Pages; English, 繁體中文, 日本語)
+.github/workflows/ CI, firmware builds, release signing, Pages
 ```
+
+`config/` holds:
+
+- `sdkconfig.defaults`, shared by every build (8 MB flash);
+- `sdkconfig.defaults.esp32`, `.esp32s3` and `.esp32c6`, which ESP-IDF adds for the chip being built (signing scheme, console, button pin);
+- `sdkconfig.defaults.4mb` for the 4 MB ESP32 build, and `sdkconfig.defaults.matter` for builds with Matter;
+- `user_config.h`, the build options, Tasmota style: which integrations, platforms and UI languages are built in, where updates come from, CA certificates for a self-signed update server or MQTT broker, first-boot presets for Wi-Fi and MQTT, a hotspot password, and limits. It holds the values of the official images. A custom build changes them in `config/user_config_override.h`, which git ignores (`user_config_override_sample.h` is the starting point). `tools/kb_config.py` reads both files when the build is configured and turns them into an sdkconfig fragment, a CMake file and the C header `kb_config_gen.h` (`KB_CFG_*`). See [custom-builds.md](guide/custom-builds.md).
+
+Release images are signed by the release workflow in `.github/workflows/`, with keys kept in repository secrets. There is no factory-data tool: the firmware makes its own pairing codes ([settings](#settings-kb_settings)).
 
 ## Components
 
 | Component | Owns | Depends on |
 |---|---|---|
-| `kb_settings` | Typed settings in NVS: Wi-Fi, units and keys, platform, UI language, admin password hash, MQTT; JSON documents that keep unknown keys; settings backup and restore | NVS |
+| `kb_settings` | Settings as JSON documents in NVS that keep unknown keys: Wi-Fi, setup progress, units, platform, UI language and time zone, admin password hash, MQTT, account sign-ins and tokens; settings backup and restore; boot count and restart reason; the pairing codes in the `fctry` partition | none (ESP-IDF's NVS) |
 | `kb_log` | 64 KB RAM ring buffer of log lines, hook on the ESP-IDF log output, live subscribers | none |
-| `kb_net` | Wi-Fi AP+STA, scan, join with failure classification, setup hotspot lifecycle, captive DNS, Improv Wi-Fi over serial, mDNS hostname, SNTP | `kb_settings`, `kb_log` |
-| `kb_core` | Brand-neutral device layer: unit registry, device kinds and their state models (climate first), polling schedule and rate limits, a task and command queue per unit with merging, health, state events | `kb_settings`, `kb_log` |
+| `kb_net` | Wi-Fi AP+STA, scan, join with failure classification, setup hotspot lifecycle, captive DNS, Improv Wi-Fi over serial, mDNS hostname, SNTP and the time zone | `kb_settings` |
+| `kb_core` | Brand-neutral device layer: unit registry, device kinds and their state models, the integration interface, polling schedule and rate limits, a task and command queue per unit with merging, health, state events, discovery, accounts, the bridge-wide TLS slots, and the registry of platforms (HomeKit, Matter) | `kb_settings` |
 | `kb_int_daikin` | Daikin integration: UDP discovery and the dsiot, BRP069, AirBase, BRP072C and SkyFi protocols, translated into the climate kind | `kb_core` |
-| `kb_homekit` | HAP bridge: one bridged accessory per unit | `kb_core`, `kb_settings` |
-| `kb_matter` | Matter Aggregator: one bridged endpoint per unit | `kb_core`, `kb_settings` |
-| `kb_mqtt` | Tasmota-style topics, Home Assistant discovery | `kb_core`, `kb_settings` |
-| `kb_ota` | Release check for its own chip's asset, download and upload into the OTA slot, chip and signature checks, post-update self-test, rollback | `kb_net`, `kb_core` |
-| `kb_web` | HTTP server on port 80, the embedded UI, REST API, WebSocket push, admin sessions | all of the above |
+| `kb_int_panasonic` | Panasonic (Taiwan) integration: the Smart App cloud account and device list, SSDP discovery of the CZ-T006/T007 module, TaiSEIA over HTTP, command-list profiles, translated into the climate, dehumidifier, air purifier, ventilator and fan kinds | `kb_core` |
+| `kb_int_hitachi` | Hitachi (Taiwan) integration: AWS Cognito sign-in, the device list, AWS IoT MQTT over WebSocket, translated into the climate kind | `kb_core` |
+| `kb_homekit` | HAP bridge: one bridged accessory per unit | `kb_core`, `kb_net`, `kb_ota`, `kb_settings` |
+| `kb_matter` | Matter Aggregator: one bridged endpoint per unit (only in images with Matter) | `kb_core`, `kb_net`, `kb_settings` |
+| `kb_mqtt` | Tasmota-style topics, Home Assistant discovery | `kb_core`, `kb_net`, `kb_settings` |
+| `kb_ota` | Release check for its own build's asset, download and upload into the OTA slot, chip, flash-size and signature checks, post-update self-test, rollback | `kb_core`, `kb_net`, `kb_settings` |
+| `kb_web` | HTTP server on port 80, the embedded UI, REST API, WebSocket push, admin sessions | `kb_core`, `kb_settings`, `kb_log`, `kb_net`, `kb_mqtt`, `kb_ota` |
 | `kb_button` | Button handling: 10-second hold clears the admin password | `kb_settings` |
 
-Each component directory has a README with its scope. Specs: [setup-flow.md](setup-flow.md), [settings-page.md](settings-page.md), [daikin-protocols.md](daikin-protocols.md), [homekit-matter.md](homekit-matter.md), [mqtt.md](mqtt.md), [firmware-update.md](firmware-update.md), [http-api.md](http-api.md).
+The column lists project components only, from each component's `CMakeLists.txt`. `kb_web` reaches HomeKit and Matter through `kb_core`'s platform interface (`kb_platform.h`), never directly. `main/` wires the rest together: it registers the integrations and platforms, and hands `kb_button` the function that ends the web sessions.
+
+Each component directory has a README with its scope. Specs: [setup-flow.md](setup-flow.md), [settings-page.md](settings-page.md), [daikin-protocols.md](daikin-protocols.md), [panasonic-protocols.md](panasonic-protocols.md), [hitachi-protocols.md](hitachi-protocols.md), [homekit-matter.md](homekit-matter.md), [mqtt.md](mqtt.md), [firmware-update.md](firmware-update.md), [http-api.md](http-api.md).
 
 ## Data flow
 
@@ -57,65 +74,61 @@ Each component directory has a README with its scope. Specs: [setup-flow.md](set
 An integration is one family of protocols together with its discovery, for example every Daikin Wi-Fi adapter (`kb_int_daikin`). The boundary is the protocol family, not the brand: Daikin alone speaks five protocols, while a cross-brand standard such as TaiSEIA would cover several brands with one integration.
 
 - **Local network first.** An integration talks to the device over the local network whenever the device offers a usable local protocol. A cloud API is used only for devices or functions with no local path, and as a fallback when a local request fails. Units reached through a cloud are marked as such in the UI, because they stop working when the internet or the vendor's servers do.
-- **Dependencies point inwards.** An integration depends only on `kb_core`'s public headers and ESP-IDF. HomeKit, Matter, MQTT and the web UI depend only on `kb_core`. Only `main/` knows which integrations exist, and it registers them at boot. Adding another air conditioner brand changes no platform code.
+- **Dependencies point inwards.** An integration depends only on `kb_core`'s public headers and ESP-IDF. HomeKit, Matter, MQTT and the web UI reach devices only through `kb_core`, and never depend on an integration. Only `main/` knows which integrations exist, and it registers them at boot. Adding another air conditioner brand changes no platform code.
 - **Several integrations on one bridge.** A bridge serves the units of every integration at once, side by side in the same HomeKit bridge or Matter aggregator. Nobody picks a brand, neither when flashing nor during setup, and a device of another brand can be added later without reflashing.
-- **Every integration in the official image.** Each integration has a Kconfig switch (for example `CONFIG_KB_INT_DAIKIN`). Official release images turn all of them on, so the OTA release check never has to tell brand variants apart. The switches are for custom builds, for example to save flash on a 4 MB module.
+- **Every integration in the official image.** Each integration has a Kconfig switch (`CONFIG_KB_INT_DAIKIN`, `CONFIG_KB_INT_PANASONIC`, `CONFIG_KB_INT_HITACHI`), set from the build options (`KB_INT_*` in `config/user_config.h`). Official release images turn all of them on, so the OTA release check never has to tell brand variants apart. The switches are for custom builds, for example to save flash on a 4 MB module.
 - **Idle costs nothing.** An integration with no units allocates nothing at runtime: no task, no socket, no session. Discovery opens its sockets for the scan and closes them afterwards. A cloud integration starts its session only once an account is signed in.
-- **Unit IDs are `<integration>:<id>`**, for example `daikin:001122aabbcc`. A unit's ID never changes. MQTT topics are derived from it. HomeKit accessory IDs and Matter endpoint numbers are stored with the unit instead ([stable platform IDs](#compatibility-across-versions)).
+- **Unit IDs are `<integration>:<id>`**, for example `daikin:001122aabbcc`. A unit's ID never changes. The HomeKit accessory ID, the Matter endpoint number and the MQTT topic part are stored with the unit ([stable platform IDs](#compatibility-across-versions), [unit topic part](mqtt.md#unit-topic-part)).
 - **Device kinds instead of one climate model.** `kb_core` defines kinds, each with its state and capabilities: `climate`, `dehumidifier`, `air_purifier`, `ventilator` (heat exchangers) and `fan`. A kind arrives with the integration that needs it, together with its HomeKit, Matter and MQTT mappings. Kind names are stored in unit documents, so new kinds are appended and none is renamed.
 - **Integration-owned settings.** `kb_settings` stores each unit as a JSON document. The document holds the unit ID, the shared fields, and an object that only the unit's integration reads ([compatibility](#compatibility-across-versions)).
-- **Declared credentials.** An integration declares what a candidate needs before it can be added: nothing, a key of N digits, a password, or an account login. The setup page draws one generic credential sheet from that declaration, and Daikin's 13-digit adapter key is one case of it.
-- **Scheduling stays in `kb_core`.** The integration states its minimum gap between requests per unit and the stack size its unit tasks need: TLS needs more. `kb_core` creates one task per unit and serializes, merges and tracks health the same way for every integration. An integration with a cloud account also runs one task for that account's session.
+- **Declared credentials.** An integration declares what a candidate needs before it can be added: nothing, a key of N digits, or a password. Daikin's 13-digit adapter key and SkyFi password are the cases so far. An account login is declared separately, because it belongs to the whole integration rather than to one unit. The setup page draws one generic credential sheet from these declarations.
+- **Scheduling stays in `kb_core`.** The integration states its minimum gap between requests per unit, its poll interval, and the stack size its unit tasks need: TLS needs more. `kb_core` creates one task per unit and serializes, merges and tracks health the same way for every integration. An integration with a cloud account runs its own task for that account's session.
 
-Planned integrations after Daikin:
+The three integrations:
 
-- **Panasonic (Taiwan).** Cloud and local together, as in the reference plugin. Panasonic's cloud provides the device list, the names and each model's command list. Status and commands go to the Wi-Fi module's local TaiSEIA endpoint, and fall back to the cloud when a local request fails or the module can't be reached. Panasonic adds the dehumidifier and air purifier kinds.
-- **Hitachi (Taiwan).** No local protocol is known, so it goes through its cloud.
+- **Daikin** (`kb_int_daikin`). Local network only: UDP discovery and five HTTP(S) protocols ([daikin-protocols.md](daikin-protocols.md)).
+- **Panasonic (Taiwan)** (`kb_int_panasonic`). Cloud and local together, as in the reference plugin. Panasonic's cloud provides the device list, the names and each model's command list. Status and commands go to the Wi-Fi module's local TaiSEIA endpoint, and fall back to the cloud when a local request fails or the module can't be reached. Panasonic brings the dehumidifier, air purifier, ventilator (heat exchanger) and fan kinds ([panasonic-protocols.md](panasonic-protocols.md)).
+- **Hitachi (Taiwan)** (`kb_int_hitachi`). No local protocol is known, so it goes through its cloud: state is pushed over MQTT and wakes the unit's poll ([hitachi-protocols.md](hitachi-protocols.md)).
 
-Both are in [roadmap.md](roadmap.md).
+The interface is `kb_integration_t` in `components/kb_core/include/kb_integration.h`. In short:
 
-Interface sketch (draft; settle it with the Panasonic integration):
+- **Fields.** `id` (the unit ID prefix), `brand` (shown in the UI, never translated), `unit_stack` (with an optional `unit_stack_for` that picks a larger stack per unit, such as a TLS adapter's), `min_gap_ms`, `poll_ms`, and `account` (the account declaration: whether the user name is an email or a phone number, and the longest password; `NULL` without an account).
+- **`discover`** reports candidates through a callback, within a time limit, closing every socket it opened. **`probe`** does the same for one address that discovery can't reach. Each candidate carries its ID, name, kind, status (ready, needs a credential, unsupported with a reason such as `cloud_only`), whether it is reached through a cloud, and the integration's own object for the unit document.
+- **`verify_credential`** checks a key or password and stores what the unit needs in the candidate's object.
+- **`open`** and **`close`** create and free the per-unit state in the unit's task.
+- **`poll`** fills the unit's state and capabilities (`kb_caps_t`: modes, fan speeds, swing axes, features, readings, ranges). It returns `KB_POLL_SKIPPED` when the poll wasn't made for a reason outside the unit, such as a busy shared cloud; health and state then stay as they were.
+- **`apply`** writes one merged change; `kb_core` then polls again soon after.
+- **`account_sign_in`**, **`account_start`** and **`account_stop`** check a login and run the account's session around it.
 
-```c
-typedef struct {
-    const char *id;                                         // "daikin"
-    esp_err_t (*discover)(kb_discover_cb cb, void *ctx);
-    esp_err_t (*verify_credential)(const kb_candidate *c, const char *secret);
-    esp_err_t (*open)(const kb_unit_cfg *cfg, kb_unit **out);
-    esp_err_t (*poll)(kb_unit *u, kb_state *out);            // kb_core schedules and rate-limits
-    esp_err_t (*apply)(kb_unit *u, const kb_change *change);
-    void      (*close)(kb_unit *u);
-} kb_integration_t;
-```
-
-An integration with a cloud account needs more than this sketch:
-
-- start and stop around an account sign-in;
-- for Hitachi, state pushed from the cloud instead of polled;
-- a credential that belongs to the integration (the account) rather than to one unit (an adapter key).
-
-Panasonic is the first to need an account, so settle this there.
+`kb_core` also offers calls to integrations: connection details and errors for the unit page, a per-unit gap or poll interval, the cloud-reached flag, saving the unit's object, finding a unit and asking for a poll (for pushed state), the TLS slots, the bridge MAC, whether the clock is set, and the account and token documents.
 
 **Where integrations live.** In this repository, as ESP-IDF components. If an integration ever needs its own release cycle or a second consumer, move it to its own repository with `git subtree split`, which keeps its history, and pull it in through the ESP-IDF Component Manager (a git dependency in `idf_component.yml`, or the component registry). Don't use git submodules.
 
 ## Boot sequence
 
-1. Init NVS and `kb_settings`, which reads the JSON documents ([compatibility](#compatibility-across-versions)), then `kb_log`.
-2. When a new image is pending verification, arm the OTA self-test timer.
-3. `kb_net`: with no saved network, start the setup hotspot and captive DNS. Otherwise join as a station, and start mDNS (`kazebridge32-xxxx.local`) and SNTP.
-4. `kb_web` starts in both cases and answers on both interfaces. Setup endpoints exist only until setup finishes (see [http-api.md](http-api.md#setup) for which side serves which).
-5. With units configured: `main` registers the built-in integrations with `kb_core`, which starts polling, then the chosen platform starts (`kb_homekit` or `kb_matter`, never both), then `kb_mqtt` when enabled.
-6. The OTA self-test passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
+`app_main` in `main/kazebridge32.c`:
+
+1. `kb_log` hooks the ESP-IDF log output first, so every later line lands in the ring buffer.
+2. `kb_settings` opens NVS and counts the start. When NVS can't be read (for example, it was written by a newer ESP-IDF), the bridge starts without stored settings, as a new bridge would, so the web UI and serial flashing stay reachable. A log line gives the version, the chip, the start count and the restart reason; a custom build also logs which build options differ from the official ones (names only, never values).
+3. `kb_ota` notes whether this image is on trial (pending verification) and which version is in the other slot.
+4. **Presets.** The first-boot presets from the build options are saved: the Wi-Fi network when none is saved, and the MQTT settings when no MQTT document exists. Saved settings always win.
+5. `kb_net` initializes the network interfaces and the Wi-Fi driver, which keeps nothing in its own storage, and derives the bridge ID and names from the base MAC. The stored time zone is applied, and the platform document gets its first free accessory ID.
+6. `kb_core` loads the unit documents. `main` then registers every integration built in (each under its `CONFIG_KB_INT_*` switch) and every platform in the image (HomeKit always, Matter when linked in).
+7. `kb_net` starts Wi-Fi. With a saved network and setup finished, it runs as a station only. Otherwise it starts the setup hotspot and captive DNS (AP+STA), and joins the saved network if there is one. mDNS (`kazebridge32-xxxx.local`) and SNTP start once the station has an address. Improv Wi-Fi starts on the serial port.
+8. `kb_web` starts and answers on both interfaces. Setup endpoints exist only until setup finishes (see [http-api.md](http-api.md) for which side serves which).
+9. `kb_core` starts: a unit whose integration or kind this image lacks is marked unsupported, signed-in accounts start their sessions, and each supported unit gets its task.
+10. The chosen platform starts (`kb_homekit` or `kb_matter`, never both), if one has been chosen. `kb_mqtt` starts its task, which connects only when MQTT is enabled. `kb_button` starts.
+11. On a trial image, the OTA self-test starts. It passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
 
 ## Wi-Fi and setup (`kb_net`)
 
 - **AP+STA.** During setup the hotspot stays up while the station joins the chosen network. The page then shows the outcome live instead of losing the phone.
 - **Handoff.** After joining, the page shows the station's IP address, and the rest of setup continues on the home network (Tasmota's pattern; [setup-flow.md](setup-flow.md#joined)). The web server tells the two sides apart by the client's address. `/api/reach` reports which side a request came from, so the hotspot page moves only once the phone is really on the home network.
-- **Improv Wi-Fi over serial.** `kb_net` also answers Improv on the USB serial port, which carries the log output too. That is UART0 behind the board's USB-to-serial chip, or the chip's built-in USB Serial/JTAG port on ESP32-S3 and ESP32-C6 boards that use it. It reports the firmware name `KazeBridge32`, the version, the chip and the bridge name. It accepts a network and password, joins with the same failure classification as the setup page, and reports `http://<ip>/` ([setup-flow.md](setup-flow.md#wi-fi-from-the-installer)).
-- **Channel constraint.** An ESP32 has one radio, so in AP+STA mode the SoftAP follows the station's channel. When the station joins a network on a different channel, the hotspot moves and the phone may drop off briefly. Either restart the AP on the target network's channel (known from the scan) before joining, or make the page reconnect and re-read the status. Probably both. Test with real iOS and Android phones.
+- **Improv Wi-Fi over serial.** `kb_net` also answers Improv on the USB serial port, which carries the log output too. That is UART0 behind the board's USB-to-serial chip, or the chip's built-in USB Serial/JTAG port on ESP32-S3 and ESP32-C6 boards that use it. It reports the firmware name (`KazeBridge32`, or `KazeBridge32 (4 MB)` for the 4 MB build, from `CONFIG_KB_FIRMWARE_NAME`), the version, the chip and the bridge name. It accepts a network and password and joins it as the setup page does, then reports `http://<ip>/` ([setup-flow.md](setup-flow.md#wi-fi-from-the-installer)). Improv has a single error for a failed join, so every failure (wrong password, network not found, no IP) is reported as "unable to connect"; the log tells them apart. An SSID over 32 bytes or a password over 63 bytes is refused as an invalid request.
+- **Channel constraint.** An ESP32 has one radio, so in AP+STA mode the SoftAP follows the station's channel. When the station joins a network on a different channel, the hotspot moves and the phone may drop off briefly. The hotspot always starts on channel 1, and the page survives the move by reconnecting and reading the status again; the AP is not restarted on the target network's channel. Test this with real iOS and Android phones.
 - **Failure classification.** Map disconnect reasons and timeouts to the three outcomes the UI distinguishes: wrong password (authentication failure or handshake timeout), network not found (no AP found), no IP (associated, but DHCP timed out).
 - **2.4 GHz only.** Say so in the UI. Mixed-band SSIDs work through their 2.4 GHz side.
-- **Hotspot lifecycle.** It stays up through the handoff, so the person can come back for the address, and turns off 5 minutes after setup finishes. When it comes back after a saved network stops working is an open question ([setup-flow.md](setup-flow.md#open-questions)).
+- **Hotspot lifecycle.** It stays up through the handoff, so the person can come back for the address, and turns off 5 minutes after setup finishes. A setup that is never finished doesn't keep it up for good: it turns off 30 minutes after the station joined the network. It comes back when the saved network has been unreachable for 5 minutes (also right after a start), so the bridge can still be reached when the router or password changed, and after setup it turns off again 5 minutes after the network is back. The roadmap lists this as a proposed default ([roadmap.md](roadmap.md)). It is open unless the build options give it a password (`KB_HOTSPOT_PASSWORD`, WPA2).
 - **Bridge ID.** The last 4 hex digits of the bridge's base MAC address (the Wi-Fi station MAC). Several bridges, and other ESP32 devices, can share one network, so every name the bridge shows or advertises carries this ID. ESP-IDF derives the SoftAP MAC as base + 1 by default, so always take the ID from the base MAC; otherwise the hotspot name and the hostname would differ by one digit. The ID is used in:
   - the hotspot SSID: `KazeBridge32-7F3A`;
   - the mDNS hostname: `kazebridge32-7f3a.local`;
@@ -126,9 +139,10 @@ Panasonic is the first to need an account, so settle this there.
 
 ## Settings (`kb_settings`)
 
-- One JSON document per area and per unit, stored in NVS. Readers get typed values through `kb_settings`, never raw NVS keys or JSON.
-- Secrets: the Wi-Fi password, adapter keys and the MQTT password are stored, but the API never returns them. The admin password is stored only as a salted PBKDF2-SHA256 hash (mbedTLS).
-- Factory data (HomeKit setup code and ID, Matter passcode, discriminator and attestation data) lives in its own `fctry` partition. Settings resets never touch it.
+- One JSON document per area and per unit, stored in NVS: `net` (Wi-Fi network), `setup` (setup progress), `plat` (platform and ID counters), `ui` (UI language and time zone), `admin` (admin password hash), `mqtt`, `u00`, `u01`… (one per unit), `a_<integration>` (an account sign-in) and `t_<integration>` (that account's tokens). Components load a document as a parsed tree, change their own keys, and save the tree; none of them touches NVS keys directly.
+- Secrets: the Wi-Fi password, adapter keys and passwords, account passwords and the MQTT password are stored, but the API never returns them. The admin password is stored only as a salted PBKDF2-SHA256 hash (mbedTLS). Account tokens are left out of settings backups, because signing in again gets new ones.
+- Pairing codes (HomeKit setup code and setup ID; Matter passcode, discriminator and salt) live in their own `fctry` partition. There is no factory provisioning: the firmware makes them the first time each platform starts (HomeKit's also when its pairing code is first asked for) and writes them there. Settings resets, backups and restores never touch them; only erasing the flash makes new ones. The roadmap lists this as a proposed default ([roadmap.md](roadmap.md)).
+- System records (start count, the reason for a deliberate restart, the units an update's self-test waits for) live in their own NVS namespace, outside the settings and the backups.
 
 ### Compatibility across versions
 
@@ -139,29 +153,30 @@ Settings and stored metadata must survive both directions: an update, and a retu
 - **Missing keys take their default.** The default matches the behaviour from before the key existed.
 - **Add, never change.** A key keeps its name, type and meaning for good. A new meaning gets a new key. A key that is no longer used stays reserved, and its name is never reused.
 - **No migrations.** With these rules a document needs no schema version and no migration step. If a breaking change ever becomes unavoidable, the new form goes under a new key, and the old key keeps being written alongside it.
-- **Safe writes.** A power cut during a save must leave the previous document intact. Check this against NVS's blob behaviour on the pinned ESP-IDF, or alternate between two keys.
-- **Unknown integrations and kinds.** A unit whose integration or device kind this firmware lacks is kept as it is, and so is a unit whose document it can't use. This happens on an older version, or on a custom build without that integration. The unit shows on Status as not supported by this version, and isn't offered to HomeKit, Matter or MQTT. It comes back when firmware that knows it runs again.
+- **Safe writes.** A power cut during a save must leave the previous document intact. `kb_settings` relies on NVS for this: NVS writes the new blob completely before it drops the old one. Confirm this on the pinned ESP-IDF whenever it is bumped.
+- **Unknown integrations and kinds.** A unit whose integration or device kind this firmware lacks is kept as it is, and so is a unit whose document it can't use. This happens on an older version, or on a custom build without that integration. The unit shows on Status as not supported by this version, and isn't offered to HomeKit or Matter. Over MQTT it keeps its retained `LWT` topic, which stays `Offline`, but gets no `STATE` and no Home Assistant discovery config, and commands to it are refused ([mqtt.md](mqtt.md)). It comes back when firmware that knows it runs again.
 - **Stable platform IDs.** Each unit's HomeKit accessory ID and Matter endpoint number are stored with the unit. An ID once given is never reused for another unit, even while an older version hides that unit, so rooms, scenes and automations in the home apps survive.
 - **Caches versus choices.** Metadata the bridge can fetch again, such as a unit's model, adapter firmware or capabilities, may be dropped and rebuilt by asking the device. What the person entered or chose may not be dropped: names, the units they added, keys, the platform, MQTT settings.
 - **Data owned by the SDKs.** ESP-IDF's Wi-Fi and NVS layers, `esp-matter` and `esp-homekit-sdk` keep their own data in their own formats. Before a release that bumps one of them, check its storage format: a rollback runs the old SDK on data the new one wrote. A broken Matter fabric or HomeKit pairing means pairing every controller again.
-- **The partition table is fixed.** OTA doesn't rewrite it, so its layout and the size of `nvs` are settled before the first release, with room to grow. JSON takes more room than binary fields, so size `nvs` for the unit limit with a wide margin.
-- **Tested both ways.** Each release adds the JSON documents it writes to the host-test fixtures. The current code must read every earlier release's fixtures (upgrade). CI also runs the previous release's reader on documents the current code writes, and checks that saving through it keeps the keys it doesn't know (downgrade).
+- **The partition table is fixed.** OTA doesn't rewrite it, so its layout and the size of `nvs` are settled before the first release, with room to grow. JSON takes more room than binary fields, so `nvs` is sized for the unit limit with a wide margin: 128 KB in the 8 MB table, 64 KB in the 4 MB one.
+- **Tested both ways.** Each release adds the JSON documents it writes to the host-test fixtures (`test/fixtures/settings/<version>/`). The current code must read every earlier release's fixtures (upgrade). The host tests also check that a document written by a newer version keeps its unknown keys when this version edits it. Running the previous release's reader on documents the current code writes (downgrade) is planned for CI once there is a first release to run.
 - **Backup uses the same documents.** A settings backup is these documents as stored, unknown keys included, so it restores into newer and older versions alike ([settings-page.md](settings-page.md#settings-backup)).
 
 ## Logging (`kb_log`)
 
 - ESP-IDF log output is hooked (`esp_log_set_vprintf`) into a 64 KB ring buffer of complete lines.
-- Lines carry a timestamp (wall clock once SNTP has synced, uptime before that), a level `I/W/E`, a short tag, and an English message.
+- Lines carry a timestamp, a level `I/W/E`, a short tag, and an English message. The timestamp is the wall clock once the clock reads later than September 2020, uptime before that. The clock is set by SNTP, or, until SNTP has synced, from the browser (`PUT /api/time`, which takes only times from late 2023 on).
+- Tags: `boot`, `wifi`, `poll`, `http`, `cloud`, `mqtt`, `hap`, `matter`, `ota`.
 - The web UI receives new lines over WebSocket and can fetch the buffer when the page opens.
 
 ## Flash and memory
 
-- Both platform stacks are in the image, so an app slot must hold esp-matter, esp-homekit-sdk, TLS and the web UI. Assume **8 MB flash** until measured. Measure the image size in the first milestone, before committing to a module.
-- Draft partition table: `nvs`, `otadata`, `phy_init`, `ota_0`, `ota_1` (equal size), `fctry`, plus room for NVS growth. No `factory` app partition, so both slots can be as large as possible.
-- RAM: only one platform stack is running. Keep TLS sessions short-lived and avoid running several at once. Proposed: integration requests over TLS go through one bridge-wide limit in `kb_core`, sized from measurements with OTA and MQTT in mind. A request over the limit waits its turn, and a cloud integration's permanent session counts against it ([roadmap.md](roadmap.md#open-questions)). Report current and lowest free heap on the Status page, so regressions show up in bug reports.
-- **Units per bridge.** What runs out is counted in units, whatever their brands. The largest cost is each unit's task stack, which is larger for TLS integrations. Then come sockets, and Matter's dynamic endpoints, where extras such as a fan tile or an outdoor sensor each take an endpoint of their own ([homekit-matter.md](homekit-matter.md#matter)). The limit and how the UI shows it are open ([roadmap.md](roadmap.md#open-questions)).
+- Both platform stacks are in the 8 MB images, so an app slot must hold esp-matter, esp-homekit-sdk, TLS and the web UI. The 4 MB ESP32 build leaves Matter out, and so can a custom build (`KB_MATTER 0`). Measure the image sizes before committing to a module.
+- The partition tables are fixed: `partitions_8mb.csv` (`nvs` 128 KB, `otadata`, `phy_init`, `fctry` 24 KB, `ota_0` and `ota_1` of 3.75 MB each) and `partitions_4mb.csv` (`nvs` 64 KB, the same small partitions, `ota_0` and `ota_1` of 1.875 MB each). There is no `factory` app partition, so both slots can be as large as possible.
+- RAM: only one platform stack is running. TLS sessions are expensive, so every TLS user holds one of a bridge-wide number of slots in `kb_core` (`CONFIG_KB_TLS_SLOTS`: 2 without PSRAM, 4 with it). A request over the limit waits its turn. Daikin BRP072C sessions, Panasonic cloud requests, Hitachi's session and discovery, MQTT over TLS and OTA all take slots; Hitachi's permanent connection and an MQTT TLS connection each hold one for as long as they are up. The size is a proposed default ([roadmap.md](roadmap.md#open-questions)). Report current and lowest free heap on the Status page, so regressions show up in bug reports.
+- **Units per bridge.** What runs out is counted in units, whatever their brands. The largest cost is each unit's task stack, which is larger for TLS integrations. Then come sockets and Matter's dynamic endpoints. Matter uses one endpoint per unit, with no extra endpoints for fan tiles or sensors ([homekit-matter.md](homekit-matter.md#matter)). `CONFIG_KB_MAX_UNITS` sets the limit: 12 on the classic ESP32 and 24 on the other chips, as proposed defaults until measured ([roadmap.md](roadmap.md#open-questions)).
 - **Target chips: the ESP32 family**, as far as each chip can run the firmware: the classic ESP32, the ESP32-S3 and the ESP32-C6.
-  - Each chip is its own build (`idf.py set-target`), with its own sdkconfig defaults, from the same source.
+  - Each chip is its own build (`tools/build.sh <variant>` sets the target), with its own sdkconfig defaults, from the same source.
   - Milestone 0 builds all three and measures image size and free heap with each platform stack. A chip that can't run both stacks is dropped before the first release.
   - The unit limit is measured and set per chip. The classic ESP32 has the least free RAM.
   - Chip-specific code stays behind ESP-IDF's own abstractions.
@@ -169,7 +184,7 @@ Settings and stored metadata must survive both directions: an update, and a retu
 
 ## Security model
 
-- **Setup mode** exposes only setup endpoints: on the hotspot, and after the handoff also on the home network, until setup finishes. Anyone on the home network could add units or pair during that window. It is short and ends at `done`.
+- **Setup mode.** The hotspot serves only the Wi-Fi steps and the handoff, plus the page's language and clock. The admin password is created first, on the home network; during setup it can't be created over the hotspot. Discovery, adding units, choosing the platform and pairing then need that admin session. Setup finishes at `done`, or by itself once the first HomeKit controller or Matter fabric has paired; both need the admin password to exist. The access rules per endpoint are in [http-api.md](http-api.md).
 - **After setup**, everything that changes state needs an admin session. A visitor on the LAN without the password sees only the password prompt.
 - The admin password can be reset only with physical access (the 10-second button hold), and only the password is cleared.
 - Network firmware updates are signature-checked. Serial flashing stays open (see the licence note in [firmware-update.md](firmware-update.md#licence-note-gpl-30)).

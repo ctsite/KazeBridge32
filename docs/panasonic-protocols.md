@@ -60,7 +60,7 @@ The device list is the largest reply: about 3 KB per model for the command lists
 - **One task does every cloud request** of the integration. It is created when a request comes and ends after 2 idle minutes, so unit tasks never need a TLS-sized stack (8 KB). Requests of all Panasonic units therefore run one after the other. Each one holds a `kb_core_tls_acquire` slot only while it runs; no session stays open.
 - At least **2 s between two cloud requests**, bridge-wide, as the reference spaces them (proposed as the rule for the bridge).
 - After HTTP 429, **no cloud request for 60 s** (proposed). Polls in that time are skipped; commands fail at once with a clear error.
-- A **poll waits at most 6 s** for its turn. When the cloud is still busy, or paused after a 429, the poll is dropped and the unit keeps its last state (proposed). After 3 dropped polls in a row the unit reports the failure. A command waits up to 30 s.
+- A **poll waits at most 6 s** for its turn. When the cloud is still busy, or paused after a 429, the poll is dropped and the unit keeps its last state (proposed). After 3 dropped polls in a row the unit reports the failure. A unit with no state yet, such as on its first poll after a start, has nothing to keep, so a dropped poll counts as a failure straight away. A command waits up to 30 s.
 - **Signing in without being asked** (no session, or one the cloud rejected) happens at most once every 10 minutes, or 1 minute after the cloud couldn't be reached. After the cloud rejects the stored password, the bridge stops signing in on its own and shows the account error until someone signs in again, so a password changed in the app can't get the account locked (proposed).
 - A 417 token error that a fresh session doesn't cure comes from a device's stale `Auth`, not from the session. The bridge then doesn't sign in again for token errors for an hour (proposed).
 
@@ -102,11 +102,11 @@ The module's server ends header lines with a **bare LF** (`\n`). The reference h
 
 ### Discovery and matching
 
-1. **SSDP**: `M-SEARCH` to `239.255.255.250:1900`, twice each for `ST: urn:schemas-upnp-org:service:SwitchPower:1` and `ST: urn:schemas-upnp-org:device:airconditonDevice:1` (the vendor's spelling), sent from the station interface. A reply counts as a module when it mentions `switchpower`, `57223`, `airconditon` or `panasonic` (any case). The bridge listens for about 2.5 s.
+1. **SSDP**: `M-SEARCH` to `239.255.255.250:1900`, twice each for `ST: urn:schemas-upnp-org:service:SwitchPower:1` and `ST: urn:schemas-upnp-org:device:airconditonDevice:1` (the vendor's spelling), sent from the station interface. A reply counts as a module when it mentions `switchpower`, `57223`, `airconditon` or `panasonic` (any case). A scan has a budget of 3.5 s: the bridge listens for five eighths of it, about 2.2 s, and uses the rest for `/device.xml`.
 2. **`GET /device.xml`** on port 57223 of each host that answered. The `UDN` ends with the module MAC after the last `-`. `modelName` is the module (for example CZ-T006), and the `SW_VER` value in `modelDescription` its firmware.
 3. **Matching**: a cloud device whose GWID equals a module MAC gets that module's address. It is listed with protocol `TaiSEIA`. A cloud device without a module on the network is listed with protocol `Smart App` and marked as reached through the cloud.
 
-The bridge keeps the modules it found in a small table shared by all units. A scan runs at most once a minute (discovery forces one). During discovery the scan runs while the cloud task fetches the device list, so both fit in the 8 s that `kb_core` gives discovery.
+The bridge keeps the modules it found in a small table shared by all units. A scan runs at most once a minute (discovery forces one). During discovery the scan runs while the cloud task fetches the device list. The device list waits at most 4 s, half of the 8 s that `kb_core` gives discovery, for its turn at the cloud task, and discovery fails with "cloud busy" when the turn doesn't come; once it has started, the fetch itself is bounded only by the HTTP timeout.
 
 When a module stops answering at its address (DHCP may move it), the unit first asks `/device.xml` at the old address, then scans. A unit that answered locally before looks again at most every 5 minutes; one that was never seen locally, every 15 minutes. A new address is saved in the unit's document.
 

@@ -20,14 +20,20 @@
 #include "kb_platform.h"
 #include "kb_settings.h"
 #include "kb_web_priv.h"
+#include "sdkconfig.h"
 
 static const char *TAG = "http";
 
+// Who may call what (docs/http-api.md#access-rules). Setup creates the
+// admin password first on the home network (the `protect` screen), so
+// everything after it there runs with a session; the hotspot only does
+// Wi-Fi and the handoff.
 typedef enum {
     ACC_OPEN,           // always
     ACC_SESSION,        // an admin session, always
-    ACC_SETUP_SESSION,  // open in setup mode; a session once setup has finished
-    ACC_SETUP_ONLY,     // setup mode only
+    ACC_SETUP_OPEN,     // open in setup mode (language, clock); a session afterwards
+    ACC_SETUP_SESSION,  // an admin session (setup steps that also work after setup)
+    ACC_SETUP_ONLY,     // setup mode only: a hotspot client or a session
     ACC_WIFI,           // hotspot clients; a session once setup has finished
 } access_t;
 
@@ -611,22 +617,34 @@ static esp_err_t put_setup_screen(web_ctx_t *ctx)
     return err == ESP_OK ? ok(ctx, 200) : bad(ctx);
 }
 
-static esp_err_t post_setup_finish(web_ctx_t *ctx)
+esp_err_t web_finish_setup(const char *why)
 {
+    if (!auth_admin_set()) {
+        return ESP_ERR_INVALID_STATE;
+    }
     cJSON *doc = kb_settings_load_obj("setup");
     if (!doc) {
-        return web_error(ctx->req, 500, "storage");
+        return ESP_FAIL;
     }
     kb_json_set_bool(doc, "done", true);
     esp_err_t err = kb_settings_save("setup", doc);
     cJSON_Delete(doc);
     if (err != ESP_OK) {
-        return web_error(ctx->req, 500, "storage");
+        return err;
     }
-    ESP_LOGI(TAG, "Setup finished");
+    ESP_LOGI(TAG, "Setup finished (%s)", why);
     kb_net_setup_done();
     kb_net_hotspot_stop_after(300);
-    return ok(ctx, 200);
+    return ESP_OK;
+}
+
+static esp_err_t post_setup_finish(web_ctx_t *ctx)
+{
+    esp_err_t err = web_finish_setup("by the page");
+    if (err == ESP_ERR_INVALID_STATE) {
+        return web_error(ctx->req, 409, "no_password");
+    }
+    return err == ESP_OK ? ok(ctx, 200) : web_error(ctx->req, 500, "storage");
 }
 
 // ---- Admin ---------------------------------------------------------------------------
@@ -635,6 +653,12 @@ static esp_err_t post_admin_password(web_ctx_t *ctx)
 {
     if (auth_admin_set()) {
         return web_error(ctx->req, 409, "password_set");
+    }
+    // During setup the hotspot is open to anyone in range, so the password
+    // is created on the home network. After setup (a button-hold reset) it
+    // may be set from either side.
+    if (ctx->setup && ctx->hotspot) {
+        return web_error(ctx->req, 403, "home_network_only");
     }
     cJSON *b = web_read_json(ctx->req);
     const char *pw = kb_json_str(b, "password", NULL);
@@ -860,7 +884,7 @@ static esp_err_t post_firmware_install(web_ctx_t *ctx)
 
 static esp_err_t upload_error(web_ctx_t *ctx, const char *why)
 {
-    // "wrong_chip ESP32-S3" carries the image's chip.
+    // "wrong_chip ESP32-S3" carries the image's chip, "wrong_build 4MB" its flash size.
     char code[24];
     const char *space = strchr(why, ' ');
     size_t n = space ? (size_t)(space - why) : strlen(why);
@@ -877,6 +901,10 @@ static esp_err_t upload_error(web_ctx_t *ctx, const char *why)
     if (!strcmp(code, "wrong_chip")) {
         cJSON_AddStringToObject(o, "image_chip", space ? space + 1 : "unknown");
         cJSON_AddStringToObject(o, "chip", kb_ota_chip_name());
+    } else if (!strcmp(code, "wrong_build")) {
+        // "wrong_build 4MB": the flash size the image was built for.
+        cJSON_AddStringToObject(o, "image_flash", space ? space + 1 : "unknown");
+        cJSON_AddStringToObject(o, "flash", CONFIG_ESPTOOLPY_FLASHSIZE);
     }
     return web_json(ctx->req, strcmp(code, "busy") == 0 ? 409 : 400, o);
 }
@@ -1043,8 +1071,8 @@ static const route_t ROUTES[] = {
     {HTTP_GET, "info", ACC_OPEN, get_info},
     {HTTP_GET, "reach", ACC_OPEN, get_reach},
     {HTTP_GET, "lang", ACC_OPEN, get_lang},
-    {HTTP_PUT, "lang", ACC_SETUP_SESSION, put_lang},
-    {HTTP_PUT, "time", ACC_SETUP_SESSION, put_time},
+    {HTTP_PUT, "lang", ACC_SETUP_OPEN, put_lang},
+    {HTTP_PUT, "time", ACC_SETUP_OPEN, put_time},
     {HTTP_POST, "wifi/scan", ACC_WIFI, post_wifi_scan},
     {HTTP_GET, "wifi/scan", ACC_WIFI, get_wifi_scan},
     {HTTP_POST, "wifi/connect", ACC_WIFI, post_wifi_connect},
@@ -1088,8 +1116,14 @@ static esp_err_t check_access(web_ctx_t *ctx, access_t a)
             return ESP_FAIL;
         }
         return ESP_OK;
-    case ACC_SETUP_SESSION:
+    case ACC_SETUP_OPEN:
         if (!ctx->setup && !ctx->session) {
+            web_error(ctx->req, 401, "login_required");
+            return ESP_FAIL;
+        }
+        return ESP_OK;
+    case ACC_SETUP_SESSION:
+        if (!ctx->session) {
             web_error(ctx->req, 401, "login_required");
             return ESP_FAIL;
         }
@@ -1097,6 +1131,10 @@ static esp_err_t check_access(web_ctx_t *ctx, access_t a)
     case ACC_SETUP_ONLY:
         if (!ctx->setup) {
             web_error(ctx->req, 403, "setup_finished");
+            return ESP_FAIL;
+        }
+        if (!ctx->hotspot && !ctx->session) {
+            web_error(ctx->req, 401, "login_required");
             return ESP_FAIL;
         }
         return ESP_OK;

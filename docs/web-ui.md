@@ -25,7 +25,7 @@ Detection, from the browser's first language tag, case-insensitive:
 | `zh-TW`, `zh-HK`, `zh-MO`, or starts with `zh-Hant` | `zh-Hant` |
 | anything else, including `zh-CN` and `de-DE` | `en` |
 
-A globe button in the top-right corner opens a menu (English, 繁體中文, 日本語). A manual choice is **saved on the bridge**, not in the browser, and overrides detection for every visitor from then on. The button label shows the current language (`EN`, `繁中`, `日本語`).
+A globe button in the top-right corner opens a menu (English, 繁體中文, 日本語). A manual choice is **saved on the bridge**, not in the browser, and overrides detection for every visitor from then on. The button label shows the current language (`EN`, `繁中`, `日本語`). A custom build can carry fewer languages (`KB_UI_LANGUAGES`, [custom-builds.md](guide/custom-builds.md)); with only one there is nothing to choose, and the button is left out.
 
 Set `lang` on the root element (`en`, `zh-Hant-TW`, `ja`) so the browser picks the right CJK glyphs. Give SSIDs and other user-supplied text their own `lang` when it is known.
 
@@ -42,11 +42,18 @@ Log lines stay in English in every language (see [settings-page.md](settings-pag
 
 ## Look and feel
 
+Every screen has to be obvious to use and look finished (owner's rule, 2026-12-15): one clear next step per screen, its button where the thumb is, nothing that needs explaining twice.
+
 - An iOS-settings look: grouped cards on a light gray background (light) or black (dark), 16 px corner radius, separators between rows, a blue accent, large bold titles.
+- **Airflow identity.** The app mark on `welcome` is the air conditioner with moving air under it, on a blue-to-teal gradient, the same colours as the website. The gradient goes behind marks only, never behind text.
+- **Brand marks.** A brand is shown by its first letter on a tile tinted with the accent, never by a vendor logo.
+- **Waiting.** A list that is still loading shows skeleton rows in its own shape, not a page-wide spinner. Animations (screen fade, skeletons, the moving air, the live dot) stop under `prefers-reduced-motion`.
+- **The primary button** sits right under a form's last field. On long lists (Discover) it sits in a bar that stays at the bottom of the screen while the list scrolls. The bar is a solid colour: no `backdrop-filter`, which captive portal browsers may lack.
+- Setup shows its progress as a bar of four segments captioned with the step's name ([setup-flow.md](setup-flow.md#screens)).
 - Light and dark themes follow `prefers-color-scheme`.
 - The phone width (390 px) is the main target, and the layout must also work on desktop browsers.
 - Touch targets are at least 44 px. Buttons are real `<button>`s, inputs have `<label>`s, switches use `role="switch"` and `aria-checked`, icon-only buttons have `aria-label`, decorative SVG is `aria-hidden`.
-- Icons are inline stroke SVG. No emoji and no icon fonts.
+- Icons are inline stroke SVG on a 24 px grid. No emoji and no icon fonts.
 - Status colours always come with text ("Online", "Not responding"), so colour alone never carries the meaning.
 
 ## Source layout and build
@@ -71,6 +78,7 @@ For UI work without hardware, `tools/mock_server.py` serves the page in a deskto
 
 ## Size budget notes
 
+- Keep the page at about 57 KB gzipped, leaving room under the 64 KB limit for fixes. A custom build that keeps fewer languages drops their tables (`build_web.py --langs`).
 - Ship every string table inside the one file: fetching a language later would break offline captive portals. Each language costs about 6–7 KB gzipped (`python3 tools/i18n.py stats`), so the budget, not the code, limits how many languages the page can carry: with three, about two more fit. Going beyond that needs a decision recorded in [roadmap.md](roadmap.md), such as serving extra tables as separate files from the bridge.
 - Draw QR codes as one SVG path computed from a module matrix. Do not ship a QR library if the firmware can send the matrix (see [http-api.md](http-api.md)).
 - No framework. Plain DOM code with a small state-to-screen renderer is enough for about 15 screens.

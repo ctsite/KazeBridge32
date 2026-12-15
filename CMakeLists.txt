@@ -5,14 +5,56 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-# Matter is linked in unless the variant leaves it out (4 MB flash). Both
-# phases of the ESP-IDF build read it from the environment.
+# Build options from config/user_config.h and the optional, git-ignored
+# config/user_config_override.h (docs/guide/custom-builds.md). tools/kb_config.py
+# turns them into an sdkconfig fragment (listed last among the defaults,
+# and written into an existing sdkconfig so a changed header always
+# applies), a CMake file and the C header kb_config_gen.h.
+find_program(KB_PYTHON NAMES python3 python REQUIRED)
+set(KB_CONFIG_DIR "${CMAKE_BINARY_DIR}/kb_config")
+if(DEFINED SDKCONFIG)
+    set(kb_sdkconfig "${SDKCONFIG}")
+else()
+    set(kb_sdkconfig "${CMAKE_SOURCE_DIR}/sdkconfig")
+endif()
+set(kb_target_arg)
+if(DEFINED IDF_TARGET)
+    set(kb_target_arg --target "${IDF_TARGET}")
+elseif(DEFINED ENV{IDF_TARGET})
+    set(kb_target_arg --target "$ENV{IDF_TARGET}")
+endif()
+execute_process(
+    COMMAND "${KB_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/kb_config.py" generate
+            --out "${KB_CONFIG_DIR}" --sdkconfig "${kb_sdkconfig}" ${kb_target_arg}
+    RESULT_VARIABLE kb_config_rc)
+if(kb_config_rc)
+    message(FATAL_ERROR "The build options in config/ are not valid; see the message above.")
+endif()
+include("${KB_CONFIG_DIR}/kb_config.cmake")
+# Configure again when either header changes or the override appears.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/config" ${KB_CFG_FILES})
+if(NOT SDKCONFIG_DEFAULTS)
+    if(DEFINED ENV{SDKCONFIG_DEFAULTS})
+        set(SDKCONFIG_DEFAULTS "$ENV{SDKCONFIG_DEFAULTS}")
+    else()
+        set(SDKCONFIG_DEFAULTS "${CMAKE_SOURCE_DIR}/config/sdkconfig.defaults")
+    endif()
+endif()
+set(SDKCONFIG_DEFAULTS "${SDKCONFIG_DEFAULTS};${KB_CONFIG_DIR}/kb_config.sdkconfig")
+
+# Matter is linked in unless the variant leaves it out (4 MB flash) or the
+# build options switch it off. Both phases of the ESP-IDF build read it
+# from the environment.
 if(NOT DEFINED KB_WITH_MATTER)
     if(DEFINED ENV{KB_WITH_MATTER})
         set(KB_WITH_MATTER $ENV{KB_WITH_MATTER})
     else()
         set(KB_WITH_MATTER 1)
     endif()
+endif()
+if(NOT KB_CFG_MATTER)
+    set(KB_WITH_MATTER 0)
 endif()
 set(ENV{KB_WITH_MATTER} ${KB_WITH_MATTER})
 
@@ -38,6 +80,9 @@ else()
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+
+# Every component can include kb_config_gen.h.
+idf_build_set_property(INCLUDE_DIRECTORIES "${KB_CONFIG_DIR}" APPEND)
 
 if(KB_WITH_MATTER)
     idf_build_set_property(CXX_COMPILE_OPTIONS "-std=gnu++17;-Os;-DCHIP_HAVE_CONFIG_H;-Wno-overloaded-virtual" APPEND)

@@ -25,11 +25,17 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 
 | Mode | Client on the hotspot | Client on the home network |
 |---|---|---|
-| Setup, before Wi-Fi is joined | Everything under [Setup](#setup) | n/a |
-| Setup, after the handoff | Wi-Fi endpoints, `/api/reach`, `/api/info` | Everything under [Setup](#setup) except the Wi-Fi endpoints |
-| Normal (after `/api/setup/finish`) | `/api/info`, `/api/reach`, login; the Wi-Fi endpoints with a session | Login, then everything under Admin |
+| Setup | The Wi-Fi endpoints, `/api/reach`, `/api/info`, language and clock, `PUT /api/setup/screen`, the WebSocket | `/api/info`, `/api/reach`, language and clock, creating the admin password, login; everything else with a session |
+| Normal (after setup) | `/api/info`, `/api/reach`, login; the Wi-Fi endpoints with a session | `/api/info`, `/api/reach`, login; everything else with a session |
 
-Setup endpoints need no session in setup mode: the Wi-Fi endpoints, discovery, probe, candidate credentials, accounts, adding units, platform, pairing, `PUT /api/lang`, `PUT /api/time` and the WebSocket. The ones after Wi-Fi answer clients on either side; only the Wi-Fi endpoints are limited to the hotspot. After setup they need an admin session. Every other endpoint (status, units, bridge information, logs, MQTT, firmware, backup, restore, restart) always needs an admin session, in setup mode too; `/api/info`, `/api/reach`, `GET /api/lang` and the login endpoints never do. The Wi-Fi endpoints answer hotspot clients only, also after setup. Sessions live in RAM, so every restart ends them and the page signs in again.
+- **Open in every mode:** `/api/info`, `/api/reach`, `GET /api/lang`, `POST /api/admin/password` (only while no password is set), `/api/login`, `/api/logout`.
+- **Open during setup, a session after:** `PUT /api/lang`, `PUT /api/time`. The page uses them on the password screens.
+- **Hotspot only:** the Wi-Fi endpoints (`403 hotspot_only` elsewhere). Open to hotspot clients during setup; after setup they need a session, for when the hotspot came back because the saved network is gone.
+- **Setup only:** `PUT /api/setup/screen` and `POST /api/setup/finish` (`403 setup_finished` after setup), for hotspot clients or with a session.
+- **The WebSocket:** hotspot clients during setup, otherwise a session.
+- **Everything else needs a session, in setup mode too:** discovery, probe, candidate credentials, accounts, adding units, platform, pairing, status, units, bridge information, logs, MQTT, firmware, backup, restore and restart. That is why the admin password is created first on the home network ([setup-flow.md](setup-flow.md#protect)). During setup it can't be created over the hotspot (`403 home_network_only`).
+
+A request without the session it needs gets `401 login_required`. Sessions live in RAM, so every restart ends them and the page signs in again.
 
 ## Common
 
@@ -74,11 +80,11 @@ Setup endpoints need no session in setup mode: the Wi-Fi endpoints, discovery, p
 - `ip`, `wifi_ssid`: the station's address and network, or `null` before joining.
 - `hotspot`: the setup hotspot's name, or `null` while it is off.
 - `platform`: `homekit`, `matter`, or `null` before one is chosen. `platforms` lists the ones this image carries (a 4 MB build has no Matter).
-- `integrations[].account`: `null` when the integration has no account. `state` is `none`, `connecting`, `connected` or `error`.
+- `integrations[].account`: `null` when the integration has no account. `state` is `none`, `connecting`, `connected` or `error`. `user` is the signed-in account's user name, sent only to a page with a session (`null` otherwise), because `/api/info` answers anyone.
 
 ## Setup
 
-Setup endpoints answer only in setup mode, and return `403 setup_finished` afterwards. Exceptions: discovery, credentials, accounts, adding units, `GET /api/pairing` and `PUT /api/platform` also answer after setup with an admin session, for adding units, showing the pairing code and switching platform from the settings pages. The Wi-Fi endpoints also answer after setup, to hotspot clients with an admin session, for when the hotspot came back because the saved network is gone.
+These endpoints serve the setup flow. Discovery, credentials, accounts, adding units, `GET /api/pairing` and `PUT /api/platform` serve the settings pages too, for adding units, showing the pairing code and switching platform. Who may call each is in [Access rules](#access-rules).
 
 **On the hotspot** (`403 hotspot_only` from the home network):
 
@@ -89,7 +95,7 @@ Setup endpoints answer only in setup mode, and return `403 setup_finished` after
 | `POST` | `/api/wifi/connect` | `{"ssid", "password"}` starts joining (`202`). `password` is `""` for open networks, up to 63 characters, or the key as 64 hex digits |
 | `GET` | `/api/wifi/status` | `{"phase": "idle" \| "joining" \| "dhcp" \| "joined" \| "failed", "error": "wrong_password" \| "not_found" \| "no_ip" \| null, "ssid", "ip", "hostname"}`. `ssid` is the network being joined or joined (`null` before any), `ip` is `null` until joined, `hostname` is the bridge's `.local` name |
 
-**On the home network:**
+**With a session** (on either side, in practice the home network):
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -103,7 +109,7 @@ Setup endpoints answer only in setup mode, and return `403 setup_finished` after
 | `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}`. The platform already chosen and running: `200`, nothing changes. In setup mode the first choice starts at once (`200`, or `500 {"error": "platform_failed"}`). Any other change restarts the bridge into the new platform (`202`): every change after setup, where the bridge must then be paired again, and in setup mode a change once a platform already runs. `400 {"error": "bad_request"}` for a platform this image doesn't have (Matter in 4 MB builds; `/api/info` lists the ones it has) |
 | `GET` | `/api/pairing` | Pairing code and QR, below. `409 {"error": "no_platform"}` before one is chosen, `503 {"error": "not_ready"}` while it is still starting |
 | `PUT` | `/api/setup/screen` | `{"screen"}`: remember the screen reached |
-| `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown |
+| `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown. `409 {"error": "no_password"}` while no admin password is set. The bridge also ends setup by itself once a HomeKit controller or Matter fabric has paired, if the password is set; until then, the hotspot turns off 30 minutes after the bridge joined the network |
 
 A candidate in `/api/units/discovered`:
 
@@ -154,7 +160,7 @@ A candidate in `/api/units/discovered`:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/admin/password` | `{"password"}`, at least 8 characters. Only while no password is set (`409 {"error": "password_set"}` otherwise); logs in as well |
+| `POST` | `/api/admin/password` | `{"password"}`, at least 8 characters. Only while no password is set (`409 {"error": "password_set"}` otherwise); logs in as well. During setup only from the home network (`403 {"error": "home_network_only"}` on the hotspot) |
 | `POST` | `/api/login` | `{"password"}` → session cookie `kb_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`). `403 {"error": "wrong_password"}`. After 5 wrong attempts, `429 {"error": "too_many_attempts", "retry_s": n}` |
 | `POST` | `/api/logout` | Ends the session |
 
@@ -318,13 +324,13 @@ A unit summary (in `/api/status` and the `unit` event):
 | `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "can_rollback": bool, "source": "github.com/ctsite/KazeBridge32", "chip": "ESP32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info` |
 | `POST` | `/api/firmware/check` | `{"latest", "available": bool, "notes": [...]}`. `502 {"error": "check_failed"}` |
 | `POST` | `/api/firmware/install` | Download and install the latest release (`202`). `409 {"error": "busy"}` while an install or upload runs, `502 {"error": "check_failed"}` when no release for this build can be found |
-| `POST` | `/api/firmware/upload` | Raw `.bin` body (`Content-Type: application/octet-stream`), streamed into the OTA slot. `200` then the bridge restarts. Errors are `400`: `wrong_chip` (with `"image_chip"` and `"chip"`, both chip names such as `"ESP32-S3"`), `unsigned`, `bad_signature`, `not_firmware`, and `upload_failed` when the upload broke off; `409` for `busy`, `503` for `no_memory` |
+| `POST` | `/api/firmware/upload` | Raw `.bin` body (`Content-Type: application/octet-stream`), streamed into the OTA slot. `200` then the bridge restarts. Errors are `400`: `wrong_chip` (with `"image_chip"` and `"chip"`, both chip names such as `"ESP32-S3"`), `wrong_build` (with `"image_flash"` and `"flash"`, flash sizes such as `"4MB"`: an image for another build of the same chip), `unsigned`, `bad_signature`, `not_firmware`, and `upload_failed` when the upload broke off; `409` for `busy`, `503` for `no_memory` |
 | `POST` | `/api/firmware/rollback` | Boot the previous slot (`202`). `409 {"error": "no_previous"}` when the other slot holds no usable firmware |
 | `POST` | `/api/backup` | `{"password"}` → the settings backup as a JSON file download (`Content-Disposition: attachment; filename="kazebridge32-7f3a-2026-12-15.json"`, without the date while the clock is not synced), secrets included. `403 {"error": "wrong_password"}`; wrong passwords count toward the login limit, so `429 {"error": "too_many_attempts", "retry_s": n}` as for `/api/login` |
 | `POST` | `/api/restore/check` | Backup file body → `{"bridge_id", "firmware", "created_at", "network", "units", "same_bridge": bool, "newer": bool}`. `400 {"error": "not_a_backup"}` |
 | `POST` | `/api/restore` | Backup file body → `202`; the bridge replaces its settings and restarts |
 
-OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upload`, `verify`, `restart`, `confirm`, `done` or `rejected`; `pct` during transfer; `error` with `rejected` (`unsigned`, `bad_signature`, `wrong_chip`, `download_failed`, `not_firmware`); `version` of the image being installed.
+OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upload`, `verify`, `restart`, `confirm`, `done` or `rejected`; `pct` during transfer; `error` with `rejected` (`unsigned`, `bad_signature`, `wrong_chip`, `wrong_build`, `download_failed`, `not_firmware`, and `not_newer` when a downloaded release isn't newer than the running firmware); `version` of the image being installed.
 
 ## WebSocket
 

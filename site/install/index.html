@@ -99,7 +99,7 @@ try {
 
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">After installing</h2>
-    <ul class="ticks"><li>The installer asks for your Wi-Fi network and password and hands them to the bridge. Once it has joined, <strong>Visit Device</strong> opens the bridge’s page on your network, where setup continues with finding your air conditioners.</li><li>Skip that step, and the bridge starts its <code>KazeBridge32-XXXX</code> hotspot instead. Join it from your phone and set up Wi-Fi there.</li></ul>
+    <ul class="ticks"><li>The installer asks for your Wi-Fi network and password and hands them to the bridge. Once it has joined, <strong>Visit Device</strong> opens the bridge’s page on your network, where setup continues with its admin password and your devices.</li><li>Skip that step, and the bridge starts its <code>KazeBridge32-XXXX</code> hotspot instead. Join it from your phone and set up Wi-Fi there.</li></ul>
   </section>
 
   <section class="band-s" id="esptool" aria-labelledby="h-esptool">
@@ -110,7 +110,7 @@ try {
 
   <section class="band-s" id="own" aria-labelledby="h-own">
     <h2 id="h-own">Own builds</h2>
-    <p>Build the firmware as the <a href="https://github.com/ctsite/KazeBridge32#building">README</a> describes, then make a merged image: <code>tools/build.sh esp32 merge-bin</code> writes <code>build/esp32/merged-binary.bin</code>. Choose <strong>Own build</strong> above and pick that file.</p><p>Your build is signed with your own key (<code>tools/build.sh</code> makes one), and a bridge installs only network updates signed with the key its firmware was built with. So a bridge running your build takes no official updates over the network, and the other way round. To go back, install an official release here.</p>
+    <p>Build the firmware as the <a href="https://github.com/ctsite/KazeBridge32#building">README</a> describes, then make a merged image: <code>tools/build.sh esp32 merge-bin</code> writes <code>build/esp32/merged-binary.bin</code>. Choose <strong>Own build</strong> above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in <code>config/user_config_override.h</code>, Tasmota style (<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">custom builds</a>).</p><p>Your build is signed with your own key (<code>tools/build.sh</code> makes one), and a bridge installs only network updates signed with the key its firmware was built with. So a bridge running your build takes no official updates over the network, and the other way round. To go back, install an official release here.</p>
   </section>
 
   <p class="fine credit">The installer is <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2 by the ESPHome project, served from this site under the <a href="../assets/esp-web-tools/LICENSE">Apache License 2.0</a>.</p>

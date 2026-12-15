@@ -5,8 +5,9 @@ These pages will be written as each feature ships, so they describe what the fir
 | Page | Covers |
 |---|---|
 | [installation.md](installation.md) | Supported boards, building and flashing over USB |
-| `first-setup.md` | Joining the setup hotspot, choosing Wi-Fi, adding air conditioners, pairing |
-| `supported-adapters.md` | Which Daikin adapters work, and how to tell them apart |
+| [supported-devices.md](supported-devices.md) | Which devices work, told apart by the app they were set up with |
+| [custom-builds.md](custom-builds.md) | Building your own firmware: brands, languages, update server, certificates, presets |
+| `first-setup.md` | Joining the setup hotspot, choosing Wi-Fi, the admin password, adding devices and accounts, pairing |
 | `homekit-or-matter.md` | Choosing a platform, switching later |
 | `settings-page.md` | Status, unit details, logs, admin password and reset |
 | `mqtt-home-assistant.md` | Broker settings, topics, Home Assistant discovery |

@@ -14,6 +14,15 @@
       <out>/manifest.json (ESP32, ESP32-S3, ESP32-C6, 8 MB flash) and
       <out>/manifest-4mb.json (classic ESP32, 4 MB flash, HomeKit only).
 
+  make_manifest.py release-json --version 0.1.0 --assets DIR --repo OWNER/REPO
+                                --notes FILE --out DIR/release.json
+      The small file bridges read to find updates
+      (releases/latest/download/release.json): a release in the shape of
+      GitHub's API, with the tag, the notes and only the app images
+      (kazebridge32-<version>-<build>.bin) of every build found in DIR.
+      GitHub's own API answer grows with every asset, past what a bridge
+      reads, so bridges don't use it.
+
 Offsets are never hardcoded here: they come from flasher_args.json. The
 manifests list separate parts, never one merged image, so a reinstall that
 keeps the data leaves nvs alone (docs/firmware-update.md).
@@ -256,6 +265,32 @@ def cmd_site(opts):
         print("wrote %s (%s)" % (path, ", ".join(b["chipFamily"] for b in builds[manifest])))
 
 
+def cmd_release_json(opts):
+    names = sorted(asset_name(opts.version, b, "") for b in BUILDS
+                   if os.path.isfile(os.path.join(opts.assets, asset_name(opts.version, b, ""))))
+    if not names:
+        raise Error("%s: no app image of version %s" % (opts.assets, opts.version))
+    if not re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", opts.repo):
+        raise Error("--repo: OWNER/REPO, not %r" % opts.repo)
+    try:
+        with open(opts.notes, "r", encoding="utf-8") as f:
+            notes = f.read().strip()
+    except OSError as e:
+        raise Error("%s: %s" % (opts.notes, e))
+    base = "https://github.com/%s/releases/download/%s/" % (opts.repo, opts.version)
+    write_json(opts.out, {
+        "tag_name": opts.version,
+        "name": opts.version,
+        "body": notes,
+        "assets": [{"name": n, "browser_download_url": base + n} for n in names],
+    })
+    size = os.path.getsize(opts.out)
+    print("wrote %s (%d bytes, %s)" % (opts.out, size, ", ".join(names)))
+    # Bridges read at most 48 KB; stay far below it.
+    if size > 8192:
+        raise Error("%s is %d bytes; keep the release notes short" % (opts.out, size))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd")
@@ -268,6 +303,12 @@ def main(argv=None):
     s.add_argument("--version", required=True)
     s.add_argument("--assets", required=True, help="directory holding the release assets")
     s.add_argument("--out", required=True, help="the site's firmware/ directory")
+    r = sub.add_parser("release-json", help="write the release.json bridges read")
+    r.add_argument("--version", required=True)
+    r.add_argument("--assets", required=True, help="directory holding the release assets")
+    r.add_argument("--repo", required=True, help="OWNER/REPO the release is published in")
+    r.add_argument("--notes", required=True, help="file with the release notes ('- ' bullets)")
+    r.add_argument("--out", required=True, help="the file to write")
     opts = p.parse_args(argv)
     if not opts.cmd:
         p.print_help()
@@ -276,7 +317,7 @@ def main(argv=None):
         print("error: %r is not a version like 0.1.0" % opts.version, file=sys.stderr)
         return 2
     try:
-        cmd_assets(opts) if opts.cmd == "assets" else cmd_site(opts)
+        {"assets": cmd_assets, "site": cmd_site, "release-json": cmd_release_json}[opts.cmd](opts)
     except Error as e:
         print("error: %s" % e, file=sys.stderr)
         return 1

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// First-time setup: welcome to joined on the hotspot, then discover to done
-// on the home network (docs/setup-flow.md). The discover screen is reused
-// as "Add Devices" from the settings pages.
+// First-time setup: welcome to joined on the hotspot, then protect,
+// discover, choose, pair and done on the home network
+// (docs/setup-flow.md). The discover screen is reused as "Add Devices" from
+// the settings pages.
 
 // ---- welcome -------------------------------------------------------------
 
 V.welcome = function () {
   var h = '<div class="hero app">' + ic('hero', 50) + '</div><h1 class="big">' + T('welcomeTitle') + '</h1><p class="lead">' +
     T(multi() ? 'welcomeLeadAny' : 'welcomeLead') + '</p><div class="card" style="margin-top:28px">';
-  for (var i = 1; i <= 3; i++) {
+  for (var i = 1; i <= 4; i++) {
     h += '<div class="r"><span class="num">' + i + '</span><span class="tx"><span class="t1" style="font-size:16px">' + T('intro' + i) +
       '</span><span class="t2">' + T('intro' + i + 'Sub') + '</span></span></div>';
   }
@@ -45,7 +46,7 @@ var LOCK = '<svg width="13" height="17" viewBox="0 0 13 17" role="img" aria-labe
   '<path d="M3.5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="var(--sub)" stroke-width="1.8"/></svg>';
 
 V.wifi = function () {
-  var h = head(t('wifiTitle'), t('wifiLead')) + '<div class="lh"><span>' + T('nearby') + '</span><button type="button" class="tl" data-a="scan"' +
+  var h = head(t('wifiTitle'), t(S.info.mode === 'setup' ? 'wifiLead' : 'wifiLost')) + '<div class="lh"><span>' + T('nearby') + '</span><button type="button" class="tl" data-a="scan"' +
     dis(S.scanning) + '>' + T('rescan') + '</button></div><div class="card t0">';
   var nets = S.nets || [];
   if (S.scanning) h += wait(t('scanning'));
@@ -222,36 +223,78 @@ function refreshInfo() {
   return api('GET', '/api/info', undefined, {quiet: 1}).then(function (r) { if (r.ok) setInfo(r.data); R(); });
 }
 
+// One section per integration, in the order /api/info lists them, each
+// showing how it finds devices: a local search with "Enter IP Address", or
+// an account to sign in to (docs/setup-flow.md#discover).
+function groups() {
+  var l = integrations().slice(), seen = {};
+  l.forEach(function (g) { seen[g.id] = 1; });
+  cands().forEach(function (c) {
+    if (!seen[c.integration]) { seen[c.integration] = 1; l.push({id: c.integration, brand: c.brand}); }
+  });
+  return l;
+}
+// Within a section: what can be added first, then what needs a key, what
+// is added, and what can't be used.
+function rank(c) { return selectable(c) ? 0 : c.added ? 2 : c.status === 'unsupported' ? 3 : 1; }
+function sorted(list) {
+  return list.map(function (c, i) { return [rank(c), i, c]; })
+    .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+}
+function skel(label) {
+  var r = '<div class="r sk" aria-hidden="true"><span class="tile"></span><span class="tx"><i></i><i></i></span></div>';
+  return '<div role="status" aria-label="' + esc(label) + '">' + r + r + '</div>';
+}
+
+function section(g, list, run, m) {
+  var a = g.account, st = a && (a.state || 'none'), rows = '';
+  var h = '<section class="sec">';
+  if (m || a) {
+    h += '<div class="sh">' + mono(g.brand) + '<span class="tx"><span class="t1">' + esc(g.brand) + '</span><span class="t2">' +
+      T(a ? 'srcAcct' : 'srcLocal') + '</span></span></div>';
+  }
+  if (a) {
+    if (st === 'none') {
+      rows += '<div class="r"><span class="tx t2" style="margin:0">' + T('acctHint', {brand: g.brand}) + '</span>' +
+        '<button type="button" class="pill" data-a="acct" data-v="' + esc(g.id) + '">' + T('signIn') + '</button></div>';
+    } else if (st === 'connecting') {
+      rows += '<div class="r">' + spin(20) + '<span class="tx">' + T('acctConnecting') + '</span></div>';
+    } else if (st === 'error') {
+      rows += '<div class="r"><span class="tx bad">' + T('acctError') + '</span>' +
+        '<button type="button" class="pill" data-a="acct" data-v="' + esc(g.id) + '">' + T('acctAgain') + '</button></div>';
+    } else {
+      rows += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '"><span class="tx"><span class="t2" style="margin:0">' +
+        T('acctAs', {user: a.user || ''}) + '</span></span>' + CHEV + '</button>';
+    }
+  }
+  rows += sorted(list).map(candRow).join('');
+  if (!list.length && (!a || st === 'connected')) {
+    rows += run ? skel(t(m ? 'findingTextAny' : 'findingText')) :
+      '<div class="r"><span class="tx t2" style="margin:0">' + T(a ? 'acctNone' : 'noneHere') + '</span></div>';
+  }
+  if (g.probe) rows += link(t('probeOpen'), 'probe', g.id, '', ic('plus', 22));
+  return h + card(rows, 't0') + '</section>';
+}
+
 V.discover = V.add = function () {
   var c = cands(), m = multi(), run = S.disc && S.disc.running, adding = S.scr === 'add';
   var title = adding ? t('addTitle') : run ? t(m ? 'discFindingAny' : 'discFinding') : tn(m ? 'foundAny' : 'found', c.length);
-  var h = head(title, adding || !S.info.wifi_ssid ? t('addLead') : t('discLead', {net: S.info.wifi_ssid})) + '<div class="card" style="margin-top:22px">';
-  var finding = t(m ? 'findingTextAny' : 'findingText');
-  if (!c.length) h += run ? wait(finding) : '<div class="wait">' + T(m ? 'noneFoundAny' : 'noneFound') + '</div>';
-  else if (!m) h += c.map(candRow).join('');
-  else {
-    var seen = {};
-    integrations().concat(c.map(function (x) { return {id: x.integration, brand: x.brand}; })).forEach(function (g) {
-      if (seen[g.id]) return;
-      seen[g.id] = 1;
-      var mine = c.filter(function (x) { return x.integration === g.id; });
-      if (mine.length) h += '<div class="grp">' + esc(g.brand) + '</div>' + mine.map(candRow).join('');
-    });
-  }
-  if (run && c.length) h += '<div class="r">' + spin(20) + '<span class="tx t2" style="margin:0">' + esc(finding) + '</span></div>';
-  h += '</div><div class="again">' + T('notSeen') + '<button type="button" class="tl" data-a="disc"' + dis(run) + '>' + T('searchAgain') + '</button></div>';
-  if (probeInts().length) h += '<button type="button" class="tl" data-a="probe" style="align-self:center">' + T('probeOpen') + '</button>';
-  h += accountRows();
-
+  var h = head(title, adding || !S.info.wifi_ssid ? t('addLead') : t('discLead', {net: S.info.wifi_ssid})) +
+    '<div class="lh"><span>' + T(m ? 'sumUnitsAny' : 'sumUnits') + '</span><button type="button" class="tl" data-a="disc"' + dis(run) + '>' +
+    (run ? spin(16) + ' ' : '') + T('searchAgain') + '</button></div>';
+  groups().forEach(function (g) {
+    h += section(g, c.filter(function (x) { return x.integration === g.id; }), run, m);
+  });
+  if (!c.length && !run) h += '<p class="note">' + T(m ? 'noneFoundAny' : 'noneFound') + '</p>';
   var n = c.filter(isSel).length, anyAdded = c.some(function (x) { return x.added; });
   var label = n ? tn(m ? 'addAny' : 'add', n) : anyAdded && !adding ? t('cont') : t('pickOne');
-  return h + '<div class="grow"></div>' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add, cls: 'mt'});
+  return h + '<div class="grow"></div><div class="dock">' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add}) + '</div>';
 };
 
 function candRow(c) {
   var unsup = c.status === 'unsupported', cr = c.credential || {}, pw = cr.type === 'password';
   var needKey = c.status === 'needs_credential' && !c.credential_ok && !c.added;
-  var meta = (c.protocol || t('legacy')) + (c.ip ? ' · ' + c.ip : '');
+  var meta = [c.protocol, c.ip].filter(function (x) { return x; }).join(' · ');
   var h = '<div class="r' + (unsup ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind) + '</span><span class="tx">' +
     '<span class="t1 el"' + langAttr(c.name) + '>' + esc(c.name) + '</span><span class="t2">' + esc(meta) + cloudMark(c.cloud) + '</span>';
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
@@ -326,18 +369,26 @@ A.verify = function () {
 
 // ---- account sign-in ------------------------------------------------------------
 
+// The Accounts group on Status: one row per brand that signs in.
 function accountRows() {
   var h = '';
   integrations().forEach(function (g) {
     var a = g.account;
     if (!a) return;
     var st = a.state || 'none';
-    var sub = st === 'connected' ? t('acctAs', {user: a.user || ''}) : st === 'connecting' ? t('acctConnecting') : st === 'error' ? t('acctError') : t('acctHint');
-    h += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '"><span class="tile">' + ic('cloud', 22) + '</span><span class="tx">' +
-      '<span class="t1" style="font-size:16px">' + T(st === 'none' ? 'acctAdd' : 'acctName', {brand: g.brand}) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
+    var sub = st === 'connected' ? t('acctAs', {user: a.user || ''}) : st === 'connecting' ? t('acctConnecting') : st === 'error' ? t('acctError') : t('acctNot');
+    h += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '">' + mono(g.brand) + '<span class="tx">' +
+      '<span class="t1" style="font-size:16px">' + T('acctName', {brand: g.brand}) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
       esc(sub) + '</span></span>' + (st === 'connecting' ? spin(20) : CHEV) + '</button>';
   });
-  return h ? hd(t('acctHd')) + card(h) : '';
+  return h ? hd(t('acctHd')) + card(h, 't0') : '';
+}
+// An account the bridge can no longer sign in to, shown above the units.
+function accountAlerts() {
+  return integrations().filter(function (g) { return g.account && g.account.state === 'error'; }).map(function (g) {
+    return '<button type="button" class="alert w" data-a="acct" data-v="' + esc(g.id) + '" style="width:100%;border:0;text-align:left">' +
+      '<span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + T('acctAlert', {brand: g.brand}) + '</span>' + CHEV + '</button>';
+  }).join('');
 }
 A.acct = function (id) {
   S.v.acu = '';
@@ -347,28 +398,35 @@ A.acct = function (id) {
   if (!g.account || g.account.state !== 'connected') S.focusId = 'acu';
 };
 SHEETS.acct = function (sh) {
-  var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label;
+  var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
   if (a.state === 'connected') {
-    return sheetHead(t('acctName', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
-      sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy});
+    return sheetHead(t('acctOutTitle', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
+      '<p class="note">' + T('acctOutLead', {brand: g.brand}) + '</p>' + sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy});
   }
   var ready = (S.v.acu || '').length && (S.v.acp || '').length;
   return sheetHead(t('acctTitle', {brand: g.brand}), t('acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
     '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : 'acctUser') + '</label>' +
     inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: !!sh.err}) +
     '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', type: 'password', ac: 'current-password', bad: !!sh.err}) +
-    errLine(sh.err) + sheetBtns(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !ready || sh.busy}) + '</form>';
+    errLine(sh.err) + sheetBtns(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !ready || sh.busy}) +
+    '<p class="note priv">' + ic('lock', 16) + '<span>' + T('acctPriv', {brand: g.brand}) + '</span></p>' +
+    (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '') + '</form>';
 };
+// Signing in or out changes the brand's section and its devices.
+function acctChanged() {
+  refreshInfo().then(function () { return S.scr === 'discover' || S.scr === 'add' ? loadDisc() : null; }).then(R);
+}
 A.acctIn = function () {
   var sh = S.sheet, g = integration(sh.id);
   sh.busy = true;
+  sh.err = null;
   // The bridge gives the vendor's cloud up to 45 s to sign in.
   api('POST', '/api/accounts/' + enc(sh.id), {user: S.v.acu, password: S.v.acp}, {timeout: 55000}).then(function (r) {
     sh.busy = false;
     if (r.ok) {
       if (S.sheet === sh) S.sheet = null;
       S.v.acp = '';
-      refreshInfo().then(loadDisc).then(R);
+      acctChanged();
       toast(t('acctOk', {brand: g.brand}));
     } else {
       sh.err = r.error === 'account_rejected' ? t('acctRejected') : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) : errText(r);
@@ -381,31 +439,27 @@ A.acctOut = function () {
   sh.busy = true;
   api('DELETE', '/api/accounts/' + enc(sh.id)).then(function (r) {
     sh.busy = false;
-    if (r.ok) { S.sheet = null; refreshInfo(); } else fail(r);
+    if (r.ok) {
+      S.sheet = null;
+      acctChanged();
+      toast(t('acctOut'));
+    } else fail(r);
     R();
   });
 };
 
 // ---- add by address -------------------------------------------------------------
 
-function probeInts() { return integrations().filter(function (g) { return g.probe; }); }
+// Opened from a brand's section, so the brand is known.
 function probing() { return S.sheet && S.sheet.k === 'probe' && S.sheet.busy; }
-A.probe = function () {
-  var l = probeInts();
+A.probe = function (id) {
   S.v.pra = '';
-  S.sheet = {k: 'probe', id: l.length ? l[0].id : null};
+  S.sheet = {k: 'probe', id: id};
   S.focusId = 'pra';
 };
-A.probeInt = function (id) { S.sheet.id = id; };
 SHEETS.probe = function (sh) {
-  var l = probeInts(), h = sheetHead(t('probeTitle'), t('probeLead')) + '<form data-f="probeGo" class="col">';
-  if (l.length > 1) {
-    h += '<div class="seg" role="radiogroup" aria-label="' + T('probeBrand') + '">';
-    l.forEach(function (g) {
-      h += '<button type="button" role="radio" aria-checked="' + (sh.id === g.id) + '" data-a="probeInt" data-v="' + esc(g.id) + '">' + esc(g.brand) + '</button>';
-    });
-    h += '</div>';
-  }
+  var g = integration(sh.id) || {}, h = sheetHead(t('probeTitle'), t('probeLead')) + '<form data-f="probeGo" class="col">';
+  if (multi()) h += '<div class="sh" style="margin-top:14px">' + mono(g.brand) + '<span class="t1">' + esc(g.brand) + '</span></div>';
   h += '<label class="lbl" for="pra">' + T('probeLabel') + '</label>' + inp('pra', {cls: 'in', mode: 'url', ph: t('probePh'), bad: !!sh.err, max: 63}) +
     (sh.busy ? '<div class="live" style="margin-top:10px">' + spin(16) + '<span>' + T('probing', {address: sh.addr}) + '</span></div>' : errLine(sh.err));
   return h + sheetBtns(t('probeBtn'), null, {type: 'submit', off: !(S.v.pra || '').trim() || sh.busy}) + '</form>';
@@ -477,7 +531,14 @@ ENTER.pair = ENTER.pairing = function () {
 };
 function loadPairing() {
   return api('GET', '/api/pairing').then(function (r) {
-    if (r.ok) S.pairing = r.data;
+    if (r.ok) {
+      S.pairing = r.data;
+      // During setup, a controller pairing moves on by itself, after the
+      // "paired" line had a moment on screen.
+      if (S.scr === 'pair' && r.data.paired && !S.pairNext) {
+        S.pairNext = setTimeout(function () { S.pairNext = 0; if (S.scr === 'pair') go('done'); }, 1800);
+      }
+    }
     else if (r.error === 'no_platform') { if (S.scr === 'pair') go('choose'); }
     else if (r.status && r.error !== 'not_ready') fail(r);
   });
@@ -525,7 +586,7 @@ V.pair = V.pairing = function () {
     h += '<div class="card mid">' + qrSvg(p.qr) + '<button type="button" class="tl" data-a="saveQr">' + T('saveQR') + '</button>' +
       (p.factory ? '<span class="note" style="margin:0">' + T('qrPrinted') + '</span>' : '') + '</div>';
   }
-  if (setup) h += '<div class="grow"></div>' + btn(t('addedIt'), 'added', {cls: 'mt'});
+  if (setup) h += '<div class="grow"></div>' + btn(t('addedIt'), 'added', {cls: 'mt'}) + btn(t('pairLater'), 'pairLater', {cls: 'b3'});
   return h;
 };
 A.copyCode = function () { if (S.pairing) copyText(S.pairing.code, 'code'); };
@@ -545,31 +606,36 @@ A.saveQr = function () {
   var file = 'kazebridge32-' + String(S.info.bridge_id || '').toLowerCase() + '-' + p.platform + '.png';
   if (cv.toBlob) cv.toBlob(function (b) { saveBlob(b, file); });
 };
-A.added = function () { go('done'); };
+A.added = function () { S.later = false; go('done'); };
+A.pairLater = function () { S.later = true; go('done'); };
 
 // ---- done ------------------------------------------------------------------
 
+// Reaching done ends setup: the settings pages take over, and the hotspot
+// turns off five minutes later. The bridge also ends it by itself once a
+// controller pairs.
 ENTER.done = function () {
   putScreen('done');
   loadDisc().then(R);
-  refreshInfo();
+  finishSetup().then(refreshInfo);
 };
 V.done = function () {
   var i = S.info, hk = i.platform !== 'matter', m = multi();
   var added = cands().filter(function (c) { return c.added; });
   var names = added.map(function (c) { return c.name; }).join(t('listSep'));
+  // "Pair Later" leads here before any controller paired.
+  var later = S.later && !(S.pairing && S.pairing.paired), app = {app: t(hk ? 'appHk' : 'appMt')};
   var h = '<div class="hero okc">' + ic('check', 40) + '</div><h1 class="big">' + T('doneTitle') + '</h1><p class="lead">' +
-    Tn(m ? 'doneAny' : 'done', added.length, {app: t(hk ? 'appHk' : 'appMt')}) + '</p>';
+    (later ? T('doneLater', app) : Tn(m ? 'doneAny' : 'done', added.length, app)) + '</p>';
   h += card(row(t('sumWifi'), i.wifi_ssid) + row(t(m ? 'sumUnitsAny' : 'sumUnits'), names || t('none')) +
     row(t('sumPlat'), t('pn.' + (hk ? 'homekit' : 'matter'))) +
     '<div class="r"><span class="k">' + T('sumPage') + '</span><span class="v">' + esc(i.hostname || '') + '<br>' + esc(i.ip || '') + '</span></div>' +
     row(t('sumHotspot'), t('hotspotOff')), 'm24');
-  h += '<p class="note">' + T('mgmtNote', {host: i.hostname || '', ip: i.ip || ''}) + '</p><div class="grow"></div>';
-  if (S.finished) return h + '<p class="note ctr">' + T('finishedNote') + '</p>' + btn(t('openSettings'), 'openSettings', {cls: 'mt'});
-  return h + btn(t('openSettings'), 'openSettings', {cls: 'mt', off: S.busy.fin}) + btn(t('finish'), 'finish', {cls: 'b3', off: S.busy.fin});
+  h += '<p class="note">' + T('mgmtNote', {host: i.hostname || '', ip: i.ip || ''}) + '</p><p class="note">' + T('haNote') + '</p><div class="grow"></div>';
+  return h + btn(t('openSettings'), 'openSettings', {cls: 'mt', off: S.busy.fin});
 };
-// Both buttons end setup: the settings pages only exist after it.
 function finishSetup() {
+  if (S.info.mode !== 'setup') return Promise.resolve(true);
   S.busy.fin = true;
   return api('POST', '/api/setup/finish').then(function (r) {
     S.busy.fin = false;
@@ -579,12 +645,6 @@ function finishSetup() {
     return false;
   });
 }
-A.finish = function () {
-  if (S.finished) return;
-  finishSetup().then(function (ok) { if (ok) { S.finished = true; R(); } });
-};
 A.openSettings = function () {
-  var after = function () { location.hash = '#status'; boot(); };
-  if (S.finished) after();
-  else finishSetup().then(function (ok) { if (ok) after(); });
+  finishSetup().then(function (ok) { if (ok) { location.hash = '#status'; boot(); } });
 };

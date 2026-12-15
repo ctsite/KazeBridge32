@@ -2,13 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Bundle the web UI into one gzipped HTML file.
 
-    python3 tools/build_web.py [--out DIR] [--i18n DIR] [--warn-size]
+    python3 tools/build_web.py [--out DIR] [--i18n DIR] [--langs CODES] [--default-lang CODE] [--warn-size]
 
 Reads web/src/ and the language data in i18n/ (the registry languages.json
 and the string tables ui/<code>.json, through tools/i18n.py), inlines the
 CSS, the JavaScript, every language's strings and what the page needs from
 the registry into one HTML file, and writes DIR/index.html and
-DIR/index.html.gz (default DIR: web/dist/). The build fails when the
+DIR/index.html.gz (default DIR: web/dist/). --langs builds in only the
+listed languages (a custom build's KB_UI_LANGUAGES, from
+config/user_config.h through the firmware build), and --default-lang
+picks the one the page falls back to. The build fails when the
 language data is inconsistent, a script uses a key no table has, or the
 gzipped page is larger than 64 KB (only a warning with --warn-size, which
 tools/i18n.py selftest uses).
@@ -189,12 +192,36 @@ def js_literal_ordered(value):
     return js_literal(value, sort_keys=False)
 
 
-def build(i18n_dir=i18n.I18N_DIR):
+def subset(reg, strings, langs=None, default=None):
+    """Keep only some languages, in the registry's (menu) order.
+
+    Every table was checked against the others already, so any of them can
+    be the page's default. The default is `default`, else the registry's
+    when it is kept, else the first one listed.
+    """
+    codes = [lang["code"] for lang in reg["languages"]]
+    langs = [c for c in (langs or []) if c] or codes
+    unknown = [c for c in langs if c not in codes]
+    if unknown:
+        raise BuildError("--langs: %s not in languages.json (%s)" % (", ".join(unknown), ", ".join(codes)))
+    if default and default not in langs:
+        raise BuildError("--default-lang: %s is not one of the languages built in" % default)
+    default = default or (reg["default"] if reg["default"] in langs else langs[0])
+    keep = [lang for lang in reg["languages"] if lang["code"] in langs]
+    reg = dict(reg, languages=keep, default=default, by_code={lang["code"]: lang for lang in keep})
+    return reg, {c: strings[c] for c in langs}
+
+
+def build(i18n_dir=i18n.I18N_DIR, langs=None, default_lang=None):
     try:
         reg = i18n.load_registry(i18n_dir)
         strings = i18n.load_ui(reg, i18n_dir)
     except i18n.I18nError as e:
         raise BuildError("language data:\n  %s" % e)
+    # Keys are checked against the registry's default table, which every
+    # other table matches, before languages are left out.
+    keys_table = strings[reg["default"]]
+    reg, strings = subset(reg, strings, langs, default_lang)
     default = reg["default"]
     template = read(SRC / "index.html")
     css = read(SRC / "style.css")
@@ -203,9 +230,9 @@ def build(i18n_dir=i18n.I18N_DIR):
     css = minify_css(css.replace("/*@FONTS@*/", i18n.font_css(reg)))
 
     sources = [(name, read(SRC / name)) for name in JS_FILES]
-    errors = check_keys(sources, strings[default])
+    errors = check_keys(sources, keys_table)
     if errors:
-        raise BuildError("string keys (i18n/ui/%s.json):\n  %s" % (default, "\n  ".join(errors)))
+        raise BuildError("string keys (the default table in i18n/ui/):\n  %s" % "\n  ".join(errors))
     parts = [minify_js(name, src) for name, src in sources]
     # The registry's part the page needs, then the tables. Object keys keep
     # the registry's order, which is the language menu's order.
@@ -243,11 +270,16 @@ def main(argv=None):
                     help="output directory (default: web/dist)")
     ap.add_argument("--i18n", default=str(i18n.I18N_DIR),
                     help="language data directory (default: i18n)")
+    ap.add_argument("--langs", default="",
+                    help="comma- or space-separated language codes to build in (default: all)")
+    ap.add_argument("--default-lang", default="",
+                    help="the language the page falls back to (default: the registry's, if built in)")
     ap.add_argument("--warn-size", action="store_true",
                     help="only warn when the page is over the budget")
     args = ap.parse_args(argv)
     try:
-        raw, packed = build(Path(args.i18n))
+        raw, packed = build(Path(args.i18n), re.split(r"[\s,]+", args.langs.strip()) if args.langs.strip() else None,
+                            args.default_lang or None)
     except (BuildError, OSError) as e:
         print("build_web: error: %s" % e, file=sys.stderr)
         return 1

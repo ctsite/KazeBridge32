@@ -200,9 +200,25 @@ section.band { padding-top: 72px; }
 .chip-yes { border-color: var(--brand); color: var(--link); }
 .chip-untested { border-color: var(--brand); color: var(--link); border-style: dashed; }
 .chip-no { text-decoration: none; opacity: .85; }
+.chip-account { border-color: var(--brand); color: var(--link); }
+.chip-cloud { border-color: var(--brand); color: var(--link); border-style: dotted; }
+.chip-partial { border-style: dashed; }
 .brands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 18px 0 0; padding: 0; list-style: none; }
 .brands li { padding: 22px 24px; border: 1px solid var(--rule); border-radius: 18px; }
 .brands p { margin-top: 8px; color: var(--muted); font-size: 16px; }
+
+/* Which app */
+.app-brands { display: grid; gap: 28px; margin-top: 22px; }
+.app-brand h4 { margin: 0 0 10px; font-size: 18px; }
+.apps { margin: 0; padding: 0; list-style: none; background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; }
+.apps li { padding: 16px 24px; }
+.apps li + li { border-top: 1px solid var(--rule); }
+.apps p { margin: 4px 0 0; color: var(--muted); font-size: 16px; max-width: 52em; }
+.apps .app-name { margin: 0; color: inherit; font-size: 17px; }
+.apps .app-name .chip { margin-left: 4px; }
+.apps .app-where { margin-top: 2px; font-size: 14px; }
+.apps .store { display: inline-block; margin-top: 6px; font-size: 15px; }
+.apps .store::after { content: " \2197"; }
 
 /* Four steps */
 .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin: 40px 0 0; padding: 0; list-style: none; counter-reset: step; }

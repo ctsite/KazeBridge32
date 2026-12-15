@@ -3,14 +3,18 @@
 The brand-neutral device layer and the only owner of unit state. It holds:
 
 - the unit registry, with IDs of the form `<integration>:<id>`;
-- the device kinds with their state and capabilities (`climate` first);
-- the integration interface that `kb_int_*` components implement;
-- the polling schedule, with each integration's minimum request gap;
+- the device kinds with their state and capabilities (`climate`, `dehumidifier`, `air_purifier`, `ventilator`, `fan`; `kb_kinds.h`, plain C that host tests use);
+- the integration interface that `kb_int_*` components implement (`kb_integration.h`);
+- the polling schedule, with each integration's minimum request gap and poll interval;
 - one task per unit, with its command queue and merging;
-- per-unit health and state-change events.
+- per-unit health and state-change events;
+- discovery across every integration, adding units, and their MQTT topic part;
+- integration accounts (sign-in, the account and token documents);
+- the bridge-wide TLS slots (`CONFIG_KB_TLS_SLOTS`) and the unit limit (`CONFIG_KB_MAX_UNITS`);
+- the platform registry (`kb_platform.h`), through which the web UI reaches HomeKit or Matter.
 
 HomeKit, Matter, MQTT and the web UI talk only to this component, never to an integration.
 
-Depends on: `kb_settings`, `kb_log`.
+Depends on: `kb_settings`.
 
 Spec: [architecture.md](../../docs/architecture.md#integrations)

@@ -37,6 +37,15 @@ esac
 
 [ -n "${IDF_PATH:-}" ] || { echo "source tools/env.sh first" >&2; exit 1; }
 
+# A custom build without Matter (KB_MATTER 0 in config/) leaves out the
+# Matter stack and its defaults on 8 MB variants too.
+if [ "$matter" = 1 ] && [ "$(python3 "$here/kb_config.py" get KB_MATTER)" = 0 ]; then
+    matter=0
+    extra=""
+fi
+all_defaults="$defaults"
+[ -z "$extra" ] || all_defaults="$defaults;$root/$extra"
+
 # Development signing keys: generated once, never committed (/keys/ is
 # git-ignored). Release builds are signed in CI with the project key.
 mkdir -p "$root/keys"
@@ -54,6 +63,6 @@ cd "$root"
 exec idf.py -B "$build_dir" \
     -D IDF_TARGET="$target" \
     -D SDKCONFIG="$build_dir/sdkconfig" \
-    -D SDKCONFIG_DEFAULTS="$defaults;$root/$extra" \
+    -D SDKCONFIG_DEFAULTS="$all_defaults" \
     -D KB_WITH_MATTER=$matter \
     "$@"

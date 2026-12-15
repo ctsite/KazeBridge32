@@ -8,6 +8,7 @@ The project website, published with GitHub Pages at <https://ctsite.github.io/Ka
 | `sitemap.xml` | Canonical URLs for all languages | Generated |
 | `install/index.html`, `zh-TW/install/`, `ja/install/` | Web installer | Generated |
 | `assets/site.css`, `assets/site.js`, `assets/icon.svg` | Shared style, the language menu, the mark | By hand |
+| `assets/boba.png` | The icon of the support links | By hand |
 | `assets/install.js` | Installer options and the own-build file check | By hand |
 | `firmware/`, `assets/esp-web-tools/` | Release parts, manifests and ESP Web Tools; added when deploying | Never committed |
 

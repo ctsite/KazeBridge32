@@ -4,47 +4,56 @@ This is the specification for what a person sees between unboxing the bridge and
 
 ## Where it runs
 
-- On first boot, or whenever no Wi-Fi network is saved, the bridge starts a setup hotspot named `KazeBridge32-XXXX`. `XXXX` is the bridge ID, the last 4 hex digits of its MAC address. The same ID appears in its hostname and on its label, so several bridges in one home can be told apart ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)).
+- On first boot, or whenever no Wi-Fi network is saved, the bridge starts a setup hotspot named `KazeBridge32-XXXX`. `XXXX` is the bridge ID, the last 4 hex digits of its MAC address. The same ID appears in its hostname and on its label, so several bridges in one home can be told apart ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)). The hotspot is open, unless a custom build gives it a password ([custom-builds.md](guide/custom-builds.md)).
 - Joining the hotspot opens the setup page through the phone's captive portal. The page is the same single HTML file as the settings pages (see [web-ui.md](web-ui.md)).
 - The bridge runs in AP+STA mode while it joins the home network. The hotspot stays up, so the result of joining is shown on the page the person already has open. They never have to guess whether it worked.
-- **Handoff to the home network.** Once the bridge has joined and has an IP address, the page shows that address. The person switches the phone back to the home network and continues setup there, by tapping the address or by being moved there automatically. Tasmota uses the same pattern. Everything after joining (finding air conditioners, choosing a platform, pairing) runs on the home network, where the phone has to be anyway for HomeKit and Matter pairing, and in a normal browser instead of the captive portal mini-browser.
-- The hotspot stays up after the handoff, so a person who can't reach the new address can rejoin it and read the address again. It switches itself off 5 minutes after setup finishes.
+- **Only Wi-Fi happens on the hotspot.** Once the bridge has joined and has an IP address, the page shows that address. The person switches the phone back to the home network and continues setup there, by tapping the address or by being moved there automatically. Tasmota uses the same pattern. Everything after joining runs on the home network, where the phone has to be anyway for HomeKit and Matter pairing, and in a normal browser instead of the captive portal mini-browser.
+- **The admin password comes first on the home network.** Every screen after it can see or change the bridge's devices and accounts, so the person creates the password before anything else, and the rest of setup runs in that admin session. During setup the password can't be created over the hotspot, where anyone nearby could connect first.
+- The hotspot stays up after the handoff, so a person who can't reach the new address can rejoin it and read the address again. It switches itself off 5 minutes after setup finishes. If setup is never finished, it switches off 30 minutes after the bridge joined the network.
 
 ### Wi-Fi from the installer
 
 A bridge flashed from the [web installer](firmware-update.md#first-install-from-the-browser) can get its Wi-Fi network over USB instead, through Improv Wi-Fi over serial:
 
-- Right after flashing, the installer asks for the network and password and sends them to the bridge. The bridge joins in station mode, as it would from the `pw` screen, and reports the same three failure kinds: wrong password, network not found, no IP.
-- On success the bridge reports `http://<ip>/` as its address, and the installer's link opens it. The computer is on the home network already, so setup continues there at `discover`. The screens `welcome` to `joined` are skipped, and nobody needs to join the hotspot.
+- Right after flashing, the installer asks for the network and password and sends them to the bridge. The bridge joins in station mode, as it would from the `pw` screen. Improv has a single "unable to connect" error, so the installer can't say which of the three failures happened.
+- On success the bridge reports `http://<ip>/` as its address, and the installer's link opens it. The computer is on the home network already, so setup continues there at `protect`. The screens `welcome` to `joined` are skipped, and nobody needs to join the hotspot.
 - On failure the person can try again in the installer, or close it and use the hotspot as usual.
 - Improv over USB also works after setup, to move the bridge to another network. Physical access already allows reflashing, so this exposes nothing new.
 
+### Wi-Fi from the build
+
+A custom build can carry the network in its build options (`KB_WIFI_SSID`). The bridge joins it on first boot, and setup continues at `protect` on the home network. The hotspot still comes up, in case the preset is wrong.
+
 ## Screens
 
-Progress dots at the top show four steps. The welcome screen shows none of them filled.
+A bar of four segments at the top shows the step, captioned with its name: "Step 2 of 4: Password". The steps are Wi-Fi, Password, Devices and Home App. `welcome` lists the same four steps instead, and `done` shows none. The bar appears only in setup mode; the same screens reached after setup (`create`, `login`, `wifi`) have none.
 
 | Screen | Served on | Step | Back goes to | Purpose |
 |---|---|---|---|---|
-| `welcome` | hotspot | 0 | none | Explains the three steps; shows which hotspot the phone is on |
+| `welcome` | hotspot | none | none | Lists the four steps; shows which hotspot the phone is on |
 | `wifi` | hotspot | 1 | `welcome` | Pick the home network from a scan |
 | `pw` | hotspot | 1 | `wifi` | Enter the Wi-Fi password |
 | `connecting` | hotspot | 1 | none | Live progress of joining the network |
 | `error` | hotspot | 1 | `pw` | Why joining failed and what to try |
 | `joined` | hotspot | 1 | none | The bridge's new address, and the handoff to it |
-| `discover` | home network | 2 | none | Choose which air conditioners to add |
-| `key` (sheet over `discover`) | home network | 2 | `discover` | Enter a secure adapter's 13-digit key |
-| `choose` | home network | 3 | `discover` | Pick Apple Home (HomeKit) or Matter |
-| `pair` | home network | 3 | `choose` | Show the pairing code and QR code |
-| `done` | home network | 4 | `pair` | Summary, link to the settings page |
+| `protect` | home network | 2 | none | Create the admin password |
+| `login` | home network | 2 | none | Sign in again, when the session ended (for example after a restart) |
+| `discover` | home network | 3 | none | Find devices, sign in to accounts, choose what to add |
+| `key` (sheet over `discover`) | home network | 3 | `discover` | Enter an adapter's key or password |
+| `acct` (sheet over `discover`) | home network | 3 | `discover` | Sign in to a brand's account |
+| `probe` (sheet over `discover`) | home network | 3 | `discover` | Add a device by its address |
+| `choose` | home network | 4 | `discover` | Pick Apple Home (HomeKit) or Matter |
+| `pair` | home network | 4 | `choose` | Show the pairing code and QR code |
+| `done` | home network | none | none | Summary; setup is finished |
 
-Opening the bridge's address on the home network while setup is unfinished continues at `discover`, or at the screen the person last reached there.
+Opening the bridge's address on the home network while setup is unfinished goes to `protect` when there is no admin password yet, to `login` when this browser has no session, and otherwise to the screen the person last reached there (`discover` by default).
 
-A language button sits in the top-right corner of every screen (see [Language](web-ui.md#language)).
+A language button sits in the top-right corner of every screen (see [Language](web-ui.md#language)). An image built with one language has no button.
 
 ### welcome
 
-- Title "Set Up KazeBridge32" and a one-line pitch: Daikin air conditioners in a smart home app without Homebridge.
-- Three numbered steps: join your home Wi-Fi (2.4 GHz only), find your air conditioners (automatic, no wiring), add them to your smart home app (HomeKit or Matter, by QR code).
+- Title "Set Up KazeBridge32" and a one-line pitch: your air conditioners and other appliances in a smart home app without Homebridge. An image with Daikin's integration alone names Daikin air conditioners.
+- Four numbered steps, the same as the bar: connect to your home Wi-Fi (2.4 GHz only); protect the bridge (a password for its settings); add your devices (found on your network, or through your account); add to your smart home app (HomeKit or Matter, by QR code).
 - Primary button "Get Started" goes to `wifi`.
 - Footnote "Connected to setup hotspot KazeBridge32-XXXX".
 
@@ -89,25 +98,41 @@ The firmware must report which of the three happened, not a generic failure (see
 - Two numbered steps: switch this phone to "<network>"; then tap the address. If this page is still open, it moves there by itself.
 - Reassurance: the setup hotspot stays on until you get there, so you can come back to this page.
 - Secondary button "Choose Another Network" goes back to `wifi`, for when the wrong network was picked.
-- A bridge that is already set up and opened on its hotspot shows this screen too, titled "This Bridge Is Set Up", with its address and without "Choose Another Network".
+- A bridge that is already set up and opened on its hotspot shows this screen too, after the admin password, titled "This Bridge Is Set Up", with its address and without "Choose Another Network". When the bridge has lost its network instead, that visitor gets `wifi` to choose the network again, led by "The bridge lost its Wi-Fi network".
 
 **Automatic move.** While `joined` is open, the page asks `http://<ip>/api/reach` every 2 seconds. It moves to `http://<ip>/` as soon as the bridge answers that the request came from the home network, not from the hotspot (see [http-api.md](http-api.md#setup)). Without that check, the page would move while the phone is still on the hotspot, because the bridge can answer on its home address through the hotspot too, and then lose the page when the phone switches networks.
 
 The automatic move only works where the page survives the network switch: a normal browser tab opened on `192.168.4.1`. iOS and Android close their captive portal mini-browser when the phone leaves the hotspot. There, the person opens the address in their browser by hand, which is why the address has to be easy to read and type.
 
+### protect
+
+- Lock icon, title "Protect This Bridge", and why: the password keeps others on the network from changing the settings or reading the Wi-Fi and account passwords stored on the bridge.
+- A password field with a show/hide toggle, and the primary button "Save and Continue" right under it, enabled at 8 characters.
+- Note: holding the bridge's button for 10 seconds clears the password and keeps everything else.
+- Success signs this browser in and goes on to `discover`. Password managers file the password under the bridge's hostname.
+
+### login
+
+The settings pages' sign-in screen ([settings-page.md](settings-page.md#admin-password)), shown during setup when the session is gone, for example after the restart that switches platform. After signing in the page continues where it was.
+
 ### discover
 
-- While searching: spinner and "Looking for Daikin units on your network…". Then the title becomes "Found N Air Conditioners" with the lead line "Connected to <network>. Choose which ones to add."
-- Each unit row shows its name (as set in the Daikin app), protocol and IP address, and one of these states:
-  - **Ready**: a switch to include it. Ready units start switched on.
-  - **Needs adapter key**: a warning badge and an "Enter Key" button that opens the `key` sheet. No switch until the key is verified.
-  - **Key verified**: a success badge and the switch, switched on.
-  - **Cloud-only adapter**: shown dimmed with "Cloud-only adapter. It can't be controlled on your local network." No switch. These are listed so people understand why the unit is missing later.
-  - **Not supported**: a device on a signed-in account that this firmware can't control, such as a washer, shown dimmed with "This firmware can't control it." No switch. Every device an account returns is listed (owner's decision, 2026-12-15).
-- Under the list: "Don't see yours? Search Again".
-- The bottom button reads "Add N Air Conditioners", "Add 1 Air Conditioner", or "Select at Least One" (disabled when nothing is selected), and goes to `choose`.
+The screen has one section per integration in the image, in the order `/api/info` lists them. Each section is headed by the brand's mark (its first letter on a tinted tile, not a vendor logo), its name, and how it finds devices: "On your network" or "Through your account". An image with one local integration drops the heading.
 
-**Several integrations.** The first release has only Daikin's. Once the image carries more, discovery runs every local integration at once, and the list groups the rows by brand. An integration that needs an account finds nothing until it is signed in, so it appears below the list as an optional sign-in row, for example "Add a Panasonic account". After sign-in its units join the list. Panasonic units whose Wi-Fi module answers on the network are shown as local, and the rest are marked as reached through the cloud. Hitachi units are always marked as reached through the cloud. The search line, the name hint and the button then name no brand or device kind, for example "Looking for devices on your network…".
+- **Title row.** While searching: "Searching for Devices" (or "…Air Conditioners" in a Daikin-only image). Then "Found N Devices". Below the lead line ("Connected to <network>. Choose which ones to add."), a single "Search Again" sits at the right of the list heading; it shows a spinner and is disabled while a search runs.
+- **A local section** (Daikin) shows skeleton rows while the search runs, then its devices, then "Enter IP Address", which opens the `probe` sheet for this brand. When nothing answered: "None found on this network."
+- **An account section** (Panasonic, Hitachi) shows, until signed in, one line ("Sign in to list the devices on your <brand> account.") and a "Sign In" button that opens the `acct` sheet. While signing in: a spinner and "Signing in…". After sign-in: a "Signed in as <user>" row (tapping it offers sign-out) and the account's devices. If the account fails later: "Sign-in failed." with "Sign In Again".
+- **Device rows**, within a section ordered: ready to add, needing a key, already added, can't be used. Each row shows the device's own name, its protocol and address, and a cloud mark when the bridge reaches it through the vendor's cloud:
+  - **Ready**: a switch to include it. Ready devices start switched on.
+  - **Needs adapter key** or **Needs password**: a warning badge and a button that opens the `key` sheet. No switch until the key is verified.
+  - **Key verified**: a success badge and the switch, switched on.
+  - **Added**: a badge; it is already on this bridge.
+  - **Cloud-only adapter**: dimmed, "Works only through its maker's cloud, which this bridge doesn't use." No switch. Listed so people understand why the unit is missing later.
+  - **Not supported**: a device on a signed-in account that this firmware can't control, such as a washer, dimmed with "This firmware can't control it." No switch. Every device an account returns is listed (owner's decision, 2026-12-15).
+- When nothing at all was found: a note to check that the devices are on and on the same network, then search again.
+- **The bottom bar** stays in view while the list scrolls. Its button reads "Add N Devices" ("Add 1 Air Conditioner" and so on in a Daikin-only image); "Continue" when nothing is selected but devices were added before; otherwise "Select at Least One", disabled. It goes to `choose`.
+
+The settings pages reuse this screen as "Add Devices" ([settings-page.md](settings-page.md)), where the bar sits above the tab bar.
 
 ### key (bottom sheet)
 
@@ -117,6 +142,22 @@ This is the generic credential sheet, configured by the integration's declared c
 - Numeric input that accepts digits only, capped at 13, with a "n / 13" counter.
 - "Verify" is enabled only at exactly 13 digits and shows "Verifying…" while the bridge registers with the adapter.
 - When the adapter rejects the key, the field turns red and shows: "The adapter rejected this key (HTTP 403). Check the digits on the label." When it is accepted, the sheet closes and the unit becomes Key verified and selected.
+
+A SkyFi adapter asks for its password instead, in a password field.
+
+### acct (bottom sheet)
+
+- Title "Sign In to <brand>". Lead: the bridge uses this account to find the brand's devices, and to reach them when they can't be reached on the network.
+- The integration's user field (email, phone number or username, with the matching keyboard) and a password field. "Cancel" and "Sign In" sit under the fields; "Sign In" shows "Signing in…" while the bridge waits for the vendor (up to 45 seconds).
+- Under the buttons, with a lock icon: "Your password is kept on this bridge and sent only to <brand>'s servers."
+- A brand may add a tip, taken from the string tables (`acctTip.<integration>`). Panasonic's: the app on the phone may be signed out while the bridge uses the same account, and a second account that the main one shares its devices with avoids that.
+- Errors in the sheet: the details were rejected; the brand's servers couldn't be reached.
+- Opened on a signed-in account, the sheet asks "Sign Out of <brand>?": the devices stay on the bridge, but those reached through the brand's cloud stop answering until the next sign-in. "Sign Out" is red.
+
+### probe (bottom sheet)
+
+- Title "Add by IP Address", for a device that search can't find, for example on another subnet. It is opened from a brand's section, so it needs no brand picker.
+- One address field ("Look Up"). While the bridge asks, a spinner and "Looking at <address>…". Found: the sheet closes and the device appears in its section. Not found: "Nothing answered at <address>."
 
 ### choose
 
@@ -149,23 +190,24 @@ The first choice starts at once. Coming back to `choose` after that and picking 
 - Numbered steps specific to the chosen platform:
   - HomeKit: in the Home app, + → Add Accessory → more options → pick the bridge → enter the code.
   - Matter: in Apple Home, Google Home or Alexa, Add Device → Matter → enter the pairing code.
-  - Each air conditioner appears separately, so rooms can be assigned.
-- "I've Added It" goes to `done`.
+  - Each device appears separately, so rooms can be assigned.
+- The page asks the bridge every few seconds. Once a controller has paired, it shows "Paired with N controllers" and moves on to `done` by itself.
+- "I've Added It" goes to `done` without waiting; "Pair Later" goes there too. Pairing later works from the settings pages' Pairing Code.
 
 ### done
 
-- Title "You're All Set", and "N air conditioners can now be controlled in <app>."
-- Summary rows: Wi-Fi network, the names of the added air conditioners, platform, settings page address (`kazebridge32-xxxx.local` and the IP address), and "Setup hotspot: turns off in 5 minutes".
+Reaching `done` finishes setup (`POST /api/setup/finish`): the settings pages take over and the hotspot turns off 5 minutes later. The bridge also finishes setup by itself once the first controller pairs, so a person who closes the page after pairing isn't left in setup mode.
+
+- Title "You're All Set", and "N devices can now be controlled in <app>." After "Pair Later" with nothing paired, the lead says instead that the devices are on the bridge, and that its code is under Pairing Code in the settings.
+- Summary rows: Wi-Fi network, the names of the added devices, platform, settings page address (`kazebridge32-xxxx.local` and the IP address), and "Setup hotspot: turns off in 5 minutes".
 - Note: to add units or update firmware later, open `kazebridge32-xxxx.local` or the IP address in a browser on the same network. Suggest reserving the address in the router's DHCP settings, so the IP stays the same.
-- "Open Settings Page" goes to the admin password screen ([settings-page.md](settings-page.md#admin-password)). "Done" ends setup.
-- Both buttons end setup (`POST /api/setup/finish`). After "Done" the page says "Setup is finished. You can close this page." and keeps "Open Settings Page".
+- Note for Home Assistant: turn on MQTT in the settings to add the devices there.
+- One button, "Open Settings Page", goes to Status. There is no back.
 
 ## Open questions
 
-- **Hotspot timer.** Does the 5 minutes start at "I've Added It", at the first successful pairing, or both? And how long does the hotspot wait for the handoff when nobody ever arrives on the home network?
 - **Unreachable new address.** Routers with client isolation or a guest network block the phone from reaching the bridge. `joined` should say what to check when the address doesn't open.
 - **Android "no internet" behaviour.** Some Android phones stay on, or switch back to, a network without internet only after asking. Check that the handoff instructions match what Android shows.
 - **Copying from the captive portal browser.** Copy buttons and long-press on the address may not work inside the captive portal browser. Check on real phones.
-- **AP channel.** In AP+STA mode the hotspot has to move to the home network's channel when the station connects, and that can drop the phone for a moment. The page must survive this (reconnect and re-read the status), or the bridge can restart the AP on the target channel before joining. See [architecture.md](architecture.md#wi-fi-and-setup-kb_net).
-- **Losing the network later.** When should the bridge bring the setup hotspot back after a saved network stops working (router replaced, password changed)?
-- **Hotspot security.** Should the setup hotspot be open, or protected by a password printed on the label?
+- **AP channel.** The hotspot starts on channel 1 and follows the station's channel when it joins, which can drop the phone for a moment; the page reconnects and reads the status again ([architecture.md](architecture.md#wi-fi-and-setup-kb_net)). Check with real iOS and Android phones.
+- **Hotspot security.** The hotspot is open in official images, and only the Wi-Fi steps run on it. A custom build can give it a password; a password printed on the label would need factory data.

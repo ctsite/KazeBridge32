@@ -6,18 +6,21 @@
 
 // ---- admin password ------------------------------------------------------------
 
-V.create = function () {
+// The admin password: created first on the home network during setup
+// (protect), or after a button hold cleared it (create).
+V.create = V.protect = function () {
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('createTitle') + '</h1><p class="lead">' + T('createLead') + '</p>' +
     '<form class="col" data-f="create">' + userField() + pwField('apw', t('adminPw'), 'new-password') + errLine(S.err) +
-    '<p class="note">' + T('resetNote') + '</p><div class="grow"></div>' +
-    btn(t('createBtn'), null, {type: 'submit', off: (S.v.apw || '').length < 8 || S.busy.login}) + '</form>';
+    btn(t('createBtn'), null, {type: 'submit', cls: 'm16', off: (S.v.apw || '').length < 8 || S.busy.login}) +
+    '<p class="note">' + T('resetNote') + '</p></form>';
 };
 V.login = function () {
   var wait = S.retryAt && S.retryAt > S.now ? Math.ceil((S.retryAt - S.now) / 1000) : 0;
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('loginTitle') + '</h1><p class="lead">' + T('loginLead', {name: bridgeName()}) + '</p>' +
     '<form class="col" data-f="login">' + userField() + pwField('apw', t('adminPw'), 'current-password', ' ') +
-    errLine(wait ? t('e.too_many_attempts', {n: wait}) : S.err) + '<p class="note">' + T('resetNote') + '</p><div class="grow"></div>' +
-    btn(t('loginBtn'), null, {type: 'submit', off: !(S.v.apw || '').length || S.busy.login || wait}) + '</form>';
+    errLine(wait ? t('e.too_many_attempts', {n: wait}) : S.err) +
+    btn(t('loginBtn'), null, {type: 'submit', cls: 'm16', off: !(S.v.apw || '').length || S.busy.login || wait}) +
+    '<p class="note">' + T('resetNote') + '</p></form>';
 };
 // Lets password managers file the password under this bridge.
 function userField() {
@@ -36,9 +39,8 @@ function signIn(path) {
       S.info.logged_in = true;
       // Sessions end with a restart, after which the log numbers start over.
       S.logsLoaded = false;
-      wsStart();
-      syncBridge();
-      hashRoute();
+      // /api/info says more to a signed-in page (account names).
+      boot();
     } else if (r.error === 'password_set') go('login');
     else if (r.error === 'too_many_attempts') S.retryAt = Date.now() + (r.data && r.data.retry_s || 60) * 1000;
     else S.err = errText(r);
@@ -144,10 +146,10 @@ V.status = function () {
   var b = S.bridge, us = S.units || [];
   var allAc = us.every(function (u) { return !u.kind || u.kind === 'climate'; });
   var h = '<div class="hdr"><h1 class="big">' + T('statusTitle') + '</h1><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
-    T(S.wsUp ? 'live' : 'notLive') + '</span></div>' + hd(t(allAc ? 'unitsHd' : 'unitsHdAny'));
+    T(S.wsUp ? 'live' : 'notLive') + '</span></div>' + accountAlerts() + hd(t(allAc ? 'unitsHd' : 'unitsHdAny'));
   if (!b) return h + card(wait(t('loading')), 't0');
   h += card((us.length ? us.map(unitRow).join('') : '<div class="r"><span class="tx t2" style="margin:0">' + T('noUnits') + '</span></div>') +
-    link(t('addDevices'), 'nav', '#add', '', ic('plus', 22)), 't0');
+    link(t('addDevices'), 'nav', '#add', '', ic('plus', 22)), 't0') + accountRows();
   var plats = (S.info.platforms || []).length > 1, other = b.platform === 'matter' ? 'homekit' : 'matter';
   h += hd(t('bridgeHd')) + card(row(t('bk.fw'), b.version) + row(t('bk.up'), dur(b.uptime_s + since(b.rx))) +
     row(t('bk.rssi'), rssiText(b.rssi, lvlOf(b.rssi))) + row(t('bk.heap'), t('heapV', {v: kb(b.heap_free), m: kb(b.heap_min)})) +
@@ -406,9 +408,9 @@ ENTER.mqtt = function () {
     R();
     return S.units && S.units.length ? null : loadStatus();
   }).then(function () {
-    var u = (S.units || [])[0];
+    var u = (S.units || []).filter(function (x) { return x.supported !== false; })[0];
     if (!u) return;
-    return api('GET', '/api/units/' + enc(u.id)).then(function (r) { if (r.ok) S.mqUnit = {name: r.data.name, topic: r.data.mqtt_topic}; });
+    return api('GET', '/api/units/' + enc(u.id)).then(function (r) { if (r.ok) S.mqUnit = {name: r.data.name, topic: r.data.mqtt_topic, kind: r.data.kind || 'climate'}; });
   }).then(R);
 };
 POLL.mqtt = [function () { return S.mqSaving ? 2000 : 0; }, function () { return S.mqSaving ? 1500 : 10000; }, function () {
@@ -454,9 +456,13 @@ V.mqtt = function () {
   var u = S.mqUnit, bt = withPrefix(m.bridge_topic, pfx), lines = [];
   if (u && u.topic) {
     var ut = withPrefix(u.topic, pfx);
-    lines = [['cmnd/' + ut + '/Power', 'ON | OFF'], ['cmnd/' + ut + '/SetTemp', '26'], ['stat/' + ut + '/RESULT', 'JSON'],
+    // The second command and the discovery component follow the unit's
+    // kind (docs/mqtt.md).
+    var ac = u.kind === 'climate', dh = u.kind === 'dehumidifier';
+    lines = [['cmnd/' + ut + '/Power', 'ON | OFF'], ac ? ['cmnd/' + ut + '/SetTemp', '26'] : dh ? ['cmnd/' + ut + '/TargetHumidity', '55'] :
+      ['cmnd/' + ut + '/FanSpeed', '1 … 5'], ['stat/' + ut + '/RESULT', 'JSON'],
       ['tele/' + ut + '/STATE', t('mqEvery', {n: S.v['mq-tele'] || '60'})], ['tele/' + ut + '/LWT', 'Online | Offline']];
-    if (S.mqOn.ha) lines.push(['homeassistant/climate/' + ut + '/config', 'retain']);
+    if (S.mqOn.ha) lines.push(['homeassistant/' + (ac ? 'climate' : dh ? 'humidifier' : 'fan') + '/' + ut + '/config', 'retain']);
   }
   if (bt) lines.push(['tele/' + bt + '/LWT', 'Online | Offline']);
   if (lines.length) {
@@ -528,6 +534,7 @@ EV.ota = function (m) { if (S.fw && !S.fwHold) S.fw.ota = m; };
 function rejText(e) {
   var x = e.error, k = 'rej.' + x;
   if (x === 'wrong_chip') return t(k, {img: e.image_chip || '?', chip: e.chip || S.fw.chip || '?'});
+  if (x === 'wrong_build') return t(k, {img: e.image_flash || '?', have: e.flash || '?'});
   return k in BASE ? t(k) : t('e.generic', {code: x});
 }
 

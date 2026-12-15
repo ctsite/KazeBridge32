@@ -9,6 +9,8 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "kb_net.h"
 #include "kb_settings.h"
 #include "kb_web_priv.h"
@@ -277,6 +279,21 @@ static void on_close(httpd_handle_t hd, int fd)
     close(fd);
 }
 
+// Most people stop once their devices show up in the Home app, so setup
+// also ends by itself when the first controller pairs (with the admin
+// password created, which the setup flow asks for before pairing).
+static void setup_watch_task(void *arg)
+{
+    (void)arg;
+    while (web_setup_mode()) {
+        vTaskDelay(pdMS_TO_TICKS(10000));
+        if (json_controllers() > 0 && web_finish_setup("a controller paired") == ESP_OK) {
+            break;
+        }
+    }
+    vTaskDelete(NULL);
+}
+
 esp_err_t kb_web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
@@ -307,6 +324,9 @@ esp_err_t kb_web_start(void)
     const httpd_uri_t page = {.uri = "/*", .method = HTTP_GET, .handler = page_handler};
     httpd_register_uri_handler(g_web, &page);
     ws_init();
+    if (web_setup_mode()) {
+        xTaskCreate(setup_watch_task, "kb_setupw", 4096, NULL, 2, NULL);
+    }
     ESP_LOGI(TAG, "Web server on port 80");
     return ESP_OK;
 }

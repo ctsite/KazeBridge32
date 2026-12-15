@@ -89,7 +89,7 @@
 
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">インストールしたあと</h2>
-    <ul class="ticks"><li>インストーラーが Wi-Fi のネットワークとパスワードを尋ね、ブリッジに渡します。接続できたら <strong>Visit Device</strong> で自宅のネットワーク上のブリッジのページが開き、エアコンの検索から設定を続けられます。</li><li>この手順を飛ばすと、ブリッジは代わりに <code>KazeBridge32-XXXX</code> ホットスポットを開始します。スマホで接続して、そこで Wi-Fi を設定してください。</li><li>インストーラーの画面は英語のみです。</li></ul>
+    <ul class="ticks"><li>インストーラーが Wi-Fi のネットワークとパスワードを尋ね、ブリッジに渡します。接続できたら <strong>Visit Device</strong> で自宅のネットワーク上のブリッジのページが開き、管理者パスワードの設定と機器の追加に進みます。</li><li>この手順を飛ばすと、ブリッジは代わりに <code>KazeBridge32-XXXX</code> ホットスポットを開始します。スマホで接続して、そこで Wi-Fi を設定してください。</li><li>インストーラーの画面は英語のみです。</li></ul>
   </section>
 
   <section class="band-s" id="esptool" aria-labelledby="h-esptool">
@@ -100,7 +100,7 @@
 
   <section class="band-s" id="own" aria-labelledby="h-own">
     <h2 id="h-own">自分のビルド</h2>
-    <p><a href="https://github.com/ctsite/KazeBridge32#building">README</a> のとおりにファームウェアをビルドし、結合イメージを作ります。<code>tools/build.sh esp32 merge-bin</code> で <code>build/esp32/merged-binary.bin</code> ができます。上で <strong>自分のビルド</strong> を選び、そのファイルを選択してください。</p><p>自分のビルドは自分の鍵で署名されます（鍵は <code>tools/build.sh</code> が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。</p>
+    <p><a href="https://github.com/ctsite/KazeBridge32#building">README</a> のとおりにファームウェアをビルドし、結合イメージを作ります。<code>tools/build.sh esp32 merge-bin</code> で <code>build/esp32/merged-binary.bin</code> ができます。上で <strong>自分のビルド</strong> を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく <code>config/user_config_override.h</code> で設定します（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">カスタムビルド</a>）。</p><p>自分のビルドは自分の鍵で署名されます（鍵は <code>tools/build.sh</code> が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。</p>
   </section>
 
   <p class="fine credit">インストーラーには ESPHome プロジェクトの <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2 を使用し、<a href="../../assets/esp-web-tools/LICENSE">Apache License 2.0</a> に基づいてこのサイトから配信しています。</p>

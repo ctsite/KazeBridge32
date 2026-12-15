@@ -31,42 +31,47 @@ function boot() {
 //
 //   mode    via      start
 //   setup   hotspot  welcome, or connecting/joined when a join is running or done
-//   setup   home     the setup screen last reached there, discover by default
-//   normal  hotspot  joined: the address to open on the home network
+//   setup   home     protect (no password yet), login, then the setup screen
+//                    last reached, discover by default
+//   normal  hotspot  create or login, then joined when the bridge is on the
+//                    home network, else Wi-Fi to join it again
 //   normal  home     create password, login, or the settings page in the hash
 function route() {
   var i = S.info;
   if (i.mode === 'setup' && i.via === 'hotspot') {
     wsStart();
     syncBridge();
-    api('GET', '/api/wifi/status').then(function (r) {
-      var w = r.ok ? r.data || {} : {};
-      S.wifi = w;
-      if (w.phase === 'joined' && w.ip) { S.ssid = w.ssid || ''; go('joined'); }
-      else if (w.phase === 'joining' || w.phase === 'dhcp') { S.ssid = w.ssid || ''; S.secure = true; go('connecting', 1); }
-      else go('welcome');
-    });
+    wifiRoute('welcome');
     return;
   }
-  if (i.mode === 'setup') {
-    wsStart();
-    syncBridge();
-    var s = /^(discover|choose|pair|done)$/.test(i.setup_screen) ? i.setup_screen : 'discover';
-    if ((s === 'pair' || s === 'done') && !i.platform) s = 'choose';
-    go(s);
-    return;
-  }
-  if (i.via === 'hotspot') { wsStop(); go('joined'); return; }
-  if (!i.admin_set) { wsStop(); go('create'); return; }
+  if (i.mode === 'setup') syncBridge();
+  if (!i.admin_set) { wsStop(); go(i.mode === 'setup' ? 'protect' : 'create'); return; }
   if (!i.logged_in) { wsStop(); go('login'); return; }
   wsStart();
   syncBridge();
-  hashRoute();
+  if (i.mode === 'setup') {
+    var s = /^(discover|choose|pair|done)$/.test(i.setup_screen) ? i.setup_screen : 'discover';
+    if ((s === 'pair' || s === 'done') && !i.platform) s = 'choose';
+    go(s);
+  } else if (i.via === 'hotspot') wifiRoute('wifi');
+  else hashRoute();
+}
+// On the hotspot: follow a join that is running or done, else start at
+// first.
+function wifiRoute(first) {
+  api('GET', '/api/wifi/status').then(function (r) {
+    var w = r.ok ? r.data || {} : {};
+    S.wifi = w;
+    if (w.phase === 'joined' && w.ip) { S.ssid = w.ssid || ''; go('joined'); }
+    else if (w.phase === 'joining' || w.phase === 'dhcp') { S.ssid = w.ssid || ''; S.secure = true; go('connecting', 1); }
+    else go(first);
+  });
 }
 
 // Once the API is open to this page: give the bridge the browser's clock
 // and time zone (for log times before SNTP), and store a language picked
-// on the login screen, where saving it wasn't allowed yet.
+// on the login screen, where saving it wasn't allowed yet. Both are open
+// during setup, so the password screens already use them.
 function syncBridge() {
   if (!S.timeSent) {
     S.timeSent = true;

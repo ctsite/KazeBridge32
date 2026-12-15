@@ -1,0 +1,37 @@
+# Supported devices
+
+One bridge serves every brand below at once; nothing is chosen when installing. Everything here is written in the firmware, but none of it has run on real devices yet. The first release will say what was tested.
+
+The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
+
+## Daikin
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| Daikin Mobile Controller | Taiwan and many other regions | On your network | Units with built-in Wi-Fi and Daikin's Wi-Fi adapters answer on the network. Secure BRP072C adapters need the 13-digit key from their label |
+| Daikin Online Controller, or Onecta with a BRP069A/B adapter | Europe | On your network | These earlier adapters keep their local interface, whichever app set them up |
+| Onecta with a BRP069C adapter | Europe | Firmware 2.8.0 or later | Before 2.8.0 these adapters work only through Daikin's cloud; 2.8.0 added a local interface. Setup tells the two apart |
+| Daikin Comfort Control | United States | Some models | BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin's cloud, which the bridge doesn't use |
+| Daikin Airbase, Daikin SkyFi | Australia | On your network | Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password |
+
+A Daikin unit that works only through Daikin's cloud still appears in the list, dimmed, so it's clear why it can't be added. The bridge doesn't sign in to Daikin's cloud ([roadmap.md](../roadmap.md)).
+
+## Panasonic
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| [Panasonic IoT TW](https://apps.apple.com/tw/app/id904484053) (Panasonic Smart App) | Taiwan | Account and your network | Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module |
+| Panasonic Comfort Cloud and other regions' apps | Outside Taiwan | No | Other cloud services and modules, which the bridge doesn't speak |
+
+Sign in on the bridge with the Panasonic IoT TW account, on the Devices step of setup or under Accounts on the Status page. The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. Every device on the account is listed, including washers and other appliances it can't control.
+
+Signing the bridge in with the same account as your phone may sign the phone's app out. A second account that your main account shares its devices with avoids that.
+
+## Hitachi
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| [雲端智慧控](https://apps.apple.com/tw/app/id1359037577) (airCloud Home) | Taiwan | Cloud account | Air conditioners with built-in Wi-Fi or an RC-W02XE, RC-W02XE1, RC-W04XE or RC-W05XE cloud module |
+| airCloud Go, airCloud Pro | Other regions and buildings | No | Other cloud services, which the bridge doesn't use |
+
+No local interface is known for these units, so the bridge signs in to Hitachi's cloud with the app's account, and marks the units as reached through the cloud. If a local way is found, the bridge will prefer it.

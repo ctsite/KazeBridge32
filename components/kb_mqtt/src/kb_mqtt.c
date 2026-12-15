@@ -33,6 +33,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "kb_config_gen.h"
 #include "kb_core.h"
 #include "kb_net.h"
 #include "kb_settings.h"
@@ -72,6 +73,7 @@ typedef struct {
     char kind[16];
     bool online;
     bool lwt_sent;
+    bool subscribed;  // to cmnd/<dt>/+ in the current session
 } tracked_t;
 
 static struct {
@@ -88,6 +90,7 @@ static struct {
     tracked_t units[MAX_TRACKED];
     int n_units;
     int64_t next_tele_ms;
+    int64_t retry_ms;  // when to try again after no TLS session was free; 0: never
 } s;
 
 // ---- Settings ------------------------------------------------------------------
@@ -448,12 +451,28 @@ static tracked_t *track(const kb_unit_info_t *u)
     return t;
 }
 
+// Commands are taken per unit: cmnd/<dt>/+. (A filter like cmnd/kaze_+/+
+// would be invalid, as + must fill a whole topic level, and cmnd/+/+ would
+// bring every other device's commands on the broker.)
+static void subscribe(tracked_t *t)
+{
+    if (!t || t->subscribed || s.state != KB_MQTT_CONNECTED) {
+        return;
+    }
+    char topic[144];
+    snprintf(topic, sizeof(topic), "cmnd/%s/+", t->dt);
+    if (esp_mqtt_client_subscribe(s.client, topic, 0) >= 0) {
+        t->subscribed = true;
+    }
+}
+
 static void publish_lwt(const kb_unit_info_t *u, bool force)
 {
     tracked_t *t = track(u);
     if (!t) {
         return;
     }
+    subscribe(t);
     bool online = u->health.state == KB_HEALTH_ONLINE || u->health.state == KB_HEALTH_ERRORS;
     if (force || !t->lwt_sent || online != t->online) {
         char topic[144];
@@ -918,8 +937,6 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         char topic[128];
         snprintf(topic, sizeof(topic), "tele/%s/LWT", s.bridge_dt);
         esp_mqtt_client_publish(s.client, topic, "Online", 0, 1, 1);
-        snprintf(topic, sizeof(topic), "cmnd/%s_+/+", s.cfg.prefix);
-        esp_mqtt_client_subscribe(s.client, topic, 0);
         q_item_t it = {.type = Q_CONNECTED};
         xQueueSend(s.q, &it, 0);
         break;
@@ -993,6 +1010,7 @@ static void stop_client(void)
         s.tls_slot = false;
     }
     s.n_units = 0;
+    s.retry_ms = 0;
     set_state(KB_MQTT_OFF, NULL);
 }
 
@@ -1006,8 +1024,13 @@ static void start_client(void)
     if (s.cfg.tls) {
         s.tls_slot = kb_core_tls_acquire(10000);
         if (!s.tls_slot) {
-            ESP_LOGW(TAG, "No TLS session free; MQTT waits");
+            // Other TLS users (cloud integrations, an update) hold every
+            // session; try again shortly rather than give up.
+            if (strcmp(s.error, "tls") != 0) {
+                ESP_LOGW(TAG, "No TLS session free; MQTT tries again in 30 s");
+            }
             set_state(KB_MQTT_ERROR, "tls");
+            s.retry_ms = esp_timer_get_time() / 1000 + 30000;
             return;
         }
     }
@@ -1031,7 +1054,13 @@ static void start_client(void)
         .task.stack_size = 6144,
     };
     if (s.cfg.tls) {
-        cfg.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+        // A broker with a self-signed certificate is checked against the CA
+        // from the build options; any other against the public CAs.
+        if (KB_CFG_MQTT_CA_PEM) {
+            cfg.broker.verification.certificate = KB_CFG_MQTT_CA_PEM;
+        } else {
+            cfg.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+        }
     }
     s.client = esp_mqtt_client_init(&cfg);
     if (!s.client) {
@@ -1061,10 +1090,16 @@ static void sync_all(bool discovery)
             snprintf(topic, sizeof(topic), "homeassistant/%s/%s/config",
                      ha_component(kb_kind_from_name(s.units[i].kind)), s.units[i].dt);
             pub(topic, "", true);
+            snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_temp/config", s.units[i].dt);
+            pub(topic, "", true);
             snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_outdoor/config", s.units[i].dt);
             pub(topic, "", true);
             snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_pm25/config", s.units[i].dt);
             pub(topic, "", true);
+            if (s.units[i].subscribed) {
+                snprintf(topic, sizeof(topic), "cmnd/%s/+", s.units[i].dt);
+                esp_mqtt_client_unsubscribe(s.client, topic);
+            }
             s.units[i] = s.units[--s.n_units];
         } else {
             i++;
@@ -1104,6 +1139,9 @@ static void mqtt_task(void *arg)
         q_item_t it;
         int64_t now = esp_timer_get_time() / 1000;
         int64_t wait = s.next_tele_ms > now ? s.next_tele_ms - now : 1000;
+        if (s.retry_ms && s.retry_ms - now < wait) {
+            wait = s.retry_ms > now ? s.retry_ms - now : 0;
+        }
         if (xQueueReceive(s.q, &it, pdMS_TO_TICKS(wait > 60000 ? 60000 : wait)) == pdTRUE) {
             switch (it.type) {
             case Q_RECONFIG:
@@ -1112,6 +1150,10 @@ static void mqtt_task(void *arg)
                 start_client();
                 break;
             case Q_CONNECTED:
+                // A new session starts without subscriptions.
+                for (int i = 0; i < s.n_units; i++) {
+                    s.units[i].subscribed = false;
+                }
                 sync_all(true);
                 discovered = true;
                 s.next_tele_ms = esp_timer_get_time() / 1000 + (int64_t)s.cfg.tele_s * 1000;
@@ -1139,6 +1181,10 @@ static void mqtt_task(void *arg)
             }
         }
         now = esp_timer_get_time() / 1000;
+        if (s.retry_ms && now >= s.retry_ms) {
+            s.retry_ms = 0;
+            start_client();
+        }
         if (s.state == KB_MQTT_CONNECTED && now >= s.next_tele_ms) {
             s.next_tele_ms = now + (int64_t)s.cfg.tele_s * 1000;
             publish_bridge_tele();

@@ -4,8 +4,8 @@ After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.l
 
 ## Admin password
 
-- The first visit asks for an admin password before anything else: "Protect This Bridge. Create an admin password. You'll need it to change settings or update firmware." The minimum length is 8 characters. Button: "Save and Continue".
-- Later visits ask for the same password.
+- The password is created during setup, on the home network, before devices are added ([setup-flow.md](setup-flow.md#protect)): "Protect This Bridge", with why it matters (others on the network could change the settings or read the Wi-Fi and account passwords stored on the bridge). The minimum length is 8 characters. Button: "Save and Continue", right under the field.
+- Later visits ask for the same password. A visit after the password was cleared (see Reset) asks for a new one with the same screen.
 - **Reset**: holding the button on the bridge for 10 seconds clears the admin password only. The Wi-Fi network, the added units and the HomeKit/Matter pairing are kept. The page says so under the password field.
 - The password is stored as a salted hash, never in plain text (see [architecture.md](architecture.md#settings-kb_settings)).
 
@@ -13,7 +13,9 @@ After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.l
 
 Title "Status" with a pulsing **Live** indicator: the page receives updates without reloading.
 
-**Air conditioners**, one row per added unit, each opening its unit detail:
+An account the bridge can no longer sign in to puts an alert above the list: "Sign in to <brand> again: its devices reached through the cloud aren't answering." Tapping it opens the sign-in sheet.
+
+**Air conditioners** (**Devices** when the bridge has other kinds), one row per added unit, each opening its unit detail:
 
 - A status dot: green = Online, amber = Online, with errors, red = Not responding.
 - Name and protocol (for example `DSIOT`, `BRP072C`, `BRP069`).
@@ -32,6 +34,8 @@ Title "Status" with a pulsing **Live** indicator: the page receives updates with
 | MQTT | Connected / Connecting… / Off |
 
 The unit list ends with **Add Devices**, which runs the same discovery as [setup](setup-flow.md#discover) and adds the chosen units without leaving the settings pages.
+
+**Accounts**, when the image has an integration that signs in: one row per such brand, with its mark, "<brand> Account", and "Signed in as <user>", "Signing in…", "Sign-in failed." or "Not signed in". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, or sign out after a confirmation that the devices stay but those reached through the cloud stop answering.
 
 The section ends with links:
 

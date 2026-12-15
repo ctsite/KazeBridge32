@@ -7,7 +7,8 @@ idf_component_register(
                   esp_hw_support heap mbedtls lwip json log freertos spi_flash espressif__qrcode)
 
 # The one-file web UI, built from web/src/ and the language data in i18n/
-# by tools/build_web.py at build time.
+# by tools/build_web.py at build time, with the languages the build
+# options pick (KB_UI_LANGUAGES in config/user_config.h; empty: all).
 idf_build_get_property(python PYTHON)
 set(page_dir "${CMAKE_CURRENT_BINARY_DIR}/page")
 set(page "${page_dir}/index.html.gz")
@@ -16,6 +17,7 @@ file(GLOB_RECURSE page_sources CONFIGURE_DEPENDS
 add_custom_command(
     OUTPUT "${page}"
     COMMAND ${python} "${PROJECT_DIR}/tools/build_web.py" --out "${page_dir}"
+            --langs "${KB_CFG_UI_LANGUAGES}" --default-lang "${KB_CFG_UI_DEFAULT_LANGUAGE}"
     DEPENDS ${page_sources} "${PROJECT_DIR}/i18n/languages.json" "${PROJECT_DIR}/tools/build_web.py"
             "${PROJECT_DIR}/tools/i18n.py"
     COMMENT "Building the web UI"

@@ -244,7 +244,9 @@ cJSON *json_bridge_status(void)
     return o;
 }
 
-cJSON *json_account(const kb_integration_t *in)
+// The account's user name (an email address or phone number) only goes to
+// a signed-in page: /api/info answers anyone on the network or hotspot.
+cJSON *json_account(const kb_integration_t *in, bool with_user)
 {
     if (!in->account) {
         return cJSON_CreateNull();
@@ -254,11 +256,11 @@ cJSON *json_account(const kb_integration_t *in)
     kb_account_state_t st = kb_core_account_state(in->id, user, sizeof(user));
     cJSON_AddStringToObject(a, "user_label", in->account->user_label ? in->account->user_label : "email");
     cJSON_AddStringToObject(a, "state", kb_account_state_name(st));
-    add_str_or_null(a, "user", user);
+    add_str_or_null(a, "user", with_user ? user : NULL);
     return a;
 }
 
-static cJSON *integrations_json(bool with_probe)
+static cJSON *integrations_json(bool with_probe, bool with_user)
 {
     cJSON *arr = cJSON_CreateArray();
     for (int i = 0; i < kb_core_integration_count(); i++) {
@@ -269,7 +271,7 @@ static cJSON *integrations_json(bool with_probe)
         if (with_probe) {
             cJSON_AddBoolToObject(o, "probe", in->probe != NULL);
         }
-        cJSON_AddItemToObject(o, "account", json_account(in));
+        cJSON_AddItemToObject(o, "account", json_account(in, with_user));
         cJSON_AddNumberToObject(o, "units", kb_core_integration_units(in->id));
         cJSON_AddItemToArray(arr, o);
     }
@@ -310,34 +312,8 @@ cJSON *json_info(const web_ctx_t *ctx)
     }
     cJSON_AddBoolToObject(o, "admin_set", auth_admin_set());
     cJSON_AddBoolToObject(o, "logged_in", ctx->session);
-    cJSON_AddItemToObject(o, "integrations", integrations_json(true));
+    cJSON_AddItemToObject(o, "integrations", integrations_json(true, ctx->session));
     return o;
-}
-
-static const char *restart_reason(void)
-{
-    const char *recorded = kb_sys_recorded_restart_reason();
-    if (recorded && recorded[0]) {
-        return recorded;
-    }
-    switch (esp_reset_reason()) {
-    case ESP_RST_POWERON:
-        return "power_on";
-    case ESP_RST_EXT:
-        return "reset_button";
-    case ESP_RST_SW:
-        return "restart";
-    case ESP_RST_PANIC:
-        return "crash";
-    case ESP_RST_INT_WDT:
-    case ESP_RST_TASK_WDT:
-    case ESP_RST_WDT:
-        return "watchdog";
-    case ESP_RST_BROWNOUT:
-        return "brownout";
-    default:
-        return "unknown";
-    }
 }
 
 cJSON *json_bridge_info(void)
@@ -353,7 +329,7 @@ cJSON *json_bridge_info(void)
     } else {
         cJSON_AddNullToObject(run, "started_at");
     }
-    cJSON_AddStringToObject(run, "restart_reason", restart_reason());
+    cJSON_AddStringToObject(run, "restart_reason", kb_sys_restart_reason());
     cJSON_AddNumberToObject(run, "boot_count", kb_sys_boot_count());
     cJSON_AddBoolToObject(run, "clock_synced", kb_net_time_synced());
 
@@ -393,7 +369,7 @@ cJSON *json_bridge_info(void)
     add_str_or_null(svc, "platform", kb_platform_chosen());
     cJSON_AddNumberToObject(svc, "controllers", json_controllers());
     cJSON_AddItemToObject(svc, "mqtt", kb_mqtt_info_json());
-    cJSON_AddItemToObject(svc, "integrations", integrations_json(false));
+    cJSON_AddItemToObject(svc, "integrations", integrations_json(false, true));
     return o;
 }
 
@@ -479,10 +455,13 @@ char *text_bridge_debug(void)
         sb_add(&sb, "Integration %s: %d units%s%s\n", kb_json_str(it, "id", "?"), (int)kb_json_num(it, "units", 0),
                cJSON_IsObject(acc) ? ", account " : "", cJSON_IsObject(acc) ? kb_json_str(acc, "state", "?") : "");
     }
+    // Units by number and integration only: their IDs carry adapter MACs
+    // and host names, which this text leaves out.
     for (int i = 0; i < kb_core_unit_count(); i++) {
         kb_unit_info_t u;
         if (kb_core_unit_get(i, &u)) {
-            sb_add(&sb, "Unit %s: %s %s, %s, errors today %lu\n", u.id, u.brand, u.protocol,
+            int n = (int)strcspn(u.id, ":");
+            sb_add(&sb, "Unit %d (%.*s): %s %s, %s, errors today %lu\n", i + 1, n, u.id, u.brand, u.protocol,
                    kb_health_name(u.health.state), (unsigned long)u.health.errors_today);
         }
     }

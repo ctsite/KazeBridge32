@@ -6,9 +6,7 @@ ESP32 firmware that brings air conditioners into Apple Home (HomeKit) or any Mat
 
 KazeBridge32 is free and open source. To help me test more devices and maintain the firmware, you can [buy me a boba](https://tasict.bobaboba.me) by card without a PayPal account or [tip with PayPal](https://paypal.me/tasict).
 
-## What it will do
-
-Planned for the first releases:
+## What it does
 
 - **Install from your browser.** Plug the ESP32 into a computer and install the firmware from the project website in a desktop browser such as Chrome or Edge. No toolchain needed.
 - **Setup from your phone.** Join the bridge's `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. The hotspot stays up while the bridge joins your network, so you see the result as it happens, along with the bridge's new address. Switch your phone back to your network and continue at that address: choose from the air conditioners it finds, then pair with the code shown.
@@ -21,16 +19,18 @@ Planned for the first releases:
 - **Safe firmware updates** from GitHub Releases or an uploaded file. Only signed releases are installed, and a bad update rolls itself back. Settings survive updates and rollbacks in either direction.
 - **English, 繁體中文 and 日本語**, picked from your phone's language.
 
-All of these are written, but none has run on real hardware yet; the first release will say what has been tested ([roadmap](docs/roadmap.md)). The device layer is brand-neutral, and one bridge serves every brand at once, so there is no brand to pick when installing. The rule for every brand: the local network first, and a vendor's cloud only where a device offers no local way in or as a fallback when the local path fails, clearly marked as such.
+All of these are written, but none has run on real hardware yet and nothing is released; the first release will say what has been tested ([roadmap](docs/roadmap.md)). The device layer is brand-neutral, and one bridge serves every brand at once, so there is no brand to pick when installing. The rule for every brand: the local network first, and a vendor's cloud only where a device offers no local way in or as a fallback when the local path fails, clearly marked as such.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `main/`, `components/` | ESP-IDF firmware: a brand-neutral device core, one component per device integration (Daikin first), and one per platform or service ([architecture](docs/architecture.md)) |
+| `main/`, `components/` | ESP-IDF firmware: a brand-neutral device core, one component per device integration (Daikin, Panasonic, Hitachi), and one per platform or service ([architecture](docs/architecture.md)) |
+| `config/` | sdkconfig defaults per build, and the build options in `user_config.h` |
 | `web/` | Source of the setup and settings UI, built into one gzipped HTML file |
+| `i18n/` | The languages and text of the UI and the website, as data ([i18n/README.md](i18n/README.md)) |
 | `tools/` | Build and release helpers |
-| `test/` | Host-side tests and anonymized device fixtures |
+| `test/` | Host-side tests, device fixtures and settings fixtures |
 | `docs/` | Specifications, developer docs and the user guide ([index](docs/README.md)) |
 | `site/` | Project website in English, 繁體中文 and 日本語 |
 
@@ -43,7 +43,7 @@ tools/setup_sdks.sh                 # once: installs the pinned SDKs under ~/esp
 . tools/env.sh                      # in every new shell
 tools/build.sh esp32 build          # or esp32-4mb, esp32s3, esp32c6
 tools/build.sh esp32-4mb -p /dev/cu.usbserial-0001 flash monitor
-make -C test/host                   # host tests, no SDK needed
+make -C test/host                   # host tests; need only cJSON from the pinned ESP-IDF
 python3 tools/build_web.py --out /tmp/page   # the web UI alone; fails over 64 KB gzipped
 python3 tools/mock_server.py        # the web UI against a mock API
 ```
@@ -57,9 +57,15 @@ python3 tools/mock_server.py        # the web UI against a mock API
 
 `tools/build.sh` builds into `build/<variant>` (or `$KB_BUILD_ROOT/<variant>`) and signs the app with a development key it creates in `keys/`, which is never committed. See [tools/README.md](tools/README.md) for the scripts.
 
+The host tests compile cJSON from `$IDF_PATH` (default `~/esp/esp-idf-v5.5.5`); the rest of the SDK isn't needed, and CI checks out only ESP-IDF's `components/json`.
+
+Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT presets, your own update server and signing key) are configured in `config/user_config.h`, Tasmota style; see [custom builds](docs/guide/custom-builds.md).
+
 ## Related projects
 
 - [homebridge-daikin-local-platform](https://github.com/tasict/homebridge-daikin-local-platform): the Homebridge plugin this firmware's Daikin support is ported from.
+- [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app): the Homebridge plugin this firmware's Panasonic support is ported from.
+- [homebridge-jci-hitachi-platform](https://github.com/tasict/homebridge-jci-hitachi-platform): the Homebridge plugin this firmware's Hitachi support is ported from.
 
 ## License
 
@@ -67,4 +73,4 @@ KazeBridge32 is free software: you can redistribute it and/or modify it under th
 
 SPDX-License-Identifier: `GPL-3.0-or-later`
 
-KazeBridge32 is an independent project and is not affiliated with or endorsed by Daikin Industries. Daikin, Apple Home, HomeKit and Matter are trademarks of their respective owners.
+KazeBridge32 is an independent project and is not affiliated with or endorsed by Daikin Industries, Panasonic or Hitachi. Daikin, Panasonic, Hitachi, Apple Home, HomeKit and Matter are trademarks of their respective owners.

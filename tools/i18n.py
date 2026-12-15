@@ -511,6 +511,17 @@ def selftest(code="en-XA"):
         home = (tmp / "site" / "index.html").read_text(encoding="utf-8")
         if 'hreflang="%s"' % code not in home:
             raise I18nError("the site's language menu does not list %s" % code)
+        # A custom build may keep that language alone (KB_UI_LANGUAGES).
+        r = subprocess.run([sys.executable, "-B", str(tools / "build_web.py"), "--i18n", str(data),
+                            "--out", str(tmp / "web1"), "--langs", code, "--warn-size"])
+        if r.returncode:
+            raise I18nError("build_web.py failed with only %s built in" % code)
+        page = (tmp / "web1" / "index.html").read_text(encoding="utf-8")
+        if 'LANG_DEFAULT="%s"' % code not in page:
+            raise I18nError("a page with only %s built in does not default to it" % code)
+        others = [c for c in codes(load_registry(data)) if c != code and '"%s":{"label"' % c in page]
+        if others:
+            raise I18nError("a page with only %s built in still offers %s" % (code, ", ".join(others)))
     finally:
         shutil.rmtree(str(tmp), ignore_errors=True)
     if before is not None and git_status() != before:

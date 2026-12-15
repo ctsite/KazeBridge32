@@ -19,8 +19,9 @@ KazeBridge32 talks to Daikin Wi-Fi adapters on the local network only. This page
 `probe` takes `host`, `host:port` or `[v6]:port`:
 
 - A port other than 80 and 443 means SkyFi: `ac.cgi` with an empty password. Anything that answers HTTP there is reported as a SkyFi unit that needs its password, or as ready if it answers with its state.
-- Otherwise the UDP probe is sent to the address itself (IPv4 only). An answer is handled as in discovery.
-- Without one, the HTTP probes above run on port 80. If none answers, SkyFi is tried on port 2000.
+- Otherwise, when the host is an IPv4 address, the UDP probe is sent to the address itself. An answer is handled as in discovery.
+- With port 443, that is all: a host name, or an address that doesn't answer the UDP probe, finds nothing.
+- Without a UDP answer, and with no port or port 80, the HTTP probes above run on port 80. If none answers and no port was given, SkyFi is tried on port 2000.
 
 ### Credentials
 
@@ -53,7 +54,7 @@ The integration's object in the unit document. Keys are only ever added, never r
 | `pass` | string | SkyFi password, at most 64 bytes |
 | `whole` | bool | The unit refused a half-degree setpoint and took the whole one: setpoints are rounded to whole degrees |
 
-Unit IDs are `daikin:<adapter MAC, 12 lowercase hex digits>`. SkyFi reports no MAC, so its ID is `daikin:skyfi-<host>`, the host's dots and other non-alphanumeric characters turned into `-`, with `-<port>` appended for a port other than 2000.
+Unit IDs are `daikin:<adapter MAC, 12 lowercase hex digits>`. SkyFi reports no MAC, so its ID is `daikin:skyfi-<host>`: the host lowercased, its dots and other non-alphanumeric characters turned into `-`, with `-<port>` appended for a port other than 2000. SkyFi reports no name either, so a SkyFi unit is called `Daikin SkyFi` until it is renamed.
 
 ## Rules that bite
 
@@ -72,10 +73,11 @@ Unit IDs are `daikin:<adapter MAC, 12 lowercase hex digits>`. SkyFi reports no M
 - One session per poll or command. Over plain HTTP every request asks for `Connection: close`, since small adapter servers handle kept connections badly. Over HTTPS the connection is kept for the session, and a kept connection that fails at once is retried on a new one.
 - The User-Agent is the official app's. dsiot posts send `Accept: application/json; charset=UTF-8`.
 - A reply without `Content-Length` (and not chunked) ends when the adapter closes the connection. `esp_http_client` reports that as incomplete data; the integration takes it as the whole reply.
-- kb_core keeps the gap before a poll or command; the integration keeps it between the requests inside one (150 ms for the BRP069 family, 500 ms for dsiot, 300 ms for SkyFi).
+- kb_core polls each unit every 30 s. It keeps the gap before a poll or command; the integration keeps it between the requests inside one (150 ms for the BRP069 family, 500 ms for dsiot, 300 ms for SkyFi).
+- Finding the protocol of a unit stored without one gives each request at most 5 s, and the whole detection at most 15 s. During discovery and when adding by address, each request gets at most 2 s, except the SkyFi check by address, which gets 4 s.
 - Requests time out after `CONFIG_KB_INT_DAIKIN_TIMEOUT_MS` (20 s) per connect and per read.
 - Each reply is collected in one buffer that grows to at most `CONFIG_KB_INT_DAIKIN_MAX_REPLY` (16 KB). A larger reply fails the request ("Reply over 16 KB"), except dsiot metadata, which is then skipped.
-- Errors shown on the unit page: `Timeout after 20 s`, `Connection failed`, `No answer (…)`, `HTTP <status>`, `HTTP 429, retried after 2 s`, `Refused by the unit (rsc <n>)` or `(ret=<ret>)`, `Another adapter answers at <ip>`, `No TLS slot free`, `Adapter key needed`.
+- Errors shown on the unit page include, for example: `Timeout after 20 s`, `Connection failed`, `No answer (…)`, `HTTP <status>`, `HTTP 429, retried after 2 s`, `Refused by the unit (rsc <n>)` or `(ret=<ret>)`, `Another adapter answers at <ip>`, `No TLS slot free`, `Adapter key needed`.
 
 ### dsiot
 
@@ -109,7 +111,7 @@ Unit IDs are `daikin:<adapter MAC, 12 lowercase hex digits>`. SkyFi reports no M
 - Special modes, offered when the control info has `adv`: Powerful (`set_special_mode?spmode_kind=1&set_spmode=0|1`), Econo (`spmode_kind=2`) and Streamer (`en_streamer=0|1`), read from the `/`-separated `adv` codes `2`, `12` and `13`. The adapter LED, offered when `basic_info` has `led`: `common/set_led?led=0|1`.
 - Compressor: only "stopped", when `cmpfreq` is 0 after it was seen above 0. Nothing says whether the outdoor unit runs for another room.
 - AirBase: every path under `skyfi/`. Outdoor temperature only when `otemp` is a number.
-- BRP072C: the same over HTTPS on port 443, with `X-Daikin-uuid` on every request. The uuid is a version 3 UUID (OID namespace) of `kazebridge32-<bridge MAC>`, written as 32 hex digits. `register_terminal` runs before the first request of a unit task and again after any failed request. Each request holds one of kb_core's TLS slots. The unit task gets 8 KB of stack instead of 5 KB.
+- BRP072C: the same over HTTPS on port 443, with `X-Daikin-uuid` on every request. The uuid is a version 3 UUID (OID namespace) of `kazebridge32-<bridge MAC>`, written as 32 hex digits. `register_terminal` runs before the first request of a unit task and again after any failed request. A session (one poll or command) takes one of kb_core's TLS slots at its first request and holds it until the session ends; with no slot free in time, the poll or command fails with `No TLS slot free`. The unit task gets 8 KB of stack instead of 5 KB.
 
 ### SkyFi
 
@@ -131,7 +133,7 @@ With `CONFIG_KB_INT_DAIKIN_REDISCOVER`, a unit that failed 3 polls in a row with
 
 - **BRP072C TLS.** The Node.js implementation needs legacy TLS options to talk to these adapters: TLS 1.0 allowed, legacy renegotiation, `SECLEVEL=0`, certificate not verified. ESP-IDF 5's mbedTLS supports TLS 1.2 and 1.3 only. The firmware asks for TLS 1.2 without certificate verification (no CA given, with `CONFIG_ESP_TLS_INSECURE` and `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`). Whether these adapters accept TLS 1.2 from mbedTLS must be tested on real hardware **before** BRP072C support is promised. This is the first hardware spike in [roadmap.md](roadmap.md).
 - **Unverified on hardware:** dsiot settings written together in one `e_3001` request (the reference sends each change on its own), `filter=pv` on the outdoor resource, and the HTTP 429 retry timing.
-- **Memory.** Each TLS session costs tens of KB. Do not hold a BRP072C session, an MQTT TLS session and a GitHub download open at the same time unless the RAM budget allows it.
+- **Memory.** Each TLS session costs tens of KB. kb_core's bridge-wide TLS slots (`CONFIG_KB_TLS_SLOTS`, 2 without PSRAM) bound how many BRP072C sessions, MQTT over TLS, cloud sessions and update downloads are open at once; whether that number fits the RAM budget is still to be measured.
 - **Clock.** Some BRP069 features (energy history) depend on the adapter's clock. The bridge needs SNTP before it can set it.
 
 ## Climate kind
@@ -143,4 +145,4 @@ This integration is the `kb_int_daikin` component ([architecture.md](architectur
 - compressor activity (running, stopped, unknown), which drives "heating", "cooling" and "idle" in HomeKit and Matter;
 - capabilities: which modes, fan speeds, swing axes and optional features the unit has.
 
-The HomeKit, Matter, MQTT and web layers only ever see this kind, never a Daikin protocol. Unit IDs are `daikin:<adapter MAC>`, or `daikin:skyfi-<ip>` for SkyFi, which has no MAC.
+The HomeKit, Matter, MQTT and web layers only ever see this kind, never a Daikin protocol. Unit IDs are `daikin:<adapter MAC>`, or `daikin:skyfi-<host>` for SkyFi, which has no MAC.

@@ -26,6 +26,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "kb_config_gen.h"
 #include "kb_net_priv.h"
 #include "kb_settings.h"
 #include "lwip/ip4_addr.h"
@@ -35,6 +36,7 @@ static const char *TAG = "wifi";
 #define JOIN_ATTEMPTS 3
 #define DHCP_TIMEOUT_US (20 * 1000 * 1000LL)
 #define LOST_HOTSPOT_AFTER_US (5 * 60 * 1000 * 1000LL)
+#define SETUP_HOTSPOT_AFTER_JOIN_S (30 * 60)
 #define MAX_NETWORKS 24
 
 kb_net_t g_net;
@@ -133,7 +135,13 @@ static void ap_set_config(uint8_t channel)
     memcpy(ap.ap.ssid, g_net.ap_ssid, n);
     ap.ap.ssid_len = (uint8_t)n;
     ap.ap.channel = channel ? channel : 1;
-    ap.ap.authmode = WIFI_AUTH_OPEN;
+    // Open unless the build options give the hotspot a password.
+    if (KB_CFG_HOTSPOT_PASSWORD[0]) {
+        strlcpy((char *)ap.ap.password, KB_CFG_HOTSPOT_PASSWORD, sizeof(ap.ap.password));
+        ap.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    } else {
+        ap.ap.authmode = WIFI_AUTH_OPEN;
+    }
     ap.ap.max_connection = 4;
     ap.ap.beacon_interval = 100;
     esp_wifi_set_config(WIFI_IF_AP, &ap);
@@ -507,6 +515,11 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
     // again once the network is back, unless setup still needs it.
     if (g_net.ap_on && g_net.setup_done && !g_net.ap_off_at_us) {
         kb_net_hotspot_stop_after(300);
+    }
+    // Setup continues on the home network; an open hotspot shouldn't stay
+    // up for a setup that is never finished.
+    if (g_net.ap_on && !g_net.setup_done && !g_net.ap_off_at_us) {
+        kb_net_hotspot_stop_after(SETUP_HOTSPOT_AFTER_JOIN_S);
     }
     net_notify();
 }

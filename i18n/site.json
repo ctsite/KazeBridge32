@@ -53,7 +53,7 @@
     "feat_p": "One small board replaces a Homebridge server for your air conditioners, and sets itself up from your phone.",
     "feats": [
       ["Install from your browser", "Plug the board into a computer and install the firmware from this site. The installer can hand over your Wi-Fi details in the same step."],
-      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot, pick your 2.4 GHz Wi-Fi, choose from the air conditioners it finds, and pair with the code shown. In English, 繁體中文 or 日本語."],
+      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. Then, on your home network, protect the bridge with a password, choose from the devices it finds or sign in to your Panasonic or Hitachi account, and pair with the code shown. In English, 繁體中文 or 日本語."],
       ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again."],
       ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password."],
       ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter."],
@@ -76,14 +76,34 @@
       ["Panasonic", "Written, untested", "Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances on your account are listed too, but can’t be added."],
       ["Hitachi", "Written, untested", "Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the AirCloud Go app are not supported."]
     ],
+    "apps_h3": "Which app do you use today?",
+    "apps_p": "The app your devices were set up with says a lot about how the bridge can reach them. Find yours below. Whatever the app, setup searches your network, lists every unit it finds, and says why when one can’t be added.",
+    "apps_store": "View in the App Store",
+    "apps": [
+      ["Daikin", [
+        ["Daikin Mobile Controller", "Taiwan and many other regions", "On your network", "Units with built-in Wi-Fi and Daikin’s Wi-Fi adapters answer on your network. Secure BRP072C adapters need the 13-digit key from their label.", ""],
+        ["Daikin Online Controller, or Onecta with a BRP069A/B adapter", "Europe", "On your network", "These earlier adapters keep their local interface, whichever app set them up.", ""],
+        ["Onecta with a BRP069C adapter", "Europe", "Firmware 2.8.0+", "Before firmware 2.8.0 these adapters work only through Daikin’s cloud; 2.8.0 added a local interface. Setup tells the two apart.", ""],
+        ["Daikin Comfort Control", "United States", "Some models", "BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin’s cloud, which the bridge doesn’t use.", ""],
+        ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password.", ""]
+      ]],
+      ["Panasonic", [
+        ["Panasonic IoT TW (Panasonic Smart App)", "Taiwan", "Account + network", "Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module. Sign in on the bridge with this app’s account: the bridge then controls them on your network and turns to the cloud only when that fails. Tip: sign the bridge in with a second account that your main account shares its devices with, so the app on your phone stays signed in.", "https://apps.apple.com/tw/app/id904484053"],
+        ["Panasonic Comfort Cloud and other regions’ apps", "Outside Taiwan", "Not supported", "They use other cloud services and modules, which the bridge doesn’t speak.", ""]
+      ]],
+      ["Hitachi", [
+        ["雲端智慧控 (airCloud Home)", "Taiwan", "Cloud account", "Air conditioners with built-in Wi-Fi or an RC-W02XE, RC-W02XE1, RC-W04XE or RC-W05XE cloud module. No local interface is known, so the bridge signs in to Hitachi’s cloud with this app’s account and marks these units as reached through the cloud.", "https://apps.apple.com/tw/app/id1359037577"],
+        ["airCloud Go, airCloud Pro", "Other regions and buildings", "Not supported", "Other cloud services, which the bridge doesn’t use.", ""]
+      ]]
+    ],
 
     "steps_h2": "Set up in four steps",
     "steps_p": "No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome or Edge.",
     "steps": [
       ["Install", "Connect the board to your computer by USB and press Connect on the install page."],
       ["Join Wi-Fi", "Enter your Wi-Fi in the installer. Or join the `KazeBridge32-XXXX` hotspot from your phone and pick your 2.4 GHz network there."],
-      ["Add air conditioners", "Open the bridge’s address on your home network. It lists the air conditioners it finds; choose the ones to add."],
-      ["Pair", "Choose Apple Home or Matter and scan the code the page shows. Your air conditioners appear in the app."]
+      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Panasonic or Hitachi account to list theirs. Choose the ones to add."],
+      ["Pair", "Choose Apple Home or Matter, then enter or scan the code the page shows. Your devices appear in the app."]
     ],
     "steps_cta": "Go to the installer",
 
@@ -95,6 +115,7 @@
     "docs_lang": "",
     "docs": [
       ["User guide", "docs/guide/README.md", "Written as features ship"],
+      ["Custom builds", "docs/guide/custom-builds.md", "Brands, languages, update server and certificates"],
       ["First-time setup", "docs/setup-flow.md", "Every screen, from the hotspot to pairing"],
       ["Install and updates", "docs/firmware-update.md", "The web installer, signed updates and rollback"],
       ["Daikin protocols", "docs/daikin-protocols.md", "Which adapters work, and why"],
@@ -138,7 +159,7 @@
     "erase_p": "Erasing also clears the pairing, and the bridge makes new pairing codes when it starts. In Apple Home or your Matter apps, remove the old KazeBridge32 accessory, which no longer responds. Then pair again with the new code shown in the bridge’s web UI. A code printed on the bridge no longer applies.",
     "after_h2": "After installing",
     "after": [
-      "The installer asks for your Wi-Fi network and password and hands them to the bridge. Once it has joined, **Visit Device** opens the bridge’s page on your network, where setup continues with finding your air conditioners.",
+      "The installer asks for your Wi-Fi network and password and hands them to the bridge. Once it has joined, **Visit Device** opens the bridge’s page on your network, where setup continues with its admin password and your devices.",
       "Skip that step, and the bridge starts its `KazeBridge32-XXXX` hotspot instead. Join it from your phone and set up Wi-Fi there."
     ],
     "dialog_lang": "",
@@ -158,7 +179,7 @@
     "build_4mb": "ESP32, 4 MB (HomeKit only)",
     "own_h2": "Own builds",
     "own": [
-      "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file.",
+      "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in `config/user_config_override.h`, Tasmota style ([custom builds]({custom})).",
       "Your build is signed with your own key (`tools/build.sh` makes one), and a bridge installs only network updates signed with the key its firmware was built with. So a bridge running your build takes no official updates over the network, and the other way round. To go back, install an official release here."
     ],
     "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project, served from this site under the [Apache License 2.0]({license})."
@@ -212,7 +233,7 @@
     "feat_p": "一片小小的開發板，就能取代為空調架設的 Homebridge 伺服器，而且用手機就能設定好。",
     "feats": [
       ["用瀏覽器安裝", "把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。"],
-      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi，從找到的空調裡挑選要加入的，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
+      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的 Panasonic、日立帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
       ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。"],
       ["管理頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時記錄，並以管理員密碼保護。"],
       ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。"],
@@ -235,14 +256,34 @@
       ["Panasonic", "已寫好，待實機測試", "搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。帳號裡的洗衣機、乾衣機等其他家電也會列出，但無法加入。"],
       ["日立", "已寫好，待實機測試", "冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 AirCloud Go App 的機種不支援。"]
     ],
+    "apps_h3": "你現在用哪個 App？",
+    "apps_p": "設定裝置時用的 App，大致說明了橋接器能怎麼連到它們。在下面找找你的 App。不論是哪個 App，設定時都會搜尋區網、列出找到的每台裝置，無法加入的也會說明原因。",
+    "apps_store": "在 App Store 查看",
+    "apps": [
+      ["大金", [
+        ["Daikin Mobile Controller", "台灣與許多其他地區", "區網直連", "內建 Wi-Fi 的機種和大金 Wi-Fi 網路卡都能在區網內直接連線。加密的 BRP072C 網路卡需要輸入標籤上的 13 位數金鑰。", ""],
+        ["Daikin Online Controller，或搭配 BRP069A/B 網路卡的 Onecta", "歐洲", "區網直連", "這些較早的網路卡保有區網介面，不論是用哪個 App 設定的。", ""],
+        ["搭配 BRP069C 網路卡的 Onecta", "歐洲", "需韌體 2.8.0 以上", "這款網路卡在韌體 2.8.0 之前只能透過大金雲端控制，2.8.0 起才有區網介面。設定時會分辨出這兩種情況。", ""],
+        ["Daikin Comfort Control", "美國", "部分機型", "BRP072C42 網路卡可以使用，需要標籤上的 13 位數金鑰。用這個 App 設定的內建 Wi-Fi 機種（例如 ATMOSPHERA）只能透過大金雲端控制，而橋接器不使用大金雲端。", ""],
+        ["Daikin Airbase、Daikin SkyFi", "澳洲", "區網直連", "搭配 AirBase（BRP15B61）或 SkyFi 網路卡的吊隱式系統。SkyFi 要用位址加入，並輸入它的密碼。", ""]
+      ]],
+      ["Panasonic", [
+        ["Panasonic IoT TW（Panasonic Smart App）", "台灣", "帳號＋區網", "搭載 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。在橋接器上用這個 App 的帳號登入後，橋接器會在區網內直接控制它們，區網不通時才改走雲端。小提醒：橋接器改用另一個由主帳號分享裝置的帳號登入，手機上的 App 就不會被登出。", "https://apps.apple.com/tw/app/id904484053"],
+        ["Panasonic Comfort Cloud 和其他地區的 App", "台灣以外", "不支援", "它們使用其他的雲端服務和模組，橋接器無法與之溝通。", ""]
+      ]],
+      ["日立", [
+        ["雲端智慧控（airCloud Home）", "台灣", "雲端帳號", "內建 Wi-Fi 或搭配 RC-W02XE、RC-W02XE1、RC-W04XE、RC-W05XE 雲端模組的冷氣。目前沒有已知的區網介面，所以橋接器會用這個 App 的帳號登入日立雲端，並標示這些冷氣是經由雲端控制。", "https://apps.apple.com/tw/app/id1359037577"],
+        ["airCloud Go、airCloud Pro", "其他地區與商用建築", "不支援", "其他的雲端服務，橋接器不使用。", ""]
+      ]]
+    ],
 
     "steps_h2": "四個步驟就設定好",
     "steps_p": "不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome 或 Edge 的電腦。",
     "steps": [
       ["安裝", "用 USB 把開發板接上電腦，在安裝頁按「連線」。"],
       ["連上 Wi-Fi", "在安裝程式裡輸入 Wi-Fi；或用手機連上 `KazeBridge32-XXXX` 熱點，在那裡選擇 2.4 GHz 網路。"],
-      ["加入空調", "在家裡的網路打開橋接器的位址，它會列出找到的空調，勾選要加入的即可。"],
-      ["配對", "選擇 Apple「家庭」或 Matter，掃描頁面上的代碼，空調就會出現在 App 裡。"]
+      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入 Panasonic 或日立帳號，就會列出帳號裡的裝置。勾選要加入的即可。"],
+      ["配對", "選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。"]
     ],
     "steps_cta": "前往安裝頁",
 
@@ -254,6 +295,7 @@
     "docs_lang": "文件目前只有英文版。",
     "docs": [
       ["使用說明", "docs/guide/README.md", "隨功能推出陸續撰寫"],
+      ["自訂韌體", "docs/guide/custom-builds.md", "品牌、語言、更新伺服器與憑證"],
       ["初次設定", "docs/setup-flow.md", "從熱點到配對的每個畫面"],
       ["安裝與更新", "docs/firmware-update.md", "網頁安裝程式、簽章更新與自動退回"],
       ["大金通訊協定", "docs/daikin-protocols.md", "哪些網路卡可用，以及原因"],
@@ -297,7 +339,7 @@
     "erase_p": "抹除也會清掉配對資料，橋接器下次啟動時會產生新的配對碼。請在 Apple「家庭」或 Matter App 裡移除已經沒有回應的舊 KazeBridge32 配件，再用橋接器網頁介面上顯示的新代碼重新配對。印在橋接器上的代碼將不再適用。",
     "after_h2": "安裝之後",
     "after": [
-      "安裝程式會詢問 Wi-Fi 網路和密碼，並交給橋接器。橋接器連上後，按 **Visit Device** 就會在家裡的網路打開橋接器的頁面，接著從搜尋空調開始設定。",
+      "安裝程式會詢問 Wi-Fi 網路和密碼，並交給橋接器。橋接器連上後，按 **Visit Device** 就會在家裡的網路打開橋接器的頁面，接著設定管理密碼、加入你的裝置。",
       "如果略過這一步，橋接器會改為開啟 `KazeBridge32-XXXX` 熱點。用手機連上熱點，在那裡設定 Wi-Fi 即可。"
     ],
     "dialog_lang": "安裝程式的視窗只有英文介面。",
@@ -317,7 +359,7 @@
     "build_4mb": "ESP32，4 MB（只有 HomeKit）",
     "own_h2": "自行建置",
     "own": [
-      "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。",
+      "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 `config/user_config_override.h` 設定，和 Tasmota 一樣（[自訂韌體]({custom})）。",
       "自行建置的韌體會用你自己的金鑰簽章（`tools/build.sh` 會產生一把），而橋接器只會透過網路安裝以同一把金鑰簽章的更新。所以執行自行建置版本的橋接器無法透過網路安裝官方更新，反之亦然。想換回官方版本，在這裡安裝官方版本即可。"
     ],
     "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}，依 [Apache License 2.0]({license}) 由本網站提供。"
@@ -371,7 +413,7 @@
     "feat_p": "小さなボード 1 枚が、エアコンのための Homebridge サーバーの代わりになります。設定はスマホだけで完了します。",
     "feats": [
       ["ブラウザーからインストール", "ボードをパソコンにつなぎ、このサイトからファームウェアをインストールします。Wi-Fi の設定も同時にブリッジへ渡せます。"],
-      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選び、見つかったエアコンから追加するものを選んで、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
+      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、パナソニックや日立のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
       ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。"],
       ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。"],
       ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。"],
@@ -394,14 +436,34 @@
       ["パナソニック", "実装済み・実機未検証", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。状態の取得と操作はネットワーク上のモジュールに直接送ります。機器の一覧と名前はパナソニックのアカウントから取得し、ローカル通信に失敗したときはクラウドが代わります。アカウントにある洗濯機や衣類乾燥機など、その他の家電も一覧に表示されますが、追加はできません。"],
       ["日立", "実装済み・実機未検証", "エアコン。ローカルのインターフェースが知られていないため、アカウントを使って日立のクラウド経由で接続し、ブリッジはクラウド経由であることを表示します。ローカルで操作する方法が見つかれば、そちらを優先します。AirCloud Go アプリの機種には対応しません。"]
     ],
+    "apps_h3": "いま使っているアプリは？",
+    "apps_p": "機器の設定に使ったアプリで、ブリッジがどう接続できるかがおおよそわかります。お使いのアプリを下から探してください。どのアプリでも、セットアップではネットワークを検索して見つかった機器をすべて表示し、追加できないものには理由を添えます。",
+    "apps_store": "App Store で見る",
+    "apps": [
+      ["ダイキン", [
+        ["Daikin Mobile Controller", "台湾ほか多くの地域", "ネットワーク内で直接", "Wi-Fi 内蔵機とダイキンの Wi-Fi アダプターは、ネットワーク内で直接応答します。セキュアな BRP072C アダプターには、ラベルにある 13 桁のキーが必要です。", ""],
+        ["Daikin Online Controller、または BRP069A/B アダプターの Onecta", "ヨーロッパ", "ネットワーク内で直接", "これら以前のアダプターは、どのアプリで設定してもローカルのインターフェースを保っています。", ""],
+        ["BRP069C アダプターの Onecta", "ヨーロッパ", "ファームウェア 2.8.0 以降", "このアダプターはファームウェア 2.8.0 より前はダイキンのクラウド経由でしか操作できず、2.8.0 でローカルのインターフェースが加わりました。セットアップで両者を見分けます。", ""],
+        ["Daikin Comfort Control", "アメリカ", "一部の機種", "BRP072C42 アダプターは、ラベルにある 13 桁のキーで使えます。このアプリで設定した Wi-Fi 内蔵機（ATMOSPHERA など）はダイキンのクラウド経由でしか操作できず、ブリッジはそのクラウドを使いません。", ""],
+        ["Daikin Airbase、Daikin SkyFi", "オーストラリア", "ネットワーク内で直接", "AirBase（BRP15B61）または SkyFi アダプターのダクト式システム。SkyFi はアドレスとパスワードで追加します。", ""]
+      ]],
+      ["パナソニック", [
+        ["Panasonic IoT TW（Panasonic Smart App）", "台湾", "アカウント＋ネットワーク", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。このアプリのアカウントでブリッジにサインインすると、ブリッジはネットワーク内で直接操作し、うまくいかないときだけクラウドを使います。ヒント：メインのアカウントから機器を共有した別のアカウントでブリッジにサインインすれば、スマートフォンのアプリはサインアウトされません。", "https://apps.apple.com/tw/app/id904484053"],
+        ["Panasonic Comfort Cloud とその他の地域のアプリ", "台湾以外", "非対応", "別のクラウドサービスとモジュールを使っており、ブリッジは対応していません。", ""]
+      ]],
+      ["日立", [
+        ["雲端智慧控（airCloud Home）", "台湾", "クラウドのアカウント", "Wi-Fi 内蔵機、または RC-W02XE、RC-W02XE1、RC-W04XE、RC-W05XE クラウドモジュール搭載のエアコン。ローカルのインターフェースが知られていないため、ブリッジはこのアプリのアカウントで日立のクラウドにサインインし、クラウド経由であることを表示します。", "https://apps.apple.com/tw/app/id1359037577"],
+        ["airCloud Go、airCloud Pro", "その他の地域と業務用", "非対応", "別のクラウドサービスで、ブリッジは使いません。", ""]
+      ]]
+    ],
 
     "steps_h2": "4 ステップで設定",
     "steps_p": "開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome か Edge が使えるパソコンだけです。",
     "steps": [
       ["インストール", "ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。"],
       ["Wi-Fi に接続", "インストーラーで Wi-Fi を入力します。または、スマホで `KazeBridge32-XXXX` ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。"],
-      ["エアコンを追加", "自宅のネットワークでブリッジのアドレスを開くと、見つかったエアコンが一覧で表示されます。追加するものを選びます。"],
-      ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを読み取ると、エアコンがアプリに表示されます。"]
+      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、パナソニックや日立のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。"],
+      ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。"]
     ],
     "steps_cta": "インストールページへ",
 
@@ -413,6 +475,7 @@
     "docs_lang": "ドキュメントは現在英語のみです。",
     "docs": [
       ["ユーザーガイド", "docs/guide/README.md", "機能の公開に合わせて執筆中"],
+      ["カスタムビルド", "docs/guide/custom-builds.md", "メーカー、言語、アップデートサーバー、証明書"],
       ["初回設定", "docs/setup-flow.md", "ホットスポットからペアリングまでの全画面"],
       ["インストールとアップデート", "docs/firmware-update.md", "Web インストーラー、署名付きアップデート、ロールバック"],
       ["ダイキンの通信方式", "docs/daikin-protocols.md", "使えるアダプターとその理由"],
@@ -456,7 +519,7 @@
     "erase_p": "消去するとペアリングの情報も消え、ブリッジは次の起動時に新しいペアリングコードを作ります。Apple「ホーム」や Matter のアプリで、応答しなくなった古い KazeBridge32 アクセサリを削除し、ブリッジの Web 画面に表示される新しいコードでペアリングし直してください。ブリッジに印刷されたコードは使えなくなります。",
     "after_h2": "インストールしたあと",
     "after": [
-      "インストーラーが Wi-Fi のネットワークとパスワードを尋ね、ブリッジに渡します。接続できたら **Visit Device** で自宅のネットワーク上のブリッジのページが開き、エアコンの検索から設定を続けられます。",
+      "インストーラーが Wi-Fi のネットワークとパスワードを尋ね、ブリッジに渡します。接続できたら **Visit Device** で自宅のネットワーク上のブリッジのページが開き、管理者パスワードの設定と機器の追加に進みます。",
       "この手順を飛ばすと、ブリッジは代わりに `KazeBridge32-XXXX` ホットスポットを開始します。スマホで接続して、そこで Wi-Fi を設定してください。"
     ],
     "dialog_lang": "インストーラーの画面は英語のみです。",
@@ -476,7 +539,7 @@
     "build_4mb": "ESP32、4 MB（HomeKit のみ）",
     "own_h2": "自分のビルド",
     "own": [
-      "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。",
+      "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく `config/user_config_override.h` で設定します（[カスタムビルド]({custom})）。",
       "自分のビルドは自分の鍵で署名されます（鍵は `tools/build.sh` が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。"
     ],
     "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、[Apache License 2.0]({license}) に基づいてこのサイトから配信しています。"

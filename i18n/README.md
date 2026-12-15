@@ -1,12 +1,19 @@
 # i18n
 
-Every language of the bridge's web UI and of the project site, as data. No code names a language: `tools/build_web.py`, `tools/build_site.py`, `tools/mock_server.py` and the page itself read this folder through `tools/i18n.py`, and the firmware checks only the form of a stored language code. `python3 tools/i18n.py check` fails when code does name one, and when firmware or page sources hold text in a language (Han, kana, hangul or full-width forms). A vendor's words, which an integration matches in device data, live in that integration's vocabulary file instead, such as [`components/kb_int_panasonic/vocab/`](../components/kb_int_panasonic/vocab/README.md).
+Every language of the bridge's web UI and of the project site, as data. No code names a language: `tools/build_web.py`, `tools/build_site.py`, `tools/mock_server.py` and the page itself read this folder through `tools/i18n.py`, and the firmware checks only the form of a stored language code. `python3 tools/i18n.py check` fails when code does name one, and when firmware or page sources hold text in a language. A vendor's words, which an integration matches in device data, live in that integration's vocabulary file instead, such as [`components/kb_int_panasonic/vocab/`](../components/kb_int_panasonic/vocab/README.md).
 
 ```
 languages.json   the registry: every language, in menu order
 ui/<code>.json   the web UI strings, one table per language
 site.json        the site copy, one block per language
 ```
+
+Besides the data itself, `check` lints two sets of files:
+
+- **A language named in code**: a quoted code of a language other than the default, a `:lang()` selector for one, or a language's name or label in its own script. It searches `web/src/` (scripts, styles and the HTML shell), `site/assets/` (scripts and styles), `tools/*.py` other than `i18n.py` itself, and the C sources of `kb_web` and `kb_settings`.
+- **Text in a language** (Han, kana, hangul or full-width forms): it searches every firmware source (`.c`, `.h` and `.cpp` under `components/`, and `main/`) and the scripts and styles of `web/src/` and `site/assets/`.
+
+Nothing else is searched: not the docs, not the integrations' vocabulary files, and for text, not the HTML shell (`web/src/*.html`).
 
 ## Adding a language
 
@@ -24,7 +31,9 @@ python3 tools/mock_server.py --i18n /path/outside/the/repo
 
 Then pick it in the language menu.
 
-**Size is the real limit.** The page carries every table and must stay within 64 KB gzipped (see [web-ui.md](../docs/web-ui.md#size-budget-notes)). A language costs about 6–7 KB. `python3 tools/i18n.py stats` shows what each one adds.
+**Size is the real limit.** The page carries every table built into it and must stay within 64 KB gzipped (see [web-ui.md](../docs/web-ui.md#size-budget-notes)). A language costs about 6–7 KB. `python3 tools/i18n.py stats` shows what each one adds.
+
+A custom build can leave languages out to make the page smaller: `KB_UI_LANGUAGES` in `config/user_config.h` lists the codes to build in, and `KB_UI_DEFAULT_LANGUAGE` the one the page falls back to ([custom builds](../docs/guide/custom-builds.md)). The firmware build passes them to `tools/build_web.py --langs` and `--default-lang`. This folder still holds every language; only that build's page leaves the others out. Official images build in all of them.
 
 ## languages.json
 

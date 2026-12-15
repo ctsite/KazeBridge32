@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "esp_app_desc.h"
 #include "esp_crt_bundle.h"
@@ -23,6 +24,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "kb_config_gen.h"
 #include "kb_core.h"
 #include "kb_net.h"
 #include "kb_settings.h"
@@ -76,6 +78,65 @@ const char *kb_ota_chip_slug(void)
 const char *kb_ota_build_name(void)
 {
     return CONFIG_KB_OTA_BUILD[0] ? CONFIG_KB_OTA_BUILD : CONFIG_IDF_TARGET;
+}
+
+// ---- Release source ----------------------------------------------------------------
+//
+// The release check asks KB_CFG_OTA_URL (config/user_config.h) for a
+// release in the shape of GitHub's API. A custom server may use its own CA
+// (KB_CFG_OTA_CA_PEM) for itself; anything on another host, such as
+// GitHub's download servers, is checked against the public CAs. Images are
+// verified against the signing key whatever the server, so plain http is
+// allowed too.
+
+static bool same_host(const char *a, const char *b)
+{
+    const char *pa = strstr(a, "://"), *pb = strstr(b, "://");
+    if (!pa || !pb) {
+        return false;
+    }
+    pa += 3;
+    pb += 3;
+    size_t la = strcspn(pa, "/:?"), lb = strcspn(pb, "/:?");
+    return la == lb && strncasecmp(pa, pb, la) == 0;
+}
+
+static void set_tls(esp_http_client_config_t *c, const char *url)
+{
+    if (KB_CFG_OTA_CA_PEM && same_host(url, KB_CFG_OTA_URL)) {
+        c->cert_pem = KB_CFG_OTA_CA_PEM;
+    } else {
+        c->crt_bundle_attach = esp_crt_bundle_attach;
+    }
+}
+
+static bool is_https(const char *url)
+{
+    return strncasecmp(url, "https://", 8) == 0;
+}
+
+// "github.com/<owner>/<repo>" for a GitHub release URL (the API's or a
+// release asset's), else the URL's host and path, for the Firmware page's
+// "Update source" row.
+static const char *source_name(void)
+{
+    static char name[96];
+    if (name[0]) {
+        return name;
+    }
+    const char *u = strstr(KB_CFG_OTA_URL, "://");
+    u = u ? u + 3 : KB_CFG_OTA_URL;
+    static const char api[] = "api.github.com/repos/", web[] = "github.com/";
+    const char *slug = strncmp(u, api, sizeof(api) - 1) == 0   ? u + sizeof(api) - 1
+                       : strncmp(u, web, sizeof(web) - 1) == 0 ? u + sizeof(web) - 1
+                                                               : NULL;
+    const char *end = slug ? strstr(slug, "/releases") : NULL;
+    if (end) {
+        snprintf(name, sizeof(name), "github.com/%.*s", (int)(end - slug), slug);
+    } else {
+        strlcpy(name, u, sizeof(name));
+    }
+    return name;
 }
 
 const char *kb_ota_chip_name(void)
@@ -194,7 +255,7 @@ cJSON *kb_ota_firmware_json(void)
         cJSON_AddNullToObject(o, "previous");
     }
     cJSON_AddBoolToObject(o, "can_rollback", s.previous[0] && !s.trial && esp_ota_check_rollback_is_possible());
-    cJSON_AddStringToObject(o, "source", "github.com/" CONFIG_KB_OTA_REPO);
+    cJSON_AddStringToObject(o, "source", source_name());
     cJSON_AddStringToObject(o, "chip", kb_ota_chip_name());
     cJSON_AddItemToObject(o, "ota", kb_ota_progress_json());
     return o;
@@ -393,6 +454,29 @@ static esp_err_t reject(char *err, size_t err_len, const char *code, const char 
     return ESP_FAIL;
 }
 
+// The flash size a build is made for, as its image header records it. The
+// 4 MB and 8 MB ESP32 builds differ in partition layout, so one must not
+// replace the other.
+static const char *flash_size_name(uint8_t spi_size)
+{
+    switch (spi_size) {
+    case ESP_IMAGE_FLASH_SIZE_1MB:
+        return "1MB";
+    case ESP_IMAGE_FLASH_SIZE_2MB:
+        return "2MB";
+    case ESP_IMAGE_FLASH_SIZE_4MB:
+        return "4MB";
+    case ESP_IMAGE_FLASH_SIZE_8MB:
+        return "8MB";
+    case ESP_IMAGE_FLASH_SIZE_16MB:
+        return "16MB";
+    case ESP_IMAGE_FLASH_SIZE_32MB:
+        return "32MB";
+    default:
+        return "?";
+    }
+}
+
 static esp_err_t check_head(char *err, size_t err_len)
 {
     const esp_image_header_t *h = (const esp_image_header_t *)s.head;
@@ -406,6 +490,12 @@ static esp_err_t check_head(char *err, size_t err_len)
     }
     if (strncmp(d->project_name, "kazebridge32", sizeof(d->project_name)) != 0) {
         return reject(err, err_len, "not_firmware", NULL);
+    }
+    const char *img_flash = flash_size_name(h->spi_size);
+    if (strcmp(img_flash, CONFIG_ESPTOOLPY_FLASHSIZE) != 0) {
+        char detail[16];
+        snprintf(detail, sizeof(detail), "%s", img_flash);
+        return reject(err, err_len, "wrong_build", detail);
     }
     strlcpy(s.version, d->version, sizeof(s.version));
     ESP_LOGI(TAG, "Image is version %s for %s", s.version, kb_ota_chip_name());
@@ -498,9 +588,31 @@ typedef struct {
 static esp_err_t on_http(esp_http_client_event_t *ev)
 {
     body_t *b = ev->user_data;
-    if (ev->event_id == HTTP_EVENT_ON_DATA && b) {
-        if (b->len + ev->data_len >= b->cap) {
+    if (!b) {
+        return ESP_OK;
+    }
+    if (ev->event_id == HTTP_EVENT_HEADERS_SENT) {
+        // A new request, such as the next hop of a redirect: only the last
+        // answer's body counts.
+        b->len = 0;
+    } else if (ev->event_id == HTTP_EVENT_ON_DATA && esp_http_client_get_status_code(ev->client) == 200) {
+        size_t need = b->len + ev->data_len + 1;
+        if (need > CHECK_MAX_BODY) {
             return ESP_FAIL;
+        }
+        if (need > b->cap) {
+            // Grow with the answer instead of reserving the limit up front.
+            size_t cap = b->cap ? b->cap : 2048;
+            while (cap < need) {
+                cap *= 2;
+            }
+            cap = cap > CHECK_MAX_BODY ? CHECK_MAX_BODY : cap;
+            char *nb = realloc(b->buf, cap);
+            if (!nb) {
+                return ESP_FAIL;
+            }
+            b->buf = nb;
+            b->cap = cap;
         }
         memcpy(b->buf + b->len, ev->data, ev->data_len);
         b->len += ev->data_len;
@@ -515,32 +627,33 @@ esp_err_t kb_ota_check(cJSON **result)
     if (!kb_net_connected()) {
         return ESP_ERR_INVALID_STATE;
     }
-    body_t b = {.cap = CHECK_MAX_BODY};
-    b.buf = malloc(b.cap);
-    if (!b.buf) {
-        return ESP_ERR_NO_MEM;
-    }
-    b.buf[0] = '\0';
+    body_t b = {0};
+    // GitHub's latest-download URL redirects twice, the second time to a
+    // signed URL of about 900 bytes.
     esp_http_client_config_t cfg = {
-        .url = "https://api.github.com/repos/" CONFIG_KB_OTA_REPO "/releases/latest",
-        .crt_bundle_attach = esp_crt_bundle_attach,
+        .url = KB_CFG_OTA_URL,
         .event_handler = on_http,
         .user_data = &b,
         .timeout_ms = 10000,
-        .buffer_size = 2048,
+        .buffer_size = 4096,
+        .max_redirection_count = 4,
         .user_agent = "KazeBridge32",
     };
-    if (!kb_core_tls_acquire(15000)) {
+    set_tls(&cfg, KB_CFG_OTA_URL);
+    bool tls = is_https(KB_CFG_OTA_URL);
+    if (tls && !kb_core_tls_acquire(15000)) {
         free(b.buf);
         return ESP_ERR_TIMEOUT;
     }
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
-    esp_http_client_set_header(c, "Accept", "application/vnd.github+json");
+    esp_http_client_set_header(c, "Accept", "application/json, application/vnd.github+json;q=0.9, */*;q=0.5");
     esp_err_t err = esp_http_client_perform(c);
     int status = esp_http_client_get_status_code(c);
     esp_http_client_cleanup(c);
-    kb_core_tls_release();
-    if (err != ESP_OK || status != 200) {
+    if (tls) {
+        kb_core_tls_release();
+    }
+    if (err != ESP_OK || status != 200 || !b.len) {
         ESP_LOGW(TAG, "Release check failed: %s, HTTP %d", esp_err_to_name(err), status);
         free(b.buf);
         return ESP_FAIL;
@@ -564,8 +677,12 @@ esp_err_t kb_ota_check(cJSON **result)
     const cJSON *a;
     cJSON_ArrayForEach(a, cJSON_GetObjectItemCaseSensitive(rel, "assets"))
     {
-        if (strcmp(kb_json_str(a, "name", ""), want) == 0) {
-            strlcpy(s.asset_url, kb_json_str(a, "browser_download_url", ""), sizeof(s.asset_url));
+        const char *url = kb_json_str(a, "browser_download_url", "");
+        // An image comes over https, or over http only when the release
+        // URL itself is http (a custom build's choice).
+        bool scheme_ok = is_https(url) || (!is_https(KB_CFG_OTA_URL) && strncasecmp(url, "http://", 7) == 0);
+        if (strcmp(kb_json_str(a, "name", ""), want) == 0 && scheme_ok) {
+            strlcpy(s.asset_url, url, sizeof(s.asset_url));
         }
     }
     cJSON *o = cJSON_CreateObject();
@@ -605,23 +722,31 @@ static void download_task(void *arg)
     (void)arg;
     esp_http_client_config_t http = {
         .url = s.asset_url,
-        .crt_bundle_attach = esp_crt_bundle_attach,
         .timeout_ms = 15000,
         .buffer_size = 4096,
         .buffer_size_tx = 2048,
         .keep_alive_enable = true,
         .user_agent = "KazeBridge32",
     };
+    set_tls(&http, s.asset_url);
     esp_https_ota_config_t cfg = {.http_config = &http};
     esp_https_ota_handle_t h = NULL;
     const char *fail = "download_failed";
-    bool have_slot = kb_core_tls_acquire(30000);
-    esp_err_t err = have_slot ? esp_https_ota_begin(&cfg, &h) : ESP_ERR_TIMEOUT;
+    // Only a TLS download takes one of the bridge's TLS slots.
+    bool tls = is_https(s.asset_url);
+    bool have_slot = tls && kb_core_tls_acquire(30000);
+    esp_err_t err = (have_slot || !tls) ? esp_https_ota_begin(&cfg, &h) : ESP_ERR_TIMEOUT;
     if (err == ESP_OK) {
         esp_app_desc_t d;
         if (esp_https_ota_get_img_desc(h, &d) != ESP_OK || strcmp(d.project_name, "kazebridge32") != 0) {
             err = ESP_FAIL;
             fail = "not_firmware";
+        } else if (kb_version_compare(d.version, kb_ota_version()) <= 0) {
+            // An older signed image offered as an update is refused, so a
+            // server can't push a bridge back. Upload and Roll Back can.
+            ESP_LOGW(TAG, "Downloaded image %s is not newer than %s", d.version, kb_ota_version());
+            err = ESP_FAIL;
+            fail = "not_newer";
         } else {
             strlcpy(s.version, d.version, sizeof(s.version));
             notify();

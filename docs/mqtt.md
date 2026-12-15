@@ -1,40 +1,63 @@
 # MQTT
 
-MQTT is optional and runs alongside HomeKit or Matter. It publishes each air conditioner's state and accepts commands, using Tasmota's topic layout so existing tools and habits carry over. Settings are on the MQTT tab ([settings-page.md](settings-page.md#mqtt)).
+MQTT is optional and runs alongside HomeKit or Matter. It publishes each unit's state and accepts commands, using Tasmota's topic layout so existing tools and habits carry over. Settings are on the MQTT tab ([settings-page.md](settings-page.md#mqtt)). The code is `components/kb_mqtt/src/kb_mqtt.c`.
 
 ## Topic names
 
-Each air conditioner gets a device topic `<prefix>_<unit>`, and the bridge itself gets `<prefix>_<XXXX>`, where `XXXX` is the [bridge ID](architecture.md#wi-fi-and-setup-kb_net), the same as in the hotspot name. The default prefix is `kaze`.
+Each unit gets a device topic `<prefix>_<unit>`, and the bridge itself gets `<prefix>_<XXXX>`, where `XXXX` is the [bridge ID](architecture.md#wi-fi-and-setup-kb_net), the same as in the hotspot name. The default prefix is `kaze`. A prefix is 1 to 16 ASCII letters, digits, `_` or `-`.
 
 | Topic | Direction | Payload |
 |---|---|---|
-| `cmnd/<prefix>_<unit>/Power` | to bridge | `ON` or `OFF` |
-| `cmnd/<prefix>_<unit>/SetTemp` | to bridge | setpoint in °C, for example `26` or `25.5` |
-| `stat/<prefix>_<unit>/RESULT` | from bridge | JSON result of the last command |
-| `tele/<prefix>_<unit>/STATE` | from bridge | JSON state, every telemetry interval (default 60 s) and after each change |
-| `tele/<prefix>_<unit>/LWT` | from bridge, retained | `Online` or `Offline`: whether the **air conditioner** answers |
+| `cmnd/<prefix>_<unit>/<Command>` | to bridge | a [command](#commands-proposed), for example `cmnd/kaze_living_room/Power` with `ON` |
+| `stat/<prefix>_<unit>/RESULT` | from bridge | JSON result of each command |
+| `tele/<prefix>_<unit>/STATE` | from bridge | JSON state, after each change and every telemetry interval (default 60 s, 10 to 3600 s) |
+| `tele/<prefix>_<unit>/LWT` | from bridge, retained | `Online` or `Offline`: whether the **unit** answers |
+| `tele/<prefix>_<XXXX>/STATE` | from bridge | the bridge's own state, every telemetry interval |
 | `tele/<prefix>_<XXXX>/LWT` | from bridge, retained | `Online` or `Offline`: the bridge itself (MQTT last will) |
-| `homeassistant/climate/<prefix>_<unit>/config` | from bridge, retained | Home Assistant discovery, when enabled |
+| `homeassistant/<component>/<prefix>_<unit>…/config` | from bridge, retained | [Home Assistant discovery](#home-assistant-discovery-proposed), when enabled |
+
+- **Subscriptions.** For each unit the bridge subscribes to `cmnd/<prefix>_<unit>/+`, one filter per unit, so it never receives the commands of other devices on the broker. The bridge's own topic takes no commands. A new connection subscribes again.
+- **Unit LWT.** `Online` while the unit answers, also when it had errors in the last hour; `Offline` when it isn't responding or hasn't been polled yet. It is published when the bridge connects and again every telemetry interval, and at once when it changes.
+- Retained topics are published with QoS 1, the others with QoS 0.
 
 ## Unit topic part
 
-The `<unit>` part is ASCII and fixed when the unit is added. It is a slug of the unit's name when the name has enough ASCII letters, else the integration plus the end of the unit's local ID (for example `daikin_7f41`). A clash gets a number. Renaming a unit never changes it, because automations depend on it.
+The `<unit>` part is ASCII and fixed when the unit is added:
+
+- It is made from the unit's name: its ASCII letters and digits, lowercased, with every run of other characters between them turned into one `_`, cut off at 24 or 25 characters (a `_` and the character after it are added together). `Living Room` gives `living_room`.
+- When that has fewer than 3 letters and digits, as with most names in Chinese or Japanese, it is the integration's ID, `_` and the last 6 characters of the unit's local ID, lowercased, with any other character as `_`. The Daikin unit `daikin:001122aabbcc` gives `daikin_aabbcc`.
+- When another unit already has the part, `_2`, `_3` and so on is appended.
+
+Renaming a unit never changes it, because automations depend on it.
 
 ## Commands (proposed)
 
-Payloads follow Tasmota: commands are case-insensitive, `ON`, `OFF` and `TOGGLE` switch, and an empty payload asks for the current value. Every command is answered on `stat/<prefix>_<unit>/RESULT` with `{"<Command>": <value>}`, or `{"Command": "Error", "Error": "<code>", "Input": "<Command>"}`, where the code is `offline` (the unit is not responding; the command is not queued), `unsupported` or `bad_value`.
+Payloads follow Tasmota. Command names are case-insensitive. `ON`, `OFF` and `TOGGLE` (also `1`, `0`, `2`, `true`, `false`, in any case) switch. Payloads over 64 bytes are ignored.
+
+**An empty payload** publishes the unit's `STATE` again and gives no `RESULT`.
+
+Every other command is answered on `stat/<prefix>_<unit>/RESULT`:
+
+- **Accepted:** `{"<Command>": "<payload>"}`, with the command name and the payload as they were sent; the payload is always a string, for example `{"SetTemp": "25.5"}`. Accepted means queued for the unit, merged with other changes that arrive meanwhile. The next `STATE` shows what the unit did.
+- **Refused:** `{"Command": "Error", "Error": "<code>", "Input": "<Command>"}`, where the code is:
+  - `bad_value`: the payload doesn't parse, or the unit lacks what the command sets (a setpoint on a unit that isn't a climate unit, a mode it doesn't offer, a fan speed without fan control, a swing axis or target humidity it doesn't have);
+  - `unknown_command`: no such command, or a feature command (such as `Econo`) for a feature the unit doesn't have;
+  - `offline`: the unit is not responding; the command is not queued;
+  - `unsupported`: the bridge can't send commands to this unit, for example because this firmware doesn't support its integration or kind.
 
 | Command | Payload | Kinds |
 |---|---|---|
 | `Power` | `ON`, `OFF`, `TOGGLE` | all |
-| `SetTemp` | °C, rounded to the unit's step and limits | climate |
-| `Mode` | `auto`, `cool`, `heat`, `dry`, `fan` | climate |
-| `HAMode` | Home Assistant's `off`, `auto`, `cool`, `heat`, `dry`, `fan_only`; anything but `off` also turns the unit on | climate |
-| `ModeName` | one of the unit's mode names, as `STATE` shows them | dehumidifier, air purifier, ventilator, fan |
+| `SetTemp` | °C, rounded to the unit's step and clamped to its limits | climate |
+| `Mode` | `auto`, `cool`, `heat`, `dry`, `fan` (or `fan_only`), any case. `off` switches the unit off, for every kind | climate |
+| `HAMode` | the same values, as Home Assistant sends them (`off`, `auto`, `cool`, `heat`, `dry`, `fan_only`); anything but `off` also switches the unit on | climate |
+| `ModeName` | one of the unit's mode names, exactly as `STATE` shows them | dehumidifier, air purifier, ventilator, fan |
 | `FanSpeed` | `auto`, `quiet`, `1` to `5` | units whose fan speed can be set |
 | `SwingV`, `SwingH` | `ON`, `OFF`, `TOGGLE` | units with that swing |
-| `TargetHumidity` | % | dehumidifier |
-| `Econo`, `Comfort`, `Powerful`, ... | `ON`, `OFF`, `TOGGLE`: one command per feature the unit has, named as in `STATE` | per unit |
+| `TargetHumidity` | %, clamped to the unit's range | units with a target humidity (dehumidifiers) |
+| `Econo`, `Comfort`, `Streamer`, `Led`, `Powerful`, `Nanoe`, `Buzzer` | `ON`, `OFF`, `TOGGLE`: one command per feature the unit has, named as in `STATE` | per unit |
+
+Commands to a topic that is not one of this bridge's units are ignored.
 
 ## STATE (proposed)
 
@@ -45,15 +68,42 @@ Payloads follow Tasmota: commands are case-insensitive, `ON`, `OFF` and `TOGGLE`
  "FanSpeed": "auto", "SwingV": "OFF", "Econo": "OFF", "Activity": "cooling"}
 ```
 
-Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier) and `PowerW` (units with a power meter). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. The bridge's own `tele/<prefix>_<XXXX>/STATE` has its uptime (`UptimeSec`), free heap (`Heap`), Wi-Fi signal (`RSSI`) and unit count (`Units`).
+Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier) and `PowerW` (units with a power meter). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. Readings are rounded to one decimal. `STATE` is published only once the unit has answered since the bridge started.
+
+The bridge's own `tele/<prefix>_<XXXX>/STATE` has its uptime (`UptimeSec`), free heap (`Heap`), Wi-Fi signal (`RSSI`) and unit count (`Units`).
 
 ## Home Assistant discovery (proposed)
 
-When enabled, each unit publishes one retained discovery config: a `climate` entity for air conditioners, `humidifier` (device class `dehumidifier`) for dehumidifiers and `fan` for air purifiers, ventilators and fans, plus `sensor` entities for indoor temperature (kinds other than climate, whose entity shows it), outdoor temperature and PM2.5 when the unit has them. The main entity takes the device's name (`name: null`). A sensor takes the device's own name for it when the device gives one, such as a Panasonic command list's 室外溫度, and otherwise `Indoor temperature`, `Outdoor temperature` or `PM2.5`, so indoor and outdoor stay apart. A `fan` entity offers the unit's mode names as preset modes and, when the fan speed can be set, a speed range from 1 to the unit's number of speeds, sent as `FanSpeed`; automatic speed shows as no percentage. A unit that oscillates gets the fan entity's oscillation switch, sent as `SwingH` (or `SwingV` when it only swings up and down). Every entity uses the unit's `LWT` for availability, reads `STATE`, and sends the commands above. Removing a unit clears its retained configs.
+When enabled (the default), each unit publishes retained discovery configs once it has first answered, because its capabilities come with that answer:
+
+| Topic | Entity |
+|---|---|
+| `homeassistant/climate/<prefix>_<unit>/config` | air conditioners |
+| `homeassistant/humidifier/<prefix>_<unit>/config` | dehumidifiers (device class `dehumidifier`) |
+| `homeassistant/fan/<prefix>_<unit>/config` | air purifiers, ventilators and fans |
+| `homeassistant/sensor/<prefix>_<unit>_temp/config` | indoor temperature, for kinds other than climate, whose entity shows it |
+| `homeassistant/sensor/<prefix>_<unit>_outdoor/config` | outdoor temperature |
+| `homeassistant/sensor/<prefix>_<unit>_pm25/config` | PM2.5 |
+
+A sensor config is published only when the unit has that reading, and cleared when it hasn't.
+
+- The main entity takes the device's name (`name: null`). A sensor takes the device's own name for it when the device gives one, such as a name from a Panasonic command list, and otherwise `Indoor temperature`, `Outdoor temperature` or `PM2.5`, so indoor and outdoor stay apart.
+- A `climate` entity offers `off` and the unit's modes, sent as `HAMode`, the setpoint (`SetTemp`) with the unit's range and step, the fan speeds (`FanSpeed`) and the up-and-down swing (`SwingV`) when the unit has them, and the `Activity` as its action.
+- A `humidifier` entity switches power and sets the target humidity, and offers the unit's mode names as modes (`ModeName`).
+- A `fan` entity offers the unit's mode names as preset modes and, when the fan speed can be set, a speed range from 1 to the unit's number of speeds, sent as `FanSpeed`; automatic speed shows as no percentage. A unit that oscillates gets the oscillation switch, sent as `SwingH` (or `SwingV` when it only swings up and down).
+- Unique IDs are `kazebridge32_<XXXX>_<unit>`, plus the sensor's suffix. The device entry names the brand (or the integration), the model (or the protocol) and the firmware, and points at the bridge with `via_device`.
+- **Availability.** Every entity lists two availability topics, the unit's `LWT` and the bridge's `LWT`, with `availability_mode: all`: it is available only while both say `Online`.
+- Turning discovery off, or a unit this firmware doesn't support, clears that unit's configs.
+
+**Removed units.** When a unit is removed, the bridge clears its retained `LWT` and its discovery configs (the main entity and the three sensors), and stops listening to its commands. It can only do that for units it has published since it started or since the MQTT settings last changed, because it keeps that list in RAM: a unit removed during a broker outage is cleared when the connection is back, but one removed while MQTT was off, or before a restart, leaves its retained topics on the broker.
+
+**Unsupported units.** A unit whose integration or kind this firmware doesn't support still gets its `LWT`, which stays `Offline`, but no `STATE` and no discovery config. Commands to it are refused ([architecture.md](architecture.md#compatibility-across-versions)).
 
 ## Connection
 
-- Broker host, port (1883, or 8883 with TLS), optional username and password.
-- With TLS, the broker certificate is verified against the built-in CA bundle. Self-signed brokers need a decision: a fingerprint pin, or an explicit "don't verify" switch.
+- Broker host, port (1883, or 8883 with TLS), optional username and password. The client ID is the bridge topic, `<prefix>_<XXXX>`, with a keep-alive of 60 s.
+- With TLS, the broker certificate is verified against ESP-IDF's bundle of public certificate authorities. A broker with a self-signed certificate needs a custom build whose build options name its CA certificate (`KB_MQTT_CA_FILE` in `config/user_config.h`, see [custom-builds.md](guide/custom-builds.md)). Verification can't be switched off.
+- A TLS connection holds one of `kb_core`'s bridge-wide TLS slots for as long as the client runs ([architecture.md](architecture.md#flash-and-memory)). When no slot frees up within 10 s, the state is `error` with the code `tls`, and the bridge tries again every 30 s.
 - The MQTT password is write-only in the API. The settings page never receives it back.
-- Reconnect with backoff, and log state changes under the `mqtt` tag.
+- Once started, the client reconnects every 10 s after a lost or failed connection (esp-mqtt's own retry). The state shown is `connecting`, `connected`, or `error` with a code: `unreachable`, `dns`, `tls`, `auth`, `refused` or `no_memory`. State changes are logged under the `mqtt` tag.
+- A first-boot preset in the build options can turn MQTT on with a broker for a new bridge (`KB_MQTT_*` in `config/user_config.h`); it applies only while the bridge has no MQTT settings.

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "nvs.h"
@@ -328,6 +329,31 @@ void kb_sys_set_restart_reason(const char *reason)
 const char *kb_sys_recorded_restart_reason(void)
 {
     return s_recorded_reason;
+}
+
+const char *kb_sys_restart_reason(void)
+{
+    if (s_recorded_reason[0]) {
+        return s_recorded_reason;
+    }
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:
+        return "power_on";
+    case ESP_RST_EXT:
+        return "reset_button";
+    case ESP_RST_SW:
+        return "restart";
+    case ESP_RST_PANIC:
+        return "crash";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:
+        return "watchdog";
+    case ESP_RST_BROWNOUT:
+        return "brownout";
+    default:
+        return "unknown";
+    }
 }
 
 esp_err_t kb_sys_set_str(const char *key, const char *value)

@@ -48,6 +48,10 @@ jobs:
         run: python3 tools/i18n.py selftest
       - name: Build (fails above 64 KB gzipped)
         run: python3 tools/build_web.py
+      - name: Build with one language, as a custom build can
+        run: |
+          code=$(python3 -c 'import json; print(json.load(open("i18n/languages.json"))["languages"][-1]["code"])')
+          python3 tools/build_web.py --out "$RUNNER_TEMP/one" --langs "$code"
       - name: What each language costs
         run: python3 tools/i18n.py stats
 
@@ -63,6 +67,10 @@ jobs:
         run: python3 -m py_compile tools/*.py
       - name: Committed site pages are up to date
         run: python3 tools/build_site.py --check
+      - name: Build options (config/user_config.h) parse and check
+        run: |
+          python3 tools/kb_config.py selftest
+          python3 tools/kb_config.py show
 
   firmware:
     name: Firmware

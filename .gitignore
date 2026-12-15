@@ -12,3 +12,6 @@ web/dist/
 
 # macOS
 .DS_Store
+
+# Local build options for custom builds (see config/user_config.h)
+/config/user_config_override.h

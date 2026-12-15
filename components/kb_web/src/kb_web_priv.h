@@ -36,6 +36,9 @@ char *web_read_body(httpd_req_t *req, size_t max, size_t *len);
 cJSON *web_read_json(httpd_req_t *req);
 
 bool web_setup_mode(void);
+// Mark setup finished (needs the admin password): turns the setup
+// endpoints off and the hotspot off after 5 minutes. `why` is logged.
+esp_err_t web_finish_setup(const char *why);
 uint32_t web_client_ip(httpd_req_t *req);
 
 // Admin password and sessions (kb_web_auth.c).
@@ -56,7 +59,7 @@ cJSON *json_unit_detail(const kb_unit_info_t *u);
 cJSON *json_bridge_status(void);
 cJSON *json_bridge_info(void);
 cJSON *json_info(const web_ctx_t *ctx);
-cJSON *json_account(const kb_integration_t *in);
+cJSON *json_account(const kb_integration_t *in, bool with_user);
 char *text_bridge_debug(void);
 char *text_unit_debug(const kb_unit_info_t *u);
 int json_controllers(void);

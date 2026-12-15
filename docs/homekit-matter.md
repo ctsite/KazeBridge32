@@ -8,16 +8,16 @@ On either platform the bridge appears as `KazeBridge32 XXXX`, with its [bridge I
 
 - Both stacks advertise over mDNS and need their own sockets, tasks and RAM. Running only one keeps the heap within budget on an ESP32.
 - Having both active would make every air conditioner appear twice in Apple Home.
-- The platform choice is stored in settings and read at boot, and only the chosen stack starts. Switching saves the new choice and restarts the bridge.
+- The platform choice is stored in settings and read at boot, and only the chosen stack starts. Switching saves the new choice and restarts the bridge. The other platform's pairing data is kept, so switching back may need no new pairing.
 
-Both stacks are still in the same firmware image, so flash size must allow for both (see [architecture.md](architecture.md#flash-and-memory)).
+Both stacks are in the 8 MB images, so flash size must allow for both (see [architecture.md](architecture.md#flash-and-memory)). The 4 MB ESP32 build, and a custom build with `KB_MATTER 0`, have HomeKit only.
 
 ## HomeKit
 
-- Stack: Espressif's `esp-homekit-sdk`. The bridge is a HAP **bridge accessory** with one bridged accessory per air conditioner.
+- Stack: Espressif's `esp-homekit-sdk`. The bridge is a HAP **bridge accessory** with one bridged accessory per unit. A unit this firmware doesn't support gets none.
 - It is not MFi-certified, so Apple Home shows "Uncertified Accessory" and the person taps "Add Anyway". The setup flow warns about this.
 - It works on the home network without a home hub. Remote access needs an Apple TV or HomePod, as with any HomeKit accessory.
-- The setup code is `XXX-XX-XXX`, with a setup ID for the QR payload. Both are unique per bridge and stored in the factory data partition (see [architecture.md](architecture.md#flash-and-memory)).
+- The setup code is `XXX-XX-XXX`, with a 4-character setup ID for the QR payload. They are not provisioned at the factory: the firmware makes them at random the first time HomeKit starts or its pairing code is asked for, and writes them to the `fctry` partition, where settings resets and restores don't reach them (see [architecture.md](architecture.md#settings-kb_settings)). Trivial codes such as `12345678` or eight equal digits are never made. The pairing information reports `factory` false for these generated codes; it would report true only for codes that something other than the firmware wrote to `fctry`.
 - **Port 80 belongs to the web UI.** The HAP server listens on port 51827 and advertises it over mDNS.
 - Accessory IDs come from each unit's settings document and never change. A unit's accessory is built from its last known capabilities, kept in the same document, so it looks the same right after a restart; a unit that has never answered gets the full climate set until its first answer, and its accessory is rebuilt under the same ID when its capabilities change.
 
@@ -42,7 +42,7 @@ Modes HomeKit has no state for (dry, fan) show as auto when the unit has auto, e
 | Ventilator (heat exchanger) | `Fanv2`: `Active`, `RotationSpeed` from 1 to the unit's number of speeds, and `TargetFanState` (auto or manual) when the unit has an automatic speed. A speed of 0 comes with `Active` off and only switches the unit off. While on auto the slider shows the last manual speed. `TemperatureSensor` services named Indoor and Outdoor for the readings the unit reports |
 | Fan | The same `Fanv2` service, plus `SwingMode` when the fan oscillates. Turning it on or off sets every oscillation the unit has (side to side and up and down); it shows as on while either is on |
 
-The modes of a ventilator or a fan, like a dehumidifier's modes, are not in HomeKit yet (proposed): the reference shows one switch per mode, which adds a row of switches to the accessory. They can be set over MQTT (`ModeName`).
+The modes of a ventilator or a fan, like a dehumidifier's modes, are not in HomeKit yet (proposed): the reference shows one switch per mode, which adds a row of switches to the accessory. They can be set over MQTT (`ModeName`). The same goes for features such as Econo, Comfort or Powerful: HomeKit has no switches for them, and MQTT sets them ([mqtt.md](mqtt.md#commands-proposed)).
 
 **Names.** The main service carries the unit's name, as the device or its app gives it. The separate services (the fan speed, and the indoor and outdoor temperature sensors) carry the device's own name for them when it gives one, such as a Panasonic command list's 室外溫度; otherwise `Fan`, `Indoor` and `Outdoor` (owner's decision, 2026-12-15: names follow the device, not the web UI's language). A new name from the device rebuilds the accessory under the same ID.
 
@@ -51,15 +51,15 @@ A unit that is not responding answers reads with an error, so Home shows "No Res
 ## Matter
 
 - Stack: `esp-matter` (Espressif's SDK on top of the Matter reference implementation).
-- The bridge is a Matter **Aggregator**, with one bridged node endpoint per air conditioner. Each appears on its own in the controller, so rooms can be assigned per unit.
-- **On-network commissioning.** By the time pairing starts, the bridge is already on the home Wi-Fi from the setup flow. Commissioning happens over the LAN, so Bluetooth LE is not needed and can be left out of the image.
-- The manual pairing code has 11 digits (`XXXX-XXX-XXXX`), with a QR payload `MT:…`. The passcode and discriminator are unique per bridge and stored in the factory data partition.
+- The bridge is a Matter **Aggregator**, with one bridged node endpoint per unit and nothing else: no extra endpoints for a fan, a sensor or swing. Each unit appears on its own in the controller, so rooms can be assigned per unit.
+- **On-network commissioning.** By the time pairing starts, the bridge is already on the home Wi-Fi from the setup flow. Commissioning happens over the LAN, so Bluetooth LE is not needed and is left out of the image.
+- The manual pairing code has 11 digits (`XXXX-XXX-XXXX`), with a QR payload `MT:…`. They are not provisioned at the factory: the firmware makes the passcode, discriminator and salt at random the first time Matter starts, and writes them to the `fctry` partition, where settings resets and restores don't reach them. Trivial passcodes are never made. The pairing information always reports `factory` false.
 - The bridge has no certified device attestation, so controllers show it as uncertified. Apple Home needs a home hub (Apple TV or HomePod) for any Matter device.
 - Multi-admin: the same bridge can be added to Apple Home, Google Home and Alexa at once. The Status page shows the number of fabrics as "ecosystems".
 
 Device type: start with **Thermostat** on each bridged endpoint (system mode, setpoints, local temperature), as the reference plugin does. The first implementation does this: heating, cooling and, when the unit has auto, the Auto feature with a dead band of 0. Air purifiers are **Air Purifier** endpoints, and ventilators and fans **Fan** endpoints, all on and off only. Dehumidifiers are not exposed over Matter yet. Each endpoint's ID is kept in the unit's document, and its `Reachable` attribute follows the unit's health. That plugin moved away from Room Air Conditioner for a Homebridge-specific caching reason. Check whether Apple Home handles Room Air Conditioner and Fan Control well on a native endpoint before deciding.
 
-From the reference plugin's experience: Apple Home ignores the names of child endpoints under a bridged node, and shows a unit with outlet children as a power strip. Anything extra, such as a separate fan tile, an outdoor sensor or swing, must be its own bridged node, not a child endpoint.
+From the reference plugin's experience: Apple Home ignores the names of child endpoints under a bridged node, and shows a unit with outlet children as a power strip. Anything extra, such as a separate fan tile, an outdoor sensor or swing, would have to be its own bridged node, not a child endpoint. The firmware has none of these over Matter.
 
 ## Pairing state shown in the UI
 
@@ -70,5 +70,5 @@ From the reference plugin's experience: Apple Home ignores the names of child en
 
 ## Open questions
 
-- When switching platform, should the other platform's pairing data be kept (so switching back needs no new pairing) or wiped?
-- Which optional features (fan tile, swing, outdoor sensor, Econo/Comfort switches) belong in the first release, and which later? See [roadmap.md](roadmap.md).
+- Switching platform keeps the other platform's pairing data, so switching back may need no new pairing. This is a proposed default ([roadmap.md](roadmap.md)): confirm it, or wipe the data on a switch.
+- Optional features: HomeKit has the fan service, swing and the outdoor sensor, but no switches for Econo, Comfort or other features; Matter has none of these extras. Whether any of them should be added, and when, is open. See [roadmap.md](roadmap.md).

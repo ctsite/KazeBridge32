@@ -2,7 +2,7 @@
 
 The Daikin integration. It covers UDP discovery and the five local protocols (dsiot, BRP069, AirBase, BRP072C, SkyFi). It translates them into `kb_core`'s climate kind, and declares the credential each adapter needs: a 13-digit key for BRP072C, a password for SkyFi. Unit IDs are `daikin:<adapter MAC>`, or `daikin:skyfi-<host>` for SkyFi.
 
-Depends on: `kb_core` only. Enabled with `CONFIG_KB_INT_DAIKIN`; `main/` calls `kb_core_register(kb_int_daikin())` under the same switch.
+Depends on: `kb_core` only (and ESP-IDF). Enabled with `CONFIG_KB_INT_DAIKIN`; `main/` calls `kb_core_register(kb_int_daikin())` under the same switch.
 
 | File | What |
 |---|---|

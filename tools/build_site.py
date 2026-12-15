@@ -271,6 +271,33 @@ def chip(label, kind):
     return '<span class="chip chip-%s">%s</span>' % (kind, esc(label))
 
 
+# How each brand's apps reach the bridge, row by row as in site.json's
+# "apps": on your network, an account plus the network, a cloud account,
+# some models, not supported.
+APP_KINDS = (
+    ("yes", "yes", "partial", "partial", "yes"),
+    ("account", "no"),
+    ("cloud", "no"),
+)
+
+
+def apps_html(t):
+    if len(t["apps"]) != len(APP_KINDS):
+        raise SystemExit("site.json: apps has %d brands, APP_KINDS %d" % (len(t["apps"]), len(APP_KINDS)))
+    out = []
+    for (brand, rows), kinds in zip(t["apps"], APP_KINDS):
+        if len(rows) != len(kinds):
+            raise SystemExit("site.json: apps of %s has %d rows, APP_KINDS %d" % (brand, len(rows), len(kinds)))
+        items = []
+        for (name, where, status, text, url), kind in zip(rows, kinds):
+            link = ('<a class="store" href="%s" rel="noopener">%s</a>' % (esc(url), esc(t["apps_store"]))) if url else ""
+            items.append('<li><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</li>'
+                         % (esc(name), chip(status, kind),
+                            '<p class="app-where">%s</p>' % esc(where) if where else "", rich(text), link))
+        out.append('<section class="app-brand"><h4>%s</h4><ul class="apps">%s</ul></section>' % (esc(brand), "".join(items)))
+    return "".join(out)
+
+
 def home_page(t, lang, release):
     ldir = lang["site"]["dir"]
     up = rel(ldir.count("/"))
@@ -348,6 +375,11 @@ def home_page(t, lang, release):
       <h3>{next_h3}</h3>
       <ul class="brands">{brands}</ul>
     </div>
+    <div class="brand" id="apps">
+      <h3>{apps_h3}</h3>
+      <p class="brand-p">{apps_p}</p>
+      <div class="app-brands">{apps}</div>
+    </div>
   </section>
 
   <section class="band" aria-labelledby="h-plat">
@@ -403,7 +435,8 @@ def home_page(t, lang, release):
         flow="\n      ".join(flow), privacy=pairs(t["privacy"]), feat_h2=esc(t["feat_h2"]),
         feat_p=rich(t["feat_p"]), feats=pairs(t["feats"]), dev_h2=esc(t["dev_h2"]), dev_p=rich(t["dev_p"]),
         daikin_h3=esc(t["daikin_h3"]), daikin_p=rich(t["daikin_p"]), daikin=daikin, next_h3=esc(t["next_h3"]),
-        brands=brands, steps_h2=esc(t["steps_h2"]), steps_p=rich(t["steps_p"]), steps=pairs(t["steps"]),
+        brands=brands, apps_h3=esc(t["apps_h3"]), apps_p=rich(t["apps_p"]), apps=apps_html(t),
+        steps_h2=esc(t["steps_h2"]), steps_p=rich(t["steps_p"]), steps=pairs(t["steps"]),
         steps_cta=esc(t["steps_cta"]), plat_h2=esc(t["plat_h2"]), plat_p=rich(t["plat_p"]), plats=plats,
         docs_h2=esc(t["docs_h2"]), docs_p=rich(t["docs_p"]), docs=docs, docs_lang=docs_lang)
 
@@ -467,7 +500,8 @@ def install_page(t, lang, release):
         after += "<li>%s</li>" % rich(t["dialog_lang"])
     def requirements(rows):
         return "".join("<div><dt>%s</dt><dd>%s</dd></div>" % (esc(h), rich(p)) for h, p in rows)
-    own = "".join("<p>%s</p>" % rich(s, readme=readme) for s in t["own"])
+    custom = "%s/blob/%s/docs/guide/custom-builds.md" % (REPO, BRANCH)
+    own = "".join("<p>%s</p>" % rich(s, readme=readme, custom=custom) for s in t["own"])
 
     body = """
 <div class="wrap install">

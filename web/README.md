@@ -47,7 +47,7 @@ Scenarios choose the outcome of each action. Start with `--scenario wifi=no_ip,u
 | `upload` | `auto`, `ok`, `unsigned`, `bad_signature`, `wrong_chip`, `not_firmware`. `auto` decides by content: no `0xE9` first byte is `not_firmware`; the text `UNSIGNED`, `BADSIG` or `CHIP-S3` in the file picks the matching rejection |
 | `update` | `available`, `latest`, `check_failed` |
 | `platforms` | `both`, `homekit` (a 4 MB image without Matter) |
-| `integrations` | `daikin`, `all` (adds Panasonic and Hitachi with accounts, and units of other kinds) |
+| `integrations` | `all` (every integration, as official images: Panasonic and Hitachi with accounts, and units of other kinds), `daikin` (a Daikin-only custom build) |
 | `sessions` | `drop`, `keep`: whether restarts end the login session |
 | `mqtt` | `ok`, `error` |
 
@@ -60,4 +60,4 @@ Restarts (firmware install, rollback, platform switch, restore, Restart Bridge) 
 - `ENTER[screen]` runs on entering a screen, `POLL[screen]` polls the API (slower while the WebSocket is up), `EV[type]` handles WebSocket events.
 - Setup screens live in state only; the settings pages use the URL hash (`#status`, `#unit/<id>`, `#info`, `#logs`, `#mqtt`, `#fw`, `#add`, `#pairing`).
 - Strings come from `t('key', {placeholder})`. `tn('key', n)` picks `key0` (if present) or the form for the language's plural category (`key1`, `keyN`, `keyFew`…). `te('rr.', code)` shows a code the bridge reports, and the code itself when no key exists. `T()` and `Tn()` return HTML-escaped text. Table rules, plural forms and how to add a language are in [i18n/README.md](../i18n/README.md); the build checks them. Never write a language code, a language's name or translated text in a script: they come from `i18n/`.
-- No `localStorage`, pop-up windows or file downloads during setup, so the page works in captive-portal mini-browsers.
+- No `localStorage` or pop-up windows, and nothing in setup depends on a file download, so the page works in captive-portal mini-browsers. The pair screen offers the pairing QR code as an optional PNG download; the code is also shown on the page.

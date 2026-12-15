@@ -10,7 +10,7 @@ var ICONS = {
   globe: [20, 1.6, '<circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c2.4 2.4 2.4 13.6 0 16M10 2c-2.4 2.4-2.4 13.6 0 16"/>'],
   chev: [14, 2, '<path d="m5 1.5 5 5.5-5 5.5"/>'],
   ac: [48, 3.4, '<rect x="5" y="11" width="38" height="15" rx="4"/><path d="M11 21h26M16 33v5M24 33v5M32 33v5"/>'],
-  hero: [48, 2.6, '<rect x="5" y="11" width="38" height="15" rx="4"/><path d="M11 21h26M14 32c0 3 2 3 2 6M24 32c0 3 2 3 2 6M34 32c0 3 2 3 2 6"/>'],
+  hero: [48, 2.6, '<rect x="5" y="11" width="38" height="15" rx="4"/><path d="M11 21h26"/><path class="air" d="M14 32c0 3 2 3 2 6M24 32c0 3 2 3 2 6M34 32c0 3 2 3 2 6"/>'],
   drop: [24, 2, '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/>'],
   fan: [24, 2, '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s3 4-2 7M14 12c4 0 7 1 7 4s-4 3-7-2M12 14c0 4-1 7-4 7s-3-4 2-7M10 12c-4 0-7-1-7-4s4-3 7 2"/>'],
   home: [24, 2.2, '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/>'],
@@ -119,8 +119,10 @@ function errLine(msg) { return msg ? '<p class="fe" role="alert">' + esc(msg) + 
 
 // ---- Page frame ----------------------------------------------------------
 
-var STEP = {welcome: 0, wifi: 1, pw: 1, connecting: 1, error: 1, joined: 1, discover: 2, choose: 3, pair: 3, done: 4};
-var BACK = {wifi: 'welcome', pw: 'wifi', error: 'pw', choose: 'discover', pair: 'choose', done: 'pair',
+// Setup's four steps (Wi-Fi, Password, Devices, Home App), shown as a bar
+// captioned with the step's name. Only in setup mode.
+var STEP = {wifi: 1, pw: 1, connecting: 1, error: 1, joined: 1, protect: 2, login: 2, discover: 3, choose: 4, pair: 4};
+var BACK = {wifi: 'welcome', pw: 'wifi', error: 'pw', choose: 'discover', pair: 'choose',
   unit: '#status', info: '#status', add: '#status', pairing: '#status'};
 var TABS = [['status', 'st'], ['logs', 'logs'], ['mqtt', 'mqtt'], ['fw', 'fw']];
 var TAB_OF = {status: 'status', unit: 'status', info: 'status', add: 'status', pairing: 'status', logs: 'logs', mqtt: 'mqtt', fw: 'fw'};
@@ -135,11 +137,21 @@ function view() {
 }
 
 function header(s) {
-  var step = STEP[s], h = '<header class="top">';
-  h += BACK[s] && !S.wait ? '<button type="button" class="ib" data-a="back" aria-label="' + T('back') + '">' + ic('back', 20) + '</button>' : '<div class="sp"></div>';
-  h += '<div class="dots" aria-hidden="true">';
-  if (step != null) for (var i = 1; i <= 4; i++) h += '<i class="' + (i <= step ? 'on' : '') + (i === step ? ' cur' : '') + '"></i>';
-  return h + '</div><button type="button" class="ib" id="langbtn" data-a="menu" aria-haspopup="true" aria-expanded="' + S.menu +
+  var setup = S.info.mode === 'setup', step = setup && !S.wait ? STEP[s] : null, h = '<header class="top">';
+  // Outside setup, Wi-Fi is chosen again only after the network was lost:
+  // there is no welcome screen to go back to.
+  var back = BACK[s] && !S.wait && (setup || s !== 'wifi');
+  h += back ? '<button type="button" class="ib" data-a="back" aria-label="' + T('back') + '">' + ic('back', 20) + '</button>' : '<div class="sp"></div>';
+  h += '<div class="stp">';
+  if (step) {
+    h += '<div class="bar" aria-hidden="true">';
+    for (var i = 1; i <= 4; i++) h += '<i' + (i <= step ? ' class="on"' : '') + '></i>';
+    h += '</div><span>' + T('stepOf', {n: step, name: tl('stepNames')[step - 1]}) + '</span>';
+  }
+  h += '</div>';
+  // An image built with one language has nothing to choose.
+  if (Object.keys(LANGS).length < 2) return h + '<div class="sp"></div></header>';
+  return h + '<button type="button" class="ib" id="langbtn" data-a="menu" aria-haspopup="true" aria-expanded="' + S.menu +
     '" aria-label="' + T('langTitle') + ': ' + esc(LANGS[S.lang].name) + '">' + ic('globe', 20) + '<span>' + esc(LANGS[S.lang].label) + '</span></button></header>';
 }
 
@@ -211,6 +223,10 @@ function multi() { return integrations().length > 1; }
 function kindIcon(kind, n) {
   return ic(kind === 'dehumidifier' ? 'drop' : kind === 'air_purifier' || kind === 'ventilator' || kind === 'fan' ? 'fan' :
     kind === 'unknown' ? 'bang' : 'ac', n || 24);
+}
+// A brand's mark: its first letter on a tinted tile, not a vendor logo.
+function mono(brand) {
+  return '<span class="mg" aria-hidden="true">' + esc(String(brand || '?').charAt(0).toUpperCase()) + '</span>';
 }
 function cloudMark(on) {
   return on ? ' <span class="cl">' + ic('cloud', 14) + T('viaCloud') + '</span>' : '';
