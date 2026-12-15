@@ -5,6 +5,7 @@ The project website, published with GitHub Pages at <https://ctsite.github.io/Ka
 | Path | Contents | Edited |
 |---|---|---|
 | `index.html`, `zh-TW/index.html`, `ja/index.html` | Landing page | Generated |
+| `sitemap.xml` | Canonical URLs for all languages | Generated |
 | `install/index.html`, `zh-TW/install/`, `ja/install/` | Web installer | Generated |
 | `assets/site.css`, `assets/site.js`, `assets/icon.svg` | Shared style, the language menu, the mark | By hand |
 | `assets/install.js` | Installer options and the own-build file check | By hand |

@@ -188,6 +188,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head=""):
 <link rel="canonical" href="{base}{ldir}{page}">
 {alts}
 <link rel="alternate" hreflang="x-default" href="{base}{page}">
+<meta property="og:site_name" content="KazeBridge32">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
@@ -291,7 +292,7 @@ def home_page(t, lang, release):
       <p class="lede">{lede}</p>
       <div class="actions">
         <a class="btn" href="{install}">{cta_install}</a>
-        <a href="{repo}">{cta_github}</a>
+        <a href="#devices">{cta_devices}</a>
       </div>
       <p class="fine">{fine}</p>
     </div>
@@ -304,6 +305,47 @@ def home_page(t, lang, release):
       </div>
       <p class="hint">{tile_via}</p>
     </div>
+  </section>
+
+  <nav class="jump" aria-labelledby="hero-title">
+    <a href="#h-plat">{plat_h2}</a>
+    <a href="#start">{steps_h2}</a>
+    <a href="#h-local">{local_h2}</a>
+    <a href="#h-feat">{feat_h2}</a>
+    <a href="#docs">{docs_h2}</a>
+  </nav>
+
+  <section class="band" id="devices" aria-labelledby="h-dev">
+    <div class="intro">
+      <h2 id="h-dev">{dev_h2}</h2>
+      <p>{dev_p}</p>
+    </div>
+    <div class="brand">
+      <h3>{daikin_h3}</h3>
+      <p class="brand-p">{daikin_p}</p>
+      <dl class="devs">{daikin}</dl>
+    </div>
+    <div class="brand">
+      <h3>{next_h3}</h3>
+      <ul class="brands">{brands}</ul>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-plat">
+    <div class="intro">
+      <h2 id="h-plat">{plat_h2}</h2>
+      <p>{plat_p}</p>
+    </div>
+    <ul class="plats">{plats}</ul>
+  </section>
+
+  <section class="band" id="start" aria-labelledby="h-start">
+    <div class="intro">
+      <h2 id="h-start">{steps_h2}</h2>
+      <p>{steps_p}</p>
+    </div>
+    <ol class="steps">{steps}</ol>
+    <p class="actions"><a class="btn" href="{install}">{steps_cta}</a></p>
   </section>
 
   <section class="band" aria-labelledby="h-local">
@@ -325,39 +367,6 @@ def home_page(t, lang, release):
     <ul class="feats">{feats}</ul>
   </section>
 
-  <section class="band" id="devices" aria-labelledby="h-dev">
-    <div class="intro">
-      <h2 id="h-dev">{dev_h2}</h2>
-      <p>{dev_p}</p>
-    </div>
-    <div class="brand">
-      <h3>{daikin_h3}</h3>
-      <p class="brand-p">{daikin_p}</p>
-      <dl class="devs">{daikin}</dl>
-    </div>
-    <div class="brand">
-      <h3>{next_h3}</h3>
-      <ul class="brands">{brands}</ul>
-    </div>
-  </section>
-
-  <section class="band" id="start" aria-labelledby="h-start">
-    <div class="intro">
-      <h2 id="h-start">{steps_h2}</h2>
-      <p>{steps_p}</p>
-    </div>
-    <ol class="steps">{steps}</ol>
-    <p class="actions"><a class="btn" href="{install}">{steps_cta}</a></p>
-  </section>
-
-  <section class="band" aria-labelledby="h-plat">
-    <div class="intro">
-      <h2 id="h-plat">{plat_h2}</h2>
-      <p>{plat_p}</p>
-    </div>
-    <ul class="plats">{plats}</ul>
-  </section>
-
   <section class="band" id="docs" aria-labelledby="h-docs">
     <div class="intro">
       <h2 id="h-docs">{docs_h2}</h2>
@@ -368,8 +377,8 @@ def home_page(t, lang, release):
   </section>
 </div>
 """.format(
-        h1=rich(t["h1"]), lede=rich(t["lede"]), install=install, cta_install=esc(t["cta_install"]), repo=REPO,
-        cta_github=esc(t["cta_github"]), fine=fine, unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
+        h1=rich(t["h1"]), lede=rich(t["lede"]), install=install, cta_install=esc(t["cta_install"]),
+        cta_devices=esc(t["cta_devices"]), fine=fine, unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
         tile_room=esc(t["tile_room"]), tile_status=esc(t["tile_status"]), tile_now=esc(t["tile_now"]),
         tile_via=esc(t["tile_via"]), local_h2=esc(t["local_h2"]), local_p=rich(t["local_p"]),
         flow="\n      ".join(flow), privacy=pairs(t["privacy"]), feat_h2=esc(t["feat_h2"]),
@@ -437,7 +446,8 @@ def install_page(t, lang, release):
     after = "".join("<li>%s</li>" % rich(s) for s in t["after"])
     if t["dialog_lang"]:
         after += "<li>%s</li>" % rich(t["dialog_lang"])
-    reqs = "".join("<div><dt>%s</dt><dd>%s</dd></div>" % (esc(h), rich(p)) for h, p in t["reqs"])
+    def requirements(rows):
+        return "".join("<div><dt>%s</dt><dd>%s</dd></div>" % (esc(h), rich(p)) for h, p in rows)
     own = "".join("<p>%s</p>" % rich(s, readme=readme) for s in t["own"])
 
     body = """
@@ -448,7 +458,19 @@ def install_page(t, lang, release):
     {status}
   </section>
 
-  <div class="installer" data-installer data-t='{data}'>
+  <nav class="jump" aria-labelledby="h-install">
+    <a href="#flash">{legend}</a>
+    <a href="#h-after">{after_h2}</a>
+    <a href="#own">{own_h2}</a>
+    <a href="#esptool">{esptool_h2}</a>
+  </nav>
+  <section class="prepare" aria-labelledby="h-req">
+    <h2 id="h-req">{req_h2}</h2>
+    <dl class="checklist">{reqs}</dl>
+    <details class="build"><summary>{usb_help}</summary><dl class="reqs">{help_rows}</dl></details>
+  </section>
+
+  <div id="flash" class="installer" data-installer data-t='{data}'>
     <fieldset class="options">
       <legend>{legend}</legend>
       {opts}
@@ -479,11 +501,6 @@ def install_page(t, lang, release):
     <ul class="ticks">{after}</ul>
   </section>
 
-  <section class="band-s" aria-labelledby="h-req">
-    <h2 id="h-req">{req_h2}</h2>
-    <dl class="reqs">{reqs}</dl>
-  </section>
-
   <section class="band-s" id="esptool" aria-labelledby="h-esptool">
     <h2 id="h-esptool">{esptool_h2}</h2>
     {esptool}
@@ -505,7 +522,8 @@ def install_page(t, lang, release):
         ewt_missing=rich(t["ewt_missing"]), noscript=rich(t["noscript"]),
         keep_p='<p class="fine" data-not-own>%s</p>' % rich(t["keep_p"]) if release else "",
         erase_h=esc(t["erase_h"]), erase_p=rich(t["erase_p"]), after_h2=esc(t["after_h2"]), after=after,
-        req_h2=esc(t["req_h2"]), reqs=reqs, esptool_h2=esc(t["esptool_h2"]), esptool=esptool,
+        req_h2=esc(t["req_h2"]), reqs=requirements(t["reqs"][:3]),
+        usb_help=esc(t["usb_help"]), help_rows=requirements(t["reqs"][3:]), esptool_h2=esc(t["esptool_h2"]), esptool=esptool,
         own_h2=esc(t["own_h2"]), own=own,
         credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE"))
     head = ('<script type="module" src="%sesp-web-tools/install-button.js"></script>\n'
@@ -523,6 +541,10 @@ def render(reg, text, release):
         body, head = install_page(t, lang, release)
         out[ldir + "install/index.html"] = frame(reg, t, lang, "install/", body,
                                                  t["inst_title"], t["inst_desc"], head)
+    urls = ["  <url><loc>%s</loc></url>" % esc(BASE + path[:-len("index.html")]) for path in out]
+    out["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+                          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                          + "\n".join(urls) + "\n</urlset>\n")
     return out
 
 

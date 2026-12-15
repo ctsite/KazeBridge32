@@ -5,16 +5,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KazeBridge32：在自家網路裡，把空調接進 Apple「家庭」或 Matter</title>
-<meta name="description" content="免費的 ESP32 韌體，以區網優先的方式，把大金、Panasonic、日立的空調接進 Apple「家庭」（HomeKit）或任何 Matter App。不用架 Homebridge。">
+<title>KazeBridge32｜用 ESP32 將冷氣接入 HomeKit 或 Matter</title>
+<meta name="description" content="用開源韌體 KazeBridge32 將大金冷氣、台灣 Panasonic 與日立機種接入 Apple「家庭」、Google Home 或 Alexa。查看 Wi-Fi 模組相容性、連線方式與 ESP32 安裝步驟。">
 <link rel="canonical" href="https://ctsite.github.io/KazeBridge32/zh-TW/">
 <link rel="alternate" hreflang="en" href="https://ctsite.github.io/KazeBridge32/">
 <link rel="alternate" hreflang="zh-TW" href="https://ctsite.github.io/KazeBridge32/zh-TW/">
 <link rel="alternate" hreflang="ja" href="https://ctsite.github.io/KazeBridge32/ja/">
 <link rel="alternate" hreflang="x-default" href="https://ctsite.github.io/KazeBridge32/">
+<meta property="og:site_name" content="KazeBridge32">
 <meta property="og:type" content="website">
-<meta property="og:title" content="KazeBridge32：在自家網路裡，把空調接進 Apple「家庭」或 Matter">
-<meta property="og:description" content="免費的 ESP32 韌體，以區網優先的方式，把大金、Panasonic、日立的空調接進 Apple「家庭」（HomeKit）或任何 Matter App。不用架 Homebridge。">
+<meta property="og:title" content="KazeBridge32｜用 ESP32 將冷氣接入 HomeKit 或 Matter">
+<meta property="og:description" content="用開源韌體 KazeBridge32 將大金冷氣、台灣 Panasonic 與日立機種接入 Apple「家庭」、Google Home 或 Alexa。查看 Wi-Fi 模組相容性、連線方式與 ESP32 安裝步驟。">
 <meta property="og:url" content="https://ctsite.github.io/KazeBridge32/zh-TW/">
 <meta property="og:locale" content="zh_TW">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
@@ -39,13 +40,13 @@
 <div class="wrap">
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <h1 id="hero-title">家裡的空調，<br>放進智慧家庭 App。</h1>
-      <p class="lede">KazeBridge32 是給小小 ESP32 開發板用的韌體。它把家裡的空調以 HomeKit 接進 Apple「家庭」，或以 Matter 接進 Apple「家庭」、Google Home 和 Alexa：大金透過家裡的 Wi-Fi 直接溝通，也包括台灣的 Panasonic 和日立機種。不用架 Homebridge，大金也不用雲端帳號。</p>
+      <h1 id="hero-title">用 HomeKit 或 Matter 控制冷氣</h1>
+      <p class="lede">KazeBridge32 讓 ESP32 開發板成為家中冷氣的 Wi-Fi 橋接器。用 HomeKit 連接 Apple「家庭」，或選擇 Matter 搭配 Apple「家庭」、Google Home 或 Alexa，無須架設 Homebridge。</p>
       <div class="actions">
-        <a class="btn" href="../zh-TW/install/">用瀏覽器安裝</a>
-        <a href="https://github.com/ctsite/KazeBridge32">在 GitHub 查看</a>
+        <a class="btn" href="../zh-TW/install/">前往安裝頁</a>
+        <a href="#devices">查詢相容機種</a>
       </div>
-      <p class="fine">免費、開放原始碼。開發中，第一個版本尚未發布。</p>
+      <p class="fine">開發中，尚未發布首版，也尚未完成實機測試。</p>
     </div>
     <div class="room">
       <svg class="unit" viewBox="0 0 480 200" role="img" aria-label="一台吹出冷風的壁掛式空調，以及它在智慧家庭 App 裡的控制卡片。"><rect class="unit-body" x="40" y="14" width="400" height="96" rx="28"/><rect class="unit-vent" x="84" y="82" width="312" height="11" rx="5.5"/><circle class="unit-led" cx="398" cy="42" r="5"/><g class="air"><path d="M120 134q120 40 240 0"/><path d="M152 168q88 30 176 0"/><path d="M186 196q54 18 108 0"/></g></svg>
@@ -56,6 +57,47 @@
       </div>
       <p class="hint">透過 KazeBridge32，全程在你家的網路裡</p>
     </div>
+  </section>
+
+  <nav class="jump" aria-labelledby="hero-title">
+    <a href="#h-plat">HomeKit 或 Matter</a>
+    <a href="#start">四個步驟就設定好</a>
+    <a href="#h-local">區網優先</a>
+    <a href="#h-feat">它能做什麼</a>
+    <a href="#docs">文件</a>
+  </nav>
+
+  <section class="band" id="devices" aria-labelledby="h-dev">
+    <div class="intro">
+      <h2 id="h-dev">支援哪些裝置</h2>
+      <p>一台橋接器可以同時服務所有品牌，所以安裝時不必選擇品牌。以下都已寫進韌體，但都還沒在實機上跑過；第一個版本會註明哪些已經測試過。</p>
+    </div>
+    <div class="brand">
+      <h3>大金</h3>
+      <p class="brand-p">區網裡的大金 Wi-Fi 網路卡，依通訊協定分類：</p>
+      <dl class="devs"><div><dt>韌體 2.8.0 以上的網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>大金 Wi-Fi 網路卡目前使用的區網通訊協定。</dd></div><div><dt>BRP069 世代的網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>較舊的網路卡，使用傳統的區網 HTTP 介面。</dd></div><div><dt>加密的 BRP072C 網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>需要網路卡貼紙上的 13 位數金鑰。它的加密方式不一定能和 ESP32 的 TLS 函式庫相容，所以會是實機測試的第一項。</dd></div><div><dt>AirBase 與 SkyFi 吊隱式系統 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。</dd></div><div><dt>只能用雲端的網路卡 <span class="chip chip-no">無法支援</span></dt><dd>設定時會辨識並說明原因，但無法加入：它們沒有區網介面。</dd></div></dl>
+    </div>
+    <div class="brand">
+      <h3>Panasonic 與日立（台灣）</h3>
+      <ul class="brands"><li><h4>Panasonic <span class="chip chip-untested">已寫好，待實機測試</span></h4><p>搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。帳號裡的洗衣機、乾衣機等其他家電也會列出，但無法加入。</p></li><li><h4>日立 <span class="chip chip-untested">已寫好，待實機測試</span></h4><p>冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 AirCloud Go App 的機種不支援。</p></li></ul>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-plat">
+    <div class="intro">
+      <h2 id="h-plat">HomeKit 或 Matter</h2>
+      <p>兩種都內建，但同一時間只會啟用一種，所以不會重複出現。之後可以在管理頁切換，再配對一次。</p>
+    </div>
+    <ul class="plats"><li class="plat"><h3>Apple「家庭」</h3><p class="plat-sub">HomeKit，只用 Apple 裝置</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>全家都用 iPhone、iPad 或 Mac 時最簡單</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>沒有 Apple TV 或 HomePod 也能在家控制</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>加入時會出現「未認證的配件」，點「仍要加入」即可</li></ul></li><li class="plat"><h3>Matter</h3><p class="plat-sub">跨品牌的智慧家庭標準</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>「家庭」、Google Home、Alexa 都能用</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>可以同時加入好幾個 App，家人各用各的</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>在「家庭」App 使用需要 Apple TV 或 HomePod 當家庭中樞</li></ul></li></ul>
+  </section>
+
+  <section class="band" id="start" aria-labelledby="h-start">
+    <div class="intro">
+      <h2 id="h-start">四個步驟就設定好</h2>
+      <p>不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome 或 Edge 的電腦。</p>
+    </div>
+    <ol class="steps"><li><h3>安裝</h3><p>用 USB 把開發板接上電腦，在安裝頁按「連線」。</p></li><li><h3>連上 Wi-Fi</h3><p>在安裝程式裡輸入 Wi-Fi；或用手機連上 <code>KazeBridge32-XXXX</code> 熱點，在那裡選擇 2.4 GHz 網路。</p></li><li><h3>加入空調</h3><p>在家裡的網路打開橋接器的位址，它會列出找到的空調，勾選要加入的即可。</p></li><li><h3>配對</h3><p>選擇 Apple「家庭」或 Matter，掃描頁面上的代碼，空調就會出現在 App 裡。</p></li></ol>
+    <p class="actions"><a class="btn" href="../zh-TW/install/">前往安裝頁</a></p>
   </section>
 
   <section class="band" aria-labelledby="h-local">
@@ -79,39 +121,6 @@
       <p>一片小小的開發板，就能取代為空調架設的 Homebridge 伺服器，而且用手機就能設定好。</p>
     </div>
     <ul class="feats"><li><h3>用瀏覽器安裝</h3><p>把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。</p></li><li><h3>用手機設定</h3><p>連上橋接器的 <code>KazeBridge32-XXXX</code> 熱點，選擇家裡的 2.4 GHz Wi-Fi，從找到的空調裡挑選要加入的，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。</p></li><li><h3>HomeKit 或 Matter</h3><p>直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。</p></li><li><h3>管理頁</h3><p>在 <code>kazebridge32-xxxx.local</code> 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時記錄，並以管理員密碼保護。</p></li><li><h3>MQTT</h3><p>Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。</p></li><li><h3>安全更新</h3><p>從 GitHub Releases 或上傳的檔案更新。只安裝經過簽章的版本，更新失敗會自己退回，設定在升級和退回時都會保留。</p></li></ul>
-  </section>
-
-  <section class="band" id="devices" aria-labelledby="h-dev">
-    <div class="intro">
-      <h2 id="h-dev">支援哪些裝置</h2>
-      <p>一台橋接器可以同時服務所有品牌，所以安裝時不必選擇品牌。以下都已寫進韌體，但都還沒在實機上跑過；第一個版本會註明哪些已經測試過。</p>
-    </div>
-    <div class="brand">
-      <h3>大金</h3>
-      <p class="brand-p">區網裡的大金 Wi-Fi 網路卡，依通訊協定分類：</p>
-      <dl class="devs"><div><dt>韌體 2.8.0 以上的網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>大金 Wi-Fi 網路卡目前使用的區網通訊協定。</dd></div><div><dt>BRP069 世代的網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>較舊的網路卡，使用傳統的區網 HTTP 介面。</dd></div><div><dt>加密的 BRP072C 網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>需要網路卡貼紙上的 13 位數金鑰。它的加密方式不一定能和 ESP32 的 TLS 函式庫相容，所以會是實機測試的第一項。</dd></div><div><dt>AirBase 與 SkyFi 吊隱式系統 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。</dd></div><div><dt>只能用雲端的網路卡 <span class="chip chip-no">無法支援</span></dt><dd>設定時會辨識並說明原因，但無法加入：它們沒有區網介面。</dd></div></dl>
-    </div>
-    <div class="brand">
-      <h3>Panasonic 與日立（台灣）</h3>
-      <ul class="brands"><li><h4>Panasonic <span class="chip chip-untested">已寫好，待實機測試</span></h4><p>搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。帳號裡的洗衣機、乾衣機等其他家電也會列出，但無法加入。</p></li><li><h4>日立 <span class="chip chip-untested">已寫好，待實機測試</span></h4><p>冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 AirCloud Go App 的機種不支援。</p></li></ul>
-    </div>
-  </section>
-
-  <section class="band" id="start" aria-labelledby="h-start">
-    <div class="intro">
-      <h2 id="h-start">四個步驟就設定好</h2>
-      <p>不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome 或 Edge 的電腦。</p>
-    </div>
-    <ol class="steps"><li><h3>安裝</h3><p>用 USB 把開發板接上電腦，在安裝頁按「連線」。</p></li><li><h3>連上 Wi-Fi</h3><p>在安裝程式裡輸入 Wi-Fi；或用手機連上 <code>KazeBridge32-XXXX</code> 熱點，在那裡選擇 2.4 GHz 網路。</p></li><li><h3>加入空調</h3><p>在家裡的網路打開橋接器的位址，它會列出找到的空調，勾選要加入的即可。</p></li><li><h3>配對</h3><p>選擇 Apple「家庭」或 Matter，掃描頁面上的代碼，空調就會出現在 App 裡。</p></li></ol>
-    <p class="actions"><a class="btn" href="../zh-TW/install/">前往安裝頁</a></p>
-  </section>
-
-  <section class="band" aria-labelledby="h-plat">
-    <div class="intro">
-      <h2 id="h-plat">HomeKit 或 Matter</h2>
-      <p>兩種都內建，但同一時間只會啟用一種，所以不會重複出現。之後可以在管理頁切換，再配對一次。</p>
-    </div>
-    <ul class="plats"><li class="plat"><h3>Apple「家庭」</h3><p class="plat-sub">HomeKit，只用 Apple 裝置</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>全家都用 iPhone、iPad 或 Mac 時最簡單</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>沒有 Apple TV 或 HomePod 也能在家控制</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>加入時會出現「未認證的配件」，點「仍要加入」即可</li></ul></li><li class="plat"><h3>Matter</h3><p class="plat-sub">跨品牌的智慧家庭標準</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>「家庭」、Google Home、Alexa 都能用</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>可以同時加入好幾個 App，家人各用各的</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>在「家庭」App 使用需要 Apple TV 或 HomePod 當家庭中樞</li></ul></li></ul>
   </section>
 
   <section class="band" id="docs" aria-labelledby="h-docs">

@@ -5,16 +5,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>用瀏覽器安裝 KazeBridge32</title>
-<meta name="description" content="用 Chrome 或 Edge，透過 USB 把 KazeBridge32 安裝到 ESP32、ESP32-S3 或 ESP32-C6 開發板上，不需要任何開發工具。">
+<title>KazeBridge32 安裝教學｜透過 USB 將韌體寫入 ESP32</title>
+<meta name="description" content="確認開發板容量與瀏覽器需求，透過 USB 在 ESP32、ESP32-S3 或 ESP32-C6 上安裝 KazeBridge32，再設定 Wi-Fi。另附自行建置與 esptool 安裝說明。">
 <link rel="canonical" href="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
 <link rel="alternate" hreflang="en" href="https://ctsite.github.io/KazeBridge32/install/">
 <link rel="alternate" hreflang="zh-TW" href="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
 <link rel="alternate" hreflang="ja" href="https://ctsite.github.io/KazeBridge32/ja/install/">
 <link rel="alternate" hreflang="x-default" href="https://ctsite.github.io/KazeBridge32/install/">
+<meta property="og:site_name" content="KazeBridge32">
 <meta property="og:type" content="website">
-<meta property="og:title" content="用瀏覽器安裝 KazeBridge32">
-<meta property="og:description" content="用 Chrome 或 Edge，透過 USB 把 KazeBridge32 安裝到 ESP32、ESP32-S3 或 ESP32-C6 開發板上，不需要任何開發工具。">
+<meta property="og:title" content="KazeBridge32 安裝教學｜透過 USB 將韌體寫入 ESP32">
+<meta property="og:description" content="確認開發板容量與瀏覽器需求，透過 USB 在 ESP32、ESP32-S3 或 ESP32-C6 上安裝 KazeBridge32，再設定 Wi-Fi。另附自行建置與 esptool 安裝說明。">
 <meta property="og:url" content="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
 <meta property="og:locale" content="zh_TW">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
@@ -45,9 +46,21 @@
     <div class="notice"><h2>尚未發布版本</h2><p>第一個版本還沒發布。在那之前，你可以<a href="https://github.com/ctsite/KazeBridge32#building">自行建置韌體</a>，再以「自行建置」的方式在這裡安裝。</p></div>
   </section>
 
-  <div class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用的映像檔，{size}。&quot;,&quot;own_not_merged&quot;:&quot;這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。&quot;,&quot;own_app&quot;:&quot;這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。&quot;,&quot;own_unknown&quot;:&quot;這個映像檔所用的晶片，安裝程式無法辨識。&quot;,&quot;own_version&quot;:&quot;自行建置&quot;},&quot;wait&quot;:30}'>
+  <nav class="jump" aria-labelledby="h-install">
+    <a href="#flash">選擇韌體</a>
+    <a href="#h-after">安裝之後</a>
+    <a href="#own">自行建置</a>
+    <a href="#esptool">用 esptool 安裝</a>
+  </nav>
+  <section class="prepare" aria-labelledby="h-req">
+    <h2 id="h-req">開始之前</h2>
+    <dl class="checklist"><div><dt>開發板</dt><dd>使用 8 MB 的 ESP32、ESP32-S3 或 ESP32-C6。傳統 ESP32 若只有 4 MB，需使用專用韌體，僅支援 HomeKit。</dd></div><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。</dd></div><div><dt>傳輸線</dt><dd>需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。</dd></div></dl>
+    <details class="build"><summary>USB 連線疑難排解</summary><dl class="reqs"><div><dt>驅動程式</dt><dd>使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。</dd></div><div><dt>BOOT 按鈕</dt><dd>如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。</dd></div></dl></details>
+  </section>
+
+  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用的映像檔，{size}。&quot;,&quot;own_not_merged&quot;:&quot;這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。&quot;,&quot;own_app&quot;:&quot;這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。&quot;,&quot;own_unknown&quot;:&quot;這個映像檔所用的晶片，安裝程式無法辨識。&quot;,&quot;own_version&quot;:&quot;自行建置&quot;},&quot;wait&quot;:30}'>
     <fieldset class="options">
-      <legend>要安裝的項目</legend>
+      <legend>選擇韌體</legend>
       <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>自行建置</strong><small>從電腦選擇合併後的映像檔，適用自訂版本和分支專案，會從位移 0 開始寫入。</small></span></label>
     </fieldset>
     <div class="own" data-own hidden>
@@ -74,11 +87,6 @@
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">安裝之後</h2>
     <ul class="ticks"><li>安裝程式會詢問 Wi-Fi 網路和密碼，並交給橋接器。橋接器連上後，按 <strong>Visit Device</strong> 就會在家裡的網路打開橋接器的頁面，接著從搜尋空調開始設定。</li><li>如果略過這一步，橋接器會改為開啟 <code>KazeBridge32-XXXX</code> 熱點。用手機連上熱點，在那裡設定 Wi-Fi 即可。</li><li>安裝程式的視窗只有英文介面。</li></ul>
-  </section>
-
-  <section class="band-s" aria-labelledby="h-req">
-    <h2 id="h-req">開始之前</h2>
-    <dl class="reqs"><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。</dd></div><div><dt>傳輸線</dt><dd>需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。</dd></div><div><dt>驅動程式</dt><dd>使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。</dd></div><div><dt>BOOT 按鈕</dt><dd>如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。</dd></div></dl>
   </section>
 
   <section class="band-s" id="esptool" aria-labelledby="h-esptool">

@@ -5,16 +5,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KazeBridge32: air conditioners in Apple Home or Matter, on your own network</title>
-<meta name="description" content="Free firmware for an ESP32 board that brings Daikin, Panasonic and Hitachi air conditioners into Apple Home over HomeKit, or into any Matter app, local network first. No Homebridge server.">
+<title>KazeBridge32 | ESP32 AC bridge for HomeKit or Matter</title>
+<meta name="description" content="Connect Daikin air conditioners and selected Panasonic and Hitachi models sold in Taiwan to Apple Home or Matter with open-source ESP32 firmware. Check compatibility and setup requirements.">
 <link rel="canonical" href="https://ctsite.github.io/KazeBridge32/">
 <link rel="alternate" hreflang="en" href="https://ctsite.github.io/KazeBridge32/">
 <link rel="alternate" hreflang="zh-TW" href="https://ctsite.github.io/KazeBridge32/zh-TW/">
 <link rel="alternate" hreflang="ja" href="https://ctsite.github.io/KazeBridge32/ja/">
 <link rel="alternate" hreflang="x-default" href="https://ctsite.github.io/KazeBridge32/">
+<meta property="og:site_name" content="KazeBridge32">
 <meta property="og:type" content="website">
-<meta property="og:title" content="KazeBridge32: air conditioners in Apple Home or Matter, on your own network">
-<meta property="og:description" content="Free firmware for an ESP32 board that brings Daikin, Panasonic and Hitachi air conditioners into Apple Home over HomeKit, or into any Matter app, local network first. No Homebridge server.">
+<meta property="og:title" content="KazeBridge32 | ESP32 AC bridge for HomeKit or Matter">
+<meta property="og:description" content="Connect Daikin air conditioners and selected Panasonic and Hitachi models sold in Taiwan to Apple Home or Matter with open-source ESP32 firmware. Check compatibility and setup requirements.">
 <meta property="og:url" content="https://ctsite.github.io/KazeBridge32/">
 <meta property="og:locale" content="en_US">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
@@ -49,13 +50,13 @@ try {
 <div class="wrap">
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <h1 id="hero-title">Your air conditioners,<br>in your smart home app.</h1>
-      <p class="lede">KazeBridge32 is firmware for a small ESP32 board. It brings your air conditioners into Apple Home over HomeKit, or into Apple Home, Google Home and Alexa over Matter: Daikin over your home Wi-Fi, plus Panasonic and Hitachi models sold in Taiwan. No Homebridge server, and Daikin needs no cloud account.</p>
+      <h1 id="hero-title">Control your AC with HomeKit or Matter</h1>
+      <p class="lede">KazeBridge32 turns an ESP32 into a Wi-Fi bridge for your air conditioners. Use Apple Home with HomeKit, or choose Matter for Apple Home, Google Home or Alexa. No Homebridge server required.</p>
       <div class="actions">
-        <a class="btn" href="install/">Install from your browser</a>
-        <a href="https://github.com/ctsite/KazeBridge32">View on GitHub</a>
+        <a class="btn" href="install/">Open installer</a>
+        <a href="#devices">Check compatibility</a>
       </div>
-      <p class="fine">Free and open source. In development: the first release isn’t out yet.</p>
+      <p class="fine">In development. No release or hardware testing yet.</p>
     </div>
     <div class="room">
       <svg class="unit" viewBox="0 0 480 200" role="img" aria-label="A wall-mounted air conditioner blowing cool air, and its tile in a smart home app."><rect class="unit-body" x="40" y="14" width="400" height="96" rx="28"/><rect class="unit-vent" x="84" y="82" width="312" height="11" rx="5.5"/><circle class="unit-led" cx="398" cy="42" r="5"/><g class="air"><path d="M120 134q120 40 240 0"/><path d="M152 168q88 30 176 0"/><path d="M186 196q54 18 108 0"/></g></svg>
@@ -66,6 +67,47 @@ try {
       </div>
       <p class="hint">Through KazeBridge32, on your own network</p>
     </div>
+  </section>
+
+  <nav class="jump" aria-labelledby="hero-title">
+    <a href="#h-plat">HomeKit or Matter</a>
+    <a href="#start">Set up in four steps</a>
+    <a href="#h-local">Local network first</a>
+    <a href="#h-feat">What it does</a>
+    <a href="#docs">Documentation</a>
+  </nav>
+
+  <section class="band" id="devices" aria-labelledby="h-dev">
+    <div class="intro">
+      <h2 id="h-dev">Which devices</h2>
+      <p>One bridge serves every brand at once, so there is nothing to choose when you install. Everything below is in the firmware, but none of it has run on real hardware yet. The first release will say what has been tested.</p>
+    </div>
+    <div class="brand">
+      <h3>Daikin</h3>
+      <p class="brand-p">Daikin Wi-Fi adapters on your local network, by protocol family.</p>
+      <dl class="devs"><div><dt>Adapters with firmware 2.8.0 or later <span class="chip chip-untested">Written, untested</span></dt><dd>The current local protocol of Daikin’s Wi-Fi adapters.</dd></div><div><dt>BRP069-era adapters <span class="chip chip-untested">Written, untested</span></dt><dd>Older adapters with the classic local HTTP interface.</dd></div><div><dt>Secure BRP072C adapters <span class="chip chip-untested">Written, untested</span></dt><dd>They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library, so this is the first thing tested on real hardware.</dd></div><div><dt>AirBase and SkyFi ducted systems <span class="chip chip-untested">Written, untested</span></dt><dd>SkyFi units are added by address, with their password if they have one.</dd></div><div><dt>Cloud-only adapters <span class="chip chip-no">Not possible</span></dt><dd>Recognised and explained during setup, but they can’t be added: they have no local interface.</dd></div></dl>
+    </div>
+    <div class="brand">
+      <h3>Panasonic and Hitachi (Taiwan)</h3>
+      <ul class="brands"><li><h4>Panasonic <span class="chip chip-untested">Written, untested</span></h4><p>Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances on your account are listed too, but can’t be added.</p></li><li><h4>Hitachi <span class="chip chip-untested">Written, untested</span></h4><p>Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the AirCloud Go app are not supported.</p></li></ul>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-plat">
+    <div class="intro">
+      <h2 id="h-plat">HomeKit or Matter</h2>
+      <p>Both are built in. Only one runs at a time, so nothing shows up twice. You can switch later in the settings pages and pair again.</p>
+    </div>
+    <ul class="plats"><li class="plat"><h3>Apple Home</h3><p class="plat-sub">HomeKit, Apple devices only</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Simplest if everyone uses iPhone, iPad or Mac</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Works at home without an Apple TV or HomePod</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Shows “Uncertified Accessory”. Tap Add Anyway.</li></ul></li><li class="plat"><h3>Matter</h3><p class="plat-sub">The cross-brand smart home standard</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Works with Apple Home, Google Home and Alexa</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Can be added to several apps at once</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Apple Home needs an Apple TV or HomePod as a home hub</li></ul></li></ul>
+  </section>
+
+  <section class="band" id="start" aria-labelledby="h-start">
+    <div class="intro">
+      <h2 id="h-start">Set up in four steps</h2>
+      <p>No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome or Edge.</p>
+    </div>
+    <ol class="steps"><li><h3>Install</h3><p>Connect the board to your computer by USB and press Connect on the install page.</p></li><li><h3>Join Wi-Fi</h3><p>Enter your Wi-Fi in the installer. Or join the <code>KazeBridge32-XXXX</code> hotspot from your phone and pick your 2.4 GHz network there.</p></li><li><h3>Add air conditioners</h3><p>Open the bridge’s address on your home network. It lists the air conditioners it finds; choose the ones to add.</p></li><li><h3>Pair</h3><p>Choose Apple Home or Matter and scan the code the page shows. Your air conditioners appear in the app.</p></li></ol>
+    <p class="actions"><a class="btn" href="install/">Go to the installer</a></p>
   </section>
 
   <section class="band" aria-labelledby="h-local">
@@ -89,39 +131,6 @@ try {
       <p>One small board replaces a Homebridge server for your air conditioners, and sets itself up from your phone.</p>
     </div>
     <ul class="feats"><li><h3>Install from your browser</h3><p>Plug the board into a computer and install the firmware from this site. The installer can hand over your Wi-Fi details in the same step.</p></li><li><h3>Set up from your phone</h3><p>Join the bridge’s <code>KazeBridge32-XXXX</code> hotspot, pick your 2.4 GHz Wi-Fi, choose from the air conditioners it finds, and pair with the code shown. In English, 繁體中文 or 日本語.</p></li><li><h3>HomeKit or Matter</h3><p>Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again.</p></li><li><h3>Settings pages</h3><p>Live status of every unit and of the bridge, a Tasmota-style information page and a live log at <code>kazebridge32-xxxx.local</code>, behind an admin password.</p></li><li><h3>MQTT</h3><p>Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter.</p></li><li><h3>Safe updates</h3><p>Update from GitHub Releases or an uploaded file. Only signed releases are installed, a bad update undoes itself, and settings survive updates and rollbacks.</p></li></ul>
-  </section>
-
-  <section class="band" id="devices" aria-labelledby="h-dev">
-    <div class="intro">
-      <h2 id="h-dev">Which devices</h2>
-      <p>One bridge serves every brand at once, so there is nothing to choose when you install. Everything below is in the firmware, but none of it has run on real hardware yet. The first release will say what has been tested.</p>
-    </div>
-    <div class="brand">
-      <h3>Daikin</h3>
-      <p class="brand-p">Daikin Wi-Fi adapters on your local network, by protocol family.</p>
-      <dl class="devs"><div><dt>Adapters with firmware 2.8.0 or later <span class="chip chip-untested">Written, untested</span></dt><dd>The current local protocol of Daikin’s Wi-Fi adapters.</dd></div><div><dt>BRP069-era adapters <span class="chip chip-untested">Written, untested</span></dt><dd>Older adapters with the classic local HTTP interface.</dd></div><div><dt>Secure BRP072C adapters <span class="chip chip-untested">Written, untested</span></dt><dd>They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library, so this is the first thing tested on real hardware.</dd></div><div><dt>AirBase and SkyFi ducted systems <span class="chip chip-untested">Written, untested</span></dt><dd>SkyFi units are added by address, with their password if they have one.</dd></div><div><dt>Cloud-only adapters <span class="chip chip-no">Not possible</span></dt><dd>Recognised and explained during setup, but they can’t be added: they have no local interface.</dd></div></dl>
-    </div>
-    <div class="brand">
-      <h3>Panasonic and Hitachi (Taiwan)</h3>
-      <ul class="brands"><li><h4>Panasonic <span class="chip chip-untested">Written, untested</span></h4><p>Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances on your account are listed too, but can’t be added.</p></li><li><h4>Hitachi <span class="chip chip-untested">Written, untested</span></h4><p>Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the AirCloud Go app are not supported.</p></li></ul>
-    </div>
-  </section>
-
-  <section class="band" id="start" aria-labelledby="h-start">
-    <div class="intro">
-      <h2 id="h-start">Set up in four steps</h2>
-      <p>No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome or Edge.</p>
-    </div>
-    <ol class="steps"><li><h3>Install</h3><p>Connect the board to your computer by USB and press Connect on the install page.</p></li><li><h3>Join Wi-Fi</h3><p>Enter your Wi-Fi in the installer. Or join the <code>KazeBridge32-XXXX</code> hotspot from your phone and pick your 2.4 GHz network there.</p></li><li><h3>Add air conditioners</h3><p>Open the bridge’s address on your home network. It lists the air conditioners it finds; choose the ones to add.</p></li><li><h3>Pair</h3><p>Choose Apple Home or Matter and scan the code the page shows. Your air conditioners appear in the app.</p></li></ol>
-    <p class="actions"><a class="btn" href="install/">Go to the installer</a></p>
-  </section>
-
-  <section class="band" aria-labelledby="h-plat">
-    <div class="intro">
-      <h2 id="h-plat">HomeKit or Matter</h2>
-      <p>Both are built in. Only one runs at a time, so nothing shows up twice. You can switch later in the settings pages and pair again.</p>
-    </div>
-    <ul class="plats"><li class="plat"><h3>Apple Home</h3><p class="plat-sub">HomeKit, Apple devices only</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Simplest if everyone uses iPhone, iPad or Mac</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Works at home without an Apple TV or HomePod</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Shows “Uncertified Accessory”. Tap Add Anyway.</li></ul></li><li class="plat"><h3>Matter</h3><p class="plat-sub">The cross-brand smart home standard</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Works with Apple Home, Google Home and Alexa</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Can be added to several apps at once</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Apple Home needs an Apple TV or HomePod as a home hub</li></ul></li></ul>
   </section>
 
   <section class="band" id="docs" aria-labelledby="h-docs">

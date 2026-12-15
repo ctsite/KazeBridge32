@@ -5,16 +5,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install KazeBridge32 from your browser</title>
-<meta name="description" content="Install KazeBridge32 on an ESP32, ESP32-S3 or ESP32-C6 board over USB, from Chrome or Edge. No toolchain needed.">
+<title>Install KazeBridge32 firmware on ESP32 over USB</title>
+<meta name="description" content="Check ESP32 board and browser requirements, flash KazeBridge32 over USB and set up Wi-Fi. Includes instructions for custom builds and esptool.">
 <link rel="canonical" href="https://ctsite.github.io/KazeBridge32/install/">
 <link rel="alternate" hreflang="en" href="https://ctsite.github.io/KazeBridge32/install/">
 <link rel="alternate" hreflang="zh-TW" href="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
 <link rel="alternate" hreflang="ja" href="https://ctsite.github.io/KazeBridge32/ja/install/">
 <link rel="alternate" hreflang="x-default" href="https://ctsite.github.io/KazeBridge32/install/">
+<meta property="og:site_name" content="KazeBridge32">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Install KazeBridge32 from your browser">
-<meta property="og:description" content="Install KazeBridge32 on an ESP32, ESP32-S3 or ESP32-C6 board over USB, from Chrome or Edge. No toolchain needed.">
+<meta property="og:title" content="Install KazeBridge32 firmware on ESP32 over USB">
+<meta property="og:description" content="Check ESP32 board and browser requirements, flash KazeBridge32 over USB and set up Wi-Fi. Includes instructions for custom builds and esptool.">
 <meta property="og:url" content="https://ctsite.github.io/KazeBridge32/install/">
 <meta property="og:locale" content="en_US">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
@@ -55,9 +56,21 @@ try {
     <div class="notice"><h2>No release yet</h2><p>The first release isn’t out yet. Until then you can <a href="https://github.com/ctsite/KazeBridge32#building">build the firmware yourself</a> and install it here as your own build.</p></div>
   </section>
 
-  <div class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;Image for {chip}, {size}.&quot;,&quot;own_not_merged&quot;:&quot;This doesn’t look like a merged image. Make one with `idf.py merge-bin`.&quot;,&quot;own_app&quot;:&quot;This is an app image, not a merged image. Make a merged one with `idf.py merge-bin`.&quot;,&quot;own_unknown&quot;:&quot;This image is for a chip the installer doesn’t know.&quot;,&quot;own_version&quot;:&quot;own build&quot;},&quot;wait&quot;:30}'>
+  <nav class="jump" aria-labelledby="h-install">
+    <a href="#flash">Choose firmware</a>
+    <a href="#h-after">After installing</a>
+    <a href="#own">Own builds</a>
+    <a href="#esptool">Install with esptool</a>
+  </nav>
+  <section class="prepare" aria-labelledby="h-req">
+    <h2 id="h-req">Before you start</h2>
+    <dl class="checklist"><div><dt>Board</dt><dd>ESP32, ESP32-S3 or ESP32-C6 with 8 MB flash. Classic ESP32 boards with 4 MB need a separate HomeKit-only build.</dd></div><div><dt>Browser</dt><dd>Chrome, Edge or Firefox on a computer, or Chrome on Android. iPhone and iPad can’t install firmware.</dd></div><div><dt>Cable</dt><dd>A USB cable that carries data. Some cables only charge: if no port shows up, try another.</dd></div></dl>
+    <details class="build"><summary>USB connection help</summary><dl class="reqs"><div><dt>Driver</dt><dd>Boards with a CP210x or CH34x USB-to-serial chip may need its driver: <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x (Silicon Labs)</a>, <a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x (WCH)</a>. ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none.</dd></div><div><dt>BOOT button</dt><dd>If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts.</dd></div></dl></details>
+  </section>
+
+  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;Image for {chip}, {size}.&quot;,&quot;own_not_merged&quot;:&quot;This doesn’t look like a merged image. Make one with `idf.py merge-bin`.&quot;,&quot;own_app&quot;:&quot;This is an app image, not a merged image. Make a merged one with `idf.py merge-bin`.&quot;,&quot;own_unknown&quot;:&quot;This image is for a chip the installer doesn’t know.&quot;,&quot;own_version&quot;:&quot;own build&quot;},&quot;wait&quot;:30}'>
     <fieldset class="options">
-      <legend>What to install</legend>
+      <legend>Choose firmware</legend>
       <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>Own build</strong><small>A merged image from your computer, for custom builds and forks. It is written from offset 0.</small></span></label>
     </fieldset>
     <div class="own" data-own hidden>
@@ -84,11 +97,6 @@ try {
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">After installing</h2>
     <ul class="ticks"><li>The installer asks for your Wi-Fi network and password and hands them to the bridge. Once it has joined, <strong>Visit Device</strong> opens the bridge’s page on your network, where setup continues with finding your air conditioners.</li><li>Skip that step, and the bridge starts its <code>KazeBridge32-XXXX</code> hotspot instead. Join it from your phone and set up Wi-Fi there.</li></ul>
-  </section>
-
-  <section class="band-s" aria-labelledby="h-req">
-    <h2 id="h-req">Before you start</h2>
-    <dl class="reqs"><div><dt>Browser</dt><dd>Chrome, Edge or Firefox on a computer, or Chrome on Android. iPhone and iPad can’t install firmware.</dd></div><div><dt>Cable</dt><dd>A USB cable that carries data. Some cables only charge: if no port shows up, try another.</dd></div><div><dt>Driver</dt><dd>Boards with a CP210x or CH34x USB-to-serial chip may need its driver: <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x (Silicon Labs)</a>, <a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x (WCH)</a>. ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none.</dd></div><div><dt>BOOT button</dt><dd>If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts.</dd></div></dl>
   </section>
 
   <section class="band-s" id="esptool" aria-labelledby="h-esptool">

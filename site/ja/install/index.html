@@ -5,16 +5,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ブラウザーから KazeBridge32 をインストール</title>
-<meta name="description" content="Chrome か Edge から USB 経由で、ESP32、ESP32-S3、ESP32-C6 ボードに KazeBridge32 をインストールします。開発ツールは不要です。">
+<title>ESP32 に KazeBridge32 を USB 経由でインストール</title>
+<meta name="description" content="ボードとブラウザーの要件を確認し、USB 経由で ESP32 に KazeBridge32 を書き込んで Wi-Fi を設定します。独自ビルドと esptool の手順も掲載しています。">
 <link rel="canonical" href="https://ctsite.github.io/KazeBridge32/ja/install/">
 <link rel="alternate" hreflang="en" href="https://ctsite.github.io/KazeBridge32/install/">
 <link rel="alternate" hreflang="zh-TW" href="https://ctsite.github.io/KazeBridge32/zh-TW/install/">
 <link rel="alternate" hreflang="ja" href="https://ctsite.github.io/KazeBridge32/ja/install/">
 <link rel="alternate" hreflang="x-default" href="https://ctsite.github.io/KazeBridge32/install/">
+<meta property="og:site_name" content="KazeBridge32">
 <meta property="og:type" content="website">
-<meta property="og:title" content="ブラウザーから KazeBridge32 をインストール">
-<meta property="og:description" content="Chrome か Edge から USB 経由で、ESP32、ESP32-S3、ESP32-C6 ボードに KazeBridge32 をインストールします。開発ツールは不要です。">
+<meta property="og:title" content="ESP32 に KazeBridge32 を USB 経由でインストール">
+<meta property="og:description" content="ボードとブラウザーの要件を確認し、USB 経由で ESP32 に KazeBridge32 を書き込んで Wi-Fi を設定します。独自ビルドと esptool の手順も掲載しています。">
 <meta property="og:url" content="https://ctsite.github.io/KazeBridge32/ja/install/">
 <meta property="og:locale" content="ja_JP">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
@@ -45,9 +46,21 @@
     <div class="notice"><h2>リリースはまだありません</h2><p>最初のリリースはまだ公開されていません。それまでは<a href="https://github.com/ctsite/KazeBridge32#building">ファームウェアを自分でビルド</a>し、「自分のビルド」としてここからインストールできます。</p></div>
   </section>
 
-  <div class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用のイメージ、{size}。&quot;,&quot;own_not_merged&quot;:&quot;結合イメージではないようです。`idf.py merge-bin` で作成してください。&quot;,&quot;own_app&quot;:&quot;これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。&quot;,&quot;own_unknown&quot;:&quot;インストーラーが認識できないチップ用のイメージです。&quot;,&quot;own_version&quot;:&quot;自分のビルド&quot;},&quot;wait&quot;:30}'>
+  <nav class="jump" aria-labelledby="h-install">
+    <a href="#flash">ファームウェアを選択</a>
+    <a href="#h-after">インストールしたあと</a>
+    <a href="#own">自分のビルド</a>
+    <a href="#esptool">esptool でインストール</a>
+  </nav>
+  <section class="prepare" aria-labelledby="h-req">
+    <h2 id="h-req">始める前に</h2>
+    <dl class="checklist"><div><dt>ボード</dt><dd>8 MB の ESP32、ESP32-S3、ESP32-C6 が対象です。従来の ESP32 の 4 MB 版には HomeKit 専用ビルドが必要です。</dd></div><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad ではインストールできません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブルが必要です。充電専用のケーブルもあるので、ポートが表示されない場合は別のケーブルを試してください。</dd></div></dl>
+    <details class="build"><summary>USB 接続のトラブル対処</summary><dl class="reqs"><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl></details>
+  </section>
+
+  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用のイメージ、{size}。&quot;,&quot;own_not_merged&quot;:&quot;結合イメージではないようです。`idf.py merge-bin` で作成してください。&quot;,&quot;own_app&quot;:&quot;これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。&quot;,&quot;own_unknown&quot;:&quot;インストーラーが認識できないチップ用のイメージです。&quot;,&quot;own_version&quot;:&quot;自分のビルド&quot;},&quot;wait&quot;:30}'>
     <fieldset class="options">
-      <legend>インストールするもの</legend>
+      <legend>ファームウェアを選択</legend>
       <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>自分のビルド</strong><small>パソコン上の結合イメージ。カスタムビルドやフォーク向けで、オフセット 0 から書き込みます。</small></span></label>
     </fieldset>
     <div class="own" data-own hidden>
@@ -74,11 +87,6 @@
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">インストールしたあと</h2>
     <ul class="ticks"><li>インストーラーが Wi-Fi のネットワークとパスワードを尋ね、ブリッジに渡します。接続できたら <strong>Visit Device</strong> で自宅のネットワーク上のブリッジのページが開き、エアコンの検索から設定を続けられます。</li><li>この手順を飛ばすと、ブリッジは代わりに <code>KazeBridge32-XXXX</code> ホットスポットを開始します。スマホで接続して、そこで Wi-Fi を設定してください。</li><li>インストーラーの画面は英語のみです。</li></ul>
-  </section>
-
-  <section class="band-s" aria-labelledby="h-req">
-    <h2 id="h-req">始める前に</h2>
-    <dl class="reqs"><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad ではインストールできません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブルが必要です。充電専用のケーブルもあるので、ポートが表示されない場合は別のケーブルを試してください。</dd></div><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl>
   </section>
 
   <section class="band-s" id="esptool" aria-labelledby="h-esptool">

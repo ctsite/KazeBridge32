@@ -107,7 +107,7 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 
 /* ---------- Hero: copy on the left, an indoor unit and its tile on the right ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; align-items: center; padding-top: 40px; }
-.hero-copy h1 { font-size: clamp(40px, 5.6vw, 66px); font-weight: 760; letter-spacing: -0.035em; line-height: 1.05; text-wrap: balance; }
+.hero-copy h1 { font-size: clamp(34px, 4.8vw, 58px); font-weight: 760; letter-spacing: -0.035em; line-height: 1.05; text-wrap: balance; }
 .cjk .hero-copy h1 { font-size: clamp(32px, 4.4vw, 50px); letter-spacing: 0; line-height: 1.25; }
 .hero-copy .lede { margin-top: 22px; font-size: 19px; color: var(--muted); max-width: 32em; }
 
@@ -139,8 +139,25 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 .tile-now { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .hint { margin-top: 14px; font-size: 14px; color: var(--muted); text-align: center; }
 
+main [id] { scroll-margin-top: 24px; }
+.hero-copy .fine { border-left: 3px solid var(--brand); padding-left: 12px; }
+.jump {
+  display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 36px; padding-block: 10px;
+  border-block: 1px solid var(--rule);
+}
+.jump a { padding-block: 8px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.jump a:hover { text-decoration: underline; }
+.jump a::after { content: " ↓"; }
+.prepare { margin-top: 32px; }
+.prepare h2 { font-size: 24px; }
+.checklist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 20px 0; }
+.checklist dt { color: var(--link); font-weight: 680; }
+.checklist dd { margin: 4px 0 0; font-size: 16px; color: var(--muted); }
+.install, .installer > *, .file, .file input, .go > *, .hero-copy { min-width: 0; overflow-wrap: anywhere; }
+.file input { width: 100%; }
+
 /* ---------- Sections ---------- */
-section.band { padding-top: 104px; }
+section.band { padding-top: 72px; }
 .intro { max-width: 42em; }
 .intro p { margin-top: 14px; font-size: 18.5px; color: var(--muted); }
 
@@ -218,7 +235,7 @@ section.band { padding-top: 104px; }
 .install-head .lede { margin-top: 16px; font-size: 19px; color: var(--muted); }
 .release { margin-top: 18px; font-size: 15.5px; }
 .release .sep { margin-inline: 6px; color: var(--muted); }
-.notice { margin-top: 22px; padding: 18px 22px; border: 1.5px dashed var(--rule); border-radius: 16px; }
+.notice { margin-top: 22px; padding: 18px 22px; background: var(--sheet); border-left: 4px solid var(--brand); border-radius: 16px; }
 .notice h2 { font-size: 18px; letter-spacing: 0; }
 .notice p { margin-top: 6px; color: var(--muted); font-size: 16px; }
 
@@ -294,7 +311,7 @@ footer { margin-top: 112px; padding-block: 40px 56px; border-top: 1px solid var(
   .erase { grid-column: 1; grid-row: auto; }
   .foot { grid-template-columns: 1fr; }
   .foot .langs { justify-content: flex-start; }
-  section.band { padding-top: 80px; }
+  section.band { padding-top: 52px; }
   .flow { flex-direction: column; align-items: flex-start; }
   .node { flex: none; grid-template-columns: 60px auto; justify-items: start; column-gap: 16px; text-align: left; }
   .node-icon { grid-row: span 2; margin: 0; }
@@ -306,6 +323,14 @@ footer { margin-top: 112px; padding-block: 40px 56px; border-top: 1px solid var(
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }
+  .masthead { gap: 8px; flex-wrap: wrap; }
+  .jump { gap: 0 18px; margin-top: 24px; }
+  .checklist { grid-template-columns: 1fr; gap: 14px; }
+  .hero, .installer { grid-template-columns: minmax(0, 1fr); }
+  .hero-copy .lede, .install-head .lede { font-size: 17px; }
+  .hero .actions { margin-top: 22px; }
+  .hero { gap: 24px; }
+  .unit { max-width: 260px; }
   .privacy, .feats, .docs, .steps, .brands, .plats { grid-template-columns: 1fr; }
   .hide-s { display: none; }
   .room { padding: 26px 16px 20px; }
