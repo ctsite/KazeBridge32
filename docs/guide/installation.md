@@ -1,6 +1,10 @@
 # Installation
 
-KazeBridge32 runs on an ESP32 development board. Until the first release, it is installed by building it from source and flashing it over USB.
+Check that your [devices and Wi-Fi adapters are compatible](supported-devices.md) before choosing a board. One low-cost ESP32 can serve multiple units. Install KazeBridge32 only on the ESP32. Leave the air conditioners and their Wi-Fi modules in place with their original firmware.
+
+You can keep using the original app and remote. For Panasonic, share the devices with a second account for the bridge so the phone app stays signed in.
+
+Until the first release, build KazeBridge32 from source and flash the ESP32 over USB.
 
 ## Boards
 
