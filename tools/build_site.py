@@ -61,6 +61,14 @@ import i18n  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
+
+def stamp(name):
+    """An asset's name with a hash of its content as the query, so a deploy
+    never pairs new pages with an older copy that a browser or Cloudflare
+    kept (assets are cached for hours)."""
+    data = (SITE / "assets" / name).read_bytes()
+    return "%s?v=%s" % (name, hashlib.sha256(data).hexdigest()[:10])
+
 REPO = "https://github.com/ctsite/KazeBridge32"
 REPO_NAME = REPO.split("github.com/", 1)[1]
 BRANCH = "main"
@@ -259,17 +267,17 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
 <meta property="og:locale" content="{og}">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="{a}icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{a}site.css">
+<link rel="icon" href="{a}{v_icon}" type="image/svg+xml">
+<link rel="stylesheet" href="{a}{v_css}">
 {redirect}{extra_head}</head>
 <body>
 <a class="skip" href="#main">{skip}</a>
 <header class="wrap masthead">
-  <a class="wordmark" href="{home}"><img src="{a}icon.svg" alt="" width="28" height="28">KazeBridge32</a>
+  <a class="wordmark" href="{home}"><img src="{a}{v_icon}" alt="" width="28" height="28">KazeBridge32</a>
   <a class="nav" href="{install}"{cur_install}>{nav_install}</a>
   <a class="nav hide-s" href="{repo}/tree/{branch}/docs">{nav_docs}</a>
   <a class="tip" href="{boba}" aria-label="{support_boba}" title="{support_boba}">
-    <img src="{a}boba.png" width="24" height="24" alt=""><span>{support_boba}</span>
+    <img src="{a}{v_boba}" width="24" height="24" alt=""><span>{support_boba}</span>
   </a>
   <details class="lang">
     <summary aria-label="{lang_menu}">{globe}<span>{native}</span></summary>
@@ -287,7 +295,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
     </div>
     <div>
       <div class="actions">
-        <a class="btn" href="{boba}"><img src="{a}boba.png" width="24" height="24" alt="">{support_boba}</a>
+        <a class="btn" href="{boba}"><img src="{a}{v_boba}" width="24" height="24" alt="">{support_boba}</a>
         <a href="https://paypal.me/tasict">{support_paypal}</a>
       </div>
       <p class="fine">{support_note}</p>
@@ -313,11 +321,12 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
     <p class="tm">{tm}</p>
   </div>
 </footer>
-<script src="{a}site.js"></script>
+<script src="{a}{v_js}"></script>
 </body>
 </html>
 """.format(
         hl=hl, cjk=html_class(lang), title=esc(title), desc=esc(desc), base=BASE, ldir=ldir, page=page, alts=alts, og=og, a=a,
+        v_icon=stamp("icon.svg"), v_css=stamp("site.css"), v_boba=stamp("boba.png"), v_js=stamp("site.js"),
         redirect=redirect_script(reg, up, page) if code == reg["default"] else "", extra_head=extra_head,
         skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
         nav_install=esc(t["nav_install"]), nav_docs=esc(t["nav_docs"]), nav_source=esc(t["nav_source"]),
@@ -715,7 +724,7 @@ def install_page(t, lang, release):
         credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE",
                     esptool=ESPTOOL_JS_VERSION, esptool_license=up + ESPTOOL_JS_DIR + "/LICENSE"))
     head = ('<script type="module" src="%sesp-web-tools/install-button.js"></script>\n'
-            '<script src="%sinstall.js" defer></script>\n' % (a, a))
+            '<script src="%s%s" defer></script>\n' % (a, a, stamp("install.js")))
     return body, head
 
 
@@ -800,8 +809,8 @@ def build_demo(out, reg, text, i18n_dir, version):
     if page.count("</head>") != 1:
         raise Error("build_web.py: the page has no single </head>")
     head = ('<meta name="robots" content="noindex"><script>window.KB_DEMO=%s;</script>'
-            '<script src="../assets/demo.js"></script></head>'
-            % json.dumps(cfg, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+            '<script src="../assets/%s"></script></head>'
+            % (json.dumps(cfg, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"), stamp("demo.js")))
     dest = out / DEMO_PAGE
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(page.replace("</head>", head), "utf-8")
