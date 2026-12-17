@@ -280,6 +280,12 @@ A.mode = function (m) { change(S.ud.kind === 'climate' ? {mode: m} : {mode_name:
 // is the slide itself.
 function setFan(f) { if (f && shown(S.ud).fan !== f) change({fan: f}); }
 function fanSteps(c) { return (c || []).filter(function (x) { return x !== 'auto'; }); }
+// How long a fan mark takes to turn once: less at higher speeds, a middle
+// pace on Auto.
+function fanDur(list, f) {
+  var st = fanSteps(list), i = st.indexOf(f);
+  return (i < 0 ? 1.3 : 2.4 - 1.9 * i / Math.max(1, st.length - 1)).toFixed(2) + 's';
+}
 A.fan = function (f) { if (Date.now() - (S.slid || 0) > 500) setFan(f); };
 A.fanAt = function (i) { setFan(fanSteps(S.ud.caps.fan)[i]); };
 A.step = function (d) {
@@ -300,7 +306,13 @@ function controls(u) {
   else if (pend(u.id)) sub = spin(14) + T('sending');
   else if (cf) sub = ic('tick', 14) + T('confirmed');
   else sub = esc(readings(k, s, 1));
-  var h = '<div class="cs top"><span class="ct' + (on ? ' on' : '') + '">' + (on && cl ? ic('hero', 32) : kindIcon(k, 26)) + '</span>' +
+  // The mark moves while the unit reports it is on, so its starting is
+  // also the answer to a tap on power: air flows from an air conditioner,
+  // water moves in a dehumidifier's drop, the other kinds' fan turns at
+  // their speed. Warm colours while heating.
+  var r = u.state, run = live && r.power !== false, spn = !cl && k !== 'dehumidifier';
+  var h = '<div class="cs top"><span class="ct' + (run ? ' on' + (cl && (r.mode === 'heat' || r.activity === 'heating') ? ' warm' : '') + (spn ? ' spn' : '') : '') + '"' +
+    (run && spn ? ' style="--d:' + fanDur(c.fan, r.fan) + '"' : '') + '>' + kindIcon(k, cl ? 32 : 26) + '</span>' +
     '<span class="tx"><span class="t1">' + esc(u.state ? doing(k, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="polite">' + sub + '</span></span>' +
     '<button type="button" class="pwr" role="switch" data-a="power" aria-label="' + T('st.power') + '" aria-checked="' + (u.state ? s.power !== false : false) + '"' +
     dis(!live) + '>' + ic('power', 24) + '</button></div>';
@@ -312,7 +324,7 @@ function controls(u) {
   }
   var modes = (cl ? c.modes : c.mode_names) || [];
   if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', x); });
-  if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on);
+  if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on, cl && run);
   return card(h, 'ctl');
 }
 function stepBtn(d, icon, label, off) {
@@ -330,12 +342,12 @@ function segRow(label, act, list, cur, off, name) {
 }
 // The fan: one bar per step, rising from Quiet to the fastest level and
 // lit up to the current one, with Auto as a chip beside the setting in
-// words. A slide shows S.drag until it is let go. The fan mark turns
-// faster with the speed.
-function fanRow(list, cur, on) {
+// words. A slide shows S.drag until it is let go. On an air conditioner
+// the fan mark turns faster with the speed; the other kinds' unit mark
+// above does that already.
+function fanRow(list, cur, on, turn) {
   var st = fanSteps(list), n = st.length, v = S.drag != null ? st[S.drag] : cur, i = st.indexOf(v), h;
-  var sp = on ? (i < 0 ? 1.3 : 2.4 - 1.9 * i / Math.max(1, n - 1)).toFixed(2) : 0;
-  h = '<div class="cs"><div class="fh"><span class="fi' + (on ? ' on' : '') + '" style="--d:' + sp + 's">' + ic('fan', 18) + '</span><span class="cap">' +
+  h = '<div class="cs"><div class="fh"><span class="fi' + (on ? ' on' : '') + (turn ? ' go' : '') + '" style="--d:' + fanDur(list, v) + '">' + ic('fan', 18) + '</span><span class="cap">' +
     T('st.fan') + '</span><b>' + esc(fanText(v)) + '</b>' + (list.indexOf('auto') < 0 ? '' : '<button type="button" class="pill" data-a="fan" data-v="auto" aria-pressed="' +
     (v === 'auto') + '"' + dis(!on) + '>' + T('fan.auto') + '</button>') + '</div><div class="sl" data-sl="fanAt" role="group" aria-label="' +
     T('st.fan') + '"' + (on ? '' : ' aria-disabled="true"') + '>';

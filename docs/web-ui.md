@@ -47,7 +47,7 @@ Every screen has to be obvious to use and look finished (owner's rule, 2026-12-1
 - An iOS-settings look: grouped cards on a light gray background (light) or black (dark), 16 px corner radius, separators between rows, a blue accent, large bold titles.
 - **Airflow identity.** The app mark on `welcome` is the air conditioner with moving air under it, on a blue-to-teal gradient, the same colours as the website. The gradient goes behind marks only, never behind text.
 - **Brand marks.** A brand is shown by its first letter on a tile tinted with the accent, never by a vendor logo.
-- **Waiting.** A list that is still loading shows skeleton rows in its own shape, not a page-wide spinner. Animations (screen fade, skeletons, the moving air, the live dot) stop under `prefers-reduced-motion`.
+- **Waiting.** A list that is still loading shows skeleton rows in its own shape, not a page-wide spinner. Animations (screen fade, skeletons, the moving air, a running unit's mark, the turning fan, the live dot) stop under `prefers-reduced-motion`.
 - **The primary button** sits right under a form's last field. On long lists (Discover) it sits in a bar that stays at the bottom of the screen while the list scrolls. The bar is a solid colour: no `backdrop-filter`, which captive portal browsers may lack.
 - Setup shows its progress as a bar of four segments captioned with the step's name ([setup-flow.md](setup-flow.md#screens)).
 - Light and dark themes follow `prefers-color-scheme`.

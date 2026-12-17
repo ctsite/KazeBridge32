@@ -5,7 +5,7 @@
   --fill: rgba(118,118,128,.12); --accent: #0060DF; --btn: #0060DF; --on: #34C759;
   --ok: #1E7A34; --okbg: rgba(52,199,89,.15); --bad: #C4001A; --badbg: rgba(255,59,48,.12);
   --warn: #8F3F00; --warnbg: rgba(255,149,0,.16); --mute: #8E8E93; --scrim: rgba(0,0,0,.32); --pop: #FFFFFF;
-  --tint: rgba(0,96,223,.1); --air: linear-gradient(140deg, #0060DF, #0B8FA3); --heat: #C2410C;
+  --tint: rgba(0,96,223,.1); --air: linear-gradient(140deg, #0060DF, #0B8FA3); --heat: #C2410C; --warm: rgba(194,65,12,.12);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -14,7 +14,7 @@
     --fill: rgba(118,118,128,.26); --accent: #5AA9FF; --btn: #0A6CDB; --on: #30D158;
     --ok: #30D158; --okbg: rgba(48,209,88,.16); --bad: #FF6961; --badbg: rgba(255,69,58,.18);
     --warn: #FFB340; --warnbg: rgba(255,159,10,.18); --mute: #8E8E93; --scrim: rgba(0,0,0,.6); --pop: #2C2C2E;
-    --tint: rgba(90,169,255,.16); --air: linear-gradient(140deg, #0A6CDB, #1A9FB3); --heat: #FF9F0A;
+    --tint: rgba(90,169,255,.16); --air: linear-gradient(140deg, #0A6CDB, #1A9FB3); --heat: #FF9F0A; --warm: rgba(255,159,10,.16);
   }
 }
 * { box-sizing: border-box; }
@@ -203,6 +203,9 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .ct { width: 52px; height: 52px; flex: none; border-radius: 15px; background: var(--fill); color: var(--sub); display: flex; align-items: center; justify-content: center; transition: background .3s, color .3s; }
 .ct.on { background: var(--tint); color: var(--accent); }
 .ct.on .air { animation: blow 2.8s ease-in-out infinite; }
+.ct.on .wv { animation: bob 2.4s ease-in-out infinite; }
+.ct.spn svg { animation: spin var(--d) linear infinite; }
+.ct.warm { background: var(--warm); color: var(--heat); }
 .pwr, .rb { width: 52px; height: 52px; flex: none; border: 0; border-radius: 26px; background: var(--fill); color: var(--sub); display: flex; align-items: center; justify-content: center; }
 .pwr { transition: background .25s, color .25s, box-shadow .25s; }
 .pwr[aria-checked=true] { background: var(--air); color: #fff; box-shadow: 0 6px 16px rgba(0,96,223,.3); }
@@ -221,7 +224,7 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .fh b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
 .fi { display: flex; color: var(--sub); }
 .fi.on { color: var(--accent); }
-.fi.on svg { animation: spin var(--d) linear infinite; }
+.fi.go svg { animation: spin var(--d) linear infinite; }
 .pill[aria-pressed=true] { background: var(--btn); color: #fff; }
 .sl { display: flex; margin-top: 4px; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .sl button { flex: 1; min-width: 0; height: 52px; padding: 0 0 4px; border: 0; background: transparent; display: flex; align-items: flex-end; justify-content: center; }
@@ -272,8 +275,9 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 @keyframes pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes pulse { 50% { opacity: .35; } }
 @keyframes blow { 50% { transform: translateY(3px); opacity: .55; } }
+@keyframes bob { 50% { transform: translateY(-1.5px); } }
 @media (prefers-reduced-motion: reduce) {
-  .scr, .sheet, .menu, .live .on, .sk i, .hero.app .air, .ct.on .air, .fi.on svg { animation: none; }
+  .scr, .sheet, .menu, .live .on, .sk i, .hero.app .air, .ct.on .air, .ct.on .wv, .ct.spn svg, .fi.go svg { animation: none; }
   .pwr { transition: none; }
   .spin { animation-duration: 2.4s; }
 }
