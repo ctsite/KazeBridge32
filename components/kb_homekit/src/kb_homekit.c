@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_event.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -76,7 +77,8 @@ static int s_n;
 static SemaphoreHandle_t s_lock;
 static QueueHandle_t s_q;
 static bool s_started;
-static bool s_hap_init; // hap_init ran: HAP can't be set up a second time
+static bool s_hap_init;              // hap_init ran: HAP can't be set up a second time
+static volatile bool s_pairing_shut; // HAP closed pairing mode: 10 minutes passed unpaired
 
 // Internal RAM HomeKit takes: its tasks, sockets and the bridge
 // accessory, then each bridged accessory. Measured on a classic ESP32
@@ -935,6 +937,20 @@ static void mdns_again(void *arg)
     kb_net_mdns_refresh();
 }
 
+// HAP accepts pair setup for 10 minutes after it starts, as its spec
+// asks, then stops announcing itself. The pairing code shown again opens
+// it again (hk_pairing).
+static void on_hap_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg;
+    (void)base;
+    (void)data;
+    if (id == HAP_EVENT_PAIRING_MODE_TIMED_OUT) {
+        s_pairing_shut = true;
+        ESP_LOGI(TAG, "HomeKit pairing closed after 10 minutes; showing the pairing code opens it again");
+    }
+}
+
 // ---- Platform ----------------------------------------------------------------------------------------
 
 static esp_err_t hk_start(void)
@@ -1023,6 +1039,7 @@ static esp_err_t hk_start(void)
         esp_timer_start_once(timer, 3000000);
     }
     xTaskCreate(hap_task, "kb_hap", 4096, NULL, 4, NULL);
+    esp_event_handler_register(HAP_EVENT, HAP_EVENT_PAIRING_MODE_TIMED_OUT, on_hap_event, NULL);
     kb_core_subscribe(on_core, NULL);
     // A unit may have answered while its accessory was being built.
     for (int i = 0; i < s_n; i++) {
@@ -1047,6 +1064,11 @@ static esp_err_t hk_pairing(kb_pairing_t *out)
     out->factory = s_factory;
     out->controllers = s_started ? hap_get_paired_controller_count() : 0;
     out->paired = out->controllers > 0;
+    if (s_started && s_pairing_shut && !out->paired) {
+        s_pairing_shut = false;
+        hap_pair_setup_re_enable();
+        ESP_LOGI(TAG, "HomeKit pairing open again for 10 minutes");
+    }
     return ESP_OK;
 }
 
