@@ -5,6 +5,8 @@
 // its dialog opens the page reads the board's chip and flash size with
 // esptool-js and moves to the option whose build fits: a classic ESP32 with
 // 4 MB gets the 4 MB build (docs/firmware-update.md#first-install-from-the-browser).
+// It also reads whether the chip carries PSRAM, and before installing on a
+// board that will run the reduced bridge, says so and asks.
 (() => {
   const root = document.querySelector('[data-installer]');
   if (!root) return;
@@ -16,6 +18,7 @@
   const file = own.querySelector('input[type="file"]');
   const status = own.querySelector('[data-own-status]');
   const board = root.querySelector('[data-board]');
+  const confirmBox = root.querySelector('[data-confirm]');
   const help = document.querySelector('[data-usb-help]');
   let ownManifest = null;
   let ownImage = null;
@@ -98,6 +101,43 @@
     if (fits) return { use: fits, unknown: false };
     const need = Math.min(...order.flatMap(builds).map((b) => b.flash));
     return { refuse: 'det_small', vars: { need: mb(need) } };
+  }
+
+  // Whether the bridge will run reduced on a board found to be {chip, psram}
+  // with option `use` (docs/architecture.md#full-and-reduced-bridges): the
+  // warning's key, or null for a full bridge or an own build, whose options
+  // the page can't know. psram is the chip's feature list as esptool-js
+  // reads it from eFuses, or null when it couldn't. Only PSRAM inside the
+  // chip shows there: a classic ESP32 on a WROVER module carries its own.
+  function reducedWarning(found, use) {
+    if (use === 'own') return null;
+    if (use === '4mb') return 'det_reduced_4mb';
+    if (found.chip === 'ESP32-C6') return 'det_no_psram';
+    if (found.psram === null) return 'det_psram_unknown';
+    if (found.chip === 'ESP32-S3') {
+      // The S3 builds use octal PSRAM, which the chips with 8 MB inside
+      // have; the ones with 2 MB have quad PSRAM, which they can't use.
+      return /PSRAM 8MB/.test(found.psram) ? null : 'det_no_psram';
+    }
+    if (/PSRAM/.test(found.psram)) return null;
+    return found.chip === 'ESP32' ? 'det_psram_unknown' : 'det_no_psram';
+  }
+
+  // Ask before installing a reduced bridge. Resolves true for "Install
+  // Anyway", false for "Cancel".
+  function ask(text) {
+    say(text, 'bad');
+    confirmBox.hidden = false;
+    return new Promise((resolve) => {
+      const done = (yes) => (e) => {
+        e.preventDefault();
+        confirmBox.hidden = true;
+        resolve(yes);
+      };
+      confirmBox.querySelector('[data-anyway]').addEventListener('click', done(true), { once: true });
+      confirmBox.querySelector('[data-cancel]').addEventListener('click', done(false), { once: true });
+      confirmBox.querySelector('[data-anyway]').focus();
+    });
   }
 
   function clearOwn() {
@@ -215,7 +255,13 @@
       } catch (err) {
         console.warn(err);
       }
-      return { chip: loader.chip.CHIP_NAME, flash };
+      let psram = null;
+      try {
+        psram = (await loader.chip.getChipFeatures(loader)).join(' ');
+      } catch (err) {
+        console.warn(err);
+      }
+      return { chip: loader.chip.CHIP_NAME, flash, psram };
     } finally {
       try {
         await transport.setRTS(true);
@@ -262,10 +308,12 @@
       option(r.use).checked = true;
       update();
     }
-    if (r.unknown) return { improv, text: msg('det_unknown', vars), kind: 'bad' };
-    if (r.use === chosen) return { improv, text: msg('det_found', vars), kind: 'ok' };
+    const warning = reducedWarning(found, r.use);
+    const confirm = warning ? msg(warning, vars) : null;
+    if (r.unknown) return { improv, confirm, text: msg('det_unknown', vars), kind: 'bad' };
+    if (r.use === chosen) return { improv, confirm, text: msg('det_found', vars), kind: 'ok' };
     const heading = option(r.use).closest('label').querySelector('strong').textContent;
-    return { improv, text: msg('det_moved', { ...vars, option: heading }), kind: 'ok' };
+    return { improv, confirm, text: msg('det_moved', { ...vars, option: heading }), kind: 'ok' };
   }
 
   // Open ESP Web Tools' dialog on the port, as its own button does. Returns
@@ -330,6 +378,10 @@
     update();
     try {
       const plan = await check(port);
+      if (plan && plan.confirm && !(await ask(plan.text + ' ' + plan.confirm))) {
+        say(msg('det_cancelled'));
+        return;
+      }
       if (plan && !(await handOver(port, plan))) {
         bypass = true;
         say(plan.text + ' ' + msg('det_retry'), 'bad');

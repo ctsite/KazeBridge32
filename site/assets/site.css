@@ -315,6 +315,10 @@ section.band { padding-top: 72px; }
 
 .go { display: grid; gap: 12px; justify-items: start; }
 .go .fine { margin-top: 0; }
+.go .confirm { margin-top: 0; }
+.confirm[hidden] { display: none; }
+.text-btn { min-height: 48px; padding: 10px 4px; border: 0; background: none; color: var(--brand); font: 600 17px/1.2 var(--font); cursor: pointer; }
+.text-btn:hover { text-decoration: underline; }
 /* Until ESP Web Tools has loaded, its slots would show all at once */
 esp-web-install-button:not(:defined) > * { display: none; }
 .ewt-missing { display: none; }

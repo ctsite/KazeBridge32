@@ -566,7 +566,7 @@ def esptool_builds(t, release, up):
 # The install page's words for reading the board (assets/install.js).
 DETECT_KEYS = ("det_reading", "det_found", "det_moved", "det_small", "det_no_build", "det_unknown",
                "det_failed", "det_wait", "det_retry", "det_manual", "det_no_port", "det_own_chip",
-               "det_own_small")
+               "det_own_small", "det_no_psram", "det_psram_unknown", "det_reduced_4mb", "det_cancelled")
 
 
 def builds_of(manifest):
@@ -659,6 +659,7 @@ def install_page(t, lang, release):
         <p slot="not-allowed" class="warn">{not_allowed}</p>
       </esp-web-install-button>
       <p class="own-status" data-board aria-live="polite"></p>
+      <p class="actions confirm" data-confirm hidden><button class="btn" type="button" data-anyway>{det_anyway}</button><button class="text-btn" type="button" data-cancel>{det_cancel}</button></p>
       <p class="warn ewt-missing">{ewt_missing}</p>
       <noscript><p class="warn">{noscript}</p></noscript>
       {keep_p}
@@ -693,6 +694,7 @@ def install_page(t, lang, release):
         manifest=' manifest="%s"' % esc(first) if first else "", connect=esc(t["connect"]),
         unsupported=rich(t["unsupported"]), not_allowed=rich(t["not_allowed"]),
         ewt_missing=rich(t["ewt_missing"]), noscript=rich(t["noscript"]),
+        det_anyway=esc(t["det_anyway"]), det_cancel=esc(t["det_cancel"]),
         keep_p='<p class="fine" data-not-own>%s</p>' % rich(t["keep_p"]) if release else "",
         erase_h=esc(t["erase_h"]), erase_p=rich(t["erase_p"]), after_h2=esc(t["after_h2"]), after=after,
         req_h2=esc(t["req_h2"]), reqs=requirements(t["reqs"][:3]),
