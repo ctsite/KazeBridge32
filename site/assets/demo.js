@@ -1,0 +1,601 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The website's demo: the bridge's own settings pages, running against a
+// bridge made up in the browser. tools/build_site.py builds the page with
+// tools/build_web.py and loads this file ahead of the page's own script.
+// Every fetch, WebSocket and XMLHttpRequest to /api/ is answered here, so
+// nothing leaves the browser. The answers follow docs/http-api.md, as
+// tools/mock_server.py does; only the settings side is covered, from Status
+// on. Its words (unit names, mode names, the network) come from the site's
+// text, by the language in ?l=; the language codes are data, never here.
+(function () {
+  'use strict';
+
+  var cfg = window.KB_DEMO || {}, m = /[?&]l=([^&#]+)/.exec(location.search);
+  var code = m && cfg.langs[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : cfg.fallback;
+  var L = cfg.langs[code];
+  var ID = '0A1B', HOST = 'kazebridge32-0a1b.local', IP = '192.0.2.30', BROKER = '192.0.2.10';
+  var VERSION = cfg.version || '0.1.0';
+
+  function now() { return Date.now(); }
+  function later(ms, fn) { return setTimeout(fn, ms); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // ---- The bridge ---------------------------------------------------------
+
+  var CLIMATE_CAPS = {
+    modes: ['auto', 'cool', 'heat', 'dry', 'fan'], mode_names: [], fan: ['auto', 'quiet', '1', '2', '3', '4', '5'],
+    swing_v: true, swing_h: false, room: true, outdoor: true, humidity: false, setpoint_min: 18, setpoint_max: 32,
+    setpoint_step: 0.5, features: ['econo'], pm25: false
+  };
+  var KIND_CAPS = {
+    dehumidifier: {modes: [], mode_names: L.modes[0], fan: [], swing_v: false, room: false, outdoor: false,
+      humidity: true, features: [], target_humidity_min: 40, target_humidity_max: 70, target_humidity_step: 5},
+    air_purifier: {modes: [], mode_names: L.modes[1], fan: ['auto', '1', '2', '3'], swing_v: false, room: false,
+      outdoor: false, features: [], pm25: true},
+    fan: {modes: [], mode_names: L.modes[2], fan: ['1', '2', '3', '4', '5'], swing_v: false, swing_h: true,
+      room: false, outdoor: false, features: ['nanoe']}
+  };
+  var ACTIVITY = {cool: 'cooling', heat: 'heating', auto: 'cooling', dry: 'drying', fan: 'fan'};
+
+  function climate(power, mode, sp, room, fan) {
+    return {power: power, mode: mode, setpoint: sp, room: room, outdoor: 31, humidity: null, target_humidity: null,
+      fan: fan, swing_v: false, swing_h: false, activity: power ? ACTIVITY[mode] : 'off', pm25: null,
+      tank_full: false, mode_name: null, power_w: null, features: {econo: false}};
+  }
+  function other(power, name, extra) {
+    var s = {power: power, mode: null, mode_name: name, setpoint: null, room: null, outdoor: null, humidity: null,
+      target_humidity: null, fan: null, swing_v: false, swing_h: false, activity: power ? 'fan' : 'off',
+      pm25: null, tank_full: false, power_w: null, features: {}};
+    for (var k in extra) s[k] = extra[k];
+    return s;
+  }
+
+  // Every device the demo knows: the units it starts with, then the ones
+  // discovery or a sign-in finds. [id, name index, kind, protocol, cloud, state]
+  var DEVICES = [
+    ['daikin:020000a10001', 0, 'climate', 'DSIOT', false, climate(true, 'cool', 26, 27.5, 'auto')],
+    ['daikin:020000a10002', 1, 'climate', 'BRP072C', false, climate(false, 'cool', 27, 28.5, '3')],
+    ['daikin:020000a10003', 2, 'climate', 'BRP069', false, climate(true, 'dry', 25, 26.5, 'quiet')],
+    ['panasonic:demo-dh-01', 3, 'dehumidifier', 'TaiSEIA', false,
+      other(true, L.modes[0][0], {humidity: 62, target_humidity: 55, activity: 'drying'})],
+    ['panasonic:demo-ap-01', 4, 'air_purifier', 'Smart App', true, other(true, L.modes[1][0], {pm25: 12, fan: 'auto'})],
+    ['panasonic:demo-fan-01', 5, 'fan', 'TaiSEIA', false, other(false, L.modes[2][1], {fan: '3', swing_h: true})],
+    ['daikin:020000a10004', 6, 'climate', 'BRP069', false, climate(false, 'cool', 26, 28, 'auto')],
+    ['hitachi:demo-ac-01', 7, 'climate', 'AirCloud Home', true, climate(false, 'cool', 26, 27, 'auto')]
+  ];
+  var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi'};
+
+  var B;
+  function reset() {
+    B = {
+      started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, down: 0,
+      seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
+      accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null}},
+      mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, prefix: 'kaze',
+        telemetry_s: 60, ha_discovery: true, state: 'connected', error: null}
+    };
+    for (var i = 0; i < 6; i++) B.units.push(unitFrom(i));
+    bootLog();
+  }
+
+  function slug(name, id) {
+    var s = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    return s.replace(/_/g, '').length >= 3 ? s : id.split(':')[0] + '_' + id.split(':')[1].slice(-6).replace(/[^a-z0-9]/g, '_');
+  }
+  function unitFrom(i) {
+    var d = DEVICES[i], n = B.units.length, integ = d[0].split(':')[0], name = L.names[d[1]];
+    return {
+      id: d[0], integration: integ, name: name, brand: BRAND[integ], kind: d[2], protocol: d[3], cloud: d[4],
+      supported: true, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
+      ip: d[4] ? null : '192.0.2.' + (41 + i), mac: d[4] ? null : '02:00:00:a1:00:' + pad(i + 1),
+      firmware: ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
+      mqtt_topic: B.mqtt.prefix + '_' + slug(name, d[0])
+    };
+  }
+  function candFrom(i) {
+    var d = DEVICES[i], integ = d[0].split(':')[0];
+    return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: L.names[d[1]], protocol: d[3],
+      ip: d[4] ? null : '192.0.2.' + (41 + i), status: 'ready', credential: null, credential_ok: false,
+      reason: null, cloud: d[4], added: false};
+  }
+  function unit(id) {
+    for (var i = 0; i < B.units.length; i++) if (B.units[i].id === id) return B.units[i];
+    return null;
+  }
+  function caps(u) {
+    var c = clone(CLIMATE_CAPS), k, x = KIND_CAPS[u.kind] || {};
+    for (k in x) c[k] = clone(x[k]);
+    return c;
+  }
+  function summary(u) {
+    var s = {}, ks = ['id', 'name', 'brand', 'kind', 'protocol', 'cloud', 'supported', 'health', 'errors_today', 'state'];
+    for (var i = 0; i < ks.length; i++) s[ks[i]] = clone(u[ks[i]]);
+    s.updated_s = Math.max(0, Math.round((now() - u.last_ok) / 1000));
+    s.silent_s = null;
+    return s;
+  }
+  function detail(u) {
+    var d = summary(u);
+    d.ip = u.ip; d.mac = u.mac; d.firmware = u.firmware; d.model = ''; d.integration = u.integration;
+    d.updated_at = Math.floor(u.last_ok / 1000); d.resp_ms = u.resp_ms; d.last_error = null; d.last_error_s = null;
+    d.mqtt_topic = u.mqtt_topic; d.caps = caps(u);
+    return d;
+  }
+  function uptime() { return Math.floor((now() - B.started) / 1000); }
+  function heap() { return 184320 - Math.floor(Math.random() * 4096); }
+  function rssi() { return -56 - Math.floor(Math.random() * 4); }
+  function mqttState() { return B.mqtt.enabled ? B.mqtt.state : 'off'; }
+
+  function log(lv, tag, msg) {
+    var d = new Date(), line = {seq: ++B.seq, t: pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()),
+      lv: lv, tag: tag, msg: msg};
+    B.logs.unshift(line);
+    B.logs.length = Math.min(B.logs.length, 400);
+    var ev = clone(line);
+    ev.type = 'log';
+    emit(ev);
+  }
+  function bootLog() {
+    log('I', 'boot', 'KazeBridge32 ' + VERSION + ', ESP32, restart reason: ' + B.reason);
+    log('I', 'wifi', 'got IP ' + IP + ', RSSI -57 dBm');
+    log('I', B.platform === 'homekit' ? 'hap' : 'matter', (B.platform === 'homekit' ? 'HomeKit' : 'Matter') + ' bridge started, 2 controllers');
+    if (B.mqtt.enabled) log('I', 'mqtt', 'connected to ' + B.mqtt.host + ':' + B.mqtt.port);
+    if (B.accounts.panasonic.state === 'connected') log('I', 'cloud', 'panasonic account signed in');
+    for (var i = 0; i < B.units.length; i++) pollLog(B.units[i]);
+  }
+  function pollLog(u) {
+    log('I', 'poll', (u.mqtt_topic.slice(B.mqtt.prefix.length + 1) + '        ').slice(0, 8) + ' ' + (u.protocol || '-') + ' ok ' + u.resp_ms + ' ms');
+  }
+
+  function info() {
+    var ints = [['daikin', true], ['panasonic', false], ['hitachi', false]].map(function (g) {
+      var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
+      return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
+        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null} : null};
+    });
+    return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
+      version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
+      platform: B.platform, platforms: ['homekit', 'matter'], admin_set: true, logged_in: B.loggedIn, integrations: ints};
+  }
+  function bridgeSummary() {
+    return {version: VERSION, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384,
+      platform: B.platform, controllers: 2, mqtt: mqttState(), hotspot: false};
+  }
+  function bridgeInfo() {
+    return {
+      firmware: {version: VERSION, slot: 'ota_0', built: cfg.built || '', idf: 'v5.5.5', matter: '', homekit: '',
+        image_size: 1572864, slot_size: 3932160},
+      running: {uptime_s: uptime(), started_at: Math.floor(B.started / 1000), restart_reason: B.reason,
+        boot_count: B.boot, clock_synced: true},
+      hardware: {chip: 'ESP32', revision: '3.1', cores: 2, mhz: 240, flash: 8388608, psram: 0, mac: '02:00:00:00:0a:1b',
+        bridge_id: ID},
+      memory: {heap_free: heap(), heap_min: 144384, heap_largest: 110592, psram_free: null},
+      network: {ssid: L.ssid, rssi: rssi(), rssi_level: 'good', channel: 6, bssid: '02:00:00:00:00:01', hostname: HOST,
+        ip: IP, netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1', hotspot: false},
+      services: {platform: B.platform, controllers: 2,
+        mqtt: {state: mqttState(), broker: B.mqtt.host + ':' + B.mqtt.port, tls: B.mqtt.tls, client_id: B.mqtt.prefix + '_' + ID},
+        integrations: info().integrations}
+    };
+  }
+  function mqttView() {
+    var q = B.mqtt;
+    return {enabled: q.enabled, host: q.host, port: q.port, tls: q.tls, user: q.user, password: {set: q.password_set},
+      prefix: q.prefix, telemetry_s: q.telemetry_s, ha_discovery: q.ha_discovery, state: mqttState(), error: q.error,
+      bridge_topic: q.prefix + '_' + ID};
+  }
+
+  // A QR-looking module matrix (finder patterns, timing lines, noise). It
+  // doesn't scan: the demo has nothing to pair with.
+  function fakeQr(size, seed) {
+    var g = [], x, y, i, out = '';
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    for (y = 0; y < size; y++) { g.push([]); for (x = 0; x < size; x++) g[y].push(rnd() < 0.45); }
+    function finder(ox, oy) {
+      for (var j = -1; j < 8; j++) for (var k = -1; k < 8; k++) {
+        var X = ox + k, Y = oy + j, r = Math.max(Math.abs(k - 3), Math.abs(j - 3));
+        if (X >= 0 && X < size && Y >= 0 && Y < size) g[Y][X] = k >= 0 && k < 7 && j >= 0 && j < 7 && (r === 3 || r <= 1);
+      }
+    }
+    finder(0, 0); finder(size - 7, 0); finder(0, size - 7);
+    for (i = 8; i < size - 8; i++) g[6][i] = g[i][6] = i % 2 === 0;
+    g[size - 8][8] = true;
+    for (y = 0; y < size; y++) for (var b = 0; b < size; b += 8) {
+      var byte = 0;
+      for (i = 0; i < 8; i++) byte = (byte << 1) | (b + i < size && g[y][b + i] ? 1 : 0);
+      out += String.fromCharCode(byte);
+    }
+    return btoa(out);
+  }
+
+  function restart(reason, then) {
+    B.down = now() + 4000;
+    closeSockets();
+    later(4000, function () {
+      if (then) then();
+      B.started = now(); B.reason = reason; B.boot++; B.loggedIn = true;
+      bootLog();
+    });
+  }
+  function isDown() { return now() < B.down; }
+
+  // ---- The API --------------------------------------------------------------
+
+  function ok(data, status) { return {status: status || 200, data: data || {}}; }
+  function err(status, e) { return {status: status, data: {error: e}}; }
+
+  function command(u, d) {
+    var keys = ['power', 'mode', 'mode_name', 'setpoint', 'fan', 'swing_v', 'swing_h', 'target_humidity', 'features'];
+    if (!d || typeof d !== 'object') return err(400, 'bad_request');
+    for (var k in d) if (keys.indexOf(k) < 0) return err(400, 'bad_request');
+    var c = caps(u), cl = u.kind === 'climate';
+    if (('mode' in d && (!cl || c.modes.indexOf(d.mode) < 0)) || ('mode_name' in d && c.mode_names.indexOf(d.mode_name) < 0) ||
+        ('setpoint' in d && !cl) || ('fan' in d && c.fan.indexOf(d.fan) < 0)) return err(409, 'unsupported');
+    if ('setpoint' in d) {
+      var st = c.setpoint_step || 0.5;
+      d.setpoint = Math.min(c.setpoint_max, Math.max(c.setpoint_min, Math.round(d.setpoint / st) * st));
+    }
+    // The unit's task writes it a moment later, as on the bridge.
+    later(800, function () {
+      var s = u.state, what = [];
+      for (var k in d) { if (k in s) s[k] = d[k]; what.push(k + ' ' + JSON.stringify(d[k])); }
+      if (!s.power) s.activity = 'off';
+      else if (cl) s.activity = ACTIVITY[s.mode] || s.activity;
+      else s.activity = u.kind === 'dehumidifier' ? 'drying' : 'fan';
+      u.last_ok = now();
+      log('I', 'poll', (u.mqtt_topic.slice(B.mqtt.prefix.length + 1) + '        ').slice(0, 8) + ' ' + what.join(' '));
+      emit({type: 'unit', unit: summary(u)});
+    });
+    return ok({}, 202);
+  }
+
+  function discover() {
+    if (B.disc) return err(409, 'busy');
+    B.disc = true;
+    B.probe = null;
+    log('I', 'poll', 'discovery started');
+    var found = [0, 1, 2, 6];
+    if (B.accounts.panasonic.state === 'connected') found.push(3, 4, 5);
+    if (B.accounts.hitachi.state === 'connected') found.push(7);
+    B.cands = [];
+    emit({type: 'discovery', running: true});
+    function add(i) {
+      if (i < found.length) {
+        B.cands.push(candFrom(found[i]));
+        later(450, function () { add(i + 1); });
+      } else {
+        B.disc = false;
+        log('I', 'poll', 'discovery finished, ' + B.cands.length + ' found');
+      }
+      emit({type: 'discovery', running: B.disc});
+    }
+    later(1100, function () { add(0); });
+    return ok({}, 202);
+  }
+
+  function account(method, gid, d) {
+    var a = B.accounts[gid];
+    if (!a) return err(404, 'not_found');
+    if (method === 'DELETE') {
+      a.state = 'none'; a.user = null;
+      emit({type: 'account', integration: gid, state: 'none'});
+      return ok();
+    }
+    a.state = 'connecting';
+    emit({type: 'account', integration: gid, state: 'connecting'});
+    return new Promise(function (done) {
+      later(1500, function () {
+        a.state = 'connected';
+        a.user = (d && d.user) || 'demo@example.com';
+        log('I', 'cloud', gid + ' account signed in');
+        DEVICES.forEach(function (x, i) {
+          if (x[0].split(':')[0] === gid && !B.cands.some(function (c) { return c.id === x[0]; })) B.cands.push(candFrom(i));
+        });
+        emit({type: 'account', integration: gid, state: 'connected'});
+        emit({type: 'discovery', running: B.disc});
+        done(ok());
+      });
+    });
+  }
+
+  function mqttPut(d) {
+    var q = B.mqtt, host = 'host' in d ? d.host : q.host, port = 'port' in d ? d.port : q.port;
+    var prefix = 'prefix' in d ? d.prefix : q.prefix, tele = 'telemetry_s' in d ? d.telemetry_s : q.telemetry_s;
+    if (typeof host !== 'string' || host.length >= 64 || host.indexOf('/') >= 0) return err(400, 'bad_host');
+    if (typeof port !== 'number' || port < 1 || port > 65535 || port % 1) return err(400, 'bad_port');
+    if (typeof prefix !== 'string' || !/^[A-Za-z0-9_-]{1,16}$/.test(prefix)) return err(400, 'bad_prefix');
+    if (typeof tele !== 'number' || tele < 10 || tele > 3600) return err(400, 'bad_request');
+    if (('enabled' in d ? d.enabled : q.enabled) && !host) return err(400, 'bad_host');
+    var old = q.prefix;
+    ['enabled', 'host', 'port', 'tls', 'user', 'prefix', 'telemetry_s', 'ha_discovery'].forEach(function (k) { if (k in d) q[k] = d[k]; });
+    if ('password' in d) q.password_set = d.password !== null;
+    B.units.forEach(function (u) { if (u.mqtt_topic.indexOf(old + '_') === 0) u.mqtt_topic = q.prefix + u.mqtt_topic.slice(old.length); });
+    if (!q.enabled) {
+      q.state = 'off'; q.error = null;
+      emit({type: 'mqtt', state: 'off', error: null});
+      return ok({}, 202);
+    }
+    q.state = 'connecting'; q.error = null;
+    emit({type: 'mqtt', state: 'connecting', error: null});
+    later(1600, function () {
+      q.state = 'connected';
+      log('I', 'mqtt', 'connected to ' + q.host + ':' + q.port);
+      emit({type: 'mqtt', state: 'connected', error: null});
+    });
+    return ok({}, 202);
+  }
+
+  function backup() {
+    var d = new Date(), docs = {net: {ssid: L.ssid}, mqtt: {host: B.mqtt.host, port: B.mqtt.port}};
+    B.units.forEach(function (u, i) { docs['u' + pad(i)] = {id: u.id, name: u.name}; });
+    var doc = {kazebridge32_backup: 1, bridge_id: ID, firmware: VERSION, created_at: Math.floor(now() / 1000), docs: docs};
+    return {status: 200, blob: new Blob([JSON.stringify(doc, null, 1)], {type: 'application/json'}),
+      headers: {'Content-Disposition': 'attachment; filename="kazebridge32-' + ID.toLowerCase() + '-' +
+        d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json"'}};
+  }
+  function readBackup(body) {
+    var p = body && typeof body.text === 'function' ? body.text() : Promise.resolve(String(body || ''));
+    return p.then(function (s) {
+      try { var d = JSON.parse(s); return d && d.kazebridge32_backup === 1 && d.docs && typeof d.docs === 'object' ? d : null; } catch (e) { return null; }
+    });
+  }
+
+  // Requests that work without a session.
+  var OPEN = /^(GET \/api\/(info|lang|reach|wifi\/status)|PUT \/api\/(time|lang)|POST \/api\/login)$/;
+
+  function route(method, path, body) {
+    var key = method + ' ' + path, mm, u;
+    if (!B.loggedIn && !OPEN.test(key)) return err(401, 'unauthorized');
+    switch (key) {
+      case 'GET /api/info': return ok(info());
+      case 'GET /api/reach': return ok({via: 'home'});
+      case 'GET /api/lang': return ok({lang: B.lang});
+      case 'PUT /api/lang': B.lang = body && body.lang || null; return ok();
+      case 'PUT /api/time': return ok();
+      case 'GET /api/wifi/status': return ok({phase: 'joined', error: null, ssid: L.ssid, ip: IP, hostname: HOST});
+      case 'POST /api/login':
+        if (!body || !body.password) return err(403, 'wrong_password');
+        B.loggedIn = true;
+        return ok();
+      case 'POST /api/logout': B.loggedIn = false; return ok();
+      case 'POST /api/admin/password': return ok();
+      case 'GET /api/status': return ok({bridge: bridgeSummary(), units: B.units.map(summary)});
+      case 'GET /api/bridge': return ok(bridgeInfo());
+      case 'GET /api/bridge/debug': return ok({demo: true, bridge: bridgeInfo()});
+      case 'GET /api/logs': return ok({lines: B.logs});
+      case 'GET /api/mqtt': return ok(mqttView());
+      case 'PUT /api/mqtt': return body ? mqttPut(body) : err(400, 'bad_request');
+      case 'GET /api/firmware':
+        return ok({version: VERSION, slot: 'ota_0', previous: null, can_rollback: false, source: 'github.com/ctsite/KazeBridge32',
+          chip: 'ESP32', ota: {phase: 'idle', pct: null, error: null, version: null}});
+      case 'POST /api/firmware/check':
+        return new Promise(function (done) { later(900, function () { done(ok({latest: VERSION, available: false, notes: []})); }); });
+      case 'POST /api/firmware/install':
+      case 'POST /api/firmware/rollback': return err(409, 'busy');
+      case 'POST /api/restart':
+        log('I', 'boot', 'restart requested from the settings page');
+        restart('restart');
+        return ok({}, 202);
+      case 'POST /api/backup': return backup();
+      case 'POST /api/restore/check':
+        return readBackup(body).then(function (d) {
+          if (!d) return err(400, 'not_a_backup');
+          return ok({bridge_id: d.bridge_id, firmware: String(d.firmware || ''), created_at: d.created_at,
+            network: (d.docs.net || {}).ssid, units: Object.keys(d.docs).filter(function (k) { return /^u\d+$/.test(k); }).length,
+            same_bridge: d.bridge_id === ID, newer: false});
+        });
+      case 'POST /api/restore':
+        return readBackup(body).then(function (d) {
+          if (!d) return err(400, 'not_a_backup');
+          log('I', 'boot', 'settings restored, restarting');
+          restart('restore');
+          return ok({}, 202);
+        });
+      case 'PUT /api/platform':
+        if (!body || ['homekit', 'matter'].indexOf(body.platform) < 0) return err(400, 'bad_request');
+        if (body.platform === B.platform) return ok();
+        log('I', 'boot', 'switching platform to ' + body.platform + ', restarting');
+        restart('platform_switch', function () { B.platform = body.platform; });
+        return ok({}, 202);
+      case 'GET /api/pairing':
+        var hk = B.platform === 'homekit';
+        return ok({platform: B.platform, code: hk ? '111-22-333' : '1111-222-3333', setup_uri: hk ? 'X-HM://0000DEMO' + ID : null,
+          qr: {size: 25, modules: fakeQr(25, hk ? 7 : 11)}, factory: false, paired: true, controllers: 2});
+      case 'POST /api/units/discover': return discover();
+      case 'GET /api/units/discovered':
+        B.cands.forEach(function (c) { c.added = !!unit(c.id); });
+        return ok({running: B.disc, candidates: B.cands, probe: B.probe});
+      case 'POST /api/units/probe':
+        if (!body || !body.address) return err(400, 'bad_request');
+        B.disc = true;
+        B.probe = {integration: body.integration, address: String(body.address).slice(0, 63), result: 'running'};
+        later(1500, function () {
+          B.probe.result = 'not_found';
+          B.disc = false;
+          emit({type: 'discovery', running: false});
+        });
+        return ok({}, 202);
+      case 'PUT /api/units':
+        var added = 0;
+        ((body && body.ids) || []).forEach(function (id) {
+          if (unit(id)) return;
+          for (var i = 0; i < DEVICES.length; i++) if (DEVICES[i][0] === id) {
+            var nu = unitFrom(i);
+            B.units.push(nu);
+            added++;
+            log('I', 'poll', 'added ' + nu.name + ' (' + (nu.protocol || 'cloud') + ')');
+          }
+        });
+        emit({type: 'units'});
+        return ok();
+      case 'POST /api/setup/finish':
+      case 'PUT /api/setup/screen': return ok();
+    }
+    if ((mm = /^(POST|DELETE) \/api\/accounts\/([a-z0-9_]+)$/.exec(key))) return account(method, mm[2], body);
+    if ((mm = /^(GET|DELETE|PATCH|POST) \/api\/units\/([^/]+)(\/(command|poll|debug|credential))?$/.exec(key))) {
+      var id = decodeURIComponent(mm[2]), what = mm[4] || '';
+      if (what === 'credential') return ok();
+      u = unit(id);
+      if (!u) return err(404, 'not_found');
+      if (method === 'GET' && !what) return ok(detail(u));
+      if (method === 'GET' && what === 'debug') return ok({demo: true, unit: detail(u)});
+      if (method === 'DELETE' && !what) {
+        B.units.splice(B.units.indexOf(u), 1);
+        log('I', 'poll', 'removed ' + u.name);
+        emit({type: 'units'});
+        return ok();
+      }
+      if (method === 'PATCH' && !what) {
+        if (body && typeof body.name === 'string' && body.name.trim()) u.name = body.name.trim().slice(0, 63);
+        emit({type: 'unit', unit: summary(u)});
+        return ok();
+      }
+      if (method === 'POST' && what === 'poll') {
+        later(900, function () { u.last_ok = now(); pollLog(u); emit({type: 'unit', unit: summary(u)}); });
+        return ok({}, 202);
+      }
+      if (method === 'POST' && what === 'command') return command(u, body);
+    }
+    return err(404, 'not_found');
+  }
+
+  // ---- fetch, WebSocket and XMLHttpRequest ------------------------------------
+
+  function apiPath(url) {
+    var u = new URL(url, location.href);
+    return u.pathname.indexOf('/api/') === 0 ? u.pathname : null;
+  }
+  function parseBody(b) {
+    if (b == null) return null;
+    if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } }
+    return b;
+  }
+  function respond(r) {
+    var h = r.headers || {};
+    if (r.blob) return new Response(r.blob, {status: r.status, headers: Object.assign({'Content-Type': 'application/json'}, h)});
+    return new Response(JSON.stringify(r.data), {status: r.status, headers: Object.assign({'Content-Type': 'application/json'}, h)});
+  }
+
+  var realFetch = window.fetch;
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : input && input.url, path = url && apiPath(url);
+    if (!path) return realFetch.apply(this, arguments);
+    var method = ((init && init.method) || 'GET').toUpperCase(), body = parseBody(init && init.body);
+    return new Promise(function (resolve, reject) {
+      later(120 + Math.random() * 160, function () {
+        if (isDown()) { reject(new TypeError('Failed to fetch')); return; }
+        Promise.resolve(route(method, path, body)).then(function (r) { resolve(respond(r)); });
+      });
+    });
+  };
+
+  var socks = [];
+  function FakeSocket(url) {
+    var s = this;
+    s.url = url;
+    s.readyState = 0;
+    later(80, function () {
+      if (s.readyState !== 0) return;
+      if (isDown()) { s.readyState = 3; if (s.onclose) s.onclose({code: 1006}); return; }
+      s.readyState = 1;
+      socks.push(s);
+      if (s.onopen) s.onopen({});
+      deliver(s, {type: 'hello', seq: B.seq});
+    });
+  }
+  FakeSocket.prototype.send = function () {};
+  FakeSocket.prototype.close = function () {
+    var i = socks.indexOf(this);
+    if (i >= 0) socks.splice(i, 1);
+    this.readyState = 3;
+  };
+  function deliver(s, ev) {
+    var data = JSON.stringify(ev);
+    later(0, function () { if (s.readyState === 1 && s.onmessage) s.onmessage({data: data}); });
+  }
+  function emit(ev) { socks.forEach(function (s) { deliver(s, ev); }); }
+  function closeSockets() {
+    socks.splice(0).forEach(function (s) {
+      s.readyState = 3;
+      later(0, function () { if (s.onclose) s.onclose({code: 1006}); });
+    });
+  }
+  var RealSocket = window.WebSocket;
+  window.WebSocket = function (url, protocols) {
+    return apiPath(String(url).replace(/^ws/, 'http')) ? new FakeSocket(url) : new RealSocket(url, protocols);
+  };
+  window.WebSocket.CONNECTING = 0; window.WebSocket.OPEN = 1; window.WebSocket.CLOSING = 2; window.WebSocket.CLOSED = 3;
+
+  // Firmware uploads: the file goes nowhere. An app image (0xE9 first) is
+  // refused as signed with another key, anything else as not firmware.
+  var RealXHR = window.XMLHttpRequest;
+  function FakeXHR() {
+    this.upload = {};
+    this.status = 0;
+    this.responseText = '';
+    this.readyState = 0;
+  }
+  FakeXHR.prototype.open = function (method, url) {
+    if (!apiPath(url)) {
+      var x = this.real = new RealXHR();
+      return x.open.apply(x, arguments);
+    }
+    this.readyState = 1;
+  };
+  FakeXHR.prototype.setRequestHeader = function (k, v) { if (this.real) this.real.setRequestHeader(k, v); };
+  FakeXHR.prototype.send = function (file) {
+    var x = this, total = (file && file.size) || 1, step = 0;
+    if (x.real) {
+      x.real.upload.onprogress = x.upload.onprogress;
+      x.real.upload.onload = x.upload.onload;
+      x.real.onload = function () { x.status = x.real.status; x.responseText = x.real.responseText; if (x.onload) x.onload(); };
+      x.real.onerror = function () { if (x.onerror) x.onerror(); };
+      return x.real.send(file);
+    }
+    function tick() {
+      step++;
+      if (x.upload.onprogress) x.upload.onprogress({lengthComputable: true, loaded: Math.min(total, total * step / 8), total: total});
+      if (step < 8) { later(150, tick); return; }
+      if (x.upload.onload) x.upload.onload({});
+      var head = file && file.slice ? file.slice(0, 1).arrayBuffer() : Promise.resolve(new ArrayBuffer(0));
+      head.then(function (b) {
+        var first = new Uint8Array(b)[0];
+        later(700, function () {
+          x.readyState = 4;
+          x.status = 400;
+          x.responseText = JSON.stringify({error: first === 0xE9 ? 'bad_signature' : 'not_firmware'});
+          if (x.onload) x.onload({});
+        });
+      });
+    }
+    later(150, tick);
+  };
+  window.XMLHttpRequest = FakeXHR;
+
+  // ---- Life ------------------------------------------------------------------
+
+  // Every 4 s one unit answers a poll; a running climate unit's room
+  // temperature drifts towards its setpoint. Every 10 s the bridge reports.
+  var n = 0;
+  setInterval(function () {
+    if (isDown()) return;
+    n++;
+    if (n % 4 === 0 && B.units.length) {
+      var u = B.units[Math.floor(Math.random() * B.units.length)], s = u.state;
+      u.last_ok = now();
+      u.resp_ms = 120 + Math.floor(Math.random() * 380);
+      if (u.kind === 'climate' && s.room != null) {
+        var to = s.power && s.mode !== 'fan' && s.mode !== 'dry' ? s.setpoint : 28.5, d = to - s.room;
+        s.room = Math.abs(d) < 0.5 ? s.room : s.room + (d > 0 ? 0.5 : -0.5);
+      }
+      if (u.kind === 'dehumidifier' && s.humidity != null) {
+        s.humidity = s.power ? Math.max(s.target_humidity || 40, s.humidity - 1) : Math.min(72, s.humidity + 1);
+      }
+      emit({type: 'unit', unit: summary(u)});
+      pollLog(u);
+    }
+    if (n % 10 === 0) emit({type: 'bridge', heap_free: heap(), heap_min: 144384, rssi: rssi(), uptime_s: uptime()});
+  }, 1000);
+
+  reset();
+})();

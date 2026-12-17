@@ -48,6 +48,7 @@
       <div class="actions">
         <a class="btn" href="../ja/install/">インストールページへ</a>
         <a href="#devices">対応機種を確認</a>
+        <a href="#demo">デモを試す</a>
       </div>
       <p class="fine">開発中です。初回リリースと実機検証はまだです。</p>
     </div>
@@ -65,6 +66,7 @@
   <nav class="jump" aria-labelledby="hero-title">
     <a href="#h-plat">HomeKit か Matter</a>
     <a href="#start">4 ステップで設定</a>
+    <a href="#demo">ブラウザーで試す</a>
     <a href="#h-local">ローカルネットワーク優先</a>
     <a href="#h-feat">できること</a>
     <a href="#docs">ドキュメント</a>
@@ -106,6 +108,23 @@
     </div>
     <ol class="steps"><li><h3>インストール</h3><p>ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。</p></li><li><h3>Wi-Fi に接続</h3><p>インストーラーで Wi-Fi を入力します。または、スマホで <code>KazeBridge32-XXXX</code> ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。</p></li><li><h3>機器を追加</h3><p>自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、パナソニックや日立のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。</p></li><li><h3>ペアリング</h3><p>Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。</p></li></ol>
     <p class="actions"><a class="btn" href="../ja/install/">インストールページへ</a></p>
+  </section>
+
+  <section class="band demo" id="demo" aria-labelledby="h-demo">
+    <div class="intro">
+      <h2 id="h-demo">ブラウザーで試す</h2>
+      <p>ブリッジ本来の設定ページを、ブラウザーの中で動く模擬ブリッジにつないでいます。インストールする前に、運転・停止や温度の変更を試したり、画面を見て回ったりできます。</p>
+    </div>
+    <div class="demo-grid">
+      <div class="demo-side">
+        <ol class="demo-tips"><li><strong>部屋を開く</strong><span>「状態」で「リビング」をタップすると、その機器のページが開きます。</span></li><li><strong>運転・停止</strong><span>電源ボタンをタップします。機器が変更を受け付けると、機器のアイコンが動き出したり止まったりします。</span></li><li><strong>温度と風量</strong><span>− や + をタップしたり、モードを選んだり、風量のバーをなぞったりできます。</span></li><li><strong>見て回る</strong><span>下のタブには「ログ」「MQTT」「ファームウェア」もあります。「ブリッジ情報」は「状態」のいちばん下です。</span></li></ol>
+        <p class="fine">すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。</p>
+        <p><button type="button" class="link-btn" data-demo-reset>最初からやり直す</button></p>
+      </div>
+      <div class="phone">
+        <iframe src="../demo/app.html?l=ja" title="KazeBridge32 設定ページのデモ" loading="lazy"></iframe>
+      </div>
+    </div>
   </section>
 
   <section class="band" aria-labelledby="h-local">

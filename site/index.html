@@ -58,6 +58,7 @@ try {
       <div class="actions">
         <a class="btn" href="install/">Open installer</a>
         <a href="#devices">Check compatibility</a>
+        <a href="#demo">Try the demo</a>
       </div>
       <p class="fine">In development. No release or hardware testing yet.</p>
     </div>
@@ -75,6 +76,7 @@ try {
   <nav class="jump" aria-labelledby="hero-title">
     <a href="#h-plat">HomeKit or Matter</a>
     <a href="#start">Set up in four steps</a>
+    <a href="#demo">Try it in your browser</a>
     <a href="#h-local">Local network first</a>
     <a href="#h-feat">What it does</a>
     <a href="#docs">Documentation</a>
@@ -116,6 +118,23 @@ try {
     </div>
     <ol class="steps"><li><h3>Install</h3><p>Connect the board to your computer by USB and press Connect on the install page.</p></li><li><h3>Join Wi-Fi</h3><p>Enter your Wi-Fi in the installer. Or join the <code>KazeBridge32-XXXX</code> hotspot from your phone and pick your 2.4 GHz network there.</p></li><li><h3>Add devices</h3><p>Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Panasonic or Hitachi account to list theirs. Choose the ones to add.</p></li><li><h3>Pair</h3><p>Choose Apple Home or Matter, then enter or scan the code the page shows. Your devices appear in the app.</p></li></ol>
     <p class="actions"><a class="btn" href="install/">Go to the installer</a></p>
+  </section>
+
+  <section class="band demo" id="demo" aria-labelledby="h-demo">
+    <div class="intro">
+      <h2 id="h-demo">Try it in your browser</h2>
+      <p>This is the bridge’s own settings page, connected to a pretend bridge that runs in your browser. Turn devices on and off, change the temperature and look around before you install anything.</p>
+    </div>
+    <div class="demo-grid">
+      <div class="demo-side">
+        <ol class="demo-tips"><li><strong>Open a room</strong><span>On <strong>Status</strong>, tap Living Room to open its page.</span></li><li><strong>Turn it on and off</strong><span>Tap the power button. The device’s icon starts or stops moving once the device confirms the change.</span></li><li><strong>Set the temperature and fan</strong><span>Tap − or +, pick a mode, or slide across the fan bars.</span></li><li><strong>Look around</strong><span><strong>Logs</strong>, <strong>MQTT</strong> and <strong>Firmware</strong> are in the tabs at the bottom, and <strong>Bridge Information</strong> is at the end of <strong>Status</strong>.</span></li></ol>
+        <p class="fine">Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in.</p>
+        <p><button type="button" class="link-btn" data-demo-reset>Start over</button></p>
+      </div>
+      <div class="phone">
+        <iframe src="demo/app.html?l=en" title="Demo of the KazeBridge32 settings page" loading="lazy"></iframe>
+      </div>
+    </div>
   </section>
 
   <section class="band" aria-labelledby="h-local">

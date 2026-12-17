@@ -20,6 +20,11 @@ The install pages offer the release found in <out>/firmware/manifest.json and
 manifest-4mb.json, which tools/make_manifest.py writes. Without them they say
 that no release is out yet; that is the state of the committed pages.
 
+The landing pages embed a demo: the bridge's own page, built by
+tools/build_web.py, with site/assets/demo.js answering its API in the
+browser. Like the release parts, it is only in a deployable copy (--out),
+at demo/app.html, and never committed.
+
 All copy lives in i18n/site.json, one object per language code with the same
 keys (tools/i18n.py checks them); the languages themselves, their names and
 folders come from i18n/languages.json. In copy, `code`, **bold** and [text](url) are the only markup, and
@@ -35,8 +40,11 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
+import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -63,6 +71,9 @@ EWT_DIR = "assets/esp-web-tools"
 IMPROV_WAIT_S = 30
 
 PAGES = ("", "install/")
+
+# The demo page, built into deployable copies only.
+DEMO_PAGE = "demo/app.html"
 
 # Static files that never go into a deployed copy.
 NOT_DEPLOYED = ("README.md", ".gitignore", ".DS_Store")
@@ -330,6 +341,11 @@ def home_page(t, lang, release):
                    % (REPO, BRANCH, path, esc(label), esc(sub)) for label, path, sub in t["docs"])
     docs_lang = '<p class="fine">%s</p>' % esc(t["docs_lang"]) if t["docs_lang"] else ""
 
+    # The demo's tips name the page's own tabs and the first unit.
+    ui = dict(zip(("status", "logs", "mqtt", "fw", "info"), t["demo_ui"]), room=t["demo_names"][0])
+    demo_tips = "".join('<li><strong>%s</strong><span>%s</span></li>' % (esc(h), rich(p, **ui))
+                        for h, p in t["demo_tips"])
+
     return """
 <div class="wrap">
   <section class="hero" aria-labelledby="hero-title">
@@ -339,6 +355,7 @@ def home_page(t, lang, release):
       <div class="actions">
         <a class="btn" href="{install}">{cta_install}</a>
         <a href="#devices">{cta_devices}</a>
+        <a href="#demo">{cta_demo}</a>
       </div>
       <p class="fine">{fine}</p>
     </div>
@@ -356,6 +373,7 @@ def home_page(t, lang, release):
   <nav class="jump" aria-labelledby="hero-title">
     <a href="#h-plat">{plat_h2}</a>
     <a href="#start">{steps_h2}</a>
+    <a href="#demo">{demo_h2}</a>
     <a href="#h-local">{local_h2}</a>
     <a href="#h-feat">{feat_h2}</a>
     <a href="#docs">{docs_h2}</a>
@@ -399,6 +417,23 @@ def home_page(t, lang, release):
     <p class="actions"><a class="btn" href="{install}">{steps_cta}</a></p>
   </section>
 
+  <section class="band demo" id="demo" aria-labelledby="h-demo">
+    <div class="intro">
+      <h2 id="h-demo">{demo_h2}</h2>
+      <p>{demo_p}</p>
+    </div>
+    <div class="demo-grid">
+      <div class="demo-side">
+        <ol class="demo-tips">{demo_tips}</ol>
+        <p class="fine">{demo_note}</p>
+        <p><button type="button" class="link-btn" data-demo-reset>{demo_reset}</button></p>
+      </div>
+      <div class="phone">
+        <iframe src="{demo_src}" title="{demo_frame}" loading="lazy"></iframe>
+      </div>
+    </div>
+  </section>
+
   <section class="band" aria-labelledby="h-local">
     <div class="intro">
       <h2 id="h-local">{local_h2}</h2>
@@ -438,7 +473,10 @@ def home_page(t, lang, release):
         brands=brands, apps_h3=esc(t["apps_h3"]), apps_p=rich(t["apps_p"]), apps=apps_html(t),
         steps_h2=esc(t["steps_h2"]), steps_p=rich(t["steps_p"]), steps=pairs(t["steps"]),
         steps_cta=esc(t["steps_cta"]), plat_h2=esc(t["plat_h2"]), plat_p=rich(t["plat_p"]), plats=plats,
-        docs_h2=esc(t["docs_h2"]), docs_p=rich(t["docs_p"]), docs=docs, docs_lang=docs_lang)
+        docs_h2=esc(t["docs_h2"]), docs_p=rich(t["docs_p"]), docs=docs, docs_lang=docs_lang,
+        cta_demo=esc(t["cta_demo"]), demo_h2=esc(t["demo_h2"]), demo_p=rich(t["demo_p"]), demo_tips=demo_tips,
+        demo_note=rich(t["demo_note"]), demo_reset=esc(t["demo_reset"]), demo_frame=esc(t["demo_frame"]),
+        demo_src=esc("%s%s?l=%s" % (up, DEMO_PAGE, lang["code"])))
 
 
 def esptool_builds(t, release, up):
@@ -622,6 +660,33 @@ def load_release(out):
     return release
 
 
+# ---------------------------------------------------------------- demo
+
+def build_demo(out, reg, text, i18n_dir, version):
+    """Write <out>/demo/app.html: the bridge's page from tools/build_web.py,
+    with assets/demo.js loaded ahead of it to answer its API in the browser,
+    and the demo's words for every language."""
+    langs = {code: {"names": t["demo_names"], "modes": t["demo_modes"], "ssid": t["demo_ssid"]}
+             for code, t in text.items()}
+    cfg = {"fallback": reg["default"], "version": version, "built": time.strftime("%Y-%m-%d %H:%M:%S"),
+           "langs": langs}
+    with tempfile.TemporaryDirectory() as tmp:
+        r = subprocess.run([sys.executable, "-B", str(ROOT / "tools" / "build_web.py"), "--i18n", str(i18n_dir),
+                            "--out", tmp, "--warn-size"], capture_output=True, text=True)
+        if r.returncode:
+            raise Error("build_web.py failed:\n%s%s" % (r.stdout, r.stderr))
+        page = (Path(tmp) / "index.html").read_text("utf-8")
+    if page.count("</head>") != 1:
+        raise Error("build_web.py: the page has no single </head>")
+    head = ('<meta name="robots" content="noindex"><script>window.KB_DEMO=%s;</script>'
+            '<script src="../assets/demo.js"></script></head>'
+            % json.dumps(cfg, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+    dest = out / DEMO_PAGE
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(page.replace("</head>", head), "utf-8")
+    print("wrote the demo, %s, firmware %s" % (dest, version))
+
+
 # ---------------------------------------------------------------- ESP Web Tools
 
 def fetch_esp_web_tools(dest, tgz=None):
@@ -728,6 +793,9 @@ def main(argv=None):
             print("wrote", path.relative_to(ROOT) if ROOT in path.parents else path)
         if release:
             print("install pages offer release %s" % release["version"])
+        if out != SITE:
+            version = release["version"] if release else (ROOT / "version.txt").read_text("utf-8").strip()
+            build_demo(out, reg, text, opts.i18n, version)
         if opts.esp_web_tools:
             fetch_esp_web_tools(out / EWT_DIR, opts.esp_web_tools_tgz)
     except (Error, i18n.I18nError, OSError, ValueError) as e:

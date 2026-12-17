@@ -3,7 +3,8 @@
     "lang_menu": "langTitle",
     "tile_status": {"key": "to.cool", "args": {"t": 26}},
     "tile_now": {"key": "roomV", "args": {"t": 28}},
-    "plats": ["optHome", "optMatter"]
+    "plats": ["optHome", "optMatter"],
+    "demo_ui": ["tab.status", "tab.logs", "tab.mqtt", "tab.fw", "infoLink"]
   },
   "en": {
     "skip": "Skip to content",
@@ -28,7 +29,7 @@
     "lede": "One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Keep using the original app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.",
     "cta_install": "Open installer",
     "cta_devices": "Check compatibility",
-    "fine_release": "Free and open source. Latest release: {version}.",
+    "fine_release": "Free and open source. Latest release: {version}, a test release not yet verified on real hardware.",
     "fine_dev": "In development. No release or hardware testing yet.",
     "tile_room": "Living Room",
     "tile_via": "Through KazeBridge32, on your own network",
@@ -106,6 +107,22 @@
       ["Pair", "Choose Apple Home or Matter, then enter or scan the code the page shows. Your devices appear in the app."]
     ],
     "steps_cta": "Go to the installer",
+
+    "cta_demo": "Try the demo",
+    "demo_h2": "Try it in your browser",
+    "demo_p": "This is the bridge’s own settings page, connected to a pretend bridge that runs in your browser. Turn devices on and off, change the temperature and look around before you install anything.",
+    "demo_tips": [
+      ["Open a room", "On **{status}**, tap {room} to open its page."],
+      ["Turn it on and off", "Tap the power button. The device’s icon starts or stops moving once the device confirms the change."],
+      ["Set the temperature and fan", "Tap − or +, pick a mode, or slide across the fan bars."],
+      ["Look around", "**{logs}**, **{mqtt}** and **{fw}** are in the tabs at the bottom, and **{info}** is at the end of **{status}**."]
+    ],
+    "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in.",
+    "demo_reset": "Start over",
+    "demo_frame": "Demo of the KazeBridge32 settings page",
+    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room"],
+    "demo_modes": [["Continuous", "Auto", "Laundry"], ["Auto", "Turbo", "Sleep"], ["Normal", "Natural", "Sleep"]],
+    "demo_ssid": "Home Wi-Fi",
 
     "plat_h2": "HomeKit or Matter",
     "plat_p": "Both are built in. Only one runs at a time, so nothing shows up twice. You can switch later in the settings pages and pair again.",
@@ -208,7 +225,7 @@
     "lede": "一片平價的 ESP32 就能橋接多台相容的 Wi-Fi 冷氣。只要把 KazeBridge32 安裝在 ESP32 上，不必拆機、改寫冷氣的原廠韌體或架設 Homebridge。原廠 App 和遙控器也能繼續使用。",
     "cta_install": "前往安裝頁",
     "cta_devices": "查詢相容機種",
-    "fine_release": "免費、開放原始碼。最新版本：{version}。",
+    "fine_release": "免費、開放原始碼。最新版本：{version}，是測試版，尚未完成實機驗證。",
     "fine_dev": "開發中，尚未發布首版，也尚未完成實機測試。",
     "tile_room": "客廳",
     "tile_via": "透過 KazeBridge32，全程在你家的網路裡",
@@ -286,6 +303,22 @@
       ["配對", "選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。"]
     ],
     "steps_cta": "前往安裝頁",
+
+    "cta_demo": "線上試用",
+    "demo_h2": "在瀏覽器裡試用",
+    "demo_p": "這是橋接器真正的設定頁，接上一台在你瀏覽器裡模擬的橋接器。安裝之前，可以先開關裝置、調整溫度，到處看看。",
+    "demo_tips": [
+      ["打開一個房間", "在「{status}」點「{room}」，打開它的頁面。"],
+      ["開機、關機", "點電源按鈕。裝置確認後，裝置圖示就會開始或停止動作。"],
+      ["調溫度和風速", "點 − 或 +、選擇模式，或在風速長條上滑動。"],
+      ["到處看看", "下方的分頁還有「{logs}」「{mqtt}」「{fw}」；「{info}」在「{status}」的最下面。"]
+    ],
+    "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。",
+    "demo_reset": "重新開始",
+    "demo_frame": "KazeBridge32 設定頁示範",
+    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房"],
+    "demo_modes": [["連續除濕", "自動除濕", "衣物乾燥"], ["自動", "急速", "睡眠"], ["一般", "自然風", "睡眠風"]],
+    "demo_ssid": "我家的 Wi-Fi",
 
     "plat_h2": "HomeKit 或 Matter",
     "plat_p": "兩種都內建，但同一時間只會啟用一種，所以不會重複出現。之後可以在管理頁切換，再配對一次。",
@@ -388,7 +421,7 @@
     "lede": "手頃な価格の ESP32 1 台で、複数の対応 Wi-Fi エアコンをまとめて接続できます。書き込むのは ESP32 だけ。エアコンの分解やファームウェアの変更、Homebridge サーバーの用意は不要です。純正アプリやリモコンもそのまま使えます。",
     "cta_install": "インストールページへ",
     "cta_devices": "対応機種を確認",
-    "fine_release": "無料のオープンソース。最新リリース：{version}",
+    "fine_release": "無料のオープンソース。最新リリース：{version}（テスト版で、実機での検証はまだです）",
     "fine_dev": "開発中です。初回リリースと実機検証はまだです。",
     "tile_room": "リビング",
     "tile_via": "KazeBridge32 経由、自宅のネットワークだけで",
@@ -466,6 +499,22 @@
       ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。"]
     ],
     "steps_cta": "インストールページへ",
+
+    "cta_demo": "デモを試す",
+    "demo_h2": "ブラウザーで試す",
+    "demo_p": "ブリッジ本来の設定ページを、ブラウザーの中で動く模擬ブリッジにつないでいます。インストールする前に、運転・停止や温度の変更を試したり、画面を見て回ったりできます。",
+    "demo_tips": [
+      ["部屋を開く", "「{status}」で「{room}」をタップすると、その機器のページが開きます。"],
+      ["運転・停止", "電源ボタンをタップします。機器が変更を受け付けると、機器のアイコンが動き出したり止まったりします。"],
+      ["温度と風量", "− や + をタップしたり、モードを選んだり、風量のバーをなぞったりできます。"],
+      ["見て回る", "下のタブには「{logs}」「{mqtt}」「{fw}」もあります。「{info}」は「{status}」のいちばん下です。"]
+    ],
+    "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。",
+    "demo_reset": "最初からやり直す",
+    "demo_frame": "KazeBridge32 設定ページのデモ",
+    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋"],
+    "demo_modes": [["連続除湿", "自動除湿", "衣類乾燥"], ["自動", "ターボ", "おやすみ"], ["標準", "リズム風", "おやすみ風"]],
+    "demo_ssid": "自宅の Wi-Fi",
 
     "plat_h2": "HomeKit か Matter",
     "plat_p": "どちらも内蔵していますが、同時に動くのは一方だけなので、二重に表示されることはありません。あとから設定ページで切り替えて、ペアリングし直せます。",

@@ -229,6 +229,24 @@ section.band { padding-top: 72px; }
 }
 .steps p { margin-top: 6px; color: var(--muted); font-size: 16px; }
 
+/* Try it: the bridge's own page in a phone frame, with what to try beside it */
+.demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 56px; align-items: start; margin-top: 40px; }
+.demo-tips { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; counter-reset: tip; }
+.demo-tips li { counter-increment: tip; display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 16px; }
+.demo-tips li::before {
+  content: counter(tip); grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 50%; background: var(--wash); color: var(--brand); font: 700 16px/1 var(--display);
+}
+.demo-tips strong { font-weight: 680; }
+.demo-tips span { margin-top: 2px; color: var(--muted); font-size: 16px; }
+.demo-side .fine { margin-top: 32px; }
+.link-btn {
+  margin-top: 8px; padding: 6px 0; border: 0; background: none; color: var(--link); cursor: pointer;
+  font: 600 15px/1.4 var(--font); text-decoration: underline; text-underline-offset: 3px;
+}
+.phone { padding: 11px; border: 1px solid var(--rule); border-radius: 46px; background: #111a1e; box-shadow: var(--shadow); }
+.phone iframe { display: block; width: 100%; height: 760px; border: 0; border-radius: 36px; background: var(--paper); }
+
 /* HomeKit or Matter */
 .plats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 40px 0 0; padding: 0; list-style: none; }
 .plat { padding: 28px 30px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; }
@@ -349,6 +367,8 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
   .privacy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .feats, .docs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .demo-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .phone { order: -1; width: min(100%, 400px); margin-inline: auto; }
   .installer { grid-template-columns: 1fr; }
   .erase { grid-column: 1; grid-row: auto; }
   .foot { grid-template-columns: 1fr; }
@@ -376,6 +396,8 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
   .privacy, .feats, .docs, .steps, .brands, .plats { grid-template-columns: 1fr; }
   .hide-s { display: none; }
   .room { padding: 26px 16px 20px; }
+  .phone { padding: 7px; border-radius: 32px; }
+  .phone iframe { height: min(680px, 82vh); border-radius: 26px; }
   .installer { padding: 18px; }
   .reqs { grid-template-columns: 1fr; }
   .reqs dt { padding-bottom: 0; border-bottom: 0; }

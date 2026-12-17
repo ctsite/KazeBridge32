@@ -48,6 +48,7 @@
       <div class="actions">
         <a class="btn" href="../zh-TW/install/">前往安裝頁</a>
         <a href="#devices">查詢相容機種</a>
+        <a href="#demo">線上試用</a>
       </div>
       <p class="fine">開發中，尚未發布首版，也尚未完成實機測試。</p>
     </div>
@@ -65,6 +66,7 @@
   <nav class="jump" aria-labelledby="hero-title">
     <a href="#h-plat">HomeKit 或 Matter</a>
     <a href="#start">四個步驟就設定好</a>
+    <a href="#demo">在瀏覽器裡試用</a>
     <a href="#h-local">區網優先</a>
     <a href="#h-feat">它能做什麼</a>
     <a href="#docs">文件</a>
@@ -106,6 +108,23 @@
     </div>
     <ol class="steps"><li><h3>安裝</h3><p>用 USB 把開發板接上電腦，在安裝頁按「連線」。</p></li><li><h3>連上 Wi-Fi</h3><p>在安裝程式裡輸入 Wi-Fi；或用手機連上 <code>KazeBridge32-XXXX</code> 熱點，在那裡選擇 2.4 GHz 網路。</p></li><li><h3>加入裝置</h3><p>在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入 Panasonic 或日立帳號，就會列出帳號裡的裝置。勾選要加入的即可。</p></li><li><h3>配對</h3><p>選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。</p></li></ol>
     <p class="actions"><a class="btn" href="../zh-TW/install/">前往安裝頁</a></p>
+  </section>
+
+  <section class="band demo" id="demo" aria-labelledby="h-demo">
+    <div class="intro">
+      <h2 id="h-demo">在瀏覽器裡試用</h2>
+      <p>這是橋接器真正的設定頁，接上一台在你瀏覽器裡模擬的橋接器。安裝之前，可以先開關裝置、調整溫度，到處看看。</p>
+    </div>
+    <div class="demo-grid">
+      <div class="demo-side">
+        <ol class="demo-tips"><li><strong>打開一個房間</strong><span>在「狀態」點「客廳」，打開它的頁面。</span></li><li><strong>開機、關機</strong><span>點電源按鈕。裝置確認後，裝置圖示就會開始或停止動作。</span></li><li><strong>調溫度和風速</strong><span>點 − 或 +、選擇模式，或在風速長條上滑動。</span></li><li><strong>到處看看</strong><span>下方的分頁還有「紀錄」「MQTT」「韌體」；「橋接器資訊」在「狀態」的最下面。</span></li></ol>
+        <p class="fine">全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。</p>
+        <p><button type="button" class="link-btn" data-demo-reset>重新開始</button></p>
+      </div>
+      <div class="phone">
+        <iframe src="../demo/app.html?l=zh-Hant" title="KazeBridge32 設定頁示範" loading="lazy"></iframe>
+      </div>
+    </div>
   </section>
 
   <section class="band" aria-labelledby="h-local">

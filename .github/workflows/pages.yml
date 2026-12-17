@@ -2,7 +2,8 @@
 name: Pages
 
 # Builds the website (tools/build_site.py) with the web installer for the
-# latest release and deploys it to GitHub Pages (Pages source: GitHub Actions).
+# latest release and the demo of the bridge's page (built from web/), and
+# deploys it to GitHub Pages (Pages source: GitHub Actions).
 # A release published by release.yml can't trigger other workflows, so this
 # one follows the Release workflow's completion instead. Runs on the default
 # branch only, which the github-pages environment requires.
@@ -17,6 +18,9 @@ on:
       - 'i18n/site.json'
       - 'i18n/ui/**'
       - 'tools/make_manifest.py'
+      - 'web/**'
+      - 'tools/build_web.py'
+      - 'version.txt'
       - '.github/workflows/pages.yml'
   workflow_run:
     workflows: [Release]

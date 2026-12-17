@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Project site: the language menu.
+// Project site: the language menu, and starting the demo over.
 
 // Remember an explicit language choice, so the English pages stop sending
 // this visitor to their browser's language.
@@ -21,4 +21,11 @@ if (langMenu) {
       langMenu.querySelector('summary').focus();
     }
   });
+}
+
+// The demo keeps its pretend bridge in the frame's memory, so loading the
+// frame again starts it over.
+for (const b of document.querySelectorAll('[data-demo-reset]')) {
+  const frame = b.closest('.demo') && b.closest('.demo').querySelector('iframe');
+  if (frame) b.addEventListener('click', () => { frame.src = frame.src.split('#')[0]; });
 }

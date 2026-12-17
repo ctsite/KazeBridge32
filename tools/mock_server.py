@@ -11,6 +11,9 @@ data. Standard library only.
 Every value here is fake: the network names, the 192.0.2.x (TEST-NET-1)
 addresses, the 02:00:00 MAC addresses, the pairing codes and the versions.
 
+The website's demo (site/assets/demo.js) answers the settings side of the
+same API in the browser; an API change goes into both.
+
 Hotspot or home network: a request to http://localhost:<port> counts as
 coming from the setup hotspot, and one to http://127.0.0.1:<port> as coming
 from the home network. The bridge reports 127.0.0.1:<port> as its home
