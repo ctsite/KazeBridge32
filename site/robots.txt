@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kazebridge32.ctsite.cc/sitemap.xml

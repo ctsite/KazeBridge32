@@ -378,9 +378,9 @@ def home_page(t, lang, release):
     def pairs(items):
         return "".join("<li><h3>%s</h3><p>%s</p></li>" % (esc(h), rich(p)) for h, p in items)
 
-    # Until the first release nothing is confirmed on hardware: every row
-    # in the firmware carries the same "written, untested" chip.
-    kinds = ("untested", "untested", "untested", "untested", "no")
+    # A row is "written, untested" until it has run on real hardware. DSIOT
+    # adapters have, on a classic ESP32 (0.2.0).
+    kinds = ("yes", "untested", "untested", "untested", "no")
     daikin = "".join('<div><dt>%s %s</dt><dd>%s</dd></div>' % (esc(n), chip(s, kinds[i]), rich(p))
                      for i, (n, s, p) in enumerate(t["daikin"]))
     brands = "".join('<li><h4>%s %s</h4><p>%s</p></li>' % (esc(n), chip(s, "untested"), rich(p))
@@ -623,15 +623,16 @@ def install_page(t, lang, release):
     own = "".join("<p>%s</p>" % rich(s, readme=readme, custom=custom) for s in t["own"])
 
     # One clear step: the checklist, then Connect, which picks the build by
-    # itself. The board guide, the choice of build and the other ways to
-    # install open on request.
+    # itself, within the first screen. The board guide, the choice of build,
+    # USB help and the other ways to install open on request; install.js
+    # opens the USB help by itself when no port was chosen.
     hw = "".join('<div><dt>%s</dt><dd>%s</dd></div>' % (esc(b), rich(w)) for b, w in t["hw_rows"])
     body = """
 <div class="wrap install">
   <section class="install-head" aria-labelledby="h-install">
     <h1 id="h-install">{h1}</h1>
     <p class="lede">{lede}</p>
-    {status}
+    {notice}
   </section>
 
   <section class="prepare" aria-labelledby="h-req">
@@ -643,7 +644,6 @@ def install_page(t, lang, release):
       <dl class="reqs">{hw}</dl>
       <p class="fine">{hw_why}</p>
     </details>
-    <details class="help" data-usb-help><summary>{usb_help}</summary><dl class="reqs">{help_rows}</dl></details>
   </section>
 
   <div id="flash" class="installer" data-installer data-t='{data}'>
@@ -672,6 +672,10 @@ def install_page(t, lang, release):
       </div>
     </details>
   </div>
+  <div class="after-card">
+    <details class="help" data-usb-help><summary>{usb_help}</summary><dl class="reqs">{help_rows}</dl></details>
+    {status}
+  </div>
 
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">{after_h2}</h2>
@@ -693,7 +697,8 @@ def install_page(t, lang, release):
   <p class="fine credit">{credit}</p>
 </div>
 """.format(
-        h1=esc(t["inst_h1"]), lede=rich(t["inst_lede"]), status=status,
+        h1=esc(t["inst_h1"]), lede=rich(t["inst_lede"]),
+        status=status if release else "", notice="" if release else status,
         data=esc(json.dumps(data, ensure_ascii=False, separators=(",", ":"))), legend=esc(t["opt_legend"]),
         opts=opts, own_label=esc(t["own_label"]), own_warn=rich(t["own_warn"]),
         manifest=' manifest="%s"' % esc(first) if first else "", connect=esc(t["connect"]),
@@ -729,6 +734,8 @@ def render(reg, text, release):
     out["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                           + "\n".join(urls) + "\n</urlset>\n")
+    # Crawlers may read everything but the demo, which says noindex itself.
+    out["robots.txt"] = "User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n" % BASE
     return out
 
 

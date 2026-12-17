@@ -75,12 +75,12 @@
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">
       <h2 id="h-dev">対応する機器</h2>
-      <p>1 台のブリッジで複数のメーカーを同時に扱えるため、インストール時にメーカーを選ぶ必要はありません。ただし PSRAM のあるボードが必要で、PSRAM のないボードや 4 MB のボードでは DSIOT アダプターのダイキンエアコンだけに対応します。Panasonic と日立には暗号化した通信が必要ですが、こうしたボードでは暗号化に使うメモリーが足りないためです。以下はすべてファームウェアに実装済みですが、まだ実機では動かしていません。最初のリリースで、検証済みのものを明記します。</p>
+      <p>1 台のブリッジで複数のメーカーを同時に扱えるため、インストール時にメーカーを選ぶ必要はありません。ただし PSRAM のあるボードが必要です。PSRAM のないボードや 4 MB のボードでは、ファームウェア 2.8.0 以降（DSIOT）のダイキンアダプターだけに対応します。パナソニックと日立には暗号化した通信が必要で、こうしたボードではそのためのメモリーが足りないためです。<a href="install/#boards">どのボードを買えばいい？</a> 以下はすべてファームウェアに実装済みで、実機で動作したかどうかは各項目のラベルに示しています。</p>
     </div>
     <div class="brand">
       <h3>ダイキン</h3>
       <p class="brand-p">ローカルネットワーク上のダイキン Wi-Fi アダプター（通信方式別）：</p>
-      <dl class="devs"><div><dt>ファームウェア 2.8.0 以降のアダプター <span class="chip chip-untested">実装済み・実機未検証</span></dt><dd>ダイキン Wi-Fi アダプターの現行のローカル通信方式です。</dd></div><div><dt>BRP069 世代のアダプター <span class="chip chip-untested">実装済み・実機未検証</span></dt><dd>従来のローカル HTTP インターフェースを持つ旧型のアダプターです。</dd></div><div><dt>暗号化対応の BRP072C アダプター <span class="chip chip-untested">実装済み・実機未検証</span></dt><dd>アダプターのラベルにある 13 桁のキーが必要です。暗号化の方式が ESP32 の TLS ライブラリで使えない可能性があるため、実機で最初に検証します。</dd></div><div><dt>AirBase と SkyFi（ダクト式） <span class="chip chip-untested">実装済み・実機未検証</span></dt><dd>SkyFi は IP アドレスで追加し、パスワードがあれば入力します。</dd></div><div><dt>クラウド専用アダプター <span class="chip chip-no">対応不可</span></dt><dd>設定時に認識して理由を説明しますが、追加はできません。ローカルのインターフェースがないためです。</dd></div></dl>
+      <dl class="devs"><div><dt>ファームウェア 2.8.0 以降のアダプター（DSIOT） <span class="chip chip-yes">実機で動作確認済み</span></dt><dd>ダイキン Wi-Fi アダプターの現行のローカル通信方式です。</dd></div><div><dt>BRP069 世代のアダプター <span class="chip chip-untested">実装済み・実機未検証</span></dt><dd>従来のローカル HTTP インターフェースを持つ旧型のアダプターです。</dd></div><div><dt>暗号化対応の BRP072C アダプター <span class="chip chip-untested">実装済み・実機未検証</span></dt><dd>アダプターのラベルにある 13 桁のキーが必要です。暗号化の方式が ESP32 の TLS ライブラリで使えない可能性があるため、実機で最初に検証します。</dd></div><div><dt>AirBase と SkyFi（ダクト式） <span class="chip chip-untested">実装済み・実機未検証</span></dt><dd>SkyFi は IP アドレスで追加し、パスワードがあれば入力します。</dd></div><div><dt>クラウド専用アダプター <span class="chip chip-no">対応不可</span></dt><dd>設定時に認識して理由を説明しますが、追加はできません。ローカルのインターフェースがないためです。</dd></div></dl>
     </div>
     <div class="brand">
       <h3>パナソニックと日立（台湾）</h3>
@@ -104,7 +104,7 @@
   <section class="band" id="start" aria-labelledby="h-start">
     <div class="intro">
       <h2 id="h-start">4 ステップで設定</h2>
-      <p>開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome か Edge が使えるパソコンだけです。</p>
+      <p>開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome、Edge、Firefox のいずれかが使えるパソコンだけです。</p>
     </div>
     <ol class="steps"><li><h3>インストール</h3><p>ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。</p></li><li><h3>Wi-Fi に接続</h3><p>インストーラーで Wi-Fi を入力します。または、スマホで <code>KazeBridge32-XXXX</code> ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。</p></li><li><h3>機器を追加</h3><p>自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、パナソニックや日立のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。</p></li><li><h3>ペアリング</h3><p>Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。</p></li></ol>
     <p class="actions"><a class="btn" href="../ja/install/">インストールページへ</a></p>
@@ -147,7 +147,7 @@
       <h2 id="h-feat">できること</h2>
       <p>小さなボード 1 枚が、エアコンのための Homebridge サーバーの代わりになります。設定はスマホだけで完了します。</p>
     </div>
-    <ul class="feats"><li><h3>ブラウザーからインストール</h3><p>ボードをパソコンにつなぎ、このサイトからファームウェアをインストールします。Wi-Fi の設定も同時にブリッジへ渡せます。</p></li><li><h3>スマホで設定</h3><p>ブリッジの <code>KazeBridge32-XXXX</code> ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、パナソニックや日立のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。</p></li><li><h3>HomeKit か Matter</h3><p>Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。</p></li><li><h3>設定ページ</h3><p><code>kazebridge32-xxxx.local</code> で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。</p></li><li><h3>MQTT</h3><p>Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。</p></li><li><h3>安全なアップデート</h3><p>GitHub Releases またはアップロードしたファイルから更新。署名付きのリリースだけをインストールし、失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。</p></li></ul>
+    <ul class="feats"><li><h3>ブラウザーからインストール</h3><p>ボードをパソコンにつなぎ、このサイトからファームウェアをインストールします。Wi-Fi の設定も同時にブリッジへ渡せます。</p></li><li><h3>スマホで設定</h3><p>ブリッジの <code>KazeBridge32-XXXX</code> ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、パナソニックや日立のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。</p></li><li><h3>HomeKit か Matter</h3><p>Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。</p></li><li><h3>設定ページ</h3><p><code>kazebridge32-xxxx.local</code> で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。</p></li><li><h3>MQTT</h3><p>Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。</p></li><li><h3>安全なアップデート</h3><p>プロジェクトのリリースまたはアップロードしたファイルから更新。署名付きのリリースだけをインストールし、失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。</p></li></ul>
   </section>
 
   <section class="band" id="docs" aria-labelledby="h-docs">

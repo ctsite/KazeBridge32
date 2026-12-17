@@ -75,15 +75,15 @@
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">
       <h2 id="h-dev">支援哪些裝置</h2>
-      <p>一台橋接器可以同時服務所有品牌，所以安裝時不必選擇品牌。這需要有 PSRAM 的開發板；沒有 PSRAM 或只有 4 MB 的開發板，只支援使用 DSIOT 轉接器的大金冷氣：Panasonic 和日立要經過加密連線，這些開發板的記憶體不足以完成加密，所以無法支援。以下都已寫進韌體，但都還沒在實機上跑過；第一個版本會註明哪些已經測試過。</p>
+      <p>一台橋接器可以同時服務所有品牌，所以安裝時不必選擇品牌。這需要有 PSRAM 的開發板；沒有 PSRAM 或只有 4 MB 的開發板，只支援韌體 2.8.0 以上（DSIOT）的大金網路卡：Panasonic 和日立要經過加密連線，這些開發板的記憶體不足以完成加密。<a href="install/#boards">該買哪種開發板？</a> 以下都已寫進韌體，每一項的標示會說明是否已在實機上運作過。</p>
     </div>
     <div class="brand">
       <h3>大金</h3>
       <p class="brand-p">區網裡的大金 Wi-Fi 網路卡，依通訊協定分類：</p>
-      <dl class="devs"><div><dt>韌體 2.8.0 以上的網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>大金 Wi-Fi 網路卡目前使用的區網通訊協定。</dd></div><div><dt>BRP069 世代的網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>較舊的網路卡，使用傳統的區網 HTTP 介面。</dd></div><div><dt>加密的 BRP072C 網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>需要網路卡貼紙上的 13 位數金鑰。它的加密方式不一定能和 ESP32 的 TLS 函式庫相容，所以會是實機測試的第一項。</dd></div><div><dt>AirBase 與 SkyFi 吊隱式系統 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。</dd></div><div><dt>只能用雲端的網路卡 <span class="chip chip-no">無法支援</span></dt><dd>設定時會辨識並說明原因，但無法加入：它們沒有區網介面。</dd></div></dl>
+      <dl class="devs"><div><dt>韌體 2.8.0 以上的網路卡（DSIOT） <span class="chip chip-yes">已在實機上運作</span></dt><dd>大金 Wi-Fi 網路卡目前使用的區網通訊協定。</dd></div><div><dt>BRP069 世代的網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>較舊的網路卡，使用傳統的區網 HTTP 介面。</dd></div><div><dt>加密的 BRP072C 網路卡 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>需要網路卡貼紙上的 13 位數金鑰。它的加密方式不一定能和 ESP32 的 TLS 函式庫相容，所以會是實機測試的第一項。</dd></div><div><dt>AirBase 與 SkyFi 吊隱式系統 <span class="chip chip-untested">已寫好，待實機測試</span></dt><dd>SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。</dd></div><div><dt>只能用雲端的網路卡 <span class="chip chip-no">無法支援</span></dt><dd>設定時會辨識並說明原因，但無法加入：它們沒有區網介面。</dd></div></dl>
     </div>
     <div class="brand">
-      <h3>Panasonic 與日立（台灣）</h3>
+      <h3>Panasonic（國際牌）與日立（台灣）</h3>
       <ul class="brands"><li><h4>Panasonic <span class="chip chip-untested">已寫好，待實機測試</span></h4><p>搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。帳號裡的洗衣機、乾衣機等其他家電也會列出，但無法加入。</p></li><li><h4>日立 <span class="chip chip-untested">已寫好，待實機測試</span></h4><p>冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 AirCloud Go App 的機種不支援。</p></li></ul>
     </div>
     <div class="brand" id="apps">
@@ -104,7 +104,7 @@
   <section class="band" id="start" aria-labelledby="h-start">
     <div class="intro">
       <h2 id="h-start">四個步驟就設定好</h2>
-      <p>不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome 或 Edge 的電腦。</p>
+      <p>不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome、Edge 或 Firefox 的電腦。</p>
     </div>
     <ol class="steps"><li><h3>安裝</h3><p>用 USB 把開發板接上電腦，在安裝頁按「連線」。</p></li><li><h3>連上 Wi-Fi</h3><p>在安裝程式裡輸入 Wi-Fi；或用手機連上 <code>KazeBridge32-XXXX</code> 熱點，在那裡選擇 2.4 GHz 網路。</p></li><li><h3>加入裝置</h3><p>在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入 Panasonic 或日立帳號，就會列出帳號裡的裝置。勾選要加入的即可。</p></li><li><h3>配對</h3><p>選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。</p></li></ol>
     <p class="actions"><a class="btn" href="../zh-TW/install/">前往安裝頁</a></p>
@@ -147,7 +147,7 @@
       <h2 id="h-feat">它能做什麼</h2>
       <p>一片小小的開發板，就能取代為空調架設的 Homebridge 伺服器，而且用手機就能設定好。</p>
     </div>
-    <ul class="feats"><li><h3>用瀏覽器安裝</h3><p>把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。</p></li><li><h3>用手機設定</h3><p>連上橋接器的 <code>KazeBridge32-XXXX</code> 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的 Panasonic、日立帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。</p></li><li><h3>HomeKit 或 Matter</h3><p>直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。</p></li><li><h3>管理頁</h3><p>在 <code>kazebridge32-xxxx.local</code> 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時記錄，並以管理員密碼保護。</p></li><li><h3>MQTT</h3><p>Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。</p></li><li><h3>安全更新</h3><p>從 GitHub Releases 或上傳的檔案更新。只安裝經過簽章的版本，更新失敗會自己退回，設定在升級和退回時都會保留。</p></li></ul>
+    <ul class="feats"><li><h3>用瀏覽器安裝</h3><p>把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。</p></li><li><h3>用手機設定</h3><p>連上橋接器的 <code>KazeBridge32-XXXX</code> 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的 Panasonic、日立帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。</p></li><li><h3>HomeKit 或 Matter</h3><p>直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。</p></li><li><h3>管理頁</h3><p>在 <code>kazebridge32-xxxx.local</code> 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時記錄，並以管理員密碼保護。</p></li><li><h3>MQTT</h3><p>Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。</p></li><li><h3>安全更新</h3><p>從專案發布的版本或上傳的檔案更新。只安裝經過簽章的版本，更新失敗會自己退回，設定在升級和退回時都會保留。</p></li></ul>
   </section>
 
   <section class="band" id="docs" aria-labelledby="h-docs">

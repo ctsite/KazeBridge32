@@ -122,11 +122,13 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; align-items: center; padding-top: 40px; }
 .hero-copy h1 { font-size: clamp(34px, 4.8vw, 58px); font-weight: 760; letter-spacing: -0.035em; line-height: 1.05; text-wrap: balance; }
 .cjk .hero-copy h1 { font-size: clamp(32px, 4.4vw, 50px); letter-spacing: 0; line-height: 1.25; }
+/* Chinese headlines break at punctuation and spaces, never inside a word */
+.cjk:not(.phrase) .hero-copy h1 { word-break: keep-all; }
 .hero-copy .lede { margin-top: 22px; font-size: 19px; color: var(--muted); max-width: 32em; }
 
 .room {
   display: grid; justify-items: center; gap: 4px; padding: 34px 30px 24px; border-radius: 28px;
-  background: linear-gradient(180deg, var(--room-cool), var(--room));
+  background: linear-gradient(180deg, var(--room-cool), var(--room) 60%);
 }
 .unit { width: 100%; max-width: 400px; height: auto; overflow: visible; }
 .unit-body { fill: var(--sheet); stroke: var(--rule); stroke-width: 1.5; }
@@ -212,7 +214,7 @@ section.band { padding-top: 72px; }
 }
 .chip-yes { border-color: var(--brand); color: var(--link); }
 .chip-untested { border-color: var(--brand); color: var(--link); border-style: dashed; }
-.chip-no { text-decoration: none; opacity: .85; }
+.chip-no { text-decoration: none; }
 .chip-account { border-color: var(--brand); color: var(--link); }
 .chip-cloud { border-color: var(--brand); color: var(--link); border-style: dotted; }
 .chip-partial { border-style: dashed; }
@@ -248,7 +250,7 @@ section.band { padding-top: 72px; }
 .demo-tips li { counter-increment: tip; display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 16px; }
 .demo-tips li::before {
   content: counter(tip); grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px;
-  border-radius: 50%; background: var(--wash); color: var(--brand); font: 700 16px/1 var(--display);
+  border-radius: 50%; background: var(--wash); color: var(--link); font: 700 16px/1 var(--display);
 }
 .demo-tips strong { font-weight: 680; }
 .demo-tips span { margin-top: 2px; color: var(--muted); font-size: 16px; }
@@ -281,13 +283,16 @@ section.band { padding-top: 72px; }
 .cjk .install-head h1 { letter-spacing: 0; }
 .install-head .lede { margin-top: 16px; font-size: 19px; color: var(--muted); }
 .release { margin-top: 18px; font-size: 15.5px; }
+/* Below the card: USB help and the release it installs */
+.after-card { max-width: 52em; }
+.after-card .release { margin-top: 12px; }
 .release .sep { margin-inline: 6px; color: var(--muted); }
 .notice { margin-top: 22px; padding: 18px 22px; background: var(--sheet); border-left: 4px solid var(--brand); border-radius: 16px; }
 .notice h2 { font-size: 18px; letter-spacing: 0; }
 .notice p { margin-top: 6px; color: var(--muted); font-size: 16px; }
 
 .installer {
-  display: grid; gap: 18px; max-width: 46em;
+  display: grid; gap: 18px; max-width: 52em;
   margin-top: 32px; padding: 28px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 22px;
 }
 /* "Choose a build yourself": the installer picks one, so this stays closed */
@@ -350,6 +355,7 @@ esp-web-install-button:not(:defined) > * { display: none; }
 .reqs dt, .reqs dd { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .reqs dt { font-weight: 680; padding-right: 16px; }
 .reqs dd { color: var(--muted); }
+.reqs dd strong { color: var(--ink); }
 .build { margin-top: 14px; padding: 14px 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); }
 .build summary { cursor: pointer; font-weight: 650; }
 .build summary h3 { display: inline; font-size: inherit; font-weight: inherit; letter-spacing: 0; }
@@ -426,7 +432,9 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
   body { font-size: 16px; }
   .masthead { gap: 8px; flex-wrap: wrap; }
   .jump { gap: 0 18px; margin-top: 24px; }
-  .checklist { grid-template-columns: 1fr; gap: 14px; }
+  .checklist { grid-template-columns: 1fr; gap: 10px; }
+  .checklist div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; }
+  .checklist dd { margin: 0; }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .hero-copy .lede, .install-head .lede { font-size: 17px; }
   .hero .actions { margin-top: 22px; }
@@ -438,7 +446,7 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
   .phone { padding: 7px; border-radius: 32px; }
   .phone iframe { height: min(680px, 82vh); border-radius: 26px; }
   .installer { padding: 18px; }
-  .reqs { grid-template-columns: 1fr; }
+  .reqs, .guide .reqs { grid-template-columns: 1fr; }
   .reqs dt { padding-bottom: 0; border-bottom: 0; }
 }
 @media (max-width: 400px) {

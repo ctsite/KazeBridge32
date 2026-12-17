@@ -51,17 +51,16 @@
 
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">開始之前</h2>
-    <dl class="checklist"><div><dt>開發板</dt><dd>8 MB 快閃記憶體的 ESP32、ESP32-S3 或 ESP32-C6。完整功能還需要 PSRAM。</dd></div><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 不行。</dd></div><div><dt>傳輸線</dt><dd>能傳輸資料的 USB 線，不是只能充電的那種。</dd></div></dl>
+    <dl class="checklist"><div><dt>開發板</dt><dd>ESP32、ESP32-S3 或 ESP32-C6。完整功能需要 8 MB 快閃記憶體和 PSRAM。</dd></div><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 不行。</dd></div><div><dt>傳輸線</dt><dd>能傳輸資料的 USB 線，不是只能充電的那種。</dd></div></dl>
     <details class="guide" id="boards">
       <summary>該買哪種開發板？</summary>
       <p>橋接器能做什麼，取決於開發板的記憶體。</p>
-      <dl class="reqs"><div><dt>ESP32-S3 N16R8 或 N8R8</dt><dd><strong>建議。</strong>全部功能：大金、Panasonic、日立，Apple「家庭」或 Matter，加密的 MQTT。</dd></div><div><dt>傳統 ESP32 WROVER，快閃記憶體 8 MB 以上</dt><dd>全部功能，同上。</dd></div><div><dt>沒有 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6</dt><dd>精簡版：只支援使用 DSIOT 轉接器（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。</dd></div><div><dt>只有 4 MB 快閃記憶體的傳統 ESP32</dt><dd>精簡版，而且只能用 Apple「家庭」。</dd></div></dl>
+      <dl class="reqs"><div><dt>ESP32-S3 N16R8 或 N8R8</dt><dd><strong>建議。</strong>全部功能：大金、Panasonic、日立，Apple「家庭」或 Matter，加密的 MQTT。</dd></div><div><dt>傳統 ESP32 WROVER，快閃記憶體 8 MB 以上</dt><dd>全部功能，同上。</dd></div><div><dt>沒有 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6，以及 R2 的 ESP32-S3</dt><dd>精簡版：只支援使用 DSIOT 網路卡（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。</dd></div><div><dt>只有 4 MB 快閃記憶體的傳統 ESP32</dt><dd>精簡版，而且只能用 Apple「家庭」。</dd></div></dl>
       <p class="fine">Panasonic 和日立要經過加密連線，加密需要的記憶體比沒有 PSRAM 的開發板多。模組型號裡的 R8 代表 8 MB PSRAM，N16 代表 16 MB 快閃記憶體。</p>
     </details>
-    <details class="help" data-usb-help><summary>USB 連線疑難排解</summary><dl class="reqs"><div><dt>驅動程式</dt><dd>使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。</dd></div><div><dt>BOOT 按鈕</dt><dd>如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。</dd></div></dl></details>
   </section>
 
-  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用的映像檔，{size}。&quot;,&quot;own_not_merged&quot;:&quot;這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。&quot;,&quot;own_app&quot;:&quot;這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。&quot;,&quot;own_unknown&quot;:&quot;這個映像檔所用的晶片，安裝程式無法辨識。&quot;,&quot;own_version&quot;:&quot;自行建置&quot;,&quot;det_reading&quot;:&quot;正在讀取開發板…&quot;,&quot;det_found&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}。&quot;,&quot;det_moved&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}，因此安裝程式改用「{option}」。&quot;,&quot;det_small&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}。這款晶片至少需要 {need} 才能執行 KazeBridge32。&quot;,&quot;det_no_build&quot;:&quot;偵測到 {chip}。KazeBridge32 只能在 ESP32、ESP32-S3 和 ESP32-C6 上執行。&quot;,&quot;det_unknown&quot;:&quot;偵測到 {chip}，但讀不到快閃記憶體大小。請確認你選的版本適合這塊開發板。&quot;,&quot;det_failed&quot;:&quot;讀取不到開發板，安裝程式會沿用你選的版本，請確認它適合這塊開發板。按住開發板的 BOOT 鍵再按「連線」，或許就能讀取。&quot;,&quot;det_wait&quot;:&quot;正在等待開發板重新啟動…&quot;,&quot;det_retry&quot;:&quot;再按一次「連線」，就會直接安裝，不再讀取開發板。&quot;,&quot;det_manual&quot;:&quot;在這個瀏覽器裡，安裝程式無法讀取開發板，會直接安裝你選的版本，請確認它適合這塊開發板。&quot;,&quot;det_no_port&quot;:&quot;沒有選擇連接埠。如果清單裡沒有你的開發板，請參考上方的「{help}」。&quot;,&quot;det_own_chip&quot;:&quot;這個映像檔是給 {image} 用的，但開發板是 {chip}。&quot;,&quot;det_own_small&quot;:&quot;這個映像檔需要 {need} 快閃記憶體，但開發板只有 {size}。&quot;,&quot;det_no_psram&quot;:&quot;這塊開發板沒有 KazeBridge32 能用的 PSRAM，會以精簡版執行：只支援使用 DSIOT 轉接器的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。它們的加密連線需要的記憶體比開發板多。&quot;,&quot;det_psram_unknown&quot;:&quot;安裝程式無法判斷這塊開發板有沒有 PSRAM：傳統 ESP32 的 WROVER 模組有，WROOM 模組沒有。沒有 PSRAM 時，KazeBridge32 會以精簡版執行：只支援使用 DSIOT 轉接器的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。&quot;,&quot;det_reduced_4mb&quot;:&quot;4 MB 版本以精簡版執行：只支援使用 DSIOT 轉接器的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。&quot;,&quot;det_cancelled&quot;:&quot;沒有安裝任何東西。&quot;},&quot;wait&quot;:30,&quot;lib&quot;:{&quot;esptool&quot;:&quot;../../assets/esptool-js/bundle.js&quot;,&quot;dialog&quot;:&quot;../../assets/ewt-dialog.js&quot;},&quot;options&quot;:{}}'>
+  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用的映像檔，{size}。&quot;,&quot;own_not_merged&quot;:&quot;這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。&quot;,&quot;own_app&quot;:&quot;這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。&quot;,&quot;own_unknown&quot;:&quot;這個映像檔所用的晶片，安裝程式無法辨識。&quot;,&quot;own_version&quot;:&quot;自行建置&quot;,&quot;det_reading&quot;:&quot;正在讀取開發板…&quot;,&quot;det_found&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}。&quot;,&quot;det_moved&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}，因此安裝程式改用「{option}」。&quot;,&quot;det_small&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}。這款晶片至少需要 {need} 才能執行 KazeBridge32。&quot;,&quot;det_no_build&quot;:&quot;偵測到 {chip}。KazeBridge32 只能在 ESP32、ESP32-S3 和 ESP32-C6 上執行。&quot;,&quot;det_unknown&quot;:&quot;偵測到 {chip}，但讀不到快閃記憶體大小。請確認你選的版本適合這塊開發板。&quot;,&quot;det_failed&quot;:&quot;讀取不到開發板，安裝程式會沿用你選的版本，請確認它適合這塊開發板。按住開發板的 BOOT 鍵再按「連線」，或許就能讀取。&quot;,&quot;det_wait&quot;:&quot;正在等待開發板重新啟動…&quot;,&quot;det_retry&quot;:&quot;再按一次「連線」，就會直接安裝，不再讀取開發板。&quot;,&quot;det_manual&quot;:&quot;在這個瀏覽器裡，安裝程式無法讀取開發板，會直接安裝你選的版本，請確認它適合這塊開發板。&quot;,&quot;det_no_port&quot;:&quot;沒有選擇連接埠。如果清單裡沒有你的開發板，請參考上方的「{help}」。&quot;,&quot;det_own_chip&quot;:&quot;這個映像檔是給 {image} 用的，但開發板是 {chip}。&quot;,&quot;det_own_small&quot;:&quot;這個映像檔需要 {need} 快閃記憶體，但開發板只有 {size}。&quot;,&quot;det_no_psram&quot;:&quot;這塊開發板沒有 KazeBridge32 能用的 PSRAM，會以精簡版執行：只支援使用 DSIOT 網路卡的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。它們的加密連線需要的記憶體比開發板多。&quot;,&quot;det_psram_unknown&quot;:&quot;安裝程式無法判斷這塊開發板有沒有 PSRAM：傳統 ESP32 的 WROVER 模組有，WROOM 模組沒有。沒有 PSRAM 時，KazeBridge32 會以精簡版執行：只支援使用 DSIOT 網路卡的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。&quot;,&quot;det_reduced_4mb&quot;:&quot;4 MB 版本以精簡版執行：只支援使用 DSIOT 網路卡的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。&quot;,&quot;det_cancelled&quot;:&quot;沒有安裝任何東西。&quot;},&quot;wait&quot;:30,&quot;lib&quot;:{&quot;esptool&quot;:&quot;../../assets/esptool-js/bundle.js&quot;,&quot;dialog&quot;:&quot;../../assets/ewt-dialog.js&quot;},&quot;options&quot;:{}}'>
     <div class="go">
       <esp-web-install-button>
         <button slot="activate" class="btn" type="button">連線</button>
@@ -75,7 +74,7 @@
       
     </div>
     <details class="choose" open>
-      <summary>自己選擇版本</summary>
+      <summary>自己選擇韌體</summary>
       <fieldset class="options">
         <legend class="sr-only">選擇韌體</legend>
         <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>自行建置</strong><small>從電腦選擇合併後的映像檔，給自訂版本使用。</small></span></label>
@@ -86,6 +85,10 @@
         <p class="warn">合併映像檔會覆蓋設定，效果和抹除一樣。如果開發板已經在執行 KazeBridge32，請先到管理頁的「韌體」分頁備份設定。</p>
       </div>
     </details>
+  </div>
+  <div class="after-card">
+    <details class="help" data-usb-help><summary>USB 連線疑難排解</summary><dl class="reqs"><div><dt>驅動程式</dt><dd>使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。</dd></div><div><dt>BOOT 按鈕</dt><dd>如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。</dd></div></dl></details>
+    
   </div>
 
   <section class="band-s" aria-labelledby="h-after">

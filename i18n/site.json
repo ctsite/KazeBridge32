@@ -30,7 +30,7 @@
     "lede": "One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Keep using the original app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.",
     "cta_install": "Open installer",
     "cta_devices": "Check compatibility",
-    "fine_release": "Free and open source. Latest release: {version}, a test release not yet verified on real hardware.",
+    "fine_release": "Free and open source. Latest release: {version}, a test release, only partly tested on real hardware.",
     "fine_dev": "In development. No release or hardware testing yet.",
     "tile_room": "Living Room",
     "tile_via": "Through KazeBridge32, on your own network",
@@ -59,15 +59,15 @@
       ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again."],
       ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password."],
       ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter."],
-      ["Safe updates", "Update from GitHub Releases or an uploaded file. Only signed releases are installed, a bad update undoes itself, and settings survive updates and rollbacks."]
+      ["Safe updates", "Update from the project's releases or an uploaded file. Only signed releases are installed, a bad update undoes itself, and settings survive updates and rollbacks."]
     ],
 
     "dev_h2": "Which devices",
-    "dev_p": "One bridge serves every brand at once, so there is nothing to choose when you install. That takes a board with PSRAM: without it, or on a 4 MB board, the bridge controls Daikin air conditioners with a DSIOT adapter only. Panasonic and Hitachi are reached over encrypted connections, and such a board doesn't have the memory to encrypt them. Everything below is in the firmware, but none of it has run on real hardware yet. The first release will say what has been tested.",
+    "dev_p": "One bridge serves every brand at once, so there is nothing to choose when you install. That takes a board with PSRAM. Without it, or on a 4 MB board, the bridge controls only Daikin adapters with firmware 2.8.0 or later (DSIOT): Panasonic and Hitachi need encrypted connections, and such boards lack the memory for them. [Which board should I buy?](install/#boards) Everything below is in the firmware; the label on each row says whether it has run on real hardware.",
     "daikin_h3": "Daikin",
     "daikin_p": "Daikin Wi-Fi adapters on your local network, by protocol family.",
     "daikin": [
-      ["Adapters with firmware 2.8.0 or later", "Written, untested", "The current local protocol of Daikin’s Wi-Fi adapters."],
+      ["Adapters with firmware 2.8.0 or later (DSIOT)", "Runs on hardware", "The current local protocol of Daikin’s Wi-Fi adapters."],
       ["BRP069-era adapters", "Written, untested", "Older adapters with the classic local HTTP interface."],
       ["Secure BRP072C adapters", "Written, untested", "They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library, so this is the first thing tested on real hardware."],
       ["AirBase and SkyFi ducted systems", "Written, untested", "SkyFi units are added by address, with their password if they have one."],
@@ -100,7 +100,7 @@
     ],
 
     "steps_h2": "Set up in four steps",
-    "steps_p": "No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome or Edge.",
+    "steps_p": "No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome, Edge or Firefox.",
     "steps": [
       ["Install", "Connect the board to your computer by USB and press Connect on the install page."],
       ["Join Wi-Fi", "Enter your Wi-Fi in the installer. Or join the `KazeBridge32-XXXX` hotspot from your phone and pick your 2.4 GHz network there."],
@@ -158,7 +158,7 @@
     "hw_rows": [
       ["ESP32-S3 N16R8 or N8R8", "**Recommended.** Everything: Daikin, Panasonic and Hitachi, Apple Home or Matter, and MQTT with TLS."],
       ["Classic ESP32 WROVER with 8 MB of flash or more", "Everything, as above."],
-      ["Boards without PSRAM: classic ESP32 WROOM, ESP32-C6", "Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS."],
+      ["Boards without PSRAM: classic ESP32 WROOM, ESP32-C6, and ESP32-S3 with R2", "Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS."],
       ["Classic ESP32 with 4 MB of flash", "Reduced, and Apple Home only."]
     ],
     "hw_why": "Panasonic and Hitachi are reached over encrypted connections, which need more memory than a board without PSRAM has. In a module’s name, R8 means 8 MB of PSRAM and N16 means 16 MB of flash.",
@@ -212,7 +212,7 @@
     "dialog_lang": "",
     "req_h2": "Before you start",
     "reqs": [
-      ["Board", "ESP32, ESP32-S3 or ESP32-C6 with 8 MB of flash. Every feature also needs PSRAM."],
+      ["Board", "ESP32, ESP32-S3 or ESP32-C6. Every feature needs 8 MB of flash and PSRAM."],
       ["Browser", "Chrome, Edge or Firefox on a computer, or Chrome on Android. Not iPhone or iPad."],
       ["Cable", "A USB cable that carries data, not one that only charges."],
       ["Driver", "Boards with a CP210x or CH34x USB-to-serial chip may need its driver: [CP210x (Silicon Labs)](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers), [CH34x (WCH)](https://www.wch-ic.com/downloads/CH341SER_ZIP.html). ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none."],
@@ -225,7 +225,7 @@
     "esptool_erase": "For a clean install, erase first, then pair again as described above:",
     "esptool_none": "The commands for each board appear here once a release is out.",
     "build_main": "{chip}, 8 MB",
-    "build_4mb": "ESP32, 4 MB (HomeKit, Daikin DSIOT only)",
+    "build_4mb": "ESP32, 4 MB (Apple Home and Daikin DSIOT only)",
     "own_h2": "Own builds",
     "own": [
       "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in `config/user_config_override.h`, Tasmota style ([custom builds]({custom})).",
@@ -258,7 +258,7 @@
     "lede": "一片平價的 ESP32 就能橋接多台相容的 Wi-Fi 冷氣。只要把 KazeBridge32 安裝在 ESP32 上，不必拆機、改寫冷氣的原廠韌體或架設 Homebridge。原廠 App 和遙控器也能繼續使用。",
     "cta_install": "前往安裝頁",
     "cta_devices": "查詢相容機種",
-    "fine_release": "免費、開放原始碼。最新版本：{version}，是測試版，尚未完成實機驗證。",
+    "fine_release": "免費、開放原始碼。最新版本：{version}，是測試版，只有部分功能在實機上測試過。",
     "fine_dev": "開發中，尚未發布首版，也尚未完成實機測試。",
     "tile_room": "客廳",
     "tile_via": "透過 KazeBridge32，全程在你家的網路裡",
@@ -287,21 +287,21 @@
       ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。"],
       ["管理頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時記錄，並以管理員密碼保護。"],
       ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。"],
-      ["安全更新", "從 GitHub Releases 或上傳的檔案更新。只安裝經過簽章的版本，更新失敗會自己退回，設定在升級和退回時都會保留。"]
+      ["安全更新", "從專案發布的版本或上傳的檔案更新。只安裝經過簽章的版本，更新失敗會自己退回，設定在升級和退回時都會保留。"]
     ],
 
     "dev_h2": "支援哪些裝置",
-    "dev_p": "一台橋接器可以同時服務所有品牌，所以安裝時不必選擇品牌。這需要有 PSRAM 的開發板；沒有 PSRAM 或只有 4 MB 的開發板，只支援使用 DSIOT 轉接器的大金冷氣：Panasonic 和日立要經過加密連線，這些開發板的記憶體不足以完成加密，所以無法支援。以下都已寫進韌體，但都還沒在實機上跑過；第一個版本會註明哪些已經測試過。",
+    "dev_p": "一台橋接器可以同時服務所有品牌，所以安裝時不必選擇品牌。這需要有 PSRAM 的開發板；沒有 PSRAM 或只有 4 MB 的開發板，只支援韌體 2.8.0 以上（DSIOT）的大金網路卡：Panasonic 和日立要經過加密連線，這些開發板的記憶體不足以完成加密。[該買哪種開發板？](install/#boards) 以下都已寫進韌體，每一項的標示會說明是否已在實機上運作過。",
     "daikin_h3": "大金",
     "daikin_p": "區網裡的大金 Wi-Fi 網路卡，依通訊協定分類：",
     "daikin": [
-      ["韌體 2.8.0 以上的網路卡", "已寫好，待實機測試", "大金 Wi-Fi 網路卡目前使用的區網通訊協定。"],
+      ["韌體 2.8.0 以上的網路卡（DSIOT）", "已在實機上運作", "大金 Wi-Fi 網路卡目前使用的區網通訊協定。"],
       ["BRP069 世代的網路卡", "已寫好，待實機測試", "較舊的網路卡，使用傳統的區網 HTTP 介面。"],
       ["加密的 BRP072C 網路卡", "已寫好，待實機測試", "需要網路卡貼紙上的 13 位數金鑰。它的加密方式不一定能和 ESP32 的 TLS 函式庫相容，所以會是實機測試的第一項。"],
       ["AirBase 與 SkyFi 吊隱式系統", "已寫好，待實機測試", "SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。"],
       ["只能用雲端的網路卡", "無法支援", "設定時會辨識並說明原因，但無法加入：它們沒有區網介面。"]
     ],
-    "next_h3": "Panasonic 與日立（台灣）",
+    "next_h3": "Panasonic（國際牌）與日立（台灣）",
     "brands": [
       ["Panasonic", "已寫好，待實機測試", "搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。帳號裡的洗衣機、乾衣機等其他家電也會列出，但無法加入。"],
       ["日立", "已寫好，待實機測試", "冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 AirCloud Go App 的機種不支援。"]
@@ -328,7 +328,7 @@
     ],
 
     "steps_h2": "四個步驟就設定好",
-    "steps_p": "不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome 或 Edge 的電腦。",
+    "steps_p": "不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome、Edge 或 Firefox 的電腦。",
     "steps": [
       ["安裝", "用 USB 把開發板接上電腦，在安裝頁按「連線」。"],
       ["連上 Wi-Fi", "在安裝程式裡輸入 Wi-Fi；或用手機連上 `KazeBridge32-XXXX` 熱點，在那裡選擇 2.4 GHz 網路。"],
@@ -386,16 +386,16 @@
     "hw_rows": [
       ["ESP32-S3 N16R8 或 N8R8", "**建議。**全部功能：大金、Panasonic、日立，Apple「家庭」或 Matter，加密的 MQTT。"],
       ["傳統 ESP32 WROVER，快閃記憶體 8 MB 以上", "全部功能，同上。"],
-      ["沒有 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6", "精簡版：只支援使用 DSIOT 轉接器（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。"],
+      ["沒有 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6，以及 R2 的 ESP32-S3", "精簡版：只支援使用 DSIOT 網路卡（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。"],
       ["只有 4 MB 快閃記憶體的傳統 ESP32", "精簡版，而且只能用 Apple「家庭」。"]
     ],
     "hw_why": "Panasonic 和日立要經過加密連線，加密需要的記憶體比沒有 PSRAM 的開發板多。模組型號裡的 R8 代表 8 MB PSRAM，N16 代表 16 MB 快閃記憶體。",
     "opt_legend": "選擇韌體",
-    "opt_more": "自己選擇版本",
+    "opt_more": "自己選擇韌體",
     "opt_main_h": "KazeBridge32 {version}",
     "opt_main_p": "8 MB 快閃記憶體的 ESP32、ESP32-S3 和 ESP32-C6。Apple「家庭」或 Matter。",
     "opt_4mb_h": "4 MB 開發板",
-    "opt_4mb_p": "4 MB 快閃記憶體的傳統 ESP32：只有 Apple「家庭」和大金 DSIOT 轉接器。開發板要換到這個版本或換回來時，必須選擇「抹除」。",
+    "opt_4mb_p": "4 MB 快閃記憶體的傳統 ESP32：只有 Apple「家庭」和大金 DSIOT 網路卡。開發板要換到這個版本或換回來時，必須選擇「抹除」。",
     "opt_own_h": "自行建置",
     "opt_own_p": "從電腦選擇合併後的映像檔，給自訂版本使用。",
     "own_label": "合併映像檔（.bin）",
@@ -418,9 +418,9 @@
     "det_no_port": "沒有選擇連接埠。如果清單裡沒有你的開發板，請參考上方的「{help}」。",
     "det_own_chip": "這個映像檔是給 {image} 用的，但開發板是 {chip}。",
     "det_own_small": "這個映像檔需要 {need} 快閃記憶體，但開發板只有 {size}。",
-    "det_no_psram": "這塊開發板沒有 KazeBridge32 能用的 PSRAM，會以精簡版執行：只支援使用 DSIOT 轉接器的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。它們的加密連線需要的記憶體比開發板多。",
-    "det_psram_unknown": "安裝程式無法判斷這塊開發板有沒有 PSRAM：傳統 ESP32 的 WROVER 模組有，WROOM 模組沒有。沒有 PSRAM 時，KazeBridge32 會以精簡版執行：只支援使用 DSIOT 轉接器的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。",
-    "det_reduced_4mb": "4 MB 版本以精簡版執行：只支援使用 DSIOT 轉接器的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。",
+    "det_no_psram": "這塊開發板沒有 KazeBridge32 能用的 PSRAM，會以精簡版執行：只支援使用 DSIOT 網路卡的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。它們的加密連線需要的記憶體比開發板多。",
+    "det_psram_unknown": "安裝程式無法判斷這塊開發板有沒有 PSRAM：傳統 ESP32 的 WROVER 模組有，WROOM 模組沒有。沒有 PSRAM 時，KazeBridge32 會以精簡版執行：只支援使用 DSIOT 網路卡的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。",
+    "det_reduced_4mb": "4 MB 版本以精簡版執行：只支援使用 DSIOT 網路卡的大金冷氣，不支援 Panasonic 和日立，MQTT 也不能加密。",
     "det_anyway": "仍要安裝",
     "det_cancel": "取消",
     "det_cancelled": "沒有安裝任何東西。",
@@ -440,7 +440,7 @@
     "dialog_lang": "安裝程式的視窗只有英文介面。",
     "req_h2": "開始之前",
     "reqs": [
-      ["開發板", "8 MB 快閃記憶體的 ESP32、ESP32-S3 或 ESP32-C6。完整功能還需要 PSRAM。"],
+      ["開發板", "ESP32、ESP32-S3 或 ESP32-C6。完整功能需要 8 MB 快閃記憶體和 PSRAM。"],
       ["瀏覽器", "電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 不行。"],
       ["傳輸線", "能傳輸資料的 USB 線，不是只能充電的那種。"],
       ["驅動程式", "使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：[CP210x（Silicon Labs）](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers)、[CH34x（WCH）](https://www.wch-ic.com/downloads/CH341SER_ZIP.html)。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。"],
@@ -453,7 +453,7 @@
     "esptool_erase": "想全新安裝的話，先抹除，再依上面的說明重新配對：",
     "esptool_none": "版本發布後，這裡會列出各種開發板的指令。",
     "build_main": "{chip}，8 MB",
-    "build_4mb": "ESP32，4 MB（只有 HomeKit 與大金 DSIOT）",
+    "build_4mb": "ESP32，4 MB（只有 Apple「家庭」與大金 DSIOT）",
     "own_h2": "自行建置",
     "own": [
       "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 `config/user_config_override.h` 設定，和 Tasmota 一樣（[自訂韌體]({custom})）。",
@@ -486,7 +486,7 @@
     "lede": "手頃な価格の ESP32 1 台で、複数の対応 Wi-Fi エアコンをまとめて接続できます。書き込むのは ESP32 だけ。エアコンの分解やファームウェアの変更、Homebridge サーバーの用意は不要です。純正アプリやリモコンもそのまま使えます。",
     "cta_install": "インストールページへ",
     "cta_devices": "対応機種を確認",
-    "fine_release": "無料のオープンソース。最新リリース：{version}（テスト版で、実機での検証はまだです）",
+    "fine_release": "無料のオープンソース。最新リリース：{version}（テスト版で、実機で検証したのは一部の機能だけです）",
     "fine_dev": "開発中です。初回リリースと実機検証はまだです。",
     "tile_room": "リビング",
     "tile_via": "KazeBridge32 経由、自宅のネットワークだけで",
@@ -515,15 +515,15 @@
       ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。"],
       ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。"],
       ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。"],
-      ["安全なアップデート", "GitHub Releases またはアップロードしたファイルから更新。署名付きのリリースだけをインストールし、失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。"]
+      ["安全なアップデート", "プロジェクトのリリースまたはアップロードしたファイルから更新。署名付きのリリースだけをインストールし、失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。"]
     ],
 
     "dev_h2": "対応する機器",
-    "dev_p": "1 台のブリッジで複数のメーカーを同時に扱えるため、インストール時にメーカーを選ぶ必要はありません。ただし PSRAM のあるボードが必要で、PSRAM のないボードや 4 MB のボードでは DSIOT アダプターのダイキンエアコンだけに対応します。Panasonic と日立には暗号化した通信が必要ですが、こうしたボードでは暗号化に使うメモリーが足りないためです。以下はすべてファームウェアに実装済みですが、まだ実機では動かしていません。最初のリリースで、検証済みのものを明記します。",
+    "dev_p": "1 台のブリッジで複数のメーカーを同時に扱えるため、インストール時にメーカーを選ぶ必要はありません。ただし PSRAM のあるボードが必要です。PSRAM のないボードや 4 MB のボードでは、ファームウェア 2.8.0 以降（DSIOT）のダイキンアダプターだけに対応します。パナソニックと日立には暗号化した通信が必要で、こうしたボードではそのためのメモリーが足りないためです。[どのボードを買えばいい？](install/#boards) 以下はすべてファームウェアに実装済みで、実機で動作したかどうかは各項目のラベルに示しています。",
     "daikin_h3": "ダイキン",
     "daikin_p": "ローカルネットワーク上のダイキン Wi-Fi アダプター（通信方式別）：",
     "daikin": [
-      ["ファームウェア 2.8.0 以降のアダプター", "実装済み・実機未検証", "ダイキン Wi-Fi アダプターの現行のローカル通信方式です。"],
+      ["ファームウェア 2.8.0 以降のアダプター（DSIOT）", "実機で動作確認済み", "ダイキン Wi-Fi アダプターの現行のローカル通信方式です。"],
       ["BRP069 世代のアダプター", "実装済み・実機未検証", "従来のローカル HTTP インターフェースを持つ旧型のアダプターです。"],
       ["暗号化対応の BRP072C アダプター", "実装済み・実機未検証", "アダプターのラベルにある 13 桁のキーが必要です。暗号化の方式が ESP32 の TLS ライブラリで使えない可能性があるため、実機で最初に検証します。"],
       ["AirBase と SkyFi（ダクト式）", "実装済み・実機未検証", "SkyFi は IP アドレスで追加し、パスワードがあれば入力します。"],
@@ -556,7 +556,7 @@
     ],
 
     "steps_h2": "4 ステップで設定",
-    "steps_p": "開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome か Edge が使えるパソコンだけです。",
+    "steps_p": "開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome、Edge、Firefox のいずれかが使えるパソコンだけです。",
     "steps": [
       ["インストール", "ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。"],
       ["Wi-Fi に接続", "インストーラーで Wi-Fi を入力します。または、スマホで `KazeBridge32-XXXX` ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。"],
@@ -612,12 +612,12 @@
     "hw_btn": "どのボードを買えばいい？",
     "hw_lede": "ブリッジでできることは、ボードのメモリーで決まります。",
     "hw_rows": [
-      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、Panasonic、日立、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
+      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、パナソニック、日立、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
       ["旧来の ESP32 WROVER（フラッシュ 8 MB 以上）", "すべての機能（上と同じ）。"],
-      ["PSRAM のないボード：旧来の ESP32 WROOM、ESP32-C6", "機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。"],
+      ["PSRAM のないボード：旧来の ESP32 WROOM、ESP32-C6、R2 の ESP32-S3", "機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。"],
       ["フラッシュ 4 MB の旧来の ESP32", "機能限定版で、Apple「ホーム」のみ。"]
     ],
-    "hw_why": "Panasonic と日立には暗号化した通信が必要で、それには PSRAM のないボードより多くのメモリーが要ります。モジュール名の R8 は 8 MB の PSRAM、N16 は 16 MB のフラッシュを表します。",
+    "hw_why": "パナソニックと日立には暗号化した通信が必要で、それには PSRAM のないボードより多くのメモリーが要ります。モジュール名の R8 は 8 MB の PSRAM、N16 は 16 MB のフラッシュを表します。",
     "opt_legend": "ファームウェアを選択",
     "opt_more": "ビルドを自分で選ぶ",
     "opt_main_h": "KazeBridge32 {version}",
@@ -646,9 +646,9 @@
     "det_no_port": "ポートが選ばれませんでした。一覧にボードがないときは、上の「{help}」を参照してください。",
     "det_own_chip": "このイメージは {image} 用ですが、ボードは {chip} です。",
     "det_own_small": "このイメージにはフラッシュ {need} が必要ですが、ボードは {size} です。",
-    "det_no_psram": "このボードには KazeBridge32 が使える PSRAM がないため、機能限定版として動きます。DSIOT アダプターのダイキンエアコンのみに対応し、Panasonic と日立には対応せず、MQTT は TLS なしです。これらの暗号化通信には、ボードにある以上のメモリーが必要です。",
-    "det_psram_unknown": "このボードに PSRAM があるかどうか、インストーラーでは判断できません。旧来の ESP32 では、WROVER モジュールにはあり、WROOM モジュールにはありません。PSRAM がない場合は機能限定版として動き、DSIOT アダプターのダイキンエアコンのみに対応し、Panasonic と日立には対応せず、MQTT は TLS なしです。",
-    "det_reduced_4mb": "4 MB 版は機能限定版として動きます。DSIOT アダプターのダイキンエアコンのみに対応し、Panasonic と日立には対応せず、MQTT は TLS なしです。",
+    "det_no_psram": "このボードには KazeBridge32 が使える PSRAM がないため、機能限定版として動きます。DSIOT アダプターのダイキンエアコンのみに対応し、パナソニックと日立には対応せず、MQTT は TLS なしです。これらの暗号化通信には、ボードにある以上のメモリーが必要です。",
+    "det_psram_unknown": "このボードに PSRAM があるかどうか、インストーラーでは判断できません。旧来の ESP32 では、WROVER モジュールにはあり、WROOM モジュールにはありません。PSRAM がない場合は機能限定版として動き、DSIOT アダプターのダイキンエアコンのみに対応し、パナソニックと日立には対応せず、MQTT は TLS なしです。",
+    "det_reduced_4mb": "4 MB 版は機能限定版として動きます。DSIOT アダプターのダイキンエアコンのみに対応し、パナソニックと日立には対応せず、MQTT は TLS なしです。",
     "det_anyway": "このままインストール",
     "det_cancel": "キャンセル",
     "det_cancelled": "何もインストールしていません。",
@@ -668,7 +668,7 @@
     "dialog_lang": "インストーラーの画面は英語のみです。",
     "req_h2": "始める前に",
     "reqs": [
-      ["ボード", "フラッシュ 8 MB の ESP32、ESP32-S3、ESP32-C6。すべての機能を使うには PSRAM も必要です。"],
+      ["ボード", "ESP32、ESP32-S3、ESP32-C6。すべての機能を使うには 8 MB のフラッシュと PSRAM が必要です。"],
       ["ブラウザー", "パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad は使えません。"],
       ["ケーブル", "データ通信に対応した USB ケーブル。充電専用のものは使えません。"],
       ["ドライバー", "CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：[CP210x（Silicon Labs）](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers)、[CH34x（WCH）](https://www.wch-ic.com/downloads/CH341SER_ZIP.html)。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。"],
@@ -681,7 +681,7 @@
     "esptool_erase": "まっさらな状態からインストールするには、先に消去してから、上の説明どおりペアリングし直してください：",
     "esptool_none": "リリースが公開されると、ボードごとのコマンドがここに表示されます。",
     "build_main": "{chip}、8 MB",
-    "build_4mb": "ESP32、4 MB（HomeKit、ダイキン DSIOT のみ）",
+    "build_4mb": "ESP32、4 MB（Apple「ホーム」とダイキン DSIOT のみ）",
     "own_h2": "自分のビルド",
     "own": [
       "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく `config/user_config_override.h` で設定します（[カスタムビルド]({custom})）。",
