@@ -8,6 +8,7 @@
   },
   "en": {
     "skip": "Skip to content",
+    "og_alt": "The KazeBridge32 logo below a wall-mounted air conditioner blowing air",
     "nav_install": "Install",
     "nav_docs": "Documentation",
     "nav_source": "Source code",
@@ -236,6 +237,7 @@
 
   "zh-Hant": {
     "skip": "跳到主要內容",
+    "og_alt": "正在吹風的壁掛式冷氣，下方是 KazeBridge32 標誌",
     "nav_install": "安裝",
     "nav_docs": "文件",
     "nav_source": "原始碼",
@@ -464,6 +466,7 @@
 
   "ja": {
     "skip": "本文へスキップ",
+    "og_alt": "風を送る壁掛けエアコンと、その下の KazeBridge32 のロゴ",
     "nav_install": "インストール",
     "nav_docs": "ドキュメント",
     "nav_source": "ソースコード",

@@ -246,6 +246,9 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
                    % (page_href(up, x["site"]["dir"], page), x["site"]["hreflang"], x["html"],
                       ' aria-current="page"' if x["code"] == code else "", esc(x["name"]))
                    for x in langs)
+    # Link previews: one image for every language, drawn by tools/og_image.html
+    og_alts = "\n".join('<meta property="og:locale:alternate" content="%s">' % x["site"]["og_locale"]
+                        for x in langs if x["code"] != code)
     cur = ' aria-current="page"'
     return """<!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
@@ -265,6 +268,12 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{base}{ldir}{page}">
 <meta property="og:locale" content="{og}">
+{og_alts}
+<meta property="og:image" content="{base}assets/{v_og}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{og_alt}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="{a}{v_icon}" type="image/svg+xml">
@@ -326,6 +335,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
 </html>
 """.format(
         hl=hl, cjk=html_class(lang), title=esc(title), desc=esc(desc), base=BASE, ldir=ldir, page=page, alts=alts, og=og, a=a,
+        og_alts=og_alts, v_og=stamp("og.png"), og_alt=esc(t["og_alt"]),
         v_icon=stamp("icon.svg"), v_css=stamp("site.css"), v_boba=stamp("boba.png"), v_js=stamp("site.js"),
         redirect=redirect_script(reg, up, page) if code == reg["default"] else "", extra_head=extra_head,
         skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
