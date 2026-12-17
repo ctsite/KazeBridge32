@@ -46,7 +46,7 @@ tools/setup_sdks.sh                 # once: installs the pinned SDKs under ~/esp
 tools/build.sh esp32 build          # or esp32-4mb, esp32s3, esp32c6
 tools/build.sh esp32-4mb -p /dev/cu.usbserial-0001 flash monitor
 make -C test/host                   # host tests; need only cJSON from the pinned ESP-IDF
-python3 tools/build_web.py --out /tmp/page   # the web UI alone; fails over 64 KB gzipped
+python3 tools/build_web.py --out /tmp/page   # the web UI alone; fails over 128 KB gzipped
 python3 tools/mock_server.py        # the web UI against a mock API
 ```
 

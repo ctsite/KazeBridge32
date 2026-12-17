@@ -6,7 +6,7 @@ One page serves both the [setup flow](setup-flow.md) and the [settings pages](se
 
 These are product requirements, not preferences. A change that breaks one needs a decision recorded in [roadmap.md](roadmap.md).
 
-1. **One HTML file, at most 64 KB after gzip.** CSS and JavaScript are inlined. The build fails when the budget is exceeded.
+1. **One HTML file, at most 128 KB after gzip** (user's decision, 2026-12-17, raised from 64 KB once the page reached it). CSS and JavaScript are inlined. The build fails when the budget is exceeded. The page is sent from flash, so its size costs no RAM, only flash, which every build has room for, and load time over the hotspot.
 2. **No external requests.** No CDN, no web fonts, no analytics. The setup page is served on a hotspot with no internet, and the settings page must work on a LAN without one.
 3. **System fonts only.** Use the platform font stack per language (San Francisco/PingFang TC/Hiragino on Apple devices, Roboto/Noto on Android, Segoe UI/Microsoft JhengHei/Yu Gothic on Windows). No embedded fonts, because CJK fonts alone would blow the size budget.
 4. **UTF-8 end to end.** SSIDs, unit names from the Daikin app, and translated copy can all be Chinese or Japanese. The firmware must not truncate a string in the middle of a multi-byte character.
@@ -71,7 +71,7 @@ tools/i18n.py
 tools/mock_server.py
 ```
 
-`tools/build_web.py` inlines the CSS, the scripts, every language's string table and what the page needs from the registry (codes, names, detection rules, fonts) into one HTML file, minifies it conservatively (indentation, blank lines and whole-line comments), gzips it reproducibly, and fails when the result is over 64 KB. It also fails when a table differs from the default language's in keys, in shape or in `{placeholders}` (count strings have the plural forms each language lists instead), when a script asks for a key the default table lacks, or when no script mentions a key. `tools/i18n.py check` also fails when code names a language itself. The format of the tables and how to add a language are in [i18n/README.md](../i18n/README.md). The output goes to `web/dist/` (`index.html` and `index.html.gz`), which is not committed. The `kb_web` component embeds the gzipped file at firmware build time and serves it with `Content-Encoding: gzip`.
+`tools/build_web.py` inlines the CSS, the scripts, every language's string table and what the page needs from the registry (codes, names, detection rules, fonts) into one HTML file, minifies it conservatively (indentation, blank lines and whole-line comments), gzips it reproducibly, and fails when the result is over 128 KB. It also fails when a table differs from the default language's in keys, in shape or in `{placeholders}` (count strings have the plural forms each language lists instead), when a script asks for a key the default table lacks, or when no script mentions a key. `tools/i18n.py check` also fails when code names a language itself. The format of the tables and how to add a language are in [i18n/README.md](../i18n/README.md). The output goes to `web/dist/` (`index.html` and `index.html.gz`), which is not committed. The `kb_web` component embeds the gzipped file at firmware build time and serves it with `Content-Encoding: gzip`.
 
 The tool is written in Python with the standard library only, because ESP-IDF already provides Python. Building the firmware then needs no Node.js.
 
@@ -79,7 +79,7 @@ For UI work without hardware, `tools/mock_server.py` serves the page in a deskto
 
 ## Size budget notes
 
-- Keep the page at about 57 KB gzipped, leaving room under the 64 KB limit for fixes. A custom build that keeps fewer languages drops their tables (`build_web.py --langs`).
+- Keep the page under about 100 KB gzipped, leaving room under the 128 KB limit for fixes. A custom build that keeps fewer languages drops their tables (`build_web.py --langs`).
 - Ship every string table inside the one file: fetching a language later would break offline captive portals. Each language costs about 6–7 KB gzipped (`python3 tools/i18n.py stats`), so the budget, not the code, limits how many languages the page can carry: with three, about two more fit. Going beyond that needs a decision recorded in [roadmap.md](roadmap.md), such as serving extra tables as separate files from the bridge.
 - Draw QR codes as one SVG path computed from a module matrix. Do not ship a QR library if the firmware can send the matrix (see [http-api.md](http-api.md)).
 - No framework. Plain DOM code with a small state-to-screen renderer is enough for about 15 screens.

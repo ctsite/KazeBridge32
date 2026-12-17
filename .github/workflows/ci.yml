@@ -46,7 +46,7 @@ jobs:
         run: python3 tools/i18n.py check
       - name: A language is added by data alone
         run: python3 tools/i18n.py selftest
-      - name: Build (fails above 64 KB gzipped)
+      - name: Build (fails above 128 KB gzipped)
         run: python3 tools/build_web.py
       - name: Build with one language, as a custom build can
         run: |

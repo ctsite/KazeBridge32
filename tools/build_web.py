@@ -13,7 +13,7 @@ listed languages (a custom build's KB_UI_LANGUAGES, from
 config/user_config.h through the firmware build), and --default-lang
 picks the one the page falls back to. The build fails when the
 language data is inconsistent, a script uses a key no table has, or the
-gzipped page is larger than 64 KB (only a warning with --warn-size, which
+gzipped page is larger than 128 KB (only a warning with --warn-size, which
 tools/i18n.py selftest uses).
 
 Standard library only, so the firmware build needs nothing beyond the Python
@@ -38,7 +38,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "src"
 DEFAULT_OUT = ROOT / "web" / "dist"
 
-LIMIT = 65536
+# 128 KB gzipped (user's decision, 2026-12-17, raised from 64 KB): the page is
+# sent from flash, so its size costs no RAM, only flash and load time.
+LIMIT = 131072
 # Concatenated in this order inside one function scope.
 JS_FILES = ("core.js", "views.js", "setup.js", "settings.js", "main.js")
 
