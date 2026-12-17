@@ -68,7 +68,7 @@
 // custom build is signed with your own key, so it can't install official
 // releases, and official images can't install yours.
 
-#define KB_OTA_URL "https://github.com/ctsite/KazeBridge32/releases/latest/download/release.json"
+#define KB_OTA_URL "https://kazebridge32.ctsite.cc/firmware/release.json"
 
 // A server with a self-signed certificate: the CA certificate (PEM) that
 // signed it, or the server's own self-signed certificate, as a file name

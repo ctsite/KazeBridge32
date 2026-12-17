@@ -86,8 +86,9 @@ jobs:
           [ "$missing" = 0 ]
           (cd assets && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
 
-      # release.json is what bridges read to find updates
-      # (releases/latest/download/release.json, docs/firmware-update.md#release-source).
+      # release.json is what 0.1.0 bridges read to find updates
+      # (releases/latest/download/release.json); later ones read the site's
+      # copy, made from this one (docs/firmware-update.md#release-source).
       # It is attached after every image, so it never names a missing file.
       - name: Publish the release
         env:

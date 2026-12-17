@@ -47,8 +47,10 @@ jobs:
       - uses: actions/configure-pages@v5
 
       # The latest release's parts go to _site/firmware/<version>/<build>/,
-      # with manifest.json and manifest-4mb.json next to them. Before the
-      # first release there is none, and the install pages say so.
+      # with manifest.json and manifest-4mb.json next to them, and
+      # release.json, where bridges from 0.2 on look for updates
+      # (docs/firmware-update.md#release-source). Before the first release
+      # there is none, and the install pages say so.
       - name: Latest release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,9 +66,11 @@ jobs:
           fi
           dir="$RUNNER_TEMP/release"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
-            --pattern "kazebridge32-$tag-*" --pattern SHA256SUMS
+            --pattern "kazebridge32-$tag-*" --pattern SHA256SUMS --pattern release.json
           (cd "$dir" && sha256sum --check --strict SHA256SUMS)
-          python3 tools/make_manifest.py site --version "$tag" --assets "$dir" --out _site/firmware
+          base=$(python3 -c 'import sys; sys.path.insert(0, "tools"); import build_site; print(build_site.BASE)')
+          python3 tools/make_manifest.py site --version "$tag" --assets "$dir" --out _site/firmware \
+            --base-url "${base}firmware/"
 
       - name: Website, with the pinned ESP Web Tools and esptool-js
         run: python3 tools/build_site.py --out _site --esp-web-tools

@@ -17,15 +17,21 @@
       Write the factory image of every build found in a release's assets.
 
   make_manifest.py site --version 0.1.0 --assets DIR --out site/firmware
+                        [--base-url https://example.org/firmware/]
       From a release's assets (every build found in DIR), lay out
       <out>/<version>/<build>/ and write the ESP Web Tools manifests
       <out>/manifest.json (ESP32, ESP32-S3, ESP32-C6, 8 MB flash) and
       <out>/manifest-4mb.json (classic ESP32, 4 MB flash, HomeKit only).
+      With --base-url, the URL <out>/ is served at, it also writes
+      <out>/release.json, which official images read to find updates: the
+      release's own release.json from DIR, with the images' addresses
+      moved to the site's copies.
 
   make_manifest.py release-json --version 0.1.0 --assets DIR --repo OWNER/REPO
                                 --notes FILE --out DIR/release.json
-      The small file bridges read to find updates
-      (releases/latest/download/release.json): a release in the shape of
+      The small file bridges read to find updates, attached to the release
+      (releases/latest/download/release.json, where 0.1.0 looks; later
+      versions read the site's copy, see site): a release in the shape of
       GitHub's API, with the tag, the notes and only the app images
       (kazebridge32-<version>-<build>.bin) of every build found in DIR.
       GitHub's own API answer grows with every asset, past what a bridge
@@ -271,6 +277,8 @@ def cmd_factory(opts):
 
 def cmd_site(opts):
     version = opts.version
+    if opts.base_url and not opts.base_url.startswith("https://"):
+        raise Error("--base-url: an https:// address, not %r" % opts.base_url)
     builds = {m: [] for m in MANIFESTS}
     for build, (_, family, _, manifest) in BUILDS.items():
         src = os.path.join(opts.assets, flasher_args_name(version, build))
@@ -313,6 +321,32 @@ def cmd_site(opts):
             "builds": builds[manifest],
         })
         print("wrote %s (%s)" % (path, ", ".join(b["chipFamily"] for b in builds[manifest])))
+    if opts.base_url:
+        write_site_release(opts, version)
+
+
+def write_site_release(opts, version):
+    base = opts.base_url if opts.base_url.endswith("/") else opts.base_url + "/"
+    src = os.path.join(opts.assets, "release.json")
+    rel = load_json(src) if os.path.isfile(src) else {}
+    if rel and rel.get("tag_name") != version:
+        raise Error("%s is for %r, not %s" % (src, rel.get("tag_name"), version))
+    assets = []
+    for build in sorted(BUILDS):
+        name = asset_name(version, build, "")
+        if os.path.isfile(os.path.join(opts.out, version, build, name)):
+            assets.append({"name": name, "browser_download_url": "%s%s/%s/%s" % (base, version, build, name)})
+    path = os.path.join(opts.out, "release.json")
+    write_json(path, {
+        "tag_name": version,
+        "name": rel.get("name", version),
+        "body": rel.get("body", ""),
+        "assets": assets,
+    })
+    size = os.path.getsize(path)
+    print("wrote %s (%d bytes, %d images)" % (path, size, len(assets)))
+    if size > 8192:
+        raise Error("%s is %d bytes; keep the release notes short" % (path, size))
 
 
 def cmd_release_json(opts):
@@ -356,6 +390,7 @@ def main(argv=None):
     s.add_argument("--version", required=True)
     s.add_argument("--assets", required=True, help="directory holding the release assets")
     s.add_argument("--out", required=True, help="the site's firmware/ directory")
+    s.add_argument("--base-url", help="the https:// URL the firmware/ directory is served at; writes release.json")
     r = sub.add_parser("release-json", help="write the release.json bridges read")
     r.add_argument("--version", required=True)
     r.add_argument("--assets", required=True, help="directory holding the release assets")
