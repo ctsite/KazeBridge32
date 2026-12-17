@@ -199,6 +199,8 @@ static bool prefix_ok(const char *p)
     return true;
 }
 
+static esp_err_t start_task(void);
+
 esp_err_t kb_mqtt_config_put(const cJSON *b, char *err, size_t err_len)
 {
     cJSON *d = kb_settings_load_obj("mqtt");
@@ -286,8 +288,22 @@ esp_err_t kb_mqtt_config_put(const cJSON *b, char *err, size_t err_len)
 done:
     cJSON_Delete(d);
     if (res == ESP_OK && s.q) {
-        q_item_t it = {.type = Q_RECONFIG};
-        xQueueSend(s.q, &it, pdMS_TO_TICKS(100));
+        if (s.task) {
+            q_item_t it = {.type = Q_RECONFIG};
+            xQueueSend(s.q, &it, pdMS_TO_TICKS(100));
+        } else {
+            // The task starts once MQTT is first enabled, and reads the
+            // new settings itself.
+            cfg_t *c = malloc(sizeof(*c));
+            if (c) {
+                load_cfg(c);
+                if (c->enabled && start_task() != ESP_OK) {
+                    res = ESP_ERR_NO_MEM;
+                    strlcpy(err, "no_memory", err_len);
+                }
+                free(c);
+            }
+        }
     }
     return res;
 }
@@ -1224,15 +1240,36 @@ static void on_core(kb_event_t ev, const char *unit_id, void *ctx)
     xQueueSend(s.q, &it, 0);
 }
 
+static esp_err_t start_task(void)
+{
+    if (s.task) {
+        return ESP_OK;
+    }
+    if (xTaskCreate(mqtt_task, "kb_mqtt", 4608, NULL, 3, &s.task) != pdPASS) {
+        s.task = NULL;
+        ESP_LOGE(TAG, "No memory for the MQTT task");
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
 esp_err_t kb_mqtt_start(void)
 {
     if (s.q) {
         return ESP_OK;
     }
     s.q = xQueueCreate(16, sizeof(q_item_t));
-    kb_core_subscribe(on_core, NULL);
-    if (xTaskCreate(mqtt_task, "kb_mqtt", 4608, NULL, 3, &s.task) != pdPASS) {
+    if (!s.q) {
         return ESP_ERR_NO_MEM;
     }
-    return ESP_OK;
+    kb_core_subscribe(on_core, NULL);
+    // A bridge that doesn't use MQTT has no task for it.
+    cfg_t *c = malloc(sizeof(*c));
+    if (!c) {
+        return ESP_ERR_NO_MEM;
+    }
+    load_cfg(c);
+    bool enabled = c->enabled;
+    free(c);
+    return enabled ? start_task() : ESP_OK;
 }

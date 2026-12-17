@@ -80,6 +80,9 @@ typedef void (*kb_found_cb)(kb_candidate_t *candidate, void *ctx);
 typedef struct {
     const char *user_label;       // "email" or "phone"; the UI translates it
     uint8_t password_max;
+    // Stack of the task that runs account_sign_in; 0 = 10240, room for a
+    // TLS handshake. Less when the integration does TLS in a task of its own.
+    uint32_t sign_in_stack;
 } kb_account_decl_t;
 
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED

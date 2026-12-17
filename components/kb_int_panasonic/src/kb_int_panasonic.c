@@ -408,6 +408,9 @@ static void pn_account_stop(void)
 static const kb_account_decl_t ACCOUNT = {
     .user_label = "email",
     .password_max = 64,
+    // The sign-in runs in the cloud task; the caller only waits for it and
+    // saves the account document.
+    .sign_in_stack = 5120,
 };
 
 static const kb_integration_t INTEGRATION = {

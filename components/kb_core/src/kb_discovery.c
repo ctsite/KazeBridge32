@@ -8,18 +8,23 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "kb_core_priv.h"
 #include "kb_settings.h"
 
 static const char *TAG = "poll";
 
 #define MAX_CANDIDATES 32
+#define CANDIDATE_STEP 4            // the list grows this many at a time
+#define CANDIDATES_KEPT_US (15LL * 60 * 1000000) // freed this long after a discovery ends
 #define DISCOVER_TIMEOUT_MS 8000
 #define DISCOVER_STACK 8192
 
 static struct {
     kb_candidate_t *items;
     int n;
+    int cap;
+    esp_timer_handle_t forget;      // frees the list a while after discovery
     bool running;
     int tasks;
     bool has_probe;
@@ -40,6 +45,32 @@ static void free_candidates(void)
     free(d.items);
     d.items = NULL;
     d.n = 0;
+    d.cap = 0;
+}
+
+// Candidates are only wanted while someone is adding units: the list goes
+// a while after the last discovery ended, and the next one finds them again.
+static void forget_candidates(void *arg)
+{
+    (void)arg;
+    core_lock();
+    if (!d.running && d.n) {
+        ESP_LOGI(TAG, "Discovery results dropped after 15 minutes");
+        free_candidates();
+    }
+    core_unlock();
+}
+
+static void forget_later(void)
+{
+    if (!d.forget) {
+        const esp_timer_create_args_t t = {.callback = forget_candidates, .name = "kb_disc"};
+        if (esp_timer_create(&t, &d.forget) != ESP_OK) {
+            return;
+        }
+    }
+    esp_timer_stop(d.forget);
+    esp_timer_start_once(d.forget, CANDIDATES_KEPT_US);
 }
 
 static kb_candidate_t *find_candidate(const char *id)
@@ -78,10 +109,15 @@ static void on_found(kb_candidate_t *c, void *ctx)
         }
         *slot = *c;
     } else if (d.n < MAX_CANDIDATES) {
-        if (!d.items) {
-            d.items = calloc(MAX_CANDIDATES, sizeof(kb_candidate_t));
+        if (d.n == d.cap) {
+            // Grown as found: a full list of 32 would hold 9 KB.
+            kb_candidate_t *more = realloc(d.items, sizeof(kb_candidate_t) * (size_t)(d.cap + CANDIDATE_STEP));
+            if (more) {
+                d.items = more;
+                d.cap += CANDIDATE_STEP;
+            }
         }
-        if (d.items) {
+        if (d.n < d.cap) {
             d.items[d.n++] = *c;
         } else {
             cJSON_Delete(c->cfg);
@@ -106,6 +142,7 @@ static void discover_task(void *arg)
     bool done = d.tasks == 0;
     if (done) {
         d.running = false;
+        forget_later();
     }
     core_unlock();
     if (done) {
@@ -174,6 +211,7 @@ static void probe_task(void *arg)
     bool found = err == ESP_OK;
     strlcpy(d.probe_result, found ? "found" : "not_found", sizeof(d.probe_result));
     d.running = false;
+    forget_later();
     core_unlock();
     ESP_LOGI(TAG, "%s at %s: %s", job->integ->brand, job->address, found ? "found" : "nothing answered");
     core_emit(KB_EV_DISCOVERY, NULL);
@@ -301,6 +339,14 @@ typedef struct {
     char err[64];
 } cred_job_t;
 
+static void cred_drop(void *arg)
+{
+    cred_job_t *job = arg;
+    cJSON_Delete(job->cand.cfg);
+    memset(job->secret, 0, sizeof(job->secret));
+    free(job);
+}
+
 static esp_err_t cred_work(void *arg)
 {
     cred_job_t *job = arg;
@@ -336,7 +382,7 @@ esp_err_t kb_core_candidate_credential(const char *id, const char *secret, char 
         return ESP_ERR_NOT_SUPPORTED;
     }
 
-    esp_err_t res = core_run_in_worker(cred_work, job, 10240, 30000);
+    esp_err_t res = core_run_in_worker(cred_work, cred_drop, job, 10240, 30000);
     if (res == ESP_ERR_TIMEOUT) {
         if (err_len) {
             strlcpy(err, "Timeout", err_len);

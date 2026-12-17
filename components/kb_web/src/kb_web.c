@@ -75,6 +75,24 @@ esp_err_t web_json(httpd_req_t *req, int status, cJSON *body)
     return err;
 }
 
+esp_err_t web_json_part(httpd_req_t *req, const char *before, cJSON *body, const char *after)
+{
+    char *text = body ? cJSON_PrintUnformatted(body) : NULL;
+    cJSON_Delete(body);
+    esp_err_t err = ESP_OK;
+    if (before && before[0]) {
+        err = httpd_resp_send_chunk(req, before, HTTPD_RESP_USE_STRLEN);
+    }
+    if (err == ESP_OK) {
+        err = httpd_resp_send_chunk(req, text ? text : "null", HTTPD_RESP_USE_STRLEN);
+    }
+    if (err == ESP_OK && after && after[0]) {
+        err = httpd_resp_send_chunk(req, after, HTTPD_RESP_USE_STRLEN);
+    }
+    free(text);
+    return err;
+}
+
 esp_err_t web_error(httpd_req_t *req, int status, const char *code)
 {
     cJSON *o = cJSON_CreateObject();

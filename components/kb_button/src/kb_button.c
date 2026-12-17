@@ -7,8 +7,7 @@
 
 #include "driver/gpio.h"
 #include "esp_log.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
+#include "esp_timer.h"
 #include "kb_settings.h"
 #include "sdkconfig.h"
 
@@ -16,31 +15,30 @@
 #define TICK_MS 100
 
 static void (*s_cleared)(void);
+static int s_held;
+static bool s_done;
 
-static void button_task(void *arg)
+// Read every TICK_MS by a timer rather than a task of its own, which
+// would keep a stack for a button that is almost never pressed.
+static void button_tick(void *arg)
 {
     (void)arg;
-    int held = 0;
-    bool done = false;
-    while (true) {
-        vTaskDelay(pdMS_TO_TICKS(TICK_MS));
-        bool down = gpio_get_level(CONFIG_KB_BUTTON_GPIO) == 0;
-        if (!down) {
-            if (held >= 1000 && !done) {
-                ESP_LOGI("boot", "Button released after %d s; hold 10 s to clear the admin password", held / 1000);
-            }
-            held = 0;
-            done = false;
-            continue;
+    bool down = gpio_get_level(CONFIG_KB_BUTTON_GPIO) == 0;
+    if (!down) {
+        if (s_held >= 1000 && !s_done) {
+            ESP_LOGI("boot", "Button released after %d s; hold 10 s to clear the admin password", s_held / 1000);
         }
-        held += TICK_MS;
-        if (held >= HOLD_MS && !done) {
-            done = true;
-            if (kb_settings_erase("admin") == ESP_OK) {
-                ESP_LOGW("boot", "Button held 10 s: admin password cleared");
-                if (s_cleared) {
-                    s_cleared();
-                }
+        s_held = 0;
+        s_done = false;
+        return;
+    }
+    s_held += TICK_MS;
+    if (s_held >= HOLD_MS && !s_done) {
+        s_done = true;
+        if (kb_settings_erase("admin") == ESP_OK) {
+            ESP_LOGW("boot", "Button held 10 s: admin password cleared");
+            if (s_cleared) {
+                s_cleared();
             }
         }
     }
@@ -57,5 +55,9 @@ void kb_button_start(void (*cleared)(void))
     if (gpio_config(&io) != ESP_OK) {
         return;
     }
-    xTaskCreate(button_task, "kb_button", 2560, NULL, 2, NULL);
+    const esp_timer_create_args_t t = {.callback = button_tick, .name = "kb_button"};
+    esp_timer_handle_t timer;
+    if (esp_timer_create(&t, &timer) == ESP_OK) {
+        esp_timer_start_periodic(timer, TICK_MS * 1000);
+    }
 }

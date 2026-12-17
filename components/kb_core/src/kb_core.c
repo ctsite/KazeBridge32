@@ -160,6 +160,7 @@ bool core_unit_exists(const char *id)
 
 typedef struct {
     esp_err_t (*fn)(void *);
+    void (*drop)(void *);
     void *arg;
     esp_err_t result;
     SemaphoreHandle_t done;
@@ -178,21 +179,27 @@ static void worker_task(void *p)
     core_unlock();
     if (abandoned) {
         vSemaphoreDelete(w->done);
-        free(w->arg);
+        w->drop(w->arg);
         free(w);
     }
     vTaskDelete(NULL);
 }
 
-esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void *arg, uint32_t stack, uint32_t timeout_ms)
+esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void (*drop)(void *arg), void *arg, uint32_t stack,
+                             uint32_t timeout_ms)
 {
     worker_t *w = calloc(1, sizeof(*w));
     if (!w) {
         return ESP_ERR_NO_MEM;
     }
     w->fn = fn;
+    w->drop = drop;
     w->arg = arg;
     w->done = xSemaphoreCreateBinary();
+    if (!w->done) {
+        free(w);
+        return ESP_ERR_NO_MEM;
+    }
     if (xTaskCreate(worker_task, "kb_worker", stack, w, 5, NULL) != pdPASS) {
         vSemaphoreDelete(w->done);
         free(w);
@@ -204,10 +211,21 @@ esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void *arg, uint32_t sta
         free(w);
         return r;
     }
-    // The worker still runs; it frees itself and its argument when done.
+    // The worker gives `done` under the lock, so looking again under the
+    // lock tells whether it finished after the wait ended. If it did, the
+    // result and the argument are still the caller's.
     core_lock();
-    w->abandoned = true;
+    bool finished = xSemaphoreTake(w->done, 0) == pdTRUE;
+    if (!finished) {
+        w->abandoned = true; // it frees itself and its argument when done
+    }
     core_unlock();
+    if (finished) {
+        esp_err_t r = w->result;
+        vSemaphoreDelete(w->done);
+        free(w);
+        return r;
+    }
     return ESP_ERR_TIMEOUT;
 }
 
@@ -1168,6 +1186,11 @@ static void settle_edition(int *poll_slots, int *tls_slots)
 #endif
     }
     *tls_slots = CONFIG_KB_TLS_SLOTS ? CONFIG_KB_TLS_SLOTS : g_core.psram ? 4 : 2;
+    if (g_core.edition == KB_EDITION_FULL && *tls_slots < 3) {
+        // A cloud account's session and MQTT over TLS each keep one for as
+        // long as they run; requests need at least one more.
+        *tls_slots = 3;
+    }
     if (g_core.edition == KB_EDITION_FULL) {
         ESP_LOGI("boot", "Full bridge; PSRAM %u KB", (unsigned)(psram / 1024));
     } else {
@@ -1554,6 +1577,13 @@ typedef struct {
     char err[64];
 } sign_in_job_t;
 
+static void sign_in_drop(void *arg)
+{
+    sign_in_job_t *job = arg;
+    memset(job->password, 0, sizeof(job->password));
+    free(job);
+}
+
 static esp_err_t sign_in_work(void *arg)
 {
     sign_in_job_t *job = arg;
@@ -1605,7 +1635,8 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     // too, so no poll runs beside it.
     bool slot = xSemaphoreTake(g_core.poll_slots, pdMS_TO_TICKS(SIGN_IN_SLOT_WAIT_MS)) == pdTRUE;
     uint32_t fails = s_alloc_failures;
-    esp_err_t res = core_run_in_worker(sign_in_work, job, 10240, 45000);
+    uint32_t stack = in->account->sign_in_stack ? in->account->sign_in_stack : 10240;
+    esp_err_t res = core_run_in_worker(sign_in_work, sign_in_drop, job, stack, 45000);
     if (slot) {
         xSemaphoreGive(g_core.poll_slots);
     }

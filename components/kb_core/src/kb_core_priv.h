@@ -105,6 +105,10 @@ kb_unit_t *core_unit_from_doc(const char *key, cJSON *doc);
 bool core_unit_exists(const char *id);
 
 // Run `fn(arg)` in a temporary task with a large stack and wait for it.
-esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void *arg, uint32_t stack, uint32_t timeout_ms);
+// Run fn(arg) in a task of its own, waiting at most timeout_ms. On
+// ESP_ERR_TIMEOUT the worker owns arg and hands it to drop() when it ends,
+// which must free it (and wipe any secret in it).
+esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void (*drop)(void *arg), void *arg, uint32_t stack,
+                             uint32_t timeout_ms);
 
 void core_discovery_init(void);

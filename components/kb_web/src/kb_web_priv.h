@@ -27,6 +27,9 @@ extern httpd_handle_t g_web;
 
 // Responses. web_json takes ownership of `body` (NULL sends "{}").
 esp_err_t web_json(httpd_req_t *req, int status, cJSON *body);
+// One part of a chunked JSON reply: `before`, then `body` printed and
+// deleted, then `after`. The caller sets the type and ends the reply.
+esp_err_t web_json_part(httpd_req_t *req, const char *before, cJSON *body, const char *after);
 esp_err_t web_error(httpd_req_t *req, int status, const char *code);
 esp_err_t web_text(httpd_req_t *req, const char *text);
 const char *web_status_line(int status);

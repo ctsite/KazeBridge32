@@ -142,7 +142,7 @@ A bridge offers every feature when its RAM and flash are enough for them, and a 
 7. `kb_net` starts Wi-Fi. With a saved network and setup finished, it runs as a station only. Otherwise it starts the setup hotspot and captive DNS (AP+STA), and joins the saved network if there is one. mDNS (`kazebridge32-xxxx.local`, or the name the bridge was given) and SNTP start once the station has an address. Improv Wi-Fi starts on the serial port.
 8. `kb_web` starts and answers on both interfaces. Setup endpoints exist only until setup finishes (see [http-api.md](http-api.md) for which side serves which).
 9. `kb_core` starts: a unit whose integration or kind this image lacks is marked unsupported, signed-in accounts start their sessions, and each supported unit gets its task.
-10. The chosen platform starts (`kb_homekit` or `kb_matter`, never both), if one has been chosen. `kb_mqtt` starts its task, which connects only when MQTT is enabled. `kb_button` starts.
+10. The chosen platform starts (`kb_homekit` or `kb_matter`, never both), if one has been chosen. `kb_mqtt` starts its task only when MQTT is enabled (or once it is enabled later). `kb_button` reads the button from a timer.
 11. On a trial image, the OTA self-test starts. It passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
 
 ## Wi-Fi and setup (`kb_net`)

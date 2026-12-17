@@ -722,17 +722,28 @@ static esp_err_t post_logout(web_ctx_t *ctx)
 
 static esp_err_t get_status(web_ctx_t *ctx)
 {
-    cJSON *o = cJSON_CreateObject();
-    cJSON_AddItemToObject(o, "bridge", json_bridge_status());
-    cJSON *arr = cJSON_AddArrayToObject(o, "units");
+    // Sent one unit at a time, so the reply never holds every unit's JSON
+    // at once: the page asks for it often.
+    httpd_req_t *req = ctx->req;
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t err = web_json_part(req, "{\"bridge\":", json_bridge_status(), ",\"units\":[");
     kb_unit_info_t *u = malloc(sizeof(*u));
-    for (int i = 0; u && i < kb_core_unit_count(); i++) {
+    bool first = true;
+    for (int i = 0; err == ESP_OK && u && i < kb_core_unit_count(); i++) {
         if (kb_core_unit_get(i, u)) {
-            cJSON_AddItemToArray(arr, json_unit_summary(u));
+            err = web_json_part(req, first ? NULL : ",", json_unit_summary(u), NULL);
+            first = false;
         }
     }
     free(u);
-    return web_json(ctx->req, 200, o);
+    if (err == ESP_OK) {
+        err = httpd_resp_send_chunk(req, "]}", HTTPD_RESP_USE_STRLEN);
+    }
+    if (err == ESP_OK) {
+        err = httpd_resp_send_chunk(req, NULL, 0);
+    }
+    return err;
 }
 
 static esp_err_t get_bridge(web_ctx_t *ctx)
@@ -860,7 +871,10 @@ static esp_err_t put_mqtt(web_ctx_t *ctx)
     if (err == ESP_OK) {
         return ok(ctx, 202);
     }
-    int status = strcmp(why, "storage") == 0 ? 500 : strcmp(why, "needs_full") == 0 ? 409 : 400;
+    int status = strcmp(why, "storage") == 0      ? 500
+                 : strcmp(why, "needs_full") == 0 ? 409
+                 : strcmp(why, "no_memory") == 0  ? 503
+                                                  : 400;
     return web_error(ctx->req, status, why);
 }
 
