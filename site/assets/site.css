@@ -73,7 +73,7 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 .fine { margin-top: 18px; font-size: 14.5px; color: var(--muted); }
 
 /* ---------- Header ---------- */
-.masthead { display: flex; align-items: center; gap: 10px 20px; padding-block: 18px; }
+.masthead { display: flex; justify-content: flex-end; align-items: center; gap: 10px 20px; padding-block: 18px; }
 .wordmark { display: flex; align-items: center; gap: 10px; margin-right: auto; color: inherit; text-decoration: none; white-space: nowrap; font: 700 17px/1 var(--display); }
 .wordmark img { width: 28px; height: 28px; }
 .nav { color: var(--muted); text-decoration: none; font-size: 15px; white-space: nowrap; }
@@ -94,6 +94,19 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 .lang li a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; }
 .lang li a:hover { background: var(--wash); }
 .lang li a[aria-current] { font-weight: 700; }
+
+/* The repository link at the right end, after Tasmota's documentation:
+   GitHub's mark, the name, and the release, stars and forks below it */
+.gh { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; line-height: 1.2; }
+.gh-mark { flex: none; }
+.gh-text { display: grid; gap: 3px; }
+.gh-name { font-size: 14px; font-weight: 650; white-space: nowrap; }
+.gh:hover .gh-name { text-decoration: underline; }
+.gh-facts { display: flex; gap: 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gh-facts:not(:has(> :not([hidden]))) { display: none; }
+.gh-fact { display: inline-flex; align-items: center; gap: 4px; }
+.gh-fact[hidden] { display: none; }
+.gh-fact svg { flex: none; }
 
 /* ---------- Buttons ---------- */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 32px; }
@@ -350,6 +363,10 @@ ewt-install-dialog { --md-sys-color-primary: #0b7f93; --md-sys-color-on-primary:
   .masthead { gap: 8px; }
   .hide-s { display: none; }
 }
+@media (max-width: 600px) {
+  .gh-text { display: none; }
+  .gh { min-height: 40px; min-width: 32px; justify-content: center; }
+}
 @media (max-width: 480px) {
   .lang summary span { display: none; }
 }
@@ -406,8 +423,13 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
 }
 @media (max-width: 400px) {
   .lang summary span { display: none; }
-  .lang summary { padding: 6px 8px; }
-  .wordmark { font-size: 15px; }
+  .lang summary { padding: 6px 7px; }
+  .wordmark { gap: 8px; font-size: 14px; }
+  .wordmark img { width: 24px; height: 24px; }
+  .masthead { gap: 8px 4px; }
+  .nav { font-size: 14px; }
+  .tip { min-width: 30px; }
+  .gh { min-width: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

@@ -57,6 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
 REPO = "https://github.com/ctsite/KazeBridge32"
+REPO_NAME = REPO.split("github.com/", 1)[1]
 BRANCH = "main"
 BASE = "https://ctsite.github.io/KazeBridge32/"
 
@@ -122,6 +123,37 @@ ICON_UNIT = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
              'stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="8" rx="2.5"/>'
              '<path d="M6 10.5h12M8 16.5l-1 3M12 16.5v3M16 16.5l1 3"/></svg>')
 
+# The header's repository link, after the one in Tasmota's documentation:
+# GitHub's mark, the repository's name, and below it the release (built in)
+# with the stars and forks (site.js, from GitHub's API).
+GH_MARK = ('<svg class="gh-mark" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor">'
+           '<path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247'
+           '-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696'
+           '-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 '
+           '5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646'
+           'C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 '
+           '1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033'
+           '-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943'
+           '.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></svg>')
+_FACT = ('<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" '
+         'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">%s</svg>')
+GH_TAG = _FACT % '<path d="M1.75 2.75v4.5l7 7 5.5-5.5-7-7h-4.5a1 1 0 0 0-1 1z"/><circle cx="5" cy="5" r=".9"/>'
+GH_STAR = _FACT % '<path d="M8 1.75l1.93 3.9 4.32.63-3.13 3.05.74 4.3L8 11.6l-3.86 2.03.74-4.3L1.75 6.28l4.32-.63z"/>'
+GH_FORK = _FACT % ('<circle cx="4.25" cy="3.25" r="1.5"/><circle cx="11.75" cy="3.25" r="1.5"/>'
+                   '<circle cx="8" cy="12.75" r="1.5"/><path d="M4.25 4.75v.75c0 1.4 1 2.25 2.5 2.25h2.5c1.5 0 '
+                   '2.5-.85 2.5-2.25v-.75M8 7.75v3.5"/>')
+
+
+def repo_link(t, version):
+    facts = ['<span class="gh-fact">%s%s</span>' % (GH_TAG, esc(version))] if version else []
+    facts += ['<span class="gh-fact" data-gh-%s hidden>%s<span></span></span>' % (k, icon)
+              for k, icon in (("stars", GH_STAR), ("forks", GH_FORK))]
+    label = esc(t["gh_label"].replace("{repo}", REPO_NAME))
+    return ('<a class="gh" href="%s" aria-label="%s" title="%s" data-gh="%s">%s'
+            '<span class="gh-text"><span class="gh-name">%s</span><span class="gh-facts">%s</span></span></a>'
+            % (REPO, label, label, REPO_NAME, GH_MARK, esc(REPO_NAME), "".join(facts)))
+
+
 CHECK = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" '
          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>')
 
@@ -170,7 +202,7 @@ def html_class(lang):
     return ' class="%s"' % " ".join(names) if names else ""
 
 
-def frame(reg, t, lang, page, body, title, desc, extra_head=""):
+def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
     code, hl, native = lang["code"], lang["html"], lang["name"]
     ldir, og = lang["site"]["dir"], lang["site"]["og_locale"]
     langs = reg["languages"]
@@ -216,7 +248,6 @@ def frame(reg, t, lang, page, body, title, desc, extra_head=""):
   <a class="wordmark" href="{home}"><img src="{a}icon.svg" alt="" width="28" height="28">KazeBridge32</a>
   <a class="nav" href="{install}"{cur_install}>{nav_install}</a>
   <a class="nav hide-s" href="{repo}/tree/{branch}/docs">{nav_docs}</a>
-  <a class="nav hide-s" href="{repo}">{nav_source}</a>
   <a class="tip" href="{boba}" aria-label="{support_boba}" title="{support_boba}">
     <img src="{a}boba.png" width="24" height="24" alt=""><span>{support_boba}</span>
   </a>
@@ -224,6 +255,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head=""):
     <summary aria-label="{lang_menu}">{globe}<span>{native}</span></summary>
     <ul>{menu}</ul>
   </details>
+  {repo_link}
 </header>
 
 <main id="main">
@@ -269,7 +301,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head=""):
         redirect=redirect_script(reg, up, page) if code == reg["default"] else "", extra_head=extra_head,
         skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
         nav_install=esc(t["nav_install"]), nav_docs=esc(t["nav_docs"]), nav_source=esc(t["nav_source"]),
-        repo=REPO, branch=BRANCH, lang_menu=esc(t["lang_menu"]), globe=GLOBE, native=esc(native), menu=menu,
+        repo=REPO, branch=BRANCH, repo_link=repo_link(t, version), lang_menu=esc(t["lang_menu"]), globe=GLOBE, native=esc(native), menu=menu,
         boba="https://tasict.bobaboba.me", support_boba=esc(t["support_boba"]),
         support_h2=esc(t["support_h2"]), support_p=esc(t["support_p"]),
         support_paypal=esc(t["support_paypal"]), support_note=esc(t["support_note"]),
@@ -638,11 +670,12 @@ def render(reg, text, release):
     out = {}
     for lang in reg["languages"]:
         t, ldir = text[lang["code"]], lang["site"]["dir"]
+        v = release["version"] if release else None
         out[ldir + "index.html"] = frame(reg, t, lang, "", home_page(t, lang, release),
-                                         t["home_title"], t["home_desc"])
+                                         t["home_title"], t["home_desc"], version=v)
         body, head = install_page(t, lang, release)
         out[ldir + "install/index.html"] = frame(reg, t, lang, "install/", body,
-                                                 t["inst_title"], t["inst_desc"], head)
+                                                 t["inst_title"], t["inst_desc"], head, version=v)
     urls = ["  <url><loc>%s</loc></url>" % esc(BASE + path[:-len("index.html")]) for path in out]
     out["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
