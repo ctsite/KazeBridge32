@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ESP32-S3: the octal PSRAM inside R8 chips (N8R8, N16R8 modules). Quad PSRAM
+# (R2 chips) isn't found, so those boards run reduced.
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y

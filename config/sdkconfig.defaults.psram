@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# PSRAM where the board has it (8 MB builds for the ESP32 and ESP32-S3).
+# A board without it still starts, as a reduced bridge: PSRAM found at boot
+# decides (docs/architecture.md#full-and-reduced-bridges).
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+# malloc() places blocks of 4 KB and more there (TLS buffers, JSON
+# documents, the log), and falls back to internal RAM; internal-only and
+# DMA memory are asked for by name and stay inside. No allocation asks for
+# PSRAM alone, since the same image runs on boards without it.
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y

@@ -28,10 +28,10 @@ shift
 
 defaults="$root/config/sdkconfig.defaults"
 case "$variant" in
-    esp32)      target=esp32;   matter=1; extra="config/sdkconfig.defaults.matter" ;;
-    esp32-4mb)  target=esp32;   matter=0; extra="config/sdkconfig.defaults.4mb" ;;
-    esp32s3)    target=esp32s3; matter=1; extra="config/sdkconfig.defaults.matter" ;;
-    esp32c6)    target=esp32c6; matter=1; extra="config/sdkconfig.defaults.matter" ;;
+    esp32)      target=esp32;   matter=1; psram=1; extra="config/sdkconfig.defaults.matter" ;;
+    esp32-4mb)  target=esp32;   matter=0; psram=0; extra="config/sdkconfig.defaults.4mb" ;;
+    esp32s3)    target=esp32s3; matter=1; psram=1; extra="config/sdkconfig.defaults.matter" ;;
+    esp32c6)    target=esp32c6; matter=1; psram=0; extra="config/sdkconfig.defaults.matter" ;;
     *) echo "unknown variant: $variant" >&2; exit 2 ;;
 esac
 
@@ -43,8 +43,12 @@ if [ "$matter" = 1 ] && [ "$(python3 "$here/kb_config.py" get KB_MATTER)" = 0 ];
     matter=0
     extra=""
 fi
+# PSRAM on the 8 MB ESP32 and ESP32-S3 builds, with its chip's own file
+# (sdkconfig.defaults.psram.<target>, which ESP-IDF adds by itself). The
+# 4 MB build is always reduced, and the ESP32-C6 has no PSRAM.
 all_defaults="$defaults"
-[ -z "$extra" ] || all_defaults="$defaults;$root/$extra"
+[ "$psram" = 0 ] || all_defaults="$all_defaults;$root/config/sdkconfig.defaults.psram"
+[ -z "$extra" ] || all_defaults="$all_defaults;$root/$extra"
 
 # Development signing keys: generated once, never committed (/keys/ is
 # git-ignored). Release builds are signed in CI with the project key.

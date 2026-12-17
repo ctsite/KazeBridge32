@@ -26,6 +26,7 @@ site/              project website (GitHub Pages; English, 繁體中文, 日本�
 - `sdkconfig.defaults`, shared by every build (8 MB flash);
 - `sdkconfig.defaults.esp32`, `.esp32s3` and `.esp32c6`, which ESP-IDF adds for the chip being built (signing scheme, console, button pin);
 - `sdkconfig.defaults.4mb` for the 4 MB ESP32 build, and `sdkconfig.defaults.matter` for builds with Matter;
+- `sdkconfig.defaults.psram` for the 8 MB ESP32 and ESP32-S3 builds, with `.psram.esp32s3` for the S3's octal PSRAM;
 - `user_config.h`, the build options, Tasmota style: which integrations, platforms and UI languages are built in, where updates come from, CA certificates for a self-signed update server or MQTT broker, first-boot presets for Wi-Fi and MQTT, a hotspot password, and limits. It holds the values of the official images. A custom build changes them in `config/user_config_override.h`, which git ignores (`user_config_override_sample.h` is the starting point). `tools/kb_config.py` reads both files when the build is configured and turns them into an sdkconfig fragment, a CMake file and the C header `kb_config_gen.h` (`KB_CFG_*`). See [custom-builds.md](guide/custom-builds.md).
 
 Release images are signed by the release workflow in `.github/workflows/`, with keys kept in repository secrets. There is no factory-data tool: the firmware makes its own pairing codes ([settings](#settings-kb_settings)).
