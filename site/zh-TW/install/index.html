@@ -57,11 +57,11 @@
   </nav>
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">開始之前</h2>
-    <dl class="checklist"><div><dt>開發板</dt><dd>使用 8 MB 的 ESP32、ESP32-S3 或 ESP32-C6。傳統 ESP32 若只有 4 MB，需使用專用韌體，僅支援 HomeKit。</dd></div><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。</dd></div><div><dt>傳輸線</dt><dd>需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。</dd></div></dl>
-    <details class="build"><summary>USB 連線疑難排解</summary><dl class="reqs"><div><dt>驅動程式</dt><dd>使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。</dd></div><div><dt>BOOT 按鈕</dt><dd>如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。</dd></div></dl></details>
+    <dl class="checklist"><div><dt>開發板</dt><dd>使用 8 MB 的 ESP32、ESP32-S3 或 ESP32-C6。傳統 ESP32 若只有 4 MB，需使用專用韌體，僅支援 HomeKit；安裝程式會自動選用。</dd></div><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。</dd></div><div><dt>傳輸線</dt><dd>需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。</dd></div></dl>
+    <details class="build" data-usb-help><summary>USB 連線疑難排解</summary><dl class="reqs"><div><dt>驅動程式</dt><dd>使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。</dd></div><div><dt>BOOT 按鈕</dt><dd>如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。</dd></div></dl></details>
   </section>
 
-  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用的映像檔，{size}。&quot;,&quot;own_not_merged&quot;:&quot;這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。&quot;,&quot;own_app&quot;:&quot;這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。&quot;,&quot;own_unknown&quot;:&quot;這個映像檔所用的晶片，安裝程式無法辨識。&quot;,&quot;own_version&quot;:&quot;自行建置&quot;},&quot;wait&quot;:30}'>
+  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用的映像檔，{size}。&quot;,&quot;own_not_merged&quot;:&quot;這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。&quot;,&quot;own_app&quot;:&quot;這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。&quot;,&quot;own_unknown&quot;:&quot;這個映像檔所用的晶片，安裝程式無法辨識。&quot;,&quot;own_version&quot;:&quot;自行建置&quot;,&quot;det_reading&quot;:&quot;正在讀取開發板…&quot;,&quot;det_found&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}。&quot;,&quot;det_moved&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}，因此安裝程式改用「{option}」。&quot;,&quot;det_small&quot;:&quot;偵測到 {chip}，快閃記憶體 {size}。這款晶片至少需要 {need} 才能執行 KazeBridge32。&quot;,&quot;det_no_build&quot;:&quot;偵測到 {chip}。KazeBridge32 只能在 ESP32、ESP32-S3 和 ESP32-C6 上執行。&quot;,&quot;det_unknown&quot;:&quot;偵測到 {chip}，但讀不到快閃記憶體大小。請確認你選的版本適合這塊開發板。&quot;,&quot;det_failed&quot;:&quot;讀取不到開發板，安裝程式會沿用你選的版本，請確認它適合這塊開發板。按住開發板的 BOOT 鍵再按「連線」，或許就能讀取。&quot;,&quot;det_wait&quot;:&quot;正在等待開發板重新啟動…&quot;,&quot;det_retry&quot;:&quot;再按一次「連線」，就會直接安裝，不再讀取開發板。&quot;,&quot;det_manual&quot;:&quot;在這個瀏覽器裡，安裝程式無法讀取開發板，會直接安裝你選的版本，請確認它適合這塊開發板。&quot;,&quot;det_no_port&quot;:&quot;沒有選擇連接埠。如果清單裡沒有你的開發板，請參考上方的「{help}」。&quot;,&quot;det_own_chip&quot;:&quot;這個映像檔是給 {image} 用的，但開發板是 {chip}。&quot;,&quot;det_own_small&quot;:&quot;這個映像檔需要 {need} 快閃記憶體，但開發板只有 {size}。&quot;},&quot;wait&quot;:30,&quot;lib&quot;:{&quot;esptool&quot;:&quot;../../assets/esptool-js/bundle.js&quot;,&quot;dialog&quot;:&quot;../../assets/ewt-dialog.js&quot;},&quot;options&quot;:{}}'>
     <fieldset class="options">
       <legend>選擇韌體</legend>
       <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>自行建置</strong><small>從電腦選擇合併後的映像檔，適用自訂版本和分支專案，會從位移 0 開始寫入。</small></span></label>
@@ -77,6 +77,7 @@
         <p slot="unsupported" class="warn">這個瀏覽器無法把韌體安裝到 ESP32 開發板。請在電腦上使用 Chrome、Edge 或 Firefox，或在 Android 上使用 Chrome，也可以<a href="#esptool">改用 esptool 安裝</a>。iPhone 和 iPad 無法安裝韌體。</p>
         <p slot="not-allowed" class="warn">安裝需要安全連線，請用 <code>https://</code> 開啟這個頁面。</p>
       </esp-web-install-button>
+      <p class="own-status" data-board aria-live="polite"></p>
       <p class="warn ewt-missing">安裝程式沒有載入。請重新整理頁面，或<a href="#esptool">改用 esptool 安裝</a>。</p>
       <noscript><p class="warn">安裝程式需要 JavaScript。無法使用時，請<a href="#esptool">改用 esptool 安裝</a>。</p></noscript>
       
@@ -103,7 +104,7 @@
     <p>依照 <a href="https://github.com/ctsite/KazeBridge32#building">README</a> 建置韌體，再產生合併映像檔：<code>tools/build.sh esp32 merge-bin</code> 會寫出 <code>build/esp32/merged-binary.bin</code>。在上方選擇 <strong>自行建置</strong>，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 <code>config/user_config_override.h</code> 設定，和 Tasmota 一樣（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">自訂韌體</a>）。</p><p>自行建置的韌體會用你自己的金鑰簽章（<code>tools/build.sh</code> 會產生一把），而橋接器只會透過網路安裝以同一把金鑰簽章的更新。所以執行自行建置版本的橋接器無法透過網路安裝官方更新，反之亦然。想換回官方版本，在這裡安裝官方版本即可。</p>
   </section>
 
-  <p class="fine credit">安裝程式使用 ESPHome 專案的 <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2，依 <a href="../../assets/esp-web-tools/LICENSE">Apache License 2.0</a> 由本網站提供。</p>
+  <p class="fine credit">安裝程式使用 ESPHome 專案的 <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2；開啟前，本頁會先用 Espressif 的 <a href="https://github.com/espressif/esptool-js">esptool-js</a> 0.7.1 讀取開發板。兩者皆依 Apache License 2.0（<a href="../../assets/esp-web-tools/LICENSE">ESP Web Tools</a>、<a href="../../assets/esptool-js/LICENSE">esptool-js</a>）由本網站提供。</p>
 </div>
   <section class="wrap support" id="support" aria-labelledby="h-support">
     <div class="intro">

@@ -68,7 +68,7 @@ jobs:
           (cd "$dir" && sha256sum --check --strict SHA256SUMS)
           python3 tools/make_manifest.py site --version "$tag" --assets "$dir" --out _site/firmware
 
-      - name: Website, with the pinned ESP Web Tools
+      - name: Website, with the pinned ESP Web Tools and esptool-js
         run: python3 tools/build_site.py --out _site --esp-web-tools
 
       - uses: actions/upload-pages-artifact@v4

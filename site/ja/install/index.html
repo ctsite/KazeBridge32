@@ -57,11 +57,11 @@
   </nav>
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">始める前に</h2>
-    <dl class="checklist"><div><dt>ボード</dt><dd>8 MB の ESP32、ESP32-S3、ESP32-C6 が対象です。従来の ESP32 の 4 MB 版には HomeKit 専用ビルドが必要です。</dd></div><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad ではインストールできません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブルが必要です。充電専用のケーブルもあるので、ポートが表示されない場合は別のケーブルを試してください。</dd></div></dl>
-    <details class="build"><summary>USB 接続のトラブル対処</summary><dl class="reqs"><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl></details>
+    <dl class="checklist"><div><dt>ボード</dt><dd>8 MB の ESP32、ESP32-S3、ESP32-C6 が対象です。従来の ESP32 の 4 MB 版には HomeKit 専用ビルドが必要で、インストーラーが自動で選びます。</dd></div><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad ではインストールできません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブルが必要です。充電専用のケーブルもあるので、ポートが表示されない場合は別のケーブルを試してください。</dd></div></dl>
+    <details class="build" data-usb-help><summary>USB 接続のトラブル対処</summary><dl class="reqs"><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl></details>
   </section>
 
-  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用のイメージ、{size}。&quot;,&quot;own_not_merged&quot;:&quot;結合イメージではないようです。`idf.py merge-bin` で作成してください。&quot;,&quot;own_app&quot;:&quot;これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。&quot;,&quot;own_unknown&quot;:&quot;インストーラーが認識できないチップ用のイメージです。&quot;,&quot;own_version&quot;:&quot;自分のビルド&quot;},&quot;wait&quot;:30}'>
+  <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用のイメージ、{size}。&quot;,&quot;own_not_merged&quot;:&quot;結合イメージではないようです。`idf.py merge-bin` で作成してください。&quot;,&quot;own_app&quot;:&quot;これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。&quot;,&quot;own_unknown&quot;:&quot;インストーラーが認識できないチップ用のイメージです。&quot;,&quot;own_version&quot;:&quot;自分のビルド&quot;,&quot;det_reading&quot;:&quot;ボードを読み取っています…&quot;,&quot;det_found&quot;:&quot;{chip}（フラッシュ {size}）を検出しました。&quot;,&quot;det_moved&quot;:&quot;{chip}（フラッシュ {size}）を検出したため、「{option}」を使います。&quot;,&quot;det_small&quot;:&quot;{chip}（フラッシュ {size}）を検出しました。このチップで KazeBridge32 を動かすには {need} 以上が必要です。&quot;,&quot;det_no_build&quot;:&quot;{chip} を検出しました。KazeBridge32 が動くのは ESP32、ESP32-S3、ESP32-C6 です。&quot;,&quot;det_unknown&quot;:&quot;{chip} を検出しましたが、フラッシュ容量を読み取れませんでした。選んだビルドがボードに合っているか確認してください。&quot;,&quot;det_failed&quot;:&quot;ボードを読み取れなかったため、選んだビルドのまま進めます。ボードに合っているか確認してください。ボードの BOOT ボタンを押したまま「接続」を押すと読み取れることがあります。&quot;,&quot;det_wait&quot;:&quot;ボードの再起動を待っています…&quot;,&quot;det_retry&quot;:&quot;もう一度「接続」を押すと、ボードを読み取らずにインストールします。&quot;,&quot;det_manual&quot;:&quot;このブラウザーではボードを読み取れないため、選んだビルドをそのままインストールします。ボードに合っているか確認してください。&quot;,&quot;det_no_port&quot;:&quot;ポートが選ばれませんでした。一覧にボードがないときは、上の「{help}」を参照してください。&quot;,&quot;det_own_chip&quot;:&quot;このイメージは {image} 用ですが、ボードは {chip} です。&quot;,&quot;det_own_small&quot;:&quot;このイメージにはフラッシュ {need} が必要ですが、ボードは {size} です。&quot;},&quot;wait&quot;:30,&quot;lib&quot;:{&quot;esptool&quot;:&quot;../../assets/esptool-js/bundle.js&quot;,&quot;dialog&quot;:&quot;../../assets/ewt-dialog.js&quot;},&quot;options&quot;:{}}'>
     <fieldset class="options">
       <legend>ファームウェアを選択</legend>
       <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>自分のビルド</strong><small>パソコン上の結合イメージ。カスタムビルドやフォーク向けで、オフセット 0 から書き込みます。</small></span></label>
@@ -77,6 +77,7 @@
         <p slot="unsupported" class="warn">このブラウザーでは ESP32 ボードにファームウェアをインストールできません。パソコンの Chrome、Edge、Firefox、または Android の Chrome を使うか、<a href="#esptool">esptool でインストール</a>してください。iPhone と iPad ではインストールできません。</p>
         <p slot="not-allowed" class="warn">インストールには安全な接続が必要です。このページを <code>https://</code> で開いてください。</p>
       </esp-web-install-button>
+      <p class="own-status" data-board aria-live="polite"></p>
       <p class="warn ewt-missing">インストーラーを読み込めませんでした。ページを再読み込みするか、<a href="#esptool">esptool でインストール</a>してください。</p>
       <noscript><p class="warn">インストーラーには JavaScript が必要です。使えない場合は <a href="#esptool">esptool でインストール</a>してください。</p></noscript>
       
@@ -103,7 +104,7 @@
     <p><a href="https://github.com/ctsite/KazeBridge32#building">README</a> のとおりにファームウェアをビルドし、結合イメージを作ります。<code>tools/build.sh esp32 merge-bin</code> で <code>build/esp32/merged-binary.bin</code> ができます。上で <strong>自分のビルド</strong> を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく <code>config/user_config_override.h</code> で設定します（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">カスタムビルド</a>）。</p><p>自分のビルドは自分の鍵で署名されます（鍵は <code>tools/build.sh</code> が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。</p>
   </section>
 
-  <p class="fine credit">インストーラーには ESPHome プロジェクトの <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2 を使用し、<a href="../../assets/esp-web-tools/LICENSE">Apache License 2.0</a> に基づいてこのサイトから配信しています。</p>
+  <p class="fine credit">インストーラーには ESPHome プロジェクトの <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2 を使用し、開く前に Espressif の <a href="https://github.com/espressif/esptool-js">esptool-js</a> 0.7.1 でボードを読み取ります。どちらも Apache License 2.0（<a href="../../assets/esp-web-tools/LICENSE">ESP Web Tools</a>、<a href="../../assets/esptool-js/LICENSE">esptool-js</a>）に基づいてこのサイトから配信しています。</p>
 </div>
   <section class="wrap support" id="support" aria-labelledby="h-support">
     <div class="intro">

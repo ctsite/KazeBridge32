@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Install page: which manifest the ESP Web Tools button uses, and the
-// "own build" option, which flashes a merged image from this computer.
+// Install page: which manifest the ESP Web Tools button uses, the "own
+// build" option, which flashes a merged image from this computer, and the
+// board check. ESP Web Tools picks a build by chip family alone, so before
+// its dialog opens the page reads the board's chip and flash size with
+// esptool-js and moves to the option whose build fits: a classic ESP32 with
+// 4 MB gets the 4 MB build (docs/firmware-update.md#first-install-from-the-browser).
 (() => {
   const root = document.querySelector('[data-installer]');
   if (!root) return;
@@ -11,8 +15,15 @@
   const own = root.querySelector('[data-own]');
   const file = own.querySelector('input[type="file"]');
   const status = own.querySelector('[data-own-status]');
+  const board = root.querySelector('[data-board]');
+  const help = document.querySelector('[data-usb-help]');
   let ownManifest = null;
   let ownImage = null;
+  let ownInfo = null;
+  let busy = false;
+  // Set when reading the board ended without a dialog for a reason the page
+  // can't name: the next click then goes to ESP Web Tools as it is.
+  let bypass = false;
 
   // esp_chip_id_t from the image header -> ESP Web Tools chip family, and
   // where that chip's bootloader (the start of a merged image's data) sits.
@@ -24,12 +35,33 @@
   };
   const APP_DESC_MAGIC = 0xabcd5432;
 
+  // The port as ESP Web Tools opens it for its dialog.
+  const OPEN = { baudRate: 115200, bufferSize: 8192 };
+  // How long running firmware gets to answer Improv before the board is
+  // read, as long as ESP Web Tools' dialog gives it.
+  const PROBE_MS = 1500;
+
+  // Improv Serial (components/kb_net/src/kb_net_improv.c): "IMPROV", version
+  // 1, type 3 (RPC), length 2, command 2 (current state) with no data, and the
+  // checksum, the low byte of the sum of everything before it.
+  const MAGIC = [...'IMPROV'].map((c) => c.charCodeAt(0));
+  const PING = (() => {
+    const b = [...MAGIC, 1, 3, 2, 2, 0];
+    return new Uint8Array([...b, b.reduce((s, x) => s + x, 0) & 0xff, 10]);
+  })();
+  const REPLY = [...MAGIC, 1];
+
   const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : ''));
   const code = (s) => s.replace(/`([^`]+)`/g, '$1');
+  const msg = (key, vars) => code(fill(T[key], vars || {}));
   const size = (n) => (n >= 1 << 20 ? (n / (1 << 20)).toFixed(2) + ' MB' : Math.ceil(n / 1024) + ' KB');
+  const mb = (n) => (n >= 1 ? n + ' MB' : n * 1024 + ' KB');
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const abs = (path) => new URL(path, document.baseURI).href;
 
   // A merged image starts at flash offset 0, so the bootloader's image header
-  // is at the chip's bootloader offset, and it is not an app image.
+  // is at the chip's bootloader offset, and it is not an app image. Byte 3's
+  // high nibble is the flash size it was built for (esp_image_flash_size_t).
   async function inspect(f) {
     const b = new Uint8Array(await f.slice(0, 0x2040).arrayBuffer());
     for (const at of [0, 0x1000, 0x2000]) {
@@ -39,16 +71,46 @@
       if (known[1] !== at) return { error: code(T.own_not_merged) };
       const word = (b[at + 0x20] | (b[at + 0x21] << 8) | (b[at + 0x22] << 16) | (b[at + 0x23] << 24)) >>> 0;
       if (word === APP_DESC_MAGIC) return { error: code(T.own_app) };
-      return { family: known[0] };
+      const nibble = b[at + 3] >> 4;
+      return { family: known[0], flash: nibble <= 7 ? 1 << nibble : null };
     }
     return { error: code(T.own_not_merged) };
+  }
+
+  // Which option to install on a board found to be {chip, flash (MB or
+  // null)}: the chosen one if its build for the chip fits the flash, else
+  // the other official option whose build does. An unknown flash size keeps
+  // the choice. options: {value: {builds: [{chip, flash}]}}; image: the own
+  // build's {chip, flash}. Returns {use, unknown} or {refuse, vars}.
+  function pick(options, choice, found, image) {
+    if (choice === 'own') {
+      if (image.chip !== found.chip) return { refuse: 'det_own_chip', vars: { image: image.chip } };
+      if (found.flash && image.flash && image.flash > found.flash) {
+        return { refuse: 'det_own_small', vars: { need: mb(image.flash) } };
+      }
+      return { use: choice, unknown: !found.flash };
+    }
+    const builds = (value) => options[value].builds.filter((b) => b.chip === found.chip);
+    const order = [choice, ...Object.keys(options).filter((v) => v !== choice)].filter((v) => builds(v).length);
+    if (!order.length) return { refuse: 'det_no_build', vars: {} };
+    if (!found.flash) return { use: order[0], unknown: true };
+    const fits = order.find((v) => builds(v).some((b) => b.flash <= found.flash));
+    if (fits) return { use: fits, unknown: false };
+    const need = Math.min(...order.flatMap(builds).map((b) => b.flash));
+    return { refuse: 'det_small', vars: { need: mb(need) } };
   }
 
   function clearOwn() {
     if (ownManifest) URL.revokeObjectURL(ownManifest);
     if (ownImage) URL.revokeObjectURL(ownImage);
-    ownManifest = ownImage = null;
+    ownManifest = ownImage = ownInfo = null;
   }
+
+  const option = (value) => root.querySelector('input[name="fw"][value="' + value + '"]');
+  const choice = () => {
+    const opt = root.querySelector('input[name="fw"]:checked');
+    return opt ? opt.value : 'own';
+  };
 
   function update() {
     const opt = root.querySelector('input[name="fw"]:checked');
@@ -58,11 +120,18 @@
     const manifest = isOwn ? ownManifest : opt.dataset.manifest;
     if (manifest) button.setAttribute('manifest', manifest);
     else button.removeAttribute('manifest');
-    activate.disabled = !manifest;
+    activate.disabled = busy || !manifest;
+    for (const input of root.querySelectorAll('input')) input.disabled = busy;
+  }
+
+  function say(text, kind) {
+    board.textContent = text;
+    board.className = 'own-status' + (kind ? ' ' + kind : '');
   }
 
   file.addEventListener('change', async () => {
     clearOwn();
+    say('');
     status.textContent = '';
     status.className = 'own-status';
     const f = file.files && file.files[0];
@@ -73,6 +142,7 @@
         status.classList.add('bad');
       } else {
         ownImage = URL.createObjectURL(f);
+        ownInfo = { chip: r.family, flash: r.flash };
         const manifest = {
           name: 'KazeBridge32',
           version: T.own_version,
@@ -89,9 +159,204 @@
   });
 
   root.addEventListener('change', (e) => {
-    if (e.target.name === 'fw') update();
+    if (e.target.name === 'fw') {
+      say('');
+      update();
+    }
   });
   update();
+
+  // Whether firmware on the board answers Improv within ms. Asked once to
+  // learn whether it runs any, and again after reading the board, to wait
+  // until it is back: ESP Web Tools' dialog then finds it and offers an
+  // update that keeps the settings, as it does without the board check.
+  async function waitImprov(port, ms) {
+    const reader = port.readable.getReader();
+    const writer = port.writable.getWriter();
+    const end = Date.now() + ms;
+    let matched = 0;
+    let pending = reader.read();
+    try {
+      while (Date.now() < end) {
+        await writer.write(PING);
+        const until = Math.min(end, Date.now() + 1000);
+        while (Date.now() < until) {
+          const r = await Promise.race([pending, sleep(until - Date.now()).then(() => null)]);
+          if (!r) break;
+          if (r.done) return false;
+          pending = reader.read();
+          for (const b of r.value) {
+            matched = b === REPLY[matched] ? matched + 1 : b === REPLY[0] ? 1 : 0;
+            if (matched === REPLY.length) return true;
+          }
+        }
+      }
+      return false;
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
+      writer.releaseLock();
+    }
+  }
+
+  // The chip and flash size, read in the bootloader as ESP Web Tools reads
+  // them before installing; then the board is reset to its firmware, as
+  // ESP Web Tools does after installing, and the port is left closed.
+  async function readBoard(port) {
+    const { ESPLoader, Transport } = await import(abs(data.lib.esptool));
+    const transport = new Transport(port, false);
+    const loader = new ESPLoader({ transport, baudrate: 115200, romBaudrate: 115200 });
+    try {
+      await loader.main();
+      let flash = null;
+      try {
+        const m = /^(\d+)(KB|MB)$/.exec((await loader.detectFlashSize()) || '');
+        if (m) flash = m[2] === 'MB' ? Number(m[1]) : m[1] / 1024;
+      } catch (err) {
+        console.warn(err);
+      }
+      return { chip: loader.chip.CHIP_NAME, flash };
+    } finally {
+      try {
+        await transport.setRTS(true);
+        await sleep(100);
+        await loader.after();
+      } catch (err) {
+        console.warn(err);
+      }
+      await transport.disconnect().catch((err) => console.warn(err));
+    }
+  }
+
+  async function closePort(port) {
+    if (port.readable) await port.close().catch((err) => console.warn(err));
+  }
+
+  // Read the board and choose the option to install. Returns what to say
+  // and whether to wait for Improv, or null when nothing fits the board.
+  async function check(port) {
+    say(msg('det_reading'));
+    let improv = false;
+    try {
+      await port.open(OPEN);
+      improv = await waitImprov(port, PROBE_MS);
+    } catch (err) {
+      console.warn(err);
+    }
+    await closePort(port);
+    let found;
+    try {
+      found = await readBoard(port);
+    } catch (err) {
+      console.error(err);
+      return { improv, text: msg('det_failed'), kind: 'bad' };
+    }
+    const chosen = choice();
+    const vars = { chip: found.chip, size: found.flash ? mb(found.flash) : '' };
+    const r = pick(data.options, chosen, found, ownInfo);
+    if (r.refuse) {
+      say(msg(r.refuse, { ...vars, ...r.vars }), 'bad');
+      return null;
+    }
+    if (r.use !== chosen) {
+      option(r.use).checked = true;
+      update();
+    }
+    if (r.unknown) return { improv, text: msg('det_unknown', vars), kind: 'bad' };
+    if (r.use === chosen) return { improv, text: msg('det_found', vars), kind: 'ok' };
+    const heading = option(r.use).closest('label').querySelector('strong').textContent;
+    return { improv, text: msg('det_moved', { ...vars, option: heading }), kind: 'ok' };
+  }
+
+  // Open ESP Web Tools' dialog on the port, as its own button does. Returns
+  // false when the port can't be opened again.
+  async function handOver(port, plan) {
+    say(plan.text, plan.kind);
+    try {
+      if (!port.readable) await port.open(OPEN);
+    } catch (err) {
+      console.error(err);
+      return false;
+    }
+    if (plan.improv) {
+      say(plan.text + ' ' + msg('det_wait'), plan.kind);
+      try {
+        await waitImprov(port, data.wait * 1000);
+      } catch (err) {
+        console.warn(err);
+      }
+      say(plan.text, plan.kind);
+    }
+    try {
+      await import(abs(data.lib.dialog));
+    } catch (err) {
+      console.error(err);
+      await closePort(port);
+      root.classList.add('ewt-failed');
+      return true;
+    }
+    const el = document.createElement('ewt-install-dialog');
+    el.port = port;
+    el.manifestPath = abs(button.getAttribute('manifest'));
+    el.overrides = button.overrides;
+    el.addEventListener('closed', () => closePort(port), { once: true });
+    document.body.appendChild(el);
+    return true;
+  }
+
+  async function choosePort() {
+    try {
+      return await navigator.serial.requestPort();
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') {
+        // ESP Web Tools shows its own help here; the page's is translated.
+        say(msg('det_no_port', { help: help ? help.querySelector('summary').textContent : '' }));
+        if (help) {
+          help.open = true;
+          const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+          help.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+        }
+      } else {
+        say(String((err && err.message) || err), 'bad');
+      }
+      return null;
+    }
+  }
+
+  async function run() {
+    const port = await choosePort();
+    if (!port) return;
+    busy = true;
+    update();
+    try {
+      const plan = await check(port);
+      if (plan && !(await handOver(port, plan))) {
+        bypass = true;
+        say(plan.text + ' ' + msg('det_retry'), 'bad');
+      }
+    } finally {
+      busy = false;
+      update();
+    }
+  }
+
+  // ESP Web Tools' button asks for the port and opens its dialog itself. On
+  // a computer the page takes the click to read the board first. Chrome on
+  // Android, where ESP Web Tools talks to the board over WebUSB, keeps its
+  // flow and the option chosen by hand, and the page says so.
+  activate.addEventListener('click', (e) => {
+    if (!('serial' in navigator) || /Android/.test(navigator.userAgent)) {
+      say(msg('det_manual'));
+      return;
+    }
+    if (bypass) {
+      bypass = false;
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (!busy) run();
+  });
 
   // ESP Web Tools is served from this site; say so if it failed to load.
   window.addEventListener('load', () => {

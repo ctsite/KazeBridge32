@@ -10,9 +10,13 @@
       Fail if the committed pages are out of date (CI runs this).
   python3 tools/build_site.py --out _site [--esp-web-tools]
       Build a deployable copy: site/'s static files plus the pages. With
-      --esp-web-tools, also download the pinned ESP Web Tools release from the
-      npm registry, check it against its pinned sha512, and unpack its web
-      bundle and licence into _site/assets/esp-web-tools/.
+      --esp-web-tools, also download the installer's libraries, the pinned
+      ESP Web Tools and esptool-js releases, from the npm registry, check each
+      against its pinned sha512, and unpack ESP Web Tools' web bundle into
+      _site/assets/esp-web-tools/ and esptool-js's bundle into
+      _site/assets/esptool-js/, each with its licence. _site/assets/ewt-dialog.js
+      then gives ESP Web Tools' install dialog a name that stays the same
+      across its releases.
   python3 tools/build_site.py --i18n DIR --out _site
       Use another copy of the language data (tools/i18n.py selftest does).
 
@@ -38,6 +42,7 @@ import hashlib
 import html
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -67,6 +72,21 @@ EWT_VERSION = "10.5.2"
 EWT_INTEGRITY = "sha512-i5qsHv1bnrb/9gmKEN7qIaDTMOMy6OctrgFVXStrU2s79erY2Z7IKydveNk0eDhQTarfwyR4eXspOUIF6kYawg=="
 EWT_URL = "https://registry.npmjs.org/esp-web-tools/-/esp-web-tools-%s.tgz"
 EWT_DIR = "assets/esp-web-tools"
+# The install dialog's chunk has a hashed name that changes with each ESP Web
+# Tools release; this module, written next to the bundle, imports it under a
+# stable one for assets/install.js.
+EWT_DIALOG = "assets/ewt-dialog.js"
+
+# esptool-js, pinned the same way. assets/install.js reads the board's chip and
+# flash size with it before ESP Web Tools opens, to pick the build that fits.
+# To bump: npm view esptool-js@<version> dist.integrity
+ESPTOOL_JS_VERSION = "0.7.1"
+ESPTOOL_JS_INTEGRITY = "sha512-vw1isT5ROHgpRmMG3y6B81dceeZ7O1WhF1x05qFbAlH8N0N/pOQqODzJLA+36lCbOXCw06iA4CWctyrQQ7VeSA=="
+ESPTOOL_JS_URL = "https://registry.npmjs.org/esptool-js/-/esptool-js-%s.tgz"
+ESPTOOL_JS_DIR = "assets/esptool-js"
+
+# esp_image_flash_size_t: the high nibble of byte 3 of an image header.
+IMAGE_FLASH_MB = {n: 1 << n for n in range(8)}
 
 # Same wait as the official manifests (tools/make_manifest.py).
 IMPROV_WAIT_S = 30
@@ -543,13 +563,29 @@ def esptool_builds(t, release, up):
     return "\n    ".join(rows)
 
 
+# The install page's words for reading the board (assets/install.js).
+DETECT_KEYS = ("det_reading", "det_found", "det_moved", "det_small", "det_no_build", "det_unknown",
+               "det_failed", "det_wait", "det_retry", "det_manual", "det_no_port", "det_own_chip",
+               "det_own_small")
+
+
+def builds_of(manifest):
+    """Each build's chip family and flash size in MB, for assets/install.js."""
+    return {"builds": [{"chip": b["chipFamily"], "flash": b["flash"]} for b in manifest["builds"]]}
+
+
 def install_page(t, lang, release):
     ldir = lang["site"]["dir"]
     up = rel((ldir + "install/").count("/"))
     a = up + "assets/"
     readme = "%s#building" % REPO
-    strings = {k: t[k] for k in ("own_ok", "own_not_merged", "own_app", "own_unknown", "own_version")}
-    data = {"t": strings, "wait": IMPROV_WAIT_S}
+    strings = {k: t[k] for k in ("own_ok", "own_not_merged", "own_app", "own_unknown", "own_version")
+               + DETECT_KEYS}
+    # What assets/install.js needs to read the board before ESP Web Tools
+    # opens: the libraries, and per official option the flash size of each
+    # chip's build, so it can move to the option whose build fits.
+    data = {"t": strings, "wait": IMPROV_WAIT_S,
+            "lib": {"esptool": up + ESPTOOL_JS_DIR + "/bundle.js", "dialog": up + EWT_DIALOG}, "options": {}}
 
     if release:
         v = release["version"]
@@ -559,8 +595,10 @@ def install_page(t, lang, release):
                   % (rich(t["rel_latest"], version=v), REPO, esc(v), esc(t["rel_notes"]), REPO, esc(v),
                      rich(t["rel_source"], version=v)))
         options = [('main', up + "firmware/manifest.json", rich(t["opt_main_h"], version=v), rich(t["opt_main_p"]))]
+        data["options"]["main"] = builds_of(release["main"])
         if release.get("four"):
             options.append(('4mb', up + "firmware/manifest-4mb.json", rich(t["opt_4mb_h"]), rich(t["opt_4mb_p"])))
+            data["options"]["4mb"] = builds_of(release["four"])
         esptool = '<p>%s</p>\n    %s\n    <p>%s</p>\n    <pre><code>python -m esptool erase_flash</code></pre>' % (
             rich(t["esptool_p"]), esptool_builds(t, release, up), rich(t["esptool_erase"]))
     else:
@@ -601,7 +639,7 @@ def install_page(t, lang, release):
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">{req_h2}</h2>
     <dl class="checklist">{reqs}</dl>
-    <details class="build"><summary>{usb_help}</summary><dl class="reqs">{help_rows}</dl></details>
+    <details class="build" data-usb-help><summary>{usb_help}</summary><dl class="reqs">{help_rows}</dl></details>
   </section>
 
   <div id="flash" class="installer" data-installer data-t='{data}'>
@@ -620,6 +658,7 @@ def install_page(t, lang, release):
         <p slot="unsupported" class="warn">{unsupported}</p>
         <p slot="not-allowed" class="warn">{not_allowed}</p>
       </esp-web-install-button>
+      <p class="own-status" data-board aria-live="polite"></p>
       <p class="warn ewt-missing">{ewt_missing}</p>
       <noscript><p class="warn">{noscript}</p></noscript>
       {keep_p}
@@ -659,7 +698,8 @@ def install_page(t, lang, release):
         req_h2=esc(t["req_h2"]), reqs=requirements(t["reqs"][:3]),
         usb_help=esc(t["usb_help"]), help_rows=requirements(t["reqs"][3:]), esptool_h2=esc(t["esptool_h2"]), esptool=esptool,
         own_h2=esc(t["own_h2"]), own=own,
-        credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE"))
+        credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE",
+                    esptool=ESPTOOL_JS_VERSION, esptool_license=up + ESPTOOL_JS_DIR + "/LICENSE"))
     head = ('<script type="module" src="%sesp-web-tools/install-button.js"></script>\n'
             '<script src="%sinstall.js" defer></script>\n' % (a, a))
     return body, head
@@ -685,6 +725,17 @@ def render(reg, text, release):
 
 # ---------------------------------------------------------------- release
 
+def image_flash_mb(path):
+    """The flash size in MB that an ESP image's header declares."""
+    with open(path, "rb") as f:
+        head = f.read(4)
+    if len(head) < 4 or head[0] != 0xE9:
+        raise Error("%s: not an ESP image (no 0xE9 magic)" % path)
+    if head[3] >> 4 not in IMAGE_FLASH_MB:
+        raise Error("%s: unknown flash size %d in the image header" % (path, head[3] >> 4))
+    return IMAGE_FLASH_MB[head[3] >> 4]
+
+
 def load_release(out):
     """The release the install pages offer, from the manifests in <out>/firmware/."""
     main = out / "firmware" / "manifest.json"
@@ -701,6 +752,10 @@ def load_release(out):
                 for p in b["parts"]:
                     if not (out / "firmware" / p["path"]).is_file():
                         raise Error("%s: part missing: firmware/%s" % (out, p["path"]))
+                # The bootloader, the first part, declares the flash size the
+                # build needs; the installer compares it with the board's.
+                boot = min(b["parts"], key=lambda p: p["offset"])
+                b["flash"] = image_flash_mb(out / "firmware" / boot["path"])
                 # The factory image sits next to the app, which is the last
                 # part (tools/make_manifest.py); releases before it had none.
                 app = b["parts"][-1]["path"]
@@ -739,39 +794,55 @@ def build_demo(out, reg, text, i18n_dir, version):
 
 # ---------------------------------------------------------------- ESP Web Tools
 
-def fetch_esp_web_tools(dest, tgz=None):
-    """Unpack the pinned ESP Web Tools web bundle and licence into dest."""
+def download_pinned(name, version, url, integrity, tgz=None):
+    """A pinned npm tarball, from the registry or a file, checked against its
+    pinned integrity."""
     if tgz:
         data = Path(tgz).read_bytes()
     else:
-        url = EWT_URL % EWT_VERSION
+        url = url % version
         print("downloading", url)
         req = urllib.request.Request(url, headers={"User-Agent": "build_site.py"})
         with urllib.request.urlopen(req, timeout=60) as r:
             data = r.read()
-    algo, want = EWT_INTEGRITY.split("-", 1)
+    algo, want = integrity.split("-", 1)
     got = base64.b64encode(hashlib.new(algo, data).digest()).decode()
     if got != want:
-        raise Error("esp-web-tools %s: %s does not match the pinned integrity" % (EWT_VERSION, algo))
+        raise Error("%s %s: %s does not match the pinned integrity" % (name, version, algo))
+    return data
 
+
+def unpack(data, dest, member):
+    """Unpack into a fresh dest the files that member(tar name) maps to a
+    path; return how many."""
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
     count = 0
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         for m in tar.getmembers():
-            if m.name == "package/LICENSE":
-                rel_name = "LICENSE"
-            elif m.name.startswith("package/dist/web/"):
-                rel_name = m.name[len("package/dist/web/"):]
-            else:
-                continue
+            rel_name = member(m.name)
             if not m.isfile() or not rel_name or rel_name.startswith("/") or ".." in rel_name.split("/"):
                 continue
             target = dest / rel_name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(tar.extractfile(m).read())
             count += 1
+    return count
+
+
+def fetch_esp_web_tools(dest, dialog, tgz=None):
+    """Unpack the pinned ESP Web Tools web bundle and licence into dest, and
+    write dialog: a module that loads its install dialog under a stable name."""
+    data = download_pinned("esp-web-tools", EWT_VERSION, EWT_URL, EWT_INTEGRITY, tgz)
+
+    def member(name):
+        if name == "package/LICENSE":
+            return "LICENSE"
+        if name.startswith("package/dist/web/"):
+            return name[len("package/dist/web/"):]
+        return None
+    count = unpack(data, dest, member)
     if not (dest / "install-button.js").is_file() or not (dest / "LICENSE").is_file():
         raise Error("esp-web-tools %s: no dist/web/install-button.js or LICENSE in the package" % EWT_VERSION)
     (dest / "README.txt").write_text(
@@ -779,6 +850,37 @@ def fetch_esp_web_tools(dest, tgz=None):
         "dist/web/ and LICENSE from the npm package esp-web-tools@%s.\n"
         "Licensed under the Apache License 2.0; see LICENSE.\n" % (EWT_VERSION, EWT_VERSION), "utf-8")
     print("unpacked esp-web-tools %s (%d files) into %s" % (EWT_VERSION, count, dest))
+
+    # assets/install.js opens the dialog itself once it has read the board,
+    # as the bundle's own connect() does, so it needs the chunk that defines it.
+    marker = 'customElements.define("ewt-install-dialog"'
+    chunks = [f for f in sorted(dest.glob("install-dialog-*.js")) if marker in f.read_text("utf-8")]
+    if len(chunks) != 1:
+        raise Error("esp-web-tools %s: expected one install-dialog-*.js that defines ewt-install-dialog, found %d"
+                    % (EWT_VERSION, len(chunks)))
+    path = os.path.relpath(chunks[0], dialog.parent).replace(os.sep, "/")
+    dialog.write_text("// Written by tools/build_site.py: ESP Web Tools %s's install dialog,\n"
+                      "// whose chunk name changes with each release, under a stable name.\n"
+                      'export * from "./%s";\n' % (EWT_VERSION, path), "utf-8")
+    print("wrote %s -> %s" % (dialog, path))
+
+
+def fetch_esptool_js(dest, tgz=None):
+    """Unpack the pinned esptool-js browser bundle and licence into dest."""
+    data = download_pinned("esptool-js", ESPTOOL_JS_VERSION, ESPTOOL_JS_URL, ESPTOOL_JS_INTEGRITY, tgz)
+    names = {"package/bundle.js": "bundle.js", "package/LICENSE": "LICENSE"}
+    unpack(data, dest, names.get)
+    if not (dest / "bundle.js").is_file() or not (dest / "LICENSE").is_file():
+        raise Error("esptool-js %s: no bundle.js or LICENSE in the package" % ESPTOOL_JS_VERSION)
+    exports = re.findall(r"export\s*\{([^}]*)\}", (dest / "bundle.js").read_text("utf-8"))
+    names = {n.split(" as ")[-1].strip() for e in exports for n in e.split(",")}
+    if not {"ESPLoader", "Transport"} <= names:
+        raise Error("esptool-js %s: bundle.js does not export ESPLoader and Transport" % ESPTOOL_JS_VERSION)
+    (dest / "README.txt").write_text(
+        "esptool-js %s (https://github.com/espressif/esptool-js), unmodified:\n"
+        "bundle.js and LICENSE from the npm package esptool-js@%s.\n"
+        "Licensed under the Apache License 2.0; see LICENSE.\n" % (ESPTOOL_JS_VERSION, ESPTOOL_JS_VERSION), "utf-8")
+    print("unpacked esptool-js %s into %s" % (ESPTOOL_JS_VERSION, dest))
 
 
 # ---------------------------------------------------------------- main
@@ -789,7 +891,8 @@ def copy_static(out):
         if Path(d) == SITE:
             skip += [n for n in names if n == "firmware"]
         if Path(d) == SITE / "assets":
-            skip += [n for n in names if n == "esp-web-tools"]
+            generated = {Path(EWT_DIR).name, Path(ESPTOOL_JS_DIR).name, Path(EWT_DIALOG).name}
+            skip += [n for n in names if n in generated]
         return skip
     shutil.copytree(SITE, out, ignore=ignore, dirs_exist_ok=True)
 
@@ -799,9 +902,11 @@ def main(argv=None):
     p.add_argument("--out", type=Path, help="build a deployable copy here instead of updating site/")
     p.add_argument("--check", action="store_true", help="fail if the pages in site/ are out of date")
     p.add_argument("--esp-web-tools", action="store_true",
-                   help="add the pinned ESP Web Tools bundle (with --out)")
+                   help="add the installer's pinned libraries, ESP Web Tools and esptool-js (with --out)")
     p.add_argument("--esp-web-tools-tgz", metavar="FILE",
                    help="use this downloaded esp-web-tools tarball instead of fetching it")
+    p.add_argument("--esptool-js-tgz", metavar="FILE",
+                   help="use this downloaded esptool-js tarball instead of fetching it")
     p.add_argument("--i18n", type=Path, default=i18n.I18N_DIR,
                    help="language data directory (default: i18n; with --out unless it is i18n)")
     opts = p.parse_args(argv)
@@ -847,7 +952,8 @@ def main(argv=None):
             version = release["version"] if release else (ROOT / "version.txt").read_text("utf-8").strip()
             build_demo(out, reg, text, opts.i18n, version)
         if opts.esp_web_tools:
-            fetch_esp_web_tools(out / EWT_DIR, opts.esp_web_tools_tgz)
+            fetch_esp_web_tools(out / EWT_DIR, out / EWT_DIALOG, opts.esp_web_tools_tgz)
+            fetch_esptool_js(out / ESPTOOL_JS_DIR, opts.esptool_js_tgz)
     except (Error, i18n.I18nError, OSError, ValueError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1

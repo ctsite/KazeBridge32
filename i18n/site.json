@@ -155,9 +155,9 @@
     "usb_help": "USB connection help",
     "opt_legend": "Choose firmware",
     "opt_main_h": "KazeBridge32 {version}",
-    "opt_main_p": "For ESP32, ESP32-S3 and ESP32-C6 boards with 8 MB of flash. Apple Home (HomeKit) and Matter. The installer picks the build for your chip.",
+    "opt_main_p": "For ESP32, ESP32-S3 and ESP32-C6 boards with 8 MB of flash. Apple Home (HomeKit) and Matter. The installer reads the board first and picks the build for its chip, and a classic ESP32 with 4 MB gets the build below.",
     "opt_4mb_h": "4 MB boards (HomeKit only)",
-    "opt_4mb_p": "A custom build for classic ESP32 boards with 4 MB of flash. It has no Matter. Moving a board between this and the 8 MB build needs Erase, because the flash layout differs.",
+    "opt_4mb_p": "A custom build for classic ESP32 boards with 4 MB of flash. It has no Matter. The installer picks it by itself for boards with 4 MB; choose it to keep a larger board on it. Moving a board between this and the 8 MB build needs Erase, because the flash layout differs.",
     "opt_own_h": "Own build",
     "opt_own_p": "A merged image from your computer, for custom builds and forks. It is written from offset 0.",
     "own_label": "Merged image (.bin)",
@@ -167,6 +167,19 @@
     "own_app": "This is an app image, not a merged image. Make a merged one with `idf.py merge-bin`.",
     "own_unknown": "This image is for a chip the installer doesn’t know.",
     "own_version": "own build",
+    "det_reading": "Reading the board…",
+    "det_found": "Found {chip} with {size} of flash.",
+    "det_moved": "Found {chip} with {size} of flash, so the installer uses “{option}”.",
+    "det_small": "Found {chip} with {size} of flash. KazeBridge32 needs at least {need} on this chip.",
+    "det_no_build": "Found {chip}. KazeBridge32 runs on the ESP32, ESP32-S3 and ESP32-C6.",
+    "det_unknown": "Found {chip}, but its flash size couldn’t be read. Check that the build you chose fits the board.",
+    "det_failed": "The board couldn’t be read, so the installer goes on with the build you chose. Check that it fits the board. Holding the board’s BOOT button while you press Connect can help.",
+    "det_wait": "Waiting for the board to restart…",
+    "det_retry": "Press Connect again to install without reading the board.",
+    "det_manual": "The installer can’t read the board in this browser, so it installs the option you chose. Check that it fits the board.",
+    "det_no_port": "No port was chosen. If your board isn’t in the list, see “{help}” above.",
+    "det_own_chip": "The image is for {image}, but the board is {chip}.",
+    "det_own_small": "The image needs {need} of flash, but the board has {size}.",
     "connect": "Connect",
     "unsupported": "This browser can’t install firmware on ESP32 boards. Use Chrome, Edge or Firefox on a computer, or Chrome on Android, or [install with esptool](#esptool). iPhone and iPad can’t install firmware.",
     "not_allowed": "Installing needs a secure page. Open this page over `https://`.",
@@ -183,7 +196,7 @@
     "dialog_lang": "",
     "req_h2": "Before you start",
     "reqs": [
-      ["Board", "ESP32, ESP32-S3 or ESP32-C6 with 8 MB flash. Classic ESP32 boards with 4 MB need a separate HomeKit-only build."],
+      ["Board", "ESP32, ESP32-S3 or ESP32-C6 with 8 MB flash. Classic ESP32 boards with 4 MB get a separate HomeKit-only build, which the installer picks for them."],
       ["Browser", "Chrome, Edge or Firefox on a computer, or Chrome on Android. iPhone and iPad can’t install firmware."],
       ["Cable", "A USB cable that carries data. Some cables only charge: if no port shows up, try another."],
       ["Driver", "Boards with a CP210x or CH34x USB-to-serial chip may need its driver: [CP210x (Silicon Labs)](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers), [CH34x (WCH)](https://www.wch-ic.com/downloads/CH341SER_ZIP.html). ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none."],
@@ -202,7 +215,7 @@
       "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in `config/user_config_override.h`, Tasmota style ([custom builds]({custom})).",
       "Your build is signed with your own key (`tools/build.sh` makes one), and a bridge installs only network updates signed with the key its firmware was built with. So a bridge running your build takes no official updates over the network, and the other way round. To go back, install an official release here."
     ],
-    "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project, served from this site under the [Apache License 2.0]({license})."
+    "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project; before it opens, the page reads the board with Espressif’s [esptool-js](https://github.com/espressif/esptool-js) {esptool}. Both are served from this site under the Apache License 2.0 ([ESP Web Tools]({license}), [esptool-js]({esptool_license}))."
   },
 
   "zh-Hant": {
@@ -354,9 +367,9 @@
     "usb_help": "USB 連線疑難排解",
     "opt_legend": "選擇韌體",
     "opt_main_h": "KazeBridge32 {version}",
-    "opt_main_p": "適用 8 MB 快閃記憶體的 ESP32、ESP32-S3 和 ESP32-C6 開發板，支援 Apple「家庭」（HomeKit）和 Matter。安裝程式會依晶片自動挑選對應版本。",
+    "opt_main_p": "適用 8 MB 快閃記憶體的 ESP32、ESP32-S3 和 ESP32-C6 開發板，支援 Apple「家庭」（HomeKit）和 Matter。安裝程式會先讀取開發板，依晶片挑選對應版本；只有 4 MB 的傳統 ESP32 會改用下方的版本。",
     "opt_4mb_h": "4 MB 開發板（只有 HomeKit）",
-    "opt_4mb_p": "給 4 MB 快閃記憶體的傳統 ESP32 開發板的自訂版本，沒有 Matter。開發板要在這個版本和 8 MB 版本之間切換時，必須選擇「抹除」，因為兩者的快閃記憶體配置不同。",
+    "opt_4mb_p": "給 4 MB 快閃記憶體的傳統 ESP32 開發板的自訂版本，沒有 Matter。偵測到 4 MB 的開發板時，安裝程式會自動選用；容量更大的開發板若要繼續使用這個版本，請自行選擇。開發板要在這個版本和 8 MB 版本之間切換時，必須選擇「抹除」，因為兩者的快閃記憶體配置不同。",
     "opt_own_h": "自行建置",
     "opt_own_p": "從電腦選擇合併後的映像檔，適用自訂版本和分支專案，會從位移 0 開始寫入。",
     "own_label": "合併映像檔（.bin）",
@@ -366,6 +379,19 @@
     "own_app": "這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。",
     "own_unknown": "這個映像檔所用的晶片，安裝程式無法辨識。",
     "own_version": "自行建置",
+    "det_reading": "正在讀取開發板…",
+    "det_found": "偵測到 {chip}，快閃記憶體 {size}。",
+    "det_moved": "偵測到 {chip}，快閃記憶體 {size}，因此安裝程式改用「{option}」。",
+    "det_small": "偵測到 {chip}，快閃記憶體 {size}。這款晶片至少需要 {need} 才能執行 KazeBridge32。",
+    "det_no_build": "偵測到 {chip}。KazeBridge32 只能在 ESP32、ESP32-S3 和 ESP32-C6 上執行。",
+    "det_unknown": "偵測到 {chip}，但讀不到快閃記憶體大小。請確認你選的版本適合這塊開發板。",
+    "det_failed": "讀取不到開發板，安裝程式會沿用你選的版本，請確認它適合這塊開發板。按住開發板的 BOOT 鍵再按「連線」，或許就能讀取。",
+    "det_wait": "正在等待開發板重新啟動…",
+    "det_retry": "再按一次「連線」，就會直接安裝，不再讀取開發板。",
+    "det_manual": "在這個瀏覽器裡，安裝程式無法讀取開發板，會直接安裝你選的版本，請確認它適合這塊開發板。",
+    "det_no_port": "沒有選擇連接埠。如果清單裡沒有你的開發板，請參考上方的「{help}」。",
+    "det_own_chip": "這個映像檔是給 {image} 用的，但開發板是 {chip}。",
+    "det_own_small": "這個映像檔需要 {need} 快閃記憶體，但開發板只有 {size}。",
     "connect": "連線",
     "unsupported": "這個瀏覽器無法把韌體安裝到 ESP32 開發板。請在電腦上使用 Chrome、Edge 或 Firefox，或在 Android 上使用 Chrome，也可以[改用 esptool 安裝](#esptool)。iPhone 和 iPad 無法安裝韌體。",
     "not_allowed": "安裝需要安全連線，請用 `https://` 開啟這個頁面。",
@@ -382,7 +408,7 @@
     "dialog_lang": "安裝程式的視窗只有英文介面。",
     "req_h2": "開始之前",
     "reqs": [
-      ["開發板", "使用 8 MB 的 ESP32、ESP32-S3 或 ESP32-C6。傳統 ESP32 若只有 4 MB，需使用專用韌體，僅支援 HomeKit。"],
+      ["開發板", "使用 8 MB 的 ESP32、ESP32-S3 或 ESP32-C6。傳統 ESP32 若只有 4 MB，需使用專用韌體，僅支援 HomeKit；安裝程式會自動選用。"],
       ["瀏覽器", "電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。"],
       ["傳輸線", "需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。"],
       ["驅動程式", "使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：[CP210x（Silicon Labs）](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers)、[CH34x（WCH）](https://www.wch-ic.com/downloads/CH341SER_ZIP.html)。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。"],
@@ -401,7 +427,7 @@
       "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 `config/user_config_override.h` 設定，和 Tasmota 一樣（[自訂韌體]({custom})）。",
       "自行建置的韌體會用你自己的金鑰簽章（`tools/build.sh` 會產生一把），而橋接器只會透過網路安裝以同一把金鑰簽章的更新。所以執行自行建置版本的橋接器無法透過網路安裝官方更新，反之亦然。想換回官方版本，在這裡安裝官方版本即可。"
     ],
-    "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}，依 [Apache License 2.0]({license}) 由本網站提供。"
+    "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}；開啟前，本頁會先用 Espressif 的 [esptool-js](https://github.com/espressif/esptool-js) {esptool} 讀取開發板。兩者皆依 Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）由本網站提供。"
   },
 
   "ja": {
@@ -553,9 +579,9 @@
     "usb_help": "USB 接続のトラブル対処",
     "opt_legend": "ファームウェアを選択",
     "opt_main_h": "KazeBridge32 {version}",
-    "opt_main_p": "フラッシュ 8 MB の ESP32、ESP32-S3、ESP32-C6 ボード向け。Apple「ホーム」（HomeKit）と Matter に対応。チップに合ったビルドをインストーラーが自動で選びます。",
+    "opt_main_p": "フラッシュ 8 MB の ESP32、ESP32-S3、ESP32-C6 ボード向け。Apple「ホーム」（HomeKit）と Matter に対応。インストーラーはまずボードを読み取ってチップに合ったビルドを選び、4 MB の旧来の ESP32 には下のビルドを使います。",
     "opt_4mb_h": "4 MB ボード（HomeKit のみ）",
-    "opt_4mb_p": "フラッシュ 4 MB の旧来の ESP32 ボード向けのカスタムビルドで、Matter は含みません。このビルドと 8 MB 版の間で切り替えるときは、フラッシュの配置が異なるため「消去」が必要です。",
+    "opt_4mb_p": "フラッシュ 4 MB の旧来の ESP32 ボード向けのカスタムビルドで、Matter は含みません。4 MB のボードにはインストーラーが自動で選びます。容量の大きいボードでこのビルドを使い続けるときは、ここで選んでください。このビルドと 8 MB 版の間で切り替えるときは、フラッシュの配置が異なるため「消去」が必要です。",
     "opt_own_h": "自分のビルド",
     "opt_own_p": "パソコン上の結合イメージ。カスタムビルドやフォーク向けで、オフセット 0 から書き込みます。",
     "own_label": "結合イメージ（.bin）",
@@ -565,6 +591,19 @@
     "own_app": "これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。",
     "own_unknown": "インストーラーが認識できないチップ用のイメージです。",
     "own_version": "自分のビルド",
+    "det_reading": "ボードを読み取っています…",
+    "det_found": "{chip}（フラッシュ {size}）を検出しました。",
+    "det_moved": "{chip}（フラッシュ {size}）を検出したため、「{option}」を使います。",
+    "det_small": "{chip}（フラッシュ {size}）を検出しました。このチップで KazeBridge32 を動かすには {need} 以上が必要です。",
+    "det_no_build": "{chip} を検出しました。KazeBridge32 が動くのは ESP32、ESP32-S3、ESP32-C6 です。",
+    "det_unknown": "{chip} を検出しましたが、フラッシュ容量を読み取れませんでした。選んだビルドがボードに合っているか確認してください。",
+    "det_failed": "ボードを読み取れなかったため、選んだビルドのまま進めます。ボードに合っているか確認してください。ボードの BOOT ボタンを押したまま「接続」を押すと読み取れることがあります。",
+    "det_wait": "ボードの再起動を待っています…",
+    "det_retry": "もう一度「接続」を押すと、ボードを読み取らずにインストールします。",
+    "det_manual": "このブラウザーではボードを読み取れないため、選んだビルドをそのままインストールします。ボードに合っているか確認してください。",
+    "det_no_port": "ポートが選ばれませんでした。一覧にボードがないときは、上の「{help}」を参照してください。",
+    "det_own_chip": "このイメージは {image} 用ですが、ボードは {chip} です。",
+    "det_own_small": "このイメージにはフラッシュ {need} が必要ですが、ボードは {size} です。",
     "connect": "接続",
     "unsupported": "このブラウザーでは ESP32 ボードにファームウェアをインストールできません。パソコンの Chrome、Edge、Firefox、または Android の Chrome を使うか、[esptool でインストール](#esptool)してください。iPhone と iPad ではインストールできません。",
     "not_allowed": "インストールには安全な接続が必要です。このページを `https://` で開いてください。",
@@ -581,7 +620,7 @@
     "dialog_lang": "インストーラーの画面は英語のみです。",
     "req_h2": "始める前に",
     "reqs": [
-      ["ボード", "8 MB の ESP32、ESP32-S3、ESP32-C6 が対象です。従来の ESP32 の 4 MB 版には HomeKit 専用ビルドが必要です。"],
+      ["ボード", "8 MB の ESP32、ESP32-S3、ESP32-C6 が対象です。従来の ESP32 の 4 MB 版には HomeKit 専用ビルドが必要で、インストーラーが自動で選びます。"],
       ["ブラウザー", "パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad ではインストールできません。"],
       ["ケーブル", "データ通信に対応した USB ケーブルが必要です。充電専用のケーブルもあるので、ポートが表示されない場合は別のケーブルを試してください。"],
       ["ドライバー", "CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：[CP210x（Silicon Labs）](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers)、[CH34x（WCH）](https://www.wch-ic.com/downloads/CH341SER_ZIP.html)。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。"],
@@ -600,6 +639,6 @@
       "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく `config/user_config_override.h` で設定します（[カスタムビルド]({custom})）。",
       "自分のビルドは自分の鍵で署名されます（鍵は `tools/build.sh` が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。"
     ],
-    "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、[Apache License 2.0]({license}) に基づいてこのサイトから配信しています。"
+    "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、開く前に Espressif の [esptool-js](https://github.com/espressif/esptool-js) {esptool} でボードを読み取ります。どちらも Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）に基づいてこのサイトから配信しています。"
   }
 }
