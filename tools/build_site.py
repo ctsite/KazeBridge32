@@ -59,7 +59,7 @@ SITE = ROOT / "site"
 REPO = "https://github.com/ctsite/KazeBridge32"
 REPO_NAME = REPO.split("github.com/", 1)[1]
 BRANCH = "main"
-BASE = "https://ctsite.github.io/KazeBridge32/"
+BASE = "https://kazebridge32.ctsite.cc/"
 
 # ESP Web Tools, pinned by version and by the npm tarball's integrity hash.
 # To bump: npm view esp-web-tools@<version> dist.integrity

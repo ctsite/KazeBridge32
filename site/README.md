@@ -1,6 +1,6 @@
 # site
 
-The project website, published with GitHub Pages at <https://ctsite.github.io/KazeBridge32/>: what KazeBridge32 is, which air conditioners it supports, how setup looks, and the web installer. It is written in three languages: English at the root, `zh-TW/` and `ja/`.
+The project website, published with GitHub Pages at <https://kazebridge32.ctsite.cc/> (a custom domain; `ctsite.github.io/KazeBridge32/` redirects there): what KazeBridge32 is, which air conditioners it supports, how setup looks, and the web installer. It is written in three languages: English at the root, `zh-TW/` and `ja/`.
 
 | Path | Contents | Edited |
 |---|---|---|

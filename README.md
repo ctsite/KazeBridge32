@@ -10,7 +10,7 @@ KazeBridge32 is free and open source. To help me test more devices and maintain 
 
 ## What it does
 
-- **Install from your browser.** Plug the ESP32 into a computer and install the firmware from the project website in a desktop browser such as Chrome or Edge. No toolchain needed.
+- **Install from your browser.** Plug the ESP32 into a computer and install the firmware from the [project website](https://kazebridge32.ctsite.cc/install/) in a desktop browser such as Chrome or Edge. No toolchain needed.
 - **Setup from your phone.** Join the bridge's `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. The hotspot stays up while the bridge joins your network, so you see the result as it happens, along with the bridge's new address. Switch your phone back to your network and continue at that address: choose from the air conditioners it finds, then pair with the code shown.
 - **HomeKit or Matter.** Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again.
 - **Daikin over the local network.** Newer adapters (firmware 2.8.0 and later), BRP069-era adapters, secure BRP072C adapters (with their 13-digit key), and AirBase and SkyFi ducted systems ([protocols](docs/daikin-protocols.md)). Whether BRP072C's encryption works with the ESP32's TLS library is the first thing to test on hardware ([why](docs/daikin-protocols.md#esp32-specific-risks)). Cloud-only adapters are recognised and explained rather than silently missing.
