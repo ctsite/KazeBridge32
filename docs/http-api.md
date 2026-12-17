@@ -47,7 +47,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
 | `GET` | `/api/lang` | `{"lang": "<code>" \| null}`: the stored choice, `null` while the page follows the browser |
 | `PUT` | `/api/lang` | `{"lang": "<code>" \| null}`. `null` goes back to detection. Any language tag of at most 15 characters (`en`, `zh-Hant`, `pt-BR`) is stored, else `400`: the list of languages belongs to the page ([i18n/README.md](../i18n/README.md)), so a new one needs no firmware change. Needs a session after setup |
 | `GET` | `/api/reach` | `{"via": "hotspot" \| "home"}`: which side the request came from, judged by the client's address. Sends `Access-Control-Allow-Origin: *`, because the `joined` page on `192.168.4.1` calls it on the bridge's home address. Answers in every mode |
-| `PUT` | `/api/time` | `{"tz_offset_min", "now"}`: the browser's UTC offset in minutes east (-840 to 840), stored for log times and "errors today", and its clock as a Unix time, used only while the bridge has no time from the network. Needs a session after setup |
+| `PUT` | `/api/time` | `{"tz_offset_min", "now"}`, and from this version `"tz_name"` and `"tz_rule"`: the browser's UTC offset in minutes east (-840 to 840), its time zone and that zone's rule ([Time zone](#time-zone)), and its clock as a Unix time, used only while the bridge has no time from the network. The zone is taken only while the bridge's time zone is automatic. Needs a session after setup |
 | `GET` | `/api/ws` | WebSocket, below. Needs a session after setup |
 
 `GET /api/info`:
@@ -91,7 +91,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
 
 These endpoints serve the setup flow. Discovery, credentials, accounts, adding units, `GET /api/pairing` and `PUT /api/platform` serve the settings pages too, for adding units, showing the pairing code and switching platform. Who may call each is in [Access rules](#access-rules).
 
-**On the hotspot** (`403 hotspot_only` from the home network):
+**On the hotspot** during setup (`403 hotspot_only` from the home network). After setup, with a session from either side, for Change Network ([settings-page.md](settings-page.md#settings)):
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -175,7 +175,7 @@ Sessions end after 7 days, or 30 minutes without a request. The bridge keeps at 
 
 ## Network
 
-The bridge's name and IP address settings ([settings-page.md](settings-page.md#network)). With a session.
+The bridge's name and IP address settings ([settings-page.md](settings-page.md#settings)). With a session.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -195,6 +195,17 @@ The bridge's name and IP address settings ([settings-page.md](settings-page.md#n
 
 - `ipv4` is what is saved; its addresses are `""` in `dhcp` mode. `current` is what the bridge uses now, `null` while it has no address.
 - A static address is kept for the Wi-Fi network it was saved on. Joining another network (`POST /api/wifi/connect`, Improv) returns to `dhcp`, and so does holding the button for 10 seconds.
+- **Changing network after setup.** `POST /api/wifi/connect` answers `202`, turns the hotspot on and leaves the saved network for the new one, which is saved only once the bridge has an address there. When joining fails, the bridge goes back to the saved network, and `/api/wifi/status` reports `failed` with the reason there. The hotspot turns off 5 minutes after the bridge is back on a network.
+
+### Time zone
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/timezone` | `{"auto": bool, "name": "Europe/Berlin", "rule": "<+01>-1<+02>,M3.5.0,M10.5.0/3", "offset_min": 60}`. `name` and `rule` are `""` when only an offset is known (set by an older version); `offset_min` is the current UTC offset in minutes east |
+| `PUT` | `/api/timezone` | `{"auto": true}`, or `{"auto": false, "name", "rule"}`. `rule` is a POSIX `TZ` string of up to 63 characters (letters, digits, `<>+-,.:/`), `400 {"error": "bad_request"}` otherwise; the bridge applies it at once. With a session |
+
+- The page computes `rule` from the browser's own time zone data (`Intl`): the standard and daylight offsets of the zone this year, and the two changes between them as `Mm.w.d/time`. Abbreviations are written as offsets (`<+01>`), never as names.
+- The bridge stores `name`, `rule` and `auto` in the `ui` document next to `tz`, the offset in minutes, which it keeps current for older versions that read only `tz`.
 
 ## Status and units
 

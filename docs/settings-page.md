@@ -1,6 +1,6 @@
 # Settings pages
 
-After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Network](#network)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details and Bridge information open from Status.
+After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Bridge information](#bridge-information)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details and Bridge information open from Status.
 
 ## Admin password
 
@@ -42,26 +42,38 @@ The section ends with links:
 
 - **Pairing Code**: the current HomeKit setup code or Matter pairing code with its QR code, as on the setup [pair](setup-flow.md#pair) screen, for adding the bridge to a home app again.
 - **Switch to Matter…** (or **Switch to Apple Home…**), see [Switching platform](#switching-platform).
-- **Network**: the bridge's name and its IP address settings, see [Network](#network).
-- **Bridge Information**, which opens the page below.
+- **Bridge Information**, which opens the page below: the bridge's name, its Wi-Fi network, IP address and time zone, and everything about the bridge for troubleshooting.
 - **Sign Out**, while the bridge has a password.
 
-## Network
+## Bridge information
 
-Opened from Status. One card per setting, each with its own "Save" button right under it.
+The bridge's own settings, then everything about it for troubleshooting and bug reports, modelled on Tasmota's Information page (user's decision, 2026-12-17: settings on top, information below). It updates live like Status.
 
-**Bridge name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 characters of `a`–`z`, digits and hyphens. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again.
+### Settings
+
+Four cards at the top, each with its own "Save" button right under it.
+
+**Name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 characters of `a`–`z`, digits and hyphens. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again.
+
+**Wi-Fi.** The network the bridge is on, with its signal, and **Change Network…**, which opens the same screens as setup ([wifi](setup-flow.md#wifi), [pw](setup-flow.md#pw), [connecting](setup-flow.md#connecting)) without the step bar.
+
+- The bridge keeps the old network until the new one works (user's decision, 2026-12-17). It turns its hotspot on, leaves the old network and joins the new one. On success it saves the new network and the page shows [joined](setup-flow.md#joined): the new address, and switching this phone or computer to the new network if it isn't on it. On failure it saves nothing, returns to the old network, and the page, which reconnects there, says why: wrong password, network not found, or no IP address.
+- The page loses the bridge while it tries, up to about 30 seconds, and says so first: "The bridge leaves <network> for a moment. If something goes wrong, it comes back by itself."
+- The hotspot turns off again 5 minutes after the bridge is back on a network, as after setup.
 
 **IP address.** Two radio rows, "Automatic (DHCP)" and "Static". Static shows four fields, filled in with the current values: IP address, subnet mask, gateway and DNS server (optional; the gateway when empty).
 
 - The page checks them before saving, and the bridge checks again (`bad_address`): dotted IPv4 addresses, a contiguous mask, an address that is neither the subnet's network nor its broadcast address, a gateway on the same subnet, and nothing on the setup hotspot's subnet (`192.168.4.0/24`).
 - "Save" asks first: "The bridge moves to <address>. If it can't be reached there, hold its button for 10 seconds to return to automatic." The bridge answers, then switches about a second later. The page moves to the new address and waits until it answers; with a password, it asks to sign in there.
-- The static address belongs to the Wi-Fi network it was saved on. Joining another network, from the Wi-Fi screens or over USB with Improv, returns to automatic, because the old address would rarely fit the new network.
+- The static address belongs to the Wi-Fi network it was saved on. Joining another network, from Change Network or over USB with Improv, returns to automatic, because the old address would rarely fit the new network.
 - Holding the bridge's button for 10 seconds also returns to automatic ([Admin password](#admin-password)).
 
-## Bridge information
+**Time zone.** Used for log times and for counting "errors today". A Wi-Fi network doesn't announce its time zone (DHCP can, but home routers don't), so it comes from the browser.
 
-Everything about the bridge itself on one page, for troubleshooting and bug reports, modelled on Tasmota's Information page. It updates live like Status.
+- "Automatic" (the default) follows the time zone of the browser that opens these pages, as during setup. Turning it off shows a list of time zones, each with its current UTC offset, starting with this browser's own.
+- The page turns the chosen zone into a rule with its daylight saving changes (a POSIX `TZ` string such as `<+01>-1<+02>,M3.5.0,M10.5.0/3`), from the browser's own time zone data, so the bridge needs no table of zones and switches to and from daylight saving by itself. A browser that can't list time zones offers only its own.
+
+### Information
 
 | Group | Rows |
 |---|---|

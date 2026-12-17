@@ -210,7 +210,7 @@ Reaching `done` finishes setup (`POST /api/setup/finish`): the settings pages ta
 
 - Title "You're All Set", and "N devices can now be controlled in <app>." After "Pair Later" with nothing paired, the lead says instead that the devices are on the bridge, and that its code is under Pairing Code in the settings.
 - Summary rows: Wi-Fi network, the names of the added devices, platform, settings page address (the bridge's `.local` name and the IP address), and "Setup hotspot: turns off in 5 minutes".
-- Note: to add units or update firmware later, open the `.local` name or the IP address in a browser on the same network. To keep the IP address the same, reserve it in the router's DHCP settings, or give the bridge a static address in its settings ([Network](settings-page.md#network)).
+- Note: to add units or update firmware later, open the `.local` name or the IP address in a browser on the same network. To keep the IP address the same, reserve it in the router's DHCP settings, or give the bridge a static address in its settings ([Bridge information](settings-page.md#bridge-information)).
 - Note for Home Assistant: turn on MQTT in the settings to add the devices there.
 - One button, "Open Settings Page", goes to Status. There is no back.
 
