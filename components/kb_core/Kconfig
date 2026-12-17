@@ -4,11 +4,26 @@ menu "KazeBridge32 device core"
     config KB_MAX_UNITS
         int "Units per bridge"
         range 1 64
+        default 8 if IDF_TARGET_ESP32 && !SPIRAM
         default 12 if IDF_TARGET_ESP32
         default 24
         help
             The most units one bridge serves, whatever their brands. Each
-            unit has its own task, whose stack is the largest cost.
+            unit has its own task, whose stack is the largest cost. Below
+            this limit, a unit is also added only while memory allows.
+
+    config KB_POLL_SLOTS
+        int "Units polling at once"
+        range 1 16
+        default 1 if IDF_TARGET_ESP32 && !SPIRAM
+        default 2 if !SPIRAM
+        default 4
+        help
+            A poll's reply needs several KB for a moment, and a classic
+            ESP32 without PSRAM has room for about one at a time next to
+            the platform and the web UI. Polls over the limit wait their
+            turn; commands never wait, and neither do units that don't
+            answer, whose polls hold little memory.
 
     config KB_TLS_SLOTS
         int "TLS sessions open at once for integrations"

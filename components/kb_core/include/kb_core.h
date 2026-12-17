@@ -70,6 +70,9 @@ typedef struct {
 esp_err_t kb_core_init(void);                                   // after kb_settings
 esp_err_t kb_core_register(const kb_integration_t *integration); // before kb_core_start
 esp_err_t kb_core_start(void);                                  // open units, start their tasks, start accounts
+// The station has an address. Units make their first request only after
+// this, one after another rather than all at once.
+void kb_core_network_up(void);
 
 // ---- Units -------------------------------------------------------------
 

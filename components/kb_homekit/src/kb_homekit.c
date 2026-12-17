@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -75,6 +76,13 @@ static int s_n;
 static SemaphoreHandle_t s_lock;
 static QueueHandle_t s_q;
 static bool s_started;
+static bool s_hap_init; // hap_init ran: HAP can't be set up a second time
+
+// Internal RAM HomeKit takes: its tasks, sockets and the bridge
+// accessory, then each bridged accessory. Measured on a classic ESP32
+// (about 34.5 KB and 2.4 KB), with some room on top.
+#define HK_MEM_BASE (36 * 1024)
+#define HK_MEM_PER_UNIT (2560)
 static char s_code[11];
 static char s_setup_id[5];
 static bool s_factory;
@@ -934,8 +942,28 @@ static esp_err_t hk_start(void)
     if (s_started) {
         return ESP_OK;
     }
-    s_lock = xSemaphoreCreateMutex();
-    s_q = xQueueCreate(24, sizeof(q_item_t));
+    if (s_hap_init) {
+        // An earlier start failed after HAP was set up; only a restart
+        // gives it a clean state.
+        ESP_LOGE(TAG, "HomeKit can start again only after a restart");
+        return ESP_ERR_INVALID_STATE;
+    }
+    size_t need = HK_MEM_BASE + HK_MEM_PER_UNIT * (size_t)kb_core_unit_count();
+    size_t free_now = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (free_now < need) {
+        ESP_LOGE(TAG, "Not enough memory to start HomeKit (%u bytes free, %u needed)", (unsigned)free_now,
+                 (unsigned)need);
+        return ESP_ERR_NO_MEM;
+    }
+    if (!s_lock) {
+        s_lock = xSemaphoreCreateMutex();
+    }
+    if (!s_q) {
+        s_q = xQueueCreate(24, sizeof(q_item_t));
+    }
+    if (!s_lock || !s_q) {
+        return ESP_ERR_NO_MEM;
+    }
     load_codes();
 
     hap_cfg_t cfg;
@@ -944,6 +972,7 @@ static esp_err_t hk_start(void)
     cfg.max_event_notif_chars = 16;
     cfg.task_stack_size = 6144;
     hap_set_config(&cfg);
+    s_hap_init = true;
     if (hap_init(HAP_TRANSPORT_WIFI) != HAP_SUCCESS) {
         ESP_LOGE(TAG, "HomeKit failed to start");
         return ESP_FAIL;
@@ -1031,6 +1060,8 @@ static const kb_platform_t s_platform = {
     .start = hk_start,
     .pairing = hk_pairing,
     .controllers = hk_controllers,
+    .mem_base = HK_MEM_BASE,
+    .mem_per_unit = HK_MEM_PER_UNIT,
 };
 
 const kb_platform_t *kb_homekit_platform(void)

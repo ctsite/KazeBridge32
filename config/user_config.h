@@ -131,6 +131,6 @@
 
 // ---- Hardware and limits ------------------------------------------------------
 
-#define KB_MAX_UNITS 0           // devices per bridge; 0: 12 on the classic ESP32, 24 on other chips
+#define KB_MAX_UNITS 0           // devices per bridge; 0: 8 on a classic ESP32 without PSRAM, 12 with it, 24 on other chips
 #define KB_TLS_SLOTS 0           // TLS sessions open at once; 0: 2 without PSRAM, 4 with it
 #define KB_BUTTON_GPIO -1        // the reset button; -1: the board's boot button (GPIO 0, or 9 on the ESP32-C6)

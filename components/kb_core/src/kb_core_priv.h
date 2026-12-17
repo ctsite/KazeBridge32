@@ -59,8 +59,11 @@ typedef struct {
     } subs[KB_MAX_SUBSCRIBERS];
     int n_subs;
     SemaphoreHandle_t tls;
+    SemaphoreHandle_t poll_slots;
     char mac_hex[13];
     bool started;
+    bool online;            // the network has been up since the start
+    int64_t first_poll_ms;  // the earliest first poll of the next unit to open
 } kb_core_t;
 
 extern kb_core_t g_core;
@@ -80,6 +83,9 @@ void core_emit(kb_event_t ev, const char *unit_id);
 int core_integ_index(const char *id);
 kb_unit_t *core_find_unit(const char *id); // with the lock held
 esp_err_t core_start_unit(kb_unit_t *u);
+// Whether internal RAM has room for one more unit of this integration,
+// next to what the network, the web UI and the platform keep.
+bool core_unit_fits(const kb_integration_t *in, const cJSON *cfg, int units_after);
 kb_unit_t *core_unit_from_doc(const char *key, cJSON *doc);
 bool core_unit_exists(const char *id);
 

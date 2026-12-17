@@ -430,6 +430,17 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
             ESP_LOGW(TAG, "Unit limit (%d) reached; %s not added", CONFIG_KB_MAX_UNITS, id);
             break;
         }
+        char prefix[16] = {0};
+        const char *sep = strchr(id, ':');
+        if (sep && (size_t)(sep - id) < sizeof(prefix)) {
+            memcpy(prefix, id, (size_t)(sep - id));
+        }
+        int ci = core_integ_index(prefix);
+        if (ci >= 0 && !core_unit_fits(g_core.integ[ci], c->cfg, g_core.n_units + 1)) {
+            result = ESP_ERR_NO_MEM;
+            ESP_LOGW(TAG, "Not enough memory for another unit; %s not added", id);
+            break;
+        }
         char key[4];
         if (!free_slot(key)) {
             result = ESP_ERR_NO_MEM;

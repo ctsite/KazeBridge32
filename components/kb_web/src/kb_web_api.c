@@ -568,7 +568,14 @@ static esp_err_t put_platform(web_ctx_t *ctx)
     } else if (ctx->setup && !active) {
         ESP_LOGI(TAG, "Platform: %s", id);
         esp_err_t err = kb_platform_start();
-        res = err == ESP_OK ? ok(ctx, 200) : web_error(ctx->req, 500, "platform_failed");
+        if (err == ESP_OK) {
+            res = ok(ctx, 200);
+        } else {
+            // Not kept: the next start would try the platform again
+            // before anyone could choose otherwise.
+            kb_platform_choose(NULL);
+            res = web_error(ctx->req, 500, "platform_failed");
+        }
     } else {
         // The other stack runs; only a restart changes that.
         ESP_LOGI(TAG, "Platform changes to %s", id);

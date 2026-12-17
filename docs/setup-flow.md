@@ -186,7 +186,7 @@ A SkyFi adapter asks for its password instead, in a password field.
 
 ### pair
 
-- Opening the screen starts the chosen platform (`POST /api/platform/start`), unless it runs already. While it starts, the code area shows a skeleton. When it fails, the screen says "The bridge couldn't start <platform>." with "Try Again", and the log has the details.
+- Opening the screen starts the chosen platform (`POST /api/platform/start`), unless it runs already. While it starts, the code area shows a skeleton. When it fails, the screen says "The bridge couldn't start <platform>." with "Restart Bridge", and the log has the details: a stack that failed halfway can only start again after a restart. The choice is kept, and the platform starts on its own after the restart, before anything else takes memory.
 - Title "Add to Apple Home" or "Add to Your Smart Home App".
 - The phone is already on the home network, which pairing needs. The page is usually open on the same phone that does the pairing, which can't scan its own screen. So the **code** comes first:
   - "HomeKit Setup Code" `XXX-XX-XXX`, or "Matter Manual Pairing Code", 11 digits shown as `XXXX-XXX-XXXX`;

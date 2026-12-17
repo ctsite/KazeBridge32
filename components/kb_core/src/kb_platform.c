@@ -55,12 +55,12 @@ const char *kb_platform_chosen(void)
 
 esp_err_t kb_platform_choose(const char *id)
 {
-    if (!kb_platform_find(id)) {
+    if (id && !kb_platform_find(id)) {
         return ESP_ERR_NOT_SUPPORTED;
     }
-    esp_err_t err = kb_settings_set_str("plat", "platform", id);
+    esp_err_t err = kb_settings_set_str("plat", "platform", id ? id : "");
     if (err == ESP_OK) {
-        strlcpy(s_chosen, id, sizeof(s_chosen));
+        strlcpy(s_chosen, id ? id : "", sizeof(s_chosen));
         s_loaded = true;
     }
     return err;

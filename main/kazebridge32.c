@@ -7,7 +7,9 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "kb_button.h"
 #include "kb_config_gen.h"
 #include "kb_core.h"
@@ -36,6 +38,41 @@
 #endif
 
 static const char *TAG = "boot";
+
+// Allocations that fail are counted where they happen and reported from
+// a timer: logging inside the allocator could itself need memory.
+#define MEM_CAPS (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
+static volatile uint32_t s_fail_count, s_fail_size;
+static const char *volatile s_fail_where;
+static uint32_t s_fail_reported;
+
+static void on_alloc_failed(size_t size, uint32_t caps, const char *fn)
+{
+    (void)caps;
+    s_fail_count++;
+    s_fail_size = size;
+    s_fail_where = fn;
+}
+
+static void report_failed_allocs(void *arg)
+{
+    (void)arg;
+    uint32_t n = s_fail_count;
+    if (n != s_fail_reported) {
+        ESP_LOGW(TAG, "Out of memory: %u allocations failed, the last of %u bytes in %s; %u bytes free, largest block %u",
+                 (unsigned)(n - s_fail_reported), (unsigned)s_fail_size, s_fail_where ? s_fail_where : "?",
+                 (unsigned)heap_caps_get_free_size(MEM_CAPS), (unsigned)heap_caps_get_largest_free_block(MEM_CAPS));
+        s_fail_reported = n;
+    }
+}
+
+static void on_net(void *ctx)
+{
+    (void)ctx;
+    if (kb_net_connected()) {
+        kb_core_network_up();
+    }
+}
 
 static bool setup_done(void)
 {
@@ -105,6 +142,7 @@ static void apply_time_zone(void)
 
 void app_main(void)
 {
+    heap_caps_register_failed_alloc_callback(on_alloc_failed);
     kb_log_init();
     // Without readable settings the bridge still starts, as a new one, so
     // the web UI and serial flashing stay reachable.
@@ -140,6 +178,7 @@ void app_main(void)
 #endif
 
     bool done = setup_done();
+    kb_net_add_listener(on_net, NULL);
     ESP_ERROR_CHECK(kb_net_start(done));
     kb_net_improv_start(CONFIG_KB_FIRMWARE_NAME, kb_ota_version(), kb_ota_chip_name());
     ESP_ERROR_CHECK(kb_web_start());
@@ -150,5 +189,11 @@ void app_main(void)
     kb_mqtt_start();
     kb_button_start(kb_web_end_sessions);
     kb_ota_self_test_start();
-    ESP_LOGI(TAG, "Started; setup %s", done ? "finished" : "not finished");
+    ESP_LOGI(TAG, "Started; setup %s; %u bytes free, largest block %u", done ? "finished" : "not finished",
+             (unsigned)heap_caps_get_free_size(MEM_CAPS), (unsigned)heap_caps_get_largest_free_block(MEM_CAPS));
+    const esp_timer_create_args_t t = {.callback = report_failed_allocs, .name = "kb_mem"};
+    esp_timer_handle_t timer;
+    if (esp_timer_create(&t, &timer) == ESP_OK) {
+        esp_timer_start_periodic(timer, 10 * 1000 * 1000);
+    }
 }

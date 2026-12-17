@@ -7,6 +7,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "esp_err.h"
 
@@ -27,6 +28,10 @@ typedef struct {
     esp_err_t (*start)(void);
     esp_err_t (*pairing)(kb_pairing_t *out);
     int (*controllers)(void);
+    // Internal RAM the platform takes when it starts, and for each unit it
+    // bridges. kb_core keeps this much free for it while adding units.
+    uint32_t mem_base;
+    uint32_t mem_per_unit;
 } kb_platform_t;
 
 esp_err_t kb_platform_register(const kb_platform_t *platform);
@@ -36,7 +41,7 @@ const kb_platform_t *kb_platform_find(const char *id);
 
 // The choice stored in settings, or NULL before one is made.
 const char *kb_platform_chosen(void);
-esp_err_t kb_platform_choose(const char *id);
+esp_err_t kb_platform_choose(const char *id); // NULL clears the choice
 
 // Start the chosen platform; does nothing when one already runs.
 esp_err_t kb_platform_start(void);

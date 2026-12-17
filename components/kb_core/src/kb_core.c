@@ -14,10 +14,12 @@
 #include <sys/time.h>
 #include <time.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
 #include "kb_core_priv.h"
+#include "kb_platform.h"
 #include "kb_settings.h"
 
 static const char *TAG = "poll";
@@ -28,6 +30,18 @@ kb_core_t g_core;
 #define ERRORS_WINDOW_MS (60 * 60 * 1000)
 #define OPEN_RETRY_MS (30 * 1000)
 #define REPOLL_AFTER_WRITE_MS 2000
+// Units opened together (at the start, or added together) make their
+// first poll this far apart, so their requests don't all need memory at
+// the same moment.
+#define FIRST_POLL_SPACING_MS 2000
+// Internal RAM a new unit must leave free: the network's buffers, the web
+// UI, a TLS session (firmware check, MQTT, cloud) and a few requests at
+// their peak. Measured on a classic ESP32 without PSRAM.
+#define KEEP_FREE (40 * 1024)
+// A unit's task control block and its own state, besides its stack.
+#define UNIT_OVERHEAD 1024
+// How often a unit waiting for a poll slot looks again.
+#define POLL_SLOT_RETRY_MS 250
 
 int64_t core_now_ms(void)
 {
@@ -647,6 +661,10 @@ static void unit_task(void *arg)
 
     while (!u->removing) {
         int64_t now = core_now_ms();
+        if (!opened && !g_core.online) {
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60000));
+            continue;
+        }
         if (!opened && now >= open_at) {
             // The integration works on its own copy, so it can change it
             // without the lock while other tasks read or save the document.
@@ -658,7 +676,11 @@ static void unit_task(void *arg)
             esp_err_t err = u->cfg ? u->integ->open(u, u->cfg, &u->drv) : ESP_ERR_NO_MEM;
             if (err == ESP_OK) {
                 opened = true;
-                u->next_poll_ms = 0;
+                core_lock();
+                int64_t first = g_core.first_poll_ms > now ? g_core.first_poll_ms : now;
+                g_core.first_poll_ms = first + FIRST_POLL_SPACING_MS;
+                u->next_poll_ms = first;
+                core_unlock();
             } else {
                 core_lock();
                 if (!u->info.health.last_error[0]) {
@@ -676,10 +698,23 @@ static void unit_task(void *arg)
         core_lock();
         bool do_cmd = opened && u->has_pending;
         bool do_poll = opened && (u->poll_now || now >= u->next_poll_ms);
+        // Only a unit whose last poll succeeded takes a slot: one that
+        // stops answering holds it for one timeout at most.
+        bool answering = u->failures == 0;
         int64_t wake = opened ? u->next_poll_ms : open_at;
         core_unlock();
         if (do_cmd) {
             run_command(u);
+        } else if (do_poll && answering) {
+            // A reply takes memory: polls of answering units take turns.
+            // The wait is short and in steps, so a command still goes
+            // first.
+            if (xSemaphoreTake(g_core.poll_slots, 0) == pdTRUE) {
+                run_poll(u);
+                xSemaphoreGive(g_core.poll_slots);
+            } else {
+                ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(POLL_SLOT_RETRY_MS));
+            }
         } else if (do_poll) {
             run_poll(u);
         } else {
@@ -710,6 +745,46 @@ static void unit_task(void *arg)
     vTaskDelete(NULL);
 }
 
+static uint32_t unit_stack(const kb_integration_t *in, const cJSON *cfg)
+{
+    uint32_t stack = in->unit_stack_for ? in->unit_stack_for(cfg) : 0;
+    if (!stack) {
+        stack = in->unit_stack ? in->unit_stack : 4096;
+    }
+    return stack;
+}
+
+// What the platform still needs once `units` units are registered: one
+// more accessory or endpoint when it runs, otherwise all of it. Before a
+// platform is chosen, the largest of those the image carries.
+static uint32_t platform_room(int units)
+{
+    const kb_platform_t *p = kb_platform_active();
+    if (p) {
+        return p->mem_per_unit;
+    }
+    p = kb_platform_find(kb_platform_chosen());
+    if (p) {
+        return p->mem_base + p->mem_per_unit * (uint32_t)units;
+    }
+    uint32_t most = 0;
+    for (int i = 0; i < kb_platform_count(); i++) {
+        const kb_platform_t *q = kb_platform_get(i);
+        uint32_t need = q->mem_base + q->mem_per_unit * (uint32_t)units;
+        if (need > most) {
+            most = need;
+        }
+    }
+    return most;
+}
+
+bool core_unit_fits(const kb_integration_t *in, const cJSON *cfg, int units_after)
+{
+    size_t free_now = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    size_t need = unit_stack(in, cfg) + UNIT_OVERHEAD + KEEP_FREE + platform_room(units_after);
+    return free_now >= need;
+}
+
 esp_err_t core_start_unit(kb_unit_t *u)
 {
     if (!u->integ || u->task) {
@@ -717,10 +792,21 @@ esp_err_t core_start_unit(kb_unit_t *u)
     }
     core_lock();
     cJSON *cfg = cJSON_GetObjectItemCaseSensitive(u->doc, "cfg");
-    uint32_t stack = u->integ->unit_stack_for ? u->integ->unit_stack_for(cfg) : 0;
+    uint32_t stack = unit_stack(u->integ, cfg);
+    bool fits = core_unit_fits(u->integ, cfg, g_core.n_units);
+    if (!fits) {
+        // Starting it would leave the network and the web UI without
+        // memory. The unit stays, without a task, until a restart with
+        // fewer units.
+        snprintf(u->info.health.last_error, sizeof(u->info.health.last_error), "Not enough memory");
+        health_failure(u, ESP_ERR_NO_MEM);
+        u->info.health.state = KB_HEALTH_OFFLINE;
+    }
     core_unlock();
-    if (!stack) {
-        stack = u->integ->unit_stack ? u->integ->unit_stack : 4096;
+    if (!fits) {
+        ESP_LOGE(TAG, "%s: not started: not enough memory for another unit (%u bytes free)", u->info.name,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+        return ESP_ERR_NO_MEM;
     }
     u->gap_ms = u->integ->min_gap_ms;
     u->poll_ms = u->integ->poll_ms ? u->integ->poll_ms : 30000;
@@ -766,6 +852,7 @@ esp_err_t kb_core_init(void)
 {
     g_core.lock = xSemaphoreCreateRecursiveMutex();
     g_core.tls = xSemaphoreCreateCounting(CONFIG_KB_TLS_SLOTS, CONFIG_KB_TLS_SLOTS);
+    g_core.poll_slots = xSemaphoreCreateCounting(CONFIG_KB_POLL_SLOTS, CONFIG_KB_POLL_SLOTS);
     uint8_t mac[6] = {0};
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(g_core.mac_hex, sizeof(g_core.mac_hex), "%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3],
@@ -832,6 +919,20 @@ esp_err_t kb_core_start(void)
     core_unlock();
     ESP_LOGI("boot", "%d units, %d integrations", g_core.n_units, g_core.n_integ);
     return ESP_OK;
+}
+
+void kb_core_network_up(void)
+{
+    core_lock();
+    if (!g_core.online) {
+        g_core.online = true;
+        for (int i = 0; i < g_core.n_units; i++) {
+            if (g_core.units[i]->task) {
+                xTaskNotifyGive(g_core.units[i]->task);
+            }
+        }
+    }
+    core_unlock();
 }
 
 // ---- Reading units -------------------------------------------------------------

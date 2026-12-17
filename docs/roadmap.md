@@ -88,7 +88,7 @@ The first full implementation had to pick an answer for several open questions b
 
 | Question | Proposed default |
 |---|---|
-| Unit limit per chip | 12 on the classic ESP32, 24 on chips with more RAM (`CONFIG_KB_MAX_UNITS`). The setup page shows `unit_limit` when it is reached. To be set again from measurements |
+| Unit limit per chip | 8 on a classic ESP32 without PSRAM (user's decision, 2026-12-17: about 6–7 fit with HomeKit, measured), 12 on one with PSRAM, 24 on chips with more RAM (`CONFIG_KB_MAX_UNITS`); below it, a unit is added only while memory allows. The setup page shows `unit_limit` when either is reached |
 | Bridge-wide TLS limit | A counting semaphore in `kb_core` with 2 slots without PSRAM, 4 with it (`CONFIG_KB_TLS_SLOTS`). Hitachi's permanent connection holds one slot while connected; discovery, sign-in, BRP072C, the Panasonic cloud, MQTT over TLS and OTA share the rest |
 | Hotspot after the saved network is lost | It comes back after 5 minutes without the network and goes away 5 minutes after the network returns |
 | Self-provisioned codes | HomeKit setup code and ID, Matter passcode, discriminator and salt are made on first boot and kept in the `fctry` partition, so they survive settings resets and restores; only erasing the flash changes them |
@@ -119,6 +119,9 @@ The user's decisions after the first test release. Together they replace the ear
 
 ## Open questions
 
+| Log buffer size | 16 KB of internal RAM without PSRAM, 64 KB in PSRAM (user's decision, 2026-12-17). Replaces 64 KB in RAM everywhere | Measured on a classic ESP32 without PSRAM: with six units and HomeKit, 0.1.0 had 2 KB left after starting, and Wi-Fi could no longer receive ([architecture.md](architecture.md#flash-and-memory)) |
+| Memory kept free | A unit starts, or is added, only while 40 KB of internal RAM stay free beside what the platform needs; otherwise it shows "Not enough memory", and adding answers `unit_limit`. A platform that fails to start during setup isn't kept as the choice (proposed defaults, measured 2026-12-17) | Whatever is stored, the web UI and firmware updates must stay reachable, so a bridge with too many units can be fixed from its own page |
+| Polls taking turns | Units make their first request once the network is up, 2 s apart. Where memory is short, units whose last poll succeeded poll one at a time (`CONFIG_KB_POLL_SLOTS`: 1 on a classic ESP32 without PSRAM); commands never wait, and a unit whose last poll failed polls without a slot (proposed default, measured 2026-12-17). So a unit that stops answering delays the others' polls by one request timeout at most, and commands not at all. This narrows "units never delay each other" | Each poll's reply needs several KB at once. Measured with one slot: no failed allocation and every page load complete, where three overlapping polls had emptied the memory |
 - **Chips, modules and flash size**: which of the ESP32, ESP32-S3 and ESP32-C6 pass the Milestone 0 measurements; 4 MB or 8 MB flash; and per chip, whether a module with PSRAM is needed or recommended. Check that `esp-matter` and `esp-homekit-sdk` both support each chip on the pinned versions.
 - **Signing scheme across chips**: one scheme for every chip, which may exclude ESP32 revisions before 3, or a scheme per chip. Fixed before the first release ([firmware-update.md](firmware-update.md#mechanism-esp-idf)).
 - **Cloud accounts** (Panasonic first, then Hitachi). How sign-in and the cloud mark are shown was decided in the review above. Still open:
@@ -136,4 +139,5 @@ The user's decisions after the first test release. Together they replace the ear
 - **Factory reset**: the 10-second hold clears the admin password and returns the IP settings to DHCP. Is there also a full reset (for example a longer hold), and what does it clear?
 - **MQTT unit IDs and commands**: the proposed topic part for non-ASCII names, command set, `STATE` schema and Home Assistant discovery wait for confirmation ([mqtt.md](mqtt.md#commands-proposed)).
 - **More than five languages**: each language adds about 6–7 KB to the 64 KB page, and the page aims at 57 KB, so about one more fits in official images. Custom builds can keep fewer (`KB_UI_LANGUAGES`). Beyond that, the bridge could serve extra string tables as separate files, which the one-file rule ([web-ui.md](web-ui.md#size-budget-notes)) doesn't allow yet.
+- **Matter's memory**: `kb_matter` declares no `mem_base` or `mem_per_unit` yet, so nothing is kept free for it while units are added before it starts, and it doesn't check memory before starting. The classic ESP32 8 MB build carries Matter on the same RAM as the 4 MB build. Measure it, as HomeKit was, before recommending Matter on a classic ESP32.
 - **Self-provisioned codes**: when someone flashes the firmware themselves there is no printed label, so the pairing codes must be generated on first boot and shown only in the UI.

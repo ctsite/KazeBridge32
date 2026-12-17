@@ -41,7 +41,7 @@ The official images carry every brand, both smart home platforms and every UI la
 | `KB_WIFI_SSID`, `KB_WIFI_PASSWORD` | `""` | First boot only: join this network at once |
 | `KB_MQTT_HOST`, `KB_MQTT_PORT`, `KB_MQTT_TLS`, `KB_MQTT_USER`, `KB_MQTT_PASSWORD`, `KB_MQTT_PREFIX` | empty | First boot only: start with MQTT on and these settings. Port `0` means 1883, or 8883 with TLS |
 | `KB_HOTSPOT_PASSWORD` | `""` | Protects the `KazeBridge32-XXXX` setup hotspot with WPA2 (8 to 63 characters). Put it on the bridge's label |
-| `KB_MAX_UNITS` | `0` | Devices per bridge; `0` means 12 on the classic ESP32 and 24 on other chips |
+| `KB_MAX_UNITS` | `0` | Devices per bridge; `0` means 8 on a classic ESP32 without PSRAM, 12 on one with PSRAM, and 24 on other chips. Below the limit, a device is added only while the bridge has memory for it |
 | `KB_TLS_SLOTS` | `0` | TLS sessions open at once; `0` means 2 without PSRAM and 4 with it |
 | `KB_BUTTON_GPIO` | `-1` | The reset button; `-1` means the board's boot button |
 

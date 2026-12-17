@@ -147,12 +147,20 @@ static esp_err_t on_event(esp_http_client_event_t *evt)
         return ESP_OK;
     }
     if (h->len + n + 1 > h->cap) {
-        size_t cap = h->cap ? h->cap : FIRST_BUFFER;
-        while (cap < h->len + n + 1) {
-            cap *= 2;
-        }
-        if (cap > h->max_reply + 1) {
-            cap = h->max_reply + 1;
+        size_t cap;
+        int64_t total = esp_http_client_get_content_length(evt->client);
+        if (total > 0 && (uint64_t)total >= h->len + n && (uint64_t)total <= h->max_reply) {
+            // The length is known: one buffer of that size. Doubling would
+            // overshoot, and briefly hold the old buffer and the new one.
+            cap = (size_t)total + 1;
+        } else {
+            cap = h->cap ? h->cap : FIRST_BUFFER;
+            while (cap < h->len + n + 1) {
+                cap *= 2;
+            }
+            if (cap > h->max_reply + 1) {
+                cap = h->max_reply + 1;
+            }
         }
         char *buf = realloc(h->buf, cap);
         if (!buf) {

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set(reqs kb_core kb_settings kb_log kb_net kb_web kb_ota kb_mqtt kb_button kb_homekit
-         kb_int_daikin kb_int_panasonic kb_int_hitachi json log)
+         kb_int_daikin kb_int_panasonic kb_int_hitachi json log esp_timer)
 if("$ENV{KB_WITH_MATTER}" STREQUAL "1")
     list(APPEND reqs kb_matter)
 endif()

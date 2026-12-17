@@ -9,6 +9,10 @@
 // Records may wrap around the end of the buffer. The trailing length lets
 // readers walk backwards from the newest line. The oldest records are
 // dropped to make room.
+//
+// The buffer is 64 KB in PSRAM, and 16 KB of internal RAM without it: a
+// classic ESP32 without PSRAM needs the rest for its units and the
+// HomeKit or Matter stack.
 
 #include "kb_log.h"
 
@@ -19,6 +23,7 @@
 #include <sys/time.h>
 #include <time.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -26,7 +31,8 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
-#define LOG_BUF_SIZE (64 * 1024)
+#define BUF_PSRAM (64 * 1024)
+#define BUF_INTERNAL (16 * 1024)
 #define HDR_LEN 16
 #define FTR_LEN 2
 #define MAX_TAG 15
@@ -34,6 +40,7 @@
 #define LINE_BUF 384
 
 static uint8_t *s_buf;
+static size_t s_size;      // bytes in the buffer
 static size_t s_head;      // where the next record starts
 static size_t s_tail;      // the oldest record
 static size_t s_used;      // bytes in use
@@ -49,7 +56,7 @@ static char s_line[LINE_BUF];
 static void ring_write(size_t off, const void *src, size_t n)
 {
     const uint8_t *p = src;
-    size_t first = LOG_BUF_SIZE - off;
+    size_t first = s_size - off;
     if (first >= n) {
         memcpy(s_buf + off, p, n);
     } else {
@@ -61,8 +68,8 @@ static void ring_write(size_t off, const void *src, size_t n)
 static void ring_read(size_t off, void *dst, size_t n)
 {
     uint8_t *p = dst;
-    off %= LOG_BUF_SIZE;
-    size_t first = LOG_BUF_SIZE - off;
+    off %= s_size;
+    size_t first = s_size - off;
     if (first >= n) {
         memcpy(p, s_buf + off, n);
     } else {
@@ -81,7 +88,7 @@ static uint16_t ring_u16(size_t off)
 static void drop_oldest(void)
 {
     uint16_t len = ring_u16(s_tail);
-    s_tail = (s_tail + len) % LOG_BUF_SIZE;
+    s_tail = (s_tail + len) % s_size;
     s_used -= len;
     s_count--;
 }
@@ -104,7 +111,7 @@ static void store(char level, const char *tag, size_t tag_len, const char *msg, 
     tag_len = utf8_cut(tag, tag_len, MAX_TAG);
     msg_len = utf8_cut(msg, msg_len, MAX_MSG);
     uint16_t len = (uint16_t)(HDR_LEN + tag_len + msg_len + FTR_LEN);
-    while (s_used + len > LOG_BUF_SIZE && s_count > 0) {
+    while (s_used + len > s_size && s_count > 0) {
         drop_oldest();
     }
     struct timeval tv;
@@ -121,13 +128,13 @@ static void store(char level, const char *tag, size_t tag_len, const char *msg, 
     memcpy(hdr + 12, &epoch, 4);
     size_t off = s_head;
     ring_write(off, hdr, HDR_LEN);
-    off = (off + HDR_LEN) % LOG_BUF_SIZE;
+    off = (off + HDR_LEN) % s_size;
     ring_write(off, tag, tag_len);
-    off = (off + tag_len) % LOG_BUF_SIZE;
+    off = (off + tag_len) % s_size;
     ring_write(off, msg, msg_len);
-    off = (off + msg_len) % LOG_BUF_SIZE;
+    off = (off + msg_len) % s_size;
     ring_write(off, &len, 2);
-    s_head = (s_head + len) % LOG_BUF_SIZE;
+    s_head = (s_head + len) % s_size;
     s_used += len;
     s_count++;
     s_seq = seq;
@@ -205,7 +212,14 @@ void kb_log_init(void)
         return;
     }
     s_lock = xSemaphoreCreateMutex();
-    s_buf = malloc(LOG_BUF_SIZE);
+#if CONFIG_SPIRAM
+    s_size = BUF_PSRAM;
+    s_buf = heap_caps_malloc(s_size, MALLOC_CAP_SPIRAM);
+#endif
+    if (!s_buf) {
+        s_size = BUF_INTERNAL;
+        s_buf = malloc(s_size);
+    }
     if (!s_buf) {
         ESP_LOGE("boot", "No memory for the log buffer");
         return;
@@ -254,8 +268,8 @@ void kb_log_foreach_newest(kb_log_visit_cb cb, void *ctx)
     s_writer = self; // a callback that logs must not deadlock
     size_t off = s_head;
     for (uint32_t i = 0; i < s_count; i++) {
-        uint16_t len = ring_u16((off + LOG_BUF_SIZE - FTR_LEN) % LOG_BUF_SIZE);
-        off = (off + LOG_BUF_SIZE - len) % LOG_BUF_SIZE;
+        uint16_t len = ring_u16((off + s_size - FTR_LEN) % s_size);
+        off = (off + s_size - len) % s_size;
         kb_log_line_t line;
         read_line(off, &line, text, MAX_TAG + MAX_MSG + 4);
         if (!cb(&line, ctx)) {
@@ -286,15 +300,15 @@ void kb_log_since(uint32_t after, kb_log_visit_cb cb, void *ctx)
         newer = s_count;
     }
     while (n < newer) {
-        uint16_t len = ring_u16((off + LOG_BUF_SIZE - FTR_LEN) % LOG_BUF_SIZE);
-        off = (off + LOG_BUF_SIZE - len) % LOG_BUF_SIZE;
+        uint16_t len = ring_u16((off + s_size - FTR_LEN) % s_size);
+        off = (off + s_size - len) % s_size;
         n++;
     }
     for (uint32_t i = 0; i < n; i++) {
         kb_log_line_t line;
         uint16_t len = ring_u16(off);
         read_line(off, &line, text, MAX_TAG + MAX_MSG + 4);
-        off = (off + len) % LOG_BUF_SIZE;
+        off = (off + len) % s_size;
         if (!cb(&line, ctx)) {
             break;
         }
