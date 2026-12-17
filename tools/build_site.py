@@ -622,6 +622,10 @@ def install_page(t, lang, release):
     custom = "%s/blob/%s/docs/guide/custom-builds.md" % (REPO, BRANCH)
     own = "".join("<p>%s</p>" % rich(s, readme=readme, custom=custom) for s in t["own"])
 
+    # One clear step: the checklist, then Connect, which picks the build by
+    # itself. The board guide, the choice of build and the other ways to
+    # install open on request.
+    hw = "".join('<div><dt>%s</dt><dd>%s</dd></div>' % (esc(b), rich(w)) for b, w in t["hw_rows"])
     body = """
 <div class="wrap install">
   <section class="install-head" aria-labelledby="h-install">
@@ -630,28 +634,19 @@ def install_page(t, lang, release):
     {status}
   </section>
 
-  <nav class="jump" aria-labelledby="h-install">
-    <a href="#flash">{legend}</a>
-    <a href="#h-after">{after_h2}</a>
-    <a href="#own">{own_h2}</a>
-    <a href="#esptool">{esptool_h2}</a>
-  </nav>
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">{req_h2}</h2>
     <dl class="checklist">{reqs}</dl>
-    <details class="build" data-usb-help><summary>{usb_help}</summary><dl class="reqs">{help_rows}</dl></details>
+    <details class="guide" id="boards">
+      <summary>{hw_btn}</summary>
+      <p>{hw_lede}</p>
+      <dl class="reqs">{hw}</dl>
+      <p class="fine">{hw_why}</p>
+    </details>
+    <details class="help" data-usb-help><summary>{usb_help}</summary><dl class="reqs">{help_rows}</dl></details>
   </section>
 
   <div id="flash" class="installer" data-installer data-t='{data}'>
-    <fieldset class="options">
-      <legend>{legend}</legend>
-      {opts}
-    </fieldset>
-    <div class="own" data-own hidden>
-      <label class="file"><span>{own_label}</span><input type="file" accept=".bin,application/octet-stream"></label>
-      <p class="own-status" data-own-status aria-live="polite"></p>
-      <p class="warn">{own_warn}</p>
-    </div>
     <div class="go">
       <esp-web-install-button{manifest}>
         <button slot="activate" class="btn" type="button">{connect}</button>
@@ -664,10 +659,18 @@ def install_page(t, lang, release):
       <noscript><p class="warn">{noscript}</p></noscript>
       {keep_p}
     </div>
-    <aside class="erase" aria-labelledby="h-erase">
-      <h2 id="h-erase">{erase_h}</h2>
-      <p>{erase_p}</p>
-    </aside>
+    <details class="choose"{choose_open}>
+      <summary>{opt_more}</summary>
+      <fieldset class="options">
+        <legend class="sr-only">{legend}</legend>
+        {opts}
+      </fieldset>
+      <div class="own" data-own hidden>
+        <label class="file"><span>{own_label}</span><input type="file" accept=".bin,application/octet-stream"></label>
+        <p class="own-status" data-own-status aria-live="polite"></p>
+        <p class="warn">{own_warn}</p>
+      </div>
+    </details>
   </div>
 
   <section class="band-s" aria-labelledby="h-after">
@@ -675,14 +678,16 @@ def install_page(t, lang, release):
     <ul class="ticks">{after}</ul>
   </section>
 
-  <section class="band-s" id="esptool" aria-labelledby="h-esptool">
-    <h2 id="h-esptool">{esptool_h2}</h2>
-    {esptool}
-  </section>
-
-  <section class="band-s" id="own" aria-labelledby="h-own">
-    <h2 id="h-own">{own_h2}</h2>
-    {own}
+  <section class="band-s" aria-labelledby="h-adv">
+    <h2 id="h-adv">{adv_h2}</h2>
+    <details class="build" id="esptool">
+      <summary><h3>{esptool_h2}</h3></summary>
+      {esptool}
+    </details>
+    <details class="build" id="own">
+      <summary><h3>{own_h2}</h3></summary>
+      {own}
+    </details>
   </section>
 
   <p class="fine credit">{credit}</p>
@@ -696,8 +701,10 @@ def install_page(t, lang, release):
         ewt_missing=rich(t["ewt_missing"]), noscript=rich(t["noscript"]),
         det_anyway=esc(t["det_anyway"]), det_cancel=esc(t["det_cancel"]),
         keep_p='<p class="fine" data-not-own>%s</p>' % rich(t["keep_p"]) if release else "",
-        erase_h=esc(t["erase_h"]), erase_p=rich(t["erase_p"]), after_h2=esc(t["after_h2"]), after=after,
+        opt_more=esc(t["opt_more"]), choose_open="" if release else " open",
+        after_h2=esc(t["after_h2"]), after=after, adv_h2=esc(t["adv_h2"]),
         req_h2=esc(t["req_h2"]), reqs=requirements(t["reqs"][:3]),
+        hw_btn=esc(t["hw_btn"]), hw_lede=rich(t["hw_lede"]), hw=hw, hw_why=rich(t["hw_why"]),
         usb_help=esc(t["usb_help"]), help_rows=requirements(t["reqs"][3:]), esptool_h2=esc(t["esptool_h2"]), esptool=esptool,
         own_h2=esc(t["own_h2"]), own=own,
         credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE",

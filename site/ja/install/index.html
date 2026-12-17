@@ -45,32 +45,23 @@
 <div class="wrap install">
   <section class="install-head" aria-labelledby="h-install">
     <h1 id="h-install">KazeBridge32 をインストール</h1>
-    <p class="lede">インストール先は ESP32 のみです。エアコンのファームウェアは変更しません。データ通信対応の USB ケーブルで ESP32 ボードをこのパソコンにつなぎ、インストールするものを選んで「接続」を押してください。すべてブラウザーの中で完了します。</p>
+    <p class="lede">データ通信対応の USB ケーブルで ESP32 ボードをこのパソコンにつなぎ、「接続」を押してください。インストーラーがボードに合うビルドを選び、すべてブラウザーの中で完了します。</p>
     <div class="notice"><h2>リリースはまだありません</h2><p>最初のリリースはまだ公開されていません。それまでは<a href="https://github.com/ctsite/KazeBridge32#building">ファームウェアを自分でビルド</a>し、「自分のビルド」としてここからインストールできます。</p></div>
   </section>
 
-  <nav class="jump" aria-labelledby="h-install">
-    <a href="#flash">ファームウェアを選択</a>
-    <a href="#h-after">インストールしたあと</a>
-    <a href="#own">自分のビルド</a>
-    <a href="#esptool">esptool でインストール</a>
-  </nav>
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">始める前に</h2>
-    <dl class="checklist"><div><dt>ボード</dt><dd>8 MB の ESP32、ESP32-S3、ESP32-C6 が対象です。すべての機能を使うには PSRAM も必要です（WROVER モジュールの旧来の ESP32、または 8 MB の PSRAM を持つ ESP32-S3（N8R8、N16R8）など）。PSRAM のないボードと、HomeKit 専用ビルドを使う 4 MB の旧来の ESP32（インストーラーが自動で選びます）は機能限定版として動き、DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンだけに対応します。Panasonic や日立のアカウントは使えず、MQTT は TLS なしです。これらのボードは暗号化通信に使うメモリーが足りず、暗号化が欠かせない Panasonic と日立のアカウントに対応できないためです。</dd></div><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad ではインストールできません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブルが必要です。充電専用のケーブルもあるので、ポートが表示されない場合は別のケーブルを試してください。</dd></div></dl>
-    <details class="build" data-usb-help><summary>USB 接続のトラブル対処</summary><dl class="reqs"><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl></details>
+    <dl class="checklist"><div><dt>ボード</dt><dd>フラッシュ 8 MB の ESP32、ESP32-S3、ESP32-C6。すべての機能を使うには PSRAM も必要です。</dd></div><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad は使えません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブル。充電専用のものは使えません。</dd></div></dl>
+    <details class="guide" id="boards">
+      <summary>どのボードを買えばいい？</summary>
+      <p>ブリッジでできることは、ボードのメモリーで決まります。</p>
+      <dl class="reqs"><div><dt>ESP32-S3 N16R8 または N8R8</dt><dd><strong>おすすめ。</strong>すべての機能：ダイキン、Panasonic、日立、Apple「ホーム」または Matter、TLS 付きの MQTT。</dd></div><div><dt>旧来の ESP32 WROVER（フラッシュ 8 MB 以上）</dt><dd>すべての機能（上と同じ）。</dd></div><div><dt>PSRAM のないボード：旧来の ESP32 WROOM、ESP32-C6</dt><dd>機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。</dd></div><div><dt>フラッシュ 4 MB の旧来の ESP32</dt><dd>機能限定版で、Apple「ホーム」のみ。</dd></div></dl>
+      <p class="fine">Panasonic と日立には暗号化した通信が必要で、それには PSRAM のないボードより多くのメモリーが要ります。モジュール名の R8 は 8 MB の PSRAM、N16 は 16 MB のフラッシュを表します。</p>
+    </details>
+    <details class="help" data-usb-help><summary>USB 接続のトラブル対処</summary><dl class="reqs"><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl></details>
   </section>
 
   <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;{chip} 用のイメージ、{size}。&quot;,&quot;own_not_merged&quot;:&quot;結合イメージではないようです。`idf.py merge-bin` で作成してください。&quot;,&quot;own_app&quot;:&quot;これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。&quot;,&quot;own_unknown&quot;:&quot;インストーラーが認識できないチップ用のイメージです。&quot;,&quot;own_version&quot;:&quot;自分のビルド&quot;,&quot;det_reading&quot;:&quot;ボードを読み取っています…&quot;,&quot;det_found&quot;:&quot;{chip}（フラッシュ {size}）を検出しました。&quot;,&quot;det_moved&quot;:&quot;{chip}（フラッシュ {size}）を検出したため、「{option}」を使います。&quot;,&quot;det_small&quot;:&quot;{chip}（フラッシュ {size}）を検出しました。このチップで KazeBridge32 を動かすには {need} 以上が必要です。&quot;,&quot;det_no_build&quot;:&quot;{chip} を検出しました。KazeBridge32 が動くのは ESP32、ESP32-S3、ESP32-C6 です。&quot;,&quot;det_unknown&quot;:&quot;{chip} を検出しましたが、フラッシュ容量を読み取れませんでした。選んだビルドがボードに合っているか確認してください。&quot;,&quot;det_failed&quot;:&quot;ボードを読み取れなかったため、選んだビルドのまま進めます。ボードに合っているか確認してください。ボードの BOOT ボタンを押したまま「接続」を押すと読み取れることがあります。&quot;,&quot;det_wait&quot;:&quot;ボードの再起動を待っています…&quot;,&quot;det_retry&quot;:&quot;もう一度「接続」を押すと、ボードを読み取らずにインストールします。&quot;,&quot;det_manual&quot;:&quot;このブラウザーではボードを読み取れないため、選んだビルドをそのままインストールします。ボードに合っているか確認してください。&quot;,&quot;det_no_port&quot;:&quot;ポートが選ばれませんでした。一覧にボードがないときは、上の「{help}」を参照してください。&quot;,&quot;det_own_chip&quot;:&quot;このイメージは {image} 用ですが、ボードは {chip} です。&quot;,&quot;det_own_small&quot;:&quot;このイメージにはフラッシュ {need} が必要ですが、ボードは {size} です。&quot;,&quot;det_no_psram&quot;:&quot;このボードには KazeBridge32 が使える PSRAM がないため、機能限定版として動きます。DSIOT アダプターのダイキンエアコンのみに対応し、Panasonic と日立には対応せず、MQTT は TLS なしです。これらの暗号化通信には、ボードにある以上のメモリーが必要です。&quot;,&quot;det_psram_unknown&quot;:&quot;このボードに PSRAM があるかどうか、インストーラーでは判断できません。旧来の ESP32 では、WROVER モジュールにはあり、WROOM モジュールにはありません。PSRAM がない場合は機能限定版として動き、DSIOT アダプターのダイキンエアコンのみに対応し、Panasonic と日立には対応せず、MQTT は TLS なしです。&quot;,&quot;det_reduced_4mb&quot;:&quot;4 MB 版は機能限定版として動きます。DSIOT アダプターのダイキンエアコンのみに対応し、Panasonic と日立には対応せず、MQTT は TLS なしです。&quot;,&quot;det_cancelled&quot;:&quot;何もインストールしていません。&quot;},&quot;wait&quot;:30,&quot;lib&quot;:{&quot;esptool&quot;:&quot;../../assets/esptool-js/bundle.js&quot;,&quot;dialog&quot;:&quot;../../assets/ewt-dialog.js&quot;},&quot;options&quot;:{}}'>
-    <fieldset class="options">
-      <legend>ファームウェアを選択</legend>
-      <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>自分のビルド</strong><small>パソコン上の結合イメージ。カスタムビルドやフォーク向けで、オフセット 0 から書き込みます。</small></span></label>
-    </fieldset>
-    <div class="own" data-own hidden>
-      <label class="file"><span>結合イメージ（.bin）</span><input type="file" accept=".bin,application/octet-stream"></label>
-      <p class="own-status" data-own-status aria-live="polite"></p>
-      <p class="warn">結合イメージは消去と同じように設定を上書きします。ボードですでに KazeBridge32 が動いている場合は、先に設定ページの「ファームウェア」タブで設定をバックアップしてください。</p>
-    </div>
     <div class="go">
       <esp-web-install-button>
         <button slot="activate" class="btn" type="button">接続</button>
@@ -83,26 +74,36 @@
       <noscript><p class="warn">インストーラーには JavaScript が必要です。使えない場合は <a href="#esptool">esptool でインストール</a>してください。</p></noscript>
       
     </div>
-    <aside class="erase" aria-labelledby="h-erase">
-      <h2 id="h-erase">消去する場合</h2>
-      <p>消去するとペアリングの情報も消え、ブリッジは次の起動時に新しいペアリングコードを作ります。Apple「ホーム」や Matter のアプリで、応答しなくなった古い KazeBridge32 アクセサリを削除し、ブリッジの Web 画面に表示される新しいコードでペアリングし直してください。ブリッジに印刷されたコードは使えなくなります。</p>
-    </aside>
+    <details class="choose" open>
+      <summary>ビルドを自分で選ぶ</summary>
+      <fieldset class="options">
+        <legend class="sr-only">ファームウェアを選択</legend>
+        <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>自分のビルド</strong><small>パソコン上の結合イメージ。カスタムビルド向けです。</small></span></label>
+      </fieldset>
+      <div class="own" data-own hidden>
+        <label class="file"><span>結合イメージ（.bin）</span><input type="file" accept=".bin,application/octet-stream"></label>
+        <p class="own-status" data-own-status aria-live="polite"></p>
+        <p class="warn">結合イメージは消去と同じように設定を上書きします。ボードですでに KazeBridge32 が動いている場合は、先に設定ページの「ファームウェア」タブで設定をバックアップしてください。</p>
+      </div>
+    </details>
   </div>
 
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">インストールしたあと</h2>
-    <ul class="ticks"><li>インストーラーが Wi-Fi のネットワークとパスワードを尋ね、ブリッジに渡します。接続できたら <strong>Visit Device</strong> で自宅のネットワーク上のブリッジのページが開き、管理者パスワードの設定と機器の追加に進みます。</li><li>この手順を飛ばすと、ブリッジは代わりに <code>KazeBridge32-XXXX</code> ホットスポットを開始します。スマホで接続して、そこで Wi-Fi を設定してください。</li><li>インストーラーの画面は英語のみです。</li></ul>
+    <ul class="ticks"><li>インストーラーが Wi-Fi ネットワークを尋ねてブリッジに渡します。続いて <strong>Visit Device</strong> でブリッジのページが開き、管理者パスワードの設定と機器の追加に進みます。</li><li>この手順を飛ばした場合は、スマホでブリッジの <code>KazeBridge32-XXXX</code> ホットスポットに接続し、そこで Wi-Fi を設定してください。</li><li>「消去」を選んだ場合は、Apple「ホーム」や Matter のアプリで古い KazeBridge32 アクセサリを削除し、ブリッジのページに表示される新しいコードでペアリングし直してください。ブリッジに印刷されたコードは使えなくなります。</li><li>インストーラーの画面は英語のみです。</li></ul>
   </section>
 
-  <section class="band-s" id="esptool" aria-labelledby="h-esptool">
-    <h2 id="h-esptool">esptool でインストール</h2>
-    <p>対応ブラウザーがない場合は、ターミナルから <a href="https://github.com/espressif/esptool">esptool</a>（<code>pip install esptool</code>）で書き込めます。下でボードを開き、ファイルをダウンロードして、そのフォルダーでコマンドを実行してください。</p>
+  <section class="band-s" aria-labelledby="h-adv">
+    <h2 id="h-adv">その他のインストール方法</h2>
+    <details class="build" id="esptool">
+      <summary><h3>esptool でインストール</h3></summary>
+      <p>対応ブラウザーがない場合は、ターミナルから <a href="https://github.com/espressif/esptool">esptool</a>（<code>pip install esptool</code>）で書き込めます。下でボードを開き、ファイルをダウンロードして、そのフォルダーでコマンドを実行してください。</p>
     <p class="fine">リリースが公開されると、ボードごとのコマンドがここに表示されます。</p>
-  </section>
-
-  <section class="band-s" id="own" aria-labelledby="h-own">
-    <h2 id="h-own">自分のビルド</h2>
-    <p><a href="https://github.com/ctsite/KazeBridge32#building">README</a> のとおりにファームウェアをビルドし、結合イメージを作ります。<code>tools/build.sh esp32 merge-bin</code> で <code>build/esp32/merged-binary.bin</code> ができます。上で <strong>自分のビルド</strong> を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく <code>config/user_config_override.h</code> で設定します（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">カスタムビルド</a>）。</p><p>自分のビルドは自分の鍵で署名されます（鍵は <code>tools/build.sh</code> が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。</p>
+    </details>
+    <details class="build" id="own">
+      <summary><h3>自分のビルド</h3></summary>
+      <p><a href="https://github.com/ctsite/KazeBridge32#building">README</a> のとおりにファームウェアをビルドし、結合イメージを作ります。<code>tools/build.sh esp32 merge-bin</code> で <code>build/esp32/merged-binary.bin</code> ができます。上で <strong>自分のビルド</strong> を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく <code>config/user_config_override.h</code> で設定します（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">カスタムビルド</a>）。</p><p>自分のビルドは自分の鍵で署名されます（鍵は <code>tools/build.sh</code> が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。</p>
+    </details>
   </section>
 
   <p class="fine credit">インストーラーには ESPHome プロジェクトの <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2 を使用し、開く前に Espressif の <a href="https://github.com/espressif/esptool-js">esptool-js</a> 0.7.1 でボードを読み取ります。どちらも Apache License 2.0（<a href="../../assets/esp-web-tools/LICENSE">ESP Web Tools</a>、<a href="../../assets/esptool-js/LICENSE">esptool-js</a>）に基づいてこのサイトから配信しています。</p>

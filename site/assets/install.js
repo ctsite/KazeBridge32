@@ -410,6 +410,14 @@
     if (!busy) run();
   });
 
+  // A link to a closed section (#esptool, #own, #boards) opens it.
+  const openTarget = () => {
+    const el = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    if (el && el.tagName === 'DETAILS') el.open = true;
+  };
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+
   // ESP Web Tools is served from this site; say so if it failed to load.
   window.addEventListener('load', () => {
     if (!customElements.get('esp-web-install-button')) root.classList.add('ewt-failed');

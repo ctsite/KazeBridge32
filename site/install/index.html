@@ -55,32 +55,23 @@ try {
 <div class="wrap install">
   <section class="install-head" aria-labelledby="h-install">
     <h1 id="h-install">Install KazeBridge32</h1>
-    <p class="lede">The installer writes only to your ESP32. Connect your ESP32 board to this computer with a USB data cable, choose what to install and press Connect. It all happens in the browser.</p>
+    <p class="lede">Connect your ESP32 board to this computer with a USB data cable and press Connect. The installer picks the build that fits the board, all in your browser.</p>
     <div class="notice"><h2>No release yet</h2><p>The first release isn’t out yet. Until then you can <a href="https://github.com/ctsite/KazeBridge32#building">build the firmware yourself</a> and install it here as your own build.</p></div>
   </section>
 
-  <nav class="jump" aria-labelledby="h-install">
-    <a href="#flash">Choose firmware</a>
-    <a href="#h-after">After installing</a>
-    <a href="#own">Own builds</a>
-    <a href="#esptool">Install with esptool</a>
-  </nav>
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">Before you start</h2>
-    <dl class="checklist"><div><dt>Board</dt><dd>ESP32, ESP32-S3 or ESP32-C6 with 8 MB flash. Every feature also needs PSRAM: a classic ESP32 on a WROVER module, or an ESP32-S3 with 8 MB of PSRAM (N8R8, N16R8). Boards without PSRAM, and classic ESP32 boards with 4 MB, which get a separate HomeKit-only build that the installer picks for them, run the reduced bridge: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 and later) only, no Panasonic or Hitachi accounts, and MQTT without TLS. These boards don&#x27;t have the memory for encrypted connections, which Panasonic and Hitachi accounts need.</dd></div><div><dt>Browser</dt><dd>Chrome, Edge or Firefox on a computer, or Chrome on Android. iPhone and iPad can’t install firmware.</dd></div><div><dt>Cable</dt><dd>A USB cable that carries data. Some cables only charge: if no port shows up, try another.</dd></div></dl>
-    <details class="build" data-usb-help><summary>USB connection help</summary><dl class="reqs"><div><dt>Driver</dt><dd>Boards with a CP210x or CH34x USB-to-serial chip may need its driver: <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x (Silicon Labs)</a>, <a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x (WCH)</a>. ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none.</dd></div><div><dt>BOOT button</dt><dd>If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts.</dd></div></dl></details>
+    <dl class="checklist"><div><dt>Board</dt><dd>ESP32, ESP32-S3 or ESP32-C6 with 8 MB of flash. Every feature also needs PSRAM.</dd></div><div><dt>Browser</dt><dd>Chrome, Edge or Firefox on a computer, or Chrome on Android. Not iPhone or iPad.</dd></div><div><dt>Cable</dt><dd>A USB cable that carries data, not one that only charges.</dd></div></dl>
+    <details class="guide" id="boards">
+      <summary>Which board should I buy?</summary>
+      <p>What the bridge can do depends on the board’s memory.</p>
+      <dl class="reqs"><div><dt>ESP32-S3 N16R8 or N8R8</dt><dd><strong>Recommended.</strong> Everything: Daikin, Panasonic and Hitachi, Apple Home or Matter, and MQTT with TLS.</dd></div><div><dt>Classic ESP32 WROVER with 8 MB of flash or more</dt><dd>Everything, as above.</dd></div><div><dt>Boards without PSRAM: classic ESP32 WROOM, ESP32-C6</dt><dd>Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS.</dd></div><div><dt>Classic ESP32 with 4 MB of flash</dt><dd>Reduced, and Apple Home only.</dd></div></dl>
+      <p class="fine">Panasonic and Hitachi are reached over encrypted connections, which need more memory than a board without PSRAM has. In a module’s name, R8 means 8 MB of PSRAM and N16 means 16 MB of flash.</p>
+    </details>
+    <details class="help" data-usb-help><summary>USB connection help</summary><dl class="reqs"><div><dt>Driver</dt><dd>Boards with a CP210x or CH34x USB-to-serial chip may need its driver: <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x (Silicon Labs)</a>, <a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x (WCH)</a>. ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none.</dd></div><div><dt>BOOT button</dt><dd>If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts.</dd></div></dl></details>
   </section>
 
   <div id="flash" class="installer" data-installer data-t='{&quot;t&quot;:{&quot;own_ok&quot;:&quot;Image for {chip}, {size}.&quot;,&quot;own_not_merged&quot;:&quot;This doesn’t look like a merged image. Make one with `idf.py merge-bin`.&quot;,&quot;own_app&quot;:&quot;This is an app image, not a merged image. Make a merged one with `idf.py merge-bin`.&quot;,&quot;own_unknown&quot;:&quot;This image is for a chip the installer doesn’t know.&quot;,&quot;own_version&quot;:&quot;own build&quot;,&quot;det_reading&quot;:&quot;Reading the board…&quot;,&quot;det_found&quot;:&quot;Found {chip} with {size} of flash.&quot;,&quot;det_moved&quot;:&quot;Found {chip} with {size} of flash, so the installer uses “{option}”.&quot;,&quot;det_small&quot;:&quot;Found {chip} with {size} of flash. KazeBridge32 needs at least {need} on this chip.&quot;,&quot;det_no_build&quot;:&quot;Found {chip}. KazeBridge32 runs on the ESP32, ESP32-S3 and ESP32-C6.&quot;,&quot;det_unknown&quot;:&quot;Found {chip}, but its flash size couldn’t be read. Check that the build you chose fits the board.&quot;,&quot;det_failed&quot;:&quot;The board couldn’t be read, so the installer goes on with the build you chose. Check that it fits the board. Holding the board’s BOOT button while you press Connect can help.&quot;,&quot;det_wait&quot;:&quot;Waiting for the board to restart…&quot;,&quot;det_retry&quot;:&quot;Press Connect again to install without reading the board.&quot;,&quot;det_manual&quot;:&quot;The installer can’t read the board in this browser, so it installs the option you chose. Check that it fits the board.&quot;,&quot;det_no_port&quot;:&quot;No port was chosen. If your board isn’t in the list, see “{help}” above.&quot;,&quot;det_own_chip&quot;:&quot;The image is for {image}, but the board is {chip}.&quot;,&quot;det_own_small&quot;:&quot;The image needs {need} of flash, but the board has {size}.&quot;,&quot;det_no_psram&quot;:&quot;This board has no PSRAM that KazeBridge32 can use, so it runs as a reduced bridge: Daikin air conditioners with a DSIOT adapter only, no Panasonic or Hitachi, and MQTT without TLS. Their encrypted connections need more memory than the board has.&quot;,&quot;det_psram_unknown&quot;:&quot;The installer can’t tell whether this board has PSRAM: on a classic ESP32, WROVER modules have it and WROOM modules don’t. Without it, KazeBridge32 runs as a reduced bridge: Daikin air conditioners with a DSIOT adapter only, no Panasonic or Hitachi, and MQTT without TLS.&quot;,&quot;det_reduced_4mb&quot;:&quot;The 4 MB build runs as a reduced bridge: Daikin air conditioners with a DSIOT adapter only, no Panasonic or Hitachi, and MQTT without TLS.&quot;,&quot;det_cancelled&quot;:&quot;Nothing was installed.&quot;},&quot;wait&quot;:30,&quot;lib&quot;:{&quot;esptool&quot;:&quot;../assets/esptool-js/bundle.js&quot;,&quot;dialog&quot;:&quot;../assets/ewt-dialog.js&quot;},&quot;options&quot;:{}}'>
-    <fieldset class="options">
-      <legend>Choose firmware</legend>
-      <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>Own build</strong><small>A merged image from your computer, for custom builds and forks. It is written from offset 0.</small></span></label>
-    </fieldset>
-    <div class="own" data-own hidden>
-      <label class="file"><span>Merged image (.bin)</span><input type="file" accept=".bin,application/octet-stream"></label>
-      <p class="own-status" data-own-status aria-live="polite"></p>
-      <p class="warn">A merged image overwrites the settings, like an erase. If the board already runs KazeBridge32, back up its settings first, on the Firmware tab of its settings pages.</p>
-    </div>
     <div class="go">
       <esp-web-install-button>
         <button slot="activate" class="btn" type="button">Connect</button>
@@ -93,26 +84,36 @@ try {
       <noscript><p class="warn">The installer needs JavaScript. Without it, <a href="#esptool">install with esptool</a>.</p></noscript>
       
     </div>
-    <aside class="erase" aria-labelledby="h-erase">
-      <h2 id="h-erase">If you erase the board</h2>
-      <p>Erasing also clears the pairing, and the bridge makes new pairing codes when it starts. In Apple Home or your Matter apps, remove the old KazeBridge32 accessory, which no longer responds. Then pair again with the new code shown in the bridge’s web UI. A code printed on the bridge no longer applies.</p>
-    </aside>
+    <details class="choose" open>
+      <summary>Choose a build yourself</summary>
+      <fieldset class="options">
+        <legend class="sr-only">Choose firmware</legend>
+        <label class="option"><input type="radio" name="fw" value="own" checked><span><strong>Own build</strong><small>A merged image from your computer, for custom builds.</small></span></label>
+      </fieldset>
+      <div class="own" data-own hidden>
+        <label class="file"><span>Merged image (.bin)</span><input type="file" accept=".bin,application/octet-stream"></label>
+        <p class="own-status" data-own-status aria-live="polite"></p>
+        <p class="warn">A merged image overwrites the settings, like an erase. If the board already runs KazeBridge32, back up its settings first, on the Firmware tab of its settings pages.</p>
+      </div>
+    </details>
   </div>
 
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">After installing</h2>
-    <ul class="ticks"><li>The installer asks for your Wi-Fi network and password and hands them to the bridge. Once it has joined, <strong>Visit Device</strong> opens the bridge’s page on your network, where setup continues with its admin password and your devices.</li><li>Skip that step, and the bridge starts its <code>KazeBridge32-XXXX</code> hotspot instead. Join it from your phone and set up Wi-Fi there.</li></ul>
+    <ul class="ticks"><li>The installer asks for your Wi-Fi network and hands it to the bridge. Then <strong>Visit Device</strong> opens the bridge’s page, where you set an admin password and add your devices.</li><li>If you skip that, join the bridge’s <code>KazeBridge32-XXXX</code> hotspot from your phone and set up Wi-Fi there.</li><li>If you chose Erase, remove the old KazeBridge32 accessory from Apple Home or your Matter app, then pair again with the new code on the bridge’s page. A code printed on the bridge no longer applies.</li></ul>
   </section>
 
-  <section class="band-s" id="esptool" aria-labelledby="h-esptool">
-    <h2 id="h-esptool">Install with esptool</h2>
-    <p>Without a supported browser, flash from a terminal with <a href="https://github.com/espressif/esptool">esptool</a> (<code>pip install esptool</code>). Open your board below, download its files and run the command in the folder that holds them.</p>
+  <section class="band-s" aria-labelledby="h-adv">
+    <h2 id="h-adv">More ways to install</h2>
+    <details class="build" id="esptool">
+      <summary><h3>Install with esptool</h3></summary>
+      <p>Without a supported browser, flash from a terminal with <a href="https://github.com/espressif/esptool">esptool</a> (<code>pip install esptool</code>). Open your board below, download its files and run the command in the folder that holds them.</p>
     <p class="fine">The commands for each board appear here once a release is out.</p>
-  </section>
-
-  <section class="band-s" id="own" aria-labelledby="h-own">
-    <h2 id="h-own">Own builds</h2>
-    <p>Build the firmware as the <a href="https://github.com/ctsite/KazeBridge32#building">README</a> describes, then make a merged image: <code>tools/build.sh esp32 merge-bin</code> writes <code>build/esp32/merged-binary.bin</code>. Choose <strong>Own build</strong> above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in <code>config/user_config_override.h</code>, Tasmota style (<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">custom builds</a>).</p><p>Your build is signed with your own key (<code>tools/build.sh</code> makes one), and a bridge installs only network updates signed with the key its firmware was built with. So a bridge running your build takes no official updates over the network, and the other way round. To go back, install an official release here.</p>
+    </details>
+    <details class="build" id="own">
+      <summary><h3>Own builds</h3></summary>
+      <p>Build the firmware as the <a href="https://github.com/ctsite/KazeBridge32#building">README</a> describes, then make a merged image: <code>tools/build.sh esp32 merge-bin</code> writes <code>build/esp32/merged-binary.bin</code>. Choose <strong>Own build</strong> above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in <code>config/user_config_override.h</code>, Tasmota style (<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">custom builds</a>).</p><p>Your build is signed with your own key (<code>tools/build.sh</code> makes one), and a bridge installs only network updates signed with the key its firmware was built with. So a bridge running your build takes no official updates over the network, and the other way round. To go back, install an official release here.</p>
+    </details>
   </section>
 
   <p class="fine credit">The installer is <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> 10.5.2 by the ESPHome project; before it opens, the page reads the board with Espressif’s <a href="https://github.com/espressif/esptool-js">esptool-js</a> 0.7.1. Both are served from this site under the Apache License 2.0 (<a href="../assets/esp-web-tools/LICENSE">ESP Web Tools</a>, <a href="../assets/esptool-js/LICENSE">esptool-js</a>).</p>
