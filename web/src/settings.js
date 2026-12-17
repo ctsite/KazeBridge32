@@ -901,11 +901,14 @@ V.fw = function () {
   var ph = fwPhase(), busy = fwBusy(), o = f.ota || {}, chk = S.fwChk;
   h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || t('fwSrcDefault')), 'm16');
   if (busy) {
-    var done = ph === 'download' || ph === 'upload' ? (S.up ? S.up.pct : o.pct) || 0 : null;
+    // A download from a server that names no size has no percentage: the
+    // bar then moves without one.
+    var dl = ph === 'download' || ph === 'upload', done = dl ? (S.up ? S.up.pct : o.pct) : null;
+    if (done === undefined) done = null;
     var label = te('ph.', ph, {f: S.up ? S.up.file : '', v: o.version || ''});
     h += '<div class="pc"><div class="hdr"><span>' + esc(label) + '</span><span>' + (done != null ? t('u.pct', {n: done}) : '') + '</span></div>' +
-      '<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (done != null ? ' aria-valuenow="' + done + '"' : '') + ' aria-label="' + esc(label) + '">' +
-      '<i style="width:' + (done != null ? done : 100) + '%"></i></div><p class="note" style="margin:12px 0 0">' + T('fwKeepPower', {v: f.version}) + '</p></div>';
+      '<div class="prog' + (dl && done == null ? ' ind' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (done != null ? ' aria-valuenow="' + done + '"' : '') + ' aria-label="' + esc(label) + '">' +
+      '<i' + (dl && done == null ? '' : ' style="width:' + (done != null ? done : 100) + '%"') + '></i></div><p class="note" style="margin:12px 0 0">' + T('fwKeepPower', {v: f.version}) + '</p></div>';
   } else {
     // The bridge keeps reporting "done" until the next install; hide it once
     // the person moves on to another check or upload.

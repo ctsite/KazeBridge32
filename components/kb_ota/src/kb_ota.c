@@ -33,6 +33,11 @@
 static const char *TAG = "ota";
 
 #define SELF_TEST_MS (5 * 60 * 1000)
+// The self-test reads settings and logs the units it waits for. 3 KB
+// overflowed on a classic ESP32 (0.2.0), and a crash there rolls the
+// update back, so it keeps a wide margin; the stack is freed once the
+// self-test ends.
+#define SELF_TEST_STACK 6144
 #define CHECK_MAX_BODY (48 * 1024)
 #define HEADER_BYTES (sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t) + sizeof(esp_app_desc_t))
 
@@ -66,6 +71,7 @@ static struct {
     // The last release check.
     char latest[32];
     char asset_url[256];
+    size_t asset_size; // from release.json; 0 when it doesn't say
 } s;
 
 // ---- Names ---------------------------------------------------------------------
@@ -206,7 +212,10 @@ static void set_phase(kb_ota_phase_t phase, const char *error)
 
 static void set_pct(size_t done, size_t total)
 {
-    int pct = total ? (int)(done * 100 / total) : 0;
+    int pct = total ? (int)((uint64_t)done * 100 / total) : -1;
+    if (pct > 100) {
+        pct = 100;
+    }
     if (pct != s.pct) {
         s.pct = pct;
         if (pct % 2 == 0 || pct == 100) {
@@ -226,7 +235,8 @@ cJSON *kb_ota_progress_json(void)
 {
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "phase", phase_name(s.phase));
-    if (s.phase == KB_OTA_DOWNLOAD || s.phase == KB_OTA_UPLOAD) {
+    // A download whose size is unknown has no percentage (pct < 0).
+    if ((s.phase == KB_OTA_DOWNLOAD || s.phase == KB_OTA_UPLOAD) && s.pct >= 0) {
         cJSON_AddNumberToObject(o, "pct", s.pct);
     } else {
         cJSON_AddNullToObject(o, "pct");
@@ -362,7 +372,8 @@ static void self_test_task(void *arg)
             esp_ota_mark_app_valid_cancel_rollback();
             s.trial = false;
             kb_sys_set_str("ota_units", "");
-            ESP_LOGI(TAG, "Self-test passed; version %s is kept", kb_ota_version());
+            ESP_LOGI(TAG, "Self-test passed; version %s is kept (%u bytes of stack left)", kb_ota_version(),
+                     (unsigned)uxTaskGetStackHighWaterMark(NULL));
             set_phase(KB_OTA_DONE, NULL);
             vTaskDelete(NULL);
             return;
@@ -380,7 +391,7 @@ static void self_test_task(void *arg)
 void kb_ota_self_test_start(void)
 {
     if (s.trial) {
-        xTaskCreate(self_test_task, "kb_selftest", 3072, NULL, 3, NULL);
+        xTaskCreate(self_test_task, "kb_selftest", SELF_TEST_STACK, NULL, 3, NULL);
     }
 }
 
@@ -676,6 +687,7 @@ esp_err_t kb_ota_check(cJSON **result)
     // and of the installer's part files.
     snprintf(want, sizeof(want), "kazebridge32-%s-%s.bin", s.latest, kb_ota_build_name());
     s.asset_url[0] = '\0';
+    s.asset_size = 0;
     const cJSON *a;
     cJSON_ArrayForEach(a, cJSON_GetObjectItemCaseSensitive(rel, "assets"))
     {
@@ -685,6 +697,8 @@ esp_err_t kb_ota_check(cJSON **result)
         bool scheme_ok = is_https(url) || (!is_https(KB_CFG_OTA_URL) && strncasecmp(url, "http://", 7) == 0);
         if (strcmp(kb_json_str(a, "name", ""), want) == 0 && scheme_ok) {
             strlcpy(s.asset_url, url, sizeof(s.asset_url));
+            double size = kb_json_num(a, "size", 0);
+            s.asset_size = size > 0 && size < 64 * 1024 * 1024 ? (size_t)size : 0;
         }
     }
     cJSON *o = cJSON_CreateObject();
@@ -760,7 +774,10 @@ static void download_task(void *arg)
             break;
         }
         err = ESP_OK;
-        set_pct((size_t)esp_https_ota_get_image_len_read(h), (size_t)esp_https_ota_get_image_size(h));
+        // A server sending the image in chunks gives no length (-1); the
+        // size release.json lists stands in for it.
+        int len = esp_https_ota_get_image_size(h);
+        set_pct((size_t)esp_https_ota_get_image_len_read(h), len > 0 ? (size_t)len : s.asset_size);
     }
     if (err == ESP_OK && !esp_https_ota_is_complete_data_received(h)) {
         err = ESP_FAIL;

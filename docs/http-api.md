@@ -378,7 +378,7 @@ A unit summary (in `/api/status` and the `unit` event):
 | `POST` | `/api/restore` | Backup file body → `202`; the bridge replaces its settings and restarts |
 | `POST` | `/api/factory-reset` | `{"bridge_id", "password"}`: erase every setting and restart, as right after installing ([settings-page.md](settings-page.md#erase-all-settings)). `bridge_id` must be this bridge's ID, capitals ignored (`400 {"error": "bad_confirm"}`); with an admin password, `password` must be it (`403 {"error": "wrong_password"}`, counted toward the sign-in limit; `429` while locked out). `202`, then the bridge erases the `nvs` partition, HomeKit pairings and Matter fabrics included, and restarts about 1.5 s later. The firmware and `fctry` (the pairing code) stay |
 
-OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upload`, `verify`, `restart`, `confirm`, `done` or `rejected`; `pct` during transfer; `error` with `rejected` (`unsigned`, `bad_signature`, `wrong_chip`, `wrong_build`, `download_failed`, `not_firmware`, and `not_newer` when a downloaded release isn't newer than the running firmware); `version` of the image being installed.
+OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upload`, `verify`, `restart`, `confirm`, `done` or `rejected`; `pct` during transfer, `null` for a download whose size neither the server nor `release.json` gives; `error` with `rejected` (`unsigned`, `bad_signature`, `wrong_chip`, `wrong_build`, `download_failed`, `not_firmware`, and `not_newer` when a downloaded release isn't newer than the running firmware); `version` of the image being installed.
 
 ## WebSocket
 

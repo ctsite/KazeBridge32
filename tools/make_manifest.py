@@ -334,8 +334,12 @@ def write_site_release(opts, version):
     assets = []
     for build in sorted(BUILDS):
         name = asset_name(version, build, "")
-        if os.path.isfile(os.path.join(opts.out, version, build, name)):
-            assets.append({"name": name, "browser_download_url": "%s%s/%s/%s" % (base, version, build, name)})
+        image = os.path.join(opts.out, version, build, name)
+        if os.path.isfile(image):
+            # The size, as GitHub lists it: the site sends images in chunks,
+            # without a length, so bridges show progress from this.
+            assets.append({"name": name, "browser_download_url": "%s%s/%s/%s" % (base, version, build, name),
+                           "size": os.path.getsize(image)})
     path = os.path.join(opts.out, "release.json")
     write_json(path, {
         "tag_name": version,
@@ -366,7 +370,8 @@ def cmd_release_json(opts):
         "tag_name": opts.version,
         "name": opts.version,
         "body": notes,
-        "assets": [{"name": n, "browser_download_url": base + n} for n in names],
+        "assets": [{"name": n, "browser_download_url": base + n,
+                    "size": os.path.getsize(os.path.join(opts.assets, n))} for n in names],
     })
     size = os.path.getsize(opts.out)
     print("wrote %s (%d bytes, %s)" % (opts.out, size, ", ".join(names)))
