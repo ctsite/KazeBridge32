@@ -8,8 +8,9 @@
 
 // The admin password: created first on the home network during setup
 // (protect), after a button hold cleared it (create), or later from Status
-// on a bridge that went without one (setpw). Going without one is offered
-// only from the home network, before anything was decided.
+// or Bridge information on a bridge that went without one (setpw). Going
+// without one is offered only from the home network, before anything was
+// decided; Bridge information can remove a password later.
 V.create = V.protect = V.setpw = function () {
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('createTitle') + '</h1><p class="lead">' + T('createLead') + '</p>' +
     '<form class="col" data-f="create">' + userField() + pwField('apw', t('adminPw'), 'new-password') + errLine(S.err) +
@@ -532,6 +533,8 @@ function settings() {
     }).join('') : ''), 't0') + (bad ? errLine(t('ipBad')) : ''), btn(t('save'), 'ipSave', {cls: 'sm', off: S.busy.ip || !st && n.ipv4.mode === 'dhcp'}));
   }
   h += hd(t('sumWifi')) + card(row(w.ssid, rssiText(w.rssi, lvlOf(w.rssi))) + link(t('chgNet'), 'chgNet'), 't0');
+  var pw = adm() === 'set';
+  h += hd(t('pwHd')) + card(row(t('adminPw'), t(pw ? 'onV' : 'offV')) + (pw ? link(t('pwRm'), 'pwRmAsk', null, 'bd') : link(t('setPw'), 'setPw')), 't0');
   if (z) {
     h += setCard(t('tzHd'), card('<div class="f"><label for="tza">' + T('tzAuto') + '<span class="t2">' + esc((z.name ? z.name.replace(/_/g, ' ') + ' · ' : '') +
       utc(z.offset_min || 0)) + '</span></label>' + sw(v.tza, 'tzA', null, null, 'tza') + '</div>' + (v.tza ? '' : '<div class="f"><label class="vh" for="tzz">' +
@@ -571,6 +574,25 @@ A.ipGo = function () {
   });
 };
 A.chgNet = function () { S.chg = true; go('wifi'); };
+// Removing the admin password asks for it once more; the bridge then goes
+// without one, as when it was skipped in setup.
+A.pwRmAsk = function () { S.v.rmpw = ''; S.show.rmpw = false; S.sheet = {k: 'pwRm'}; S.focusId = 'rmpw'; };
+SHEETS.pwRm = function (sh) {
+  return sheetHead(t('pwRmTitle'), t('noPwLead')) + '<form data-f="pwRm" class="col">' + userField() + '<label class="lbl" for="rmpw">' + T('adminPw') + '</label>' +
+    inp('rmpw', {cls: 'in', pw: 1, ac: 'current-password', bad: !!sh.err}) + errLine(sh.err) +
+    sheetBtns(t('pwRm'), null, {type: 'submit', cls: 'bred', off: !S.v.rmpw || sh.busy}) + '</form>';
+};
+A.pwRm = function () {
+  var sh = S.sheet;
+  sh.busy = true;
+  sh.err = null;
+  api('DELETE', '/api/admin/password', {password: S.v.rmpw || ''}, {quiet: 1}).then(function (r) {
+    sh.busy = false;
+    if (r.ok) { S.sheet = null; S.v.rmpw = ''; toast(t('pwRmDone')); boot(); } else if (r.status === 401) needLogin();
+    else if (S.sheet === sh) sh.err = errText(r);
+    R();
+  });
+};
 A.tzA = function () { S.v.tza = !S.v.tza; };
 // Automatic takes this browser's zone at once.
 A.tzSave = function () {

@@ -723,6 +723,40 @@ static esp_err_t too_many(web_ctx_t *ctx, int secs)
     return web_json(ctx->req, 429, o);
 }
 
+// Removing the password, from Bridge information: the bridge then goes
+// without one, as if it had been declined in setup. It asks for the
+// password again, as Erase All Settings does.
+static esp_err_t delete_admin_password(web_ctx_t *ctx)
+{
+    if (!auth_admin_set()) {
+        return web_error(ctx->req, 409, "no_password");
+    }
+    if (ctx->hotspot) {
+        return web_error(ctx->req, 403, "home_network_only");
+    }
+    int locked = auth_locked_s(ctx->client_ip);
+    if (locked) {
+        return too_many(ctx, locked);
+    }
+    cJSON *b = web_read_json(ctx->req);
+    const char *pw = kb_json_str(b, "password", NULL);
+    bool good = pw && auth_check_password(pw);
+    cJSON_Delete(b);
+    if (!good) {
+        auth_failed(ctx->client_ip);
+        ESP_LOGW(TAG, "Removing the admin password: wrong password");
+        locked = auth_locked_s(ctx->client_ip);
+        return locked ? too_many(ctx, locked) : web_error(ctx->req, 403, "wrong_password");
+    }
+    auth_succeeded(ctx->client_ip);
+    if (auth_decline() != ESP_OK) {
+        return web_error(ctx->req, 500, "storage");
+    }
+    ESP_LOGW(TAG, "Admin password removed");
+    auth_end_all();
+    return ok(ctx, 200);
+}
+
 static esp_err_t post_login(web_ctx_t *ctx)
 {
     int locked = auth_locked_s(ctx->client_ip);
@@ -1128,7 +1162,8 @@ static esp_err_t post_backup(web_ctx_t *ctx)
     }
     cJSON *b = web_read_json(ctx->req);
     const char *pw = kb_json_str(b, "password", NULL);
-    bool good = pw && auth_admin_set() && auth_check_password(pw);
+    // Without a password, the session is all a backup needs.
+    bool good = !auth_admin_set() || (pw && auth_check_password(pw));
     cJSON_Delete(b);
     if (!good) {
         auth_failed(ctx->client_ip);
@@ -1263,6 +1298,7 @@ static const route_t ROUTES[] = {
     {HTTP_POST, "setup/finish", ACC_SETUP_ONLY, post_setup_finish},
     {HTTP_POST, "admin/password", ACC_OPEN, post_admin_password},
     {HTTP_POST, "admin/decline", ACC_OPEN, post_admin_decline},
+    {HTTP_DELETE, "admin/password", ACC_SESSION, delete_admin_password},
     {HTTP_POST, "login", ACC_OPEN, post_login},
     {HTTP_POST, "logout", ACC_OPEN, post_logout},
     {HTTP_GET, "status", ACC_SESSION, get_status},

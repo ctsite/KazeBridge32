@@ -58,7 +58,7 @@ web_admin_t auth_admin(void);
 const char *auth_admin_name(web_admin_t a);
 bool auth_admin_set(void);
 void auth_admin_forget(void); // the "admin" document changed behind auth's back
-esp_err_t auth_decline(void);
+esp_err_t auth_decline(void);  // go without a password, removing any
 bool auth_check_password(const char *password);
 esp_err_t auth_set_password(const char *password);
 bool auth_session_valid(httpd_req_t *req);

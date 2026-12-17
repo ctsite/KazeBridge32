@@ -112,7 +112,9 @@ window.addEventListener('hashchange', function () {
 // ---- Actions shared by every screen ----------------------------------------
 
 A.back = function () {
-  var b = S.chg && S.scr === 'wifi' ? '#info' : BACK[S.scr];
+  // Set Password opens from Status or Bridge information, and the hash
+  // still names the page it came from.
+  var b = S.chg && S.scr === 'wifi' ? '#info' : S.scr === 'setpw' && location.hash ? location.hash : BACK[S.scr];
   if (b === 'choose' && onePlat()) b = 'name';
   if (!b) return;
   if (b.charAt(0) === '#') nav(b);

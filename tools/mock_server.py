@@ -1190,6 +1190,24 @@ class Handler(BaseHTTPRequestHandler):
         b.log("W", "http", "admin password declined: the home network is trusted")
         self.send(200, {})
 
+    def delete_api_admin_password(self):
+        """Remove the password from Bridge information: the bridge then goes
+        without one, as if it had been declined."""
+        if not self.need("admin"):
+            return
+        b = self.b
+        if b.admin != "set":
+            return self.err(409, "no_password")
+        if self.via() != "home":
+            return self.err(403, "home_network_only")
+        if not self.check_password(self.json_body() or {}):
+            return
+        b.admin = "declined"
+        b.admin_password = None
+        b.sessions.clear()
+        b.log("W", "http", "admin password removed")
+        self.send(200, {})
+
     def check_password(self, d):
         """The admin password again, counted toward the sign-in limit."""
         b = self.b

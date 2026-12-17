@@ -7,6 +7,7 @@ After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.l
 - The password is created during setup, on the home network, before devices are added ([setup-flow.md](setup-flow.md#protect)): "Protect This Bridge", with why it matters (others on the network could change the settings or read the Wi-Fi and account passwords stored on the bridge). The minimum length is 8 characters. Button: "Save and Continue", right under the field.
 - Later visits ask for the same password. A visit after the password was cleared (see Reset) asks for a new one with the same screen.
 - **No password.** Setup lets the person go without one, after a warning ([setup-flow.md](setup-flow.md#protect)). The bridge then treats every device on the home network as signed in. A device on the setup hotspot never is: when the hotspot comes back because the network was lost, its visitor creates a password first, as after a Reset. Status shows an alert at the top, "No admin password: anyone on your network can change these settings.", with "Set Password", which opens the create screen; once set, the bridge asks for it as usual. Sign Out is hidden while there is no password.
+- **Set or remove it later**, on [Bridge information](#settings) (user's request, 2026-12-18). Its Admin Password card says whether there is one. Without one, "Set Password" opens the create screen, and Back returns to the page it was opened from. With one, "Remove Password" opens a sheet with the same warning as going without one, and asks for the password again; wrong attempts count toward the sign-in limit. The bridge then goes without a password, as if it had been skipped in setup, and every session ends. Removing is refused over the hotspot. To change a password, remove it and set a new one.
 - **Reset**: holding the button on the bridge for 10 seconds clears the admin password, or the choice to go without one, and returns the IP address settings to automatic (DHCP). The Wi-Fi network, the bridge's name, the added units and the HomeKit/Matter pairing are kept. The page says so under the password field.
 - The password is stored as a salted hash, never in plain text (see [architecture.md](architecture.md#settings-kb_settings)).
 
@@ -42,7 +43,7 @@ The section ends with links:
 
 - **Pairing Code**: the current HomeKit setup code or Matter pairing code with its QR code, as on the setup [pair](setup-flow.md#pair) screen, for adding the bridge to a home app again.
 - **Switch to Matter…** (or **Switch to Apple Home…**), see [Switching platform](#switching-platform).
-- **Bridge Information**, which opens the page below: the bridge's name, its Wi-Fi network, IP address and time zone, and everything about the bridge for troubleshooting.
+- **Bridge Information**, which opens the page below: the bridge's name, its Wi-Fi network, IP address, admin password and time zone, and everything about the bridge for troubleshooting.
 - **Sign Out**, while the bridge has a password.
 
 ## Bridge information
@@ -51,7 +52,7 @@ The bridge's own settings, then everything about it for troubleshooting and bug 
 
 ### Settings
 
-Four cards at the top, each with its own "Save" button right under it.
+Cards at the top, each with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password and time zone.
 
 **Name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 characters of `a`–`z`, digits and hyphens. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again.
 
@@ -60,6 +61,8 @@ Four cards at the top, each with its own "Save" button right under it.
 - The bridge keeps the old network until the new one works (user's decision, 2026-12-17). It turns its hotspot on, leaves the old network and joins the new one. On success it saves the new network and the page shows [joined](setup-flow.md#joined): the new address, and switching this phone or computer to the new network if it isn't on it. On failure it saves nothing, returns to the old network, and the page, which reconnects there, says why: wrong password, network not found, or no IP address.
 - The page loses the bridge while it tries, up to about 30 seconds, and says so first: "The bridge leaves <network> for a moment. If something goes wrong, it comes back by itself."
 - The hotspot turns off again 5 minutes after the bridge is back on a network, as after setup.
+
+**Admin password.** Whether the bridge has one, with "Set Password" or "Remove Password" ([Admin password](#admin-password)).
 
 **IP address.** Two radio rows, "Automatic (DHCP)" and "Static". Static shows four fields, filled in with the current values: IP address, subnet mask, gateway and DNS server (optional; the gateway when empty).
 

@@ -75,7 +75,7 @@
   var B;
   function reset() {
     B = {
-      started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, down: 0,
+      started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, prefix: 'kaze',
@@ -162,7 +162,7 @@
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
-      platform: B.platform, platforms: ['homekit', 'matter'], admin: 'set', admin_set: true, logged_in: B.loggedIn, integrations: ints,
+      platform: B.platform, platforms: ['homekit', 'matter'], admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
       edition: 'full', edition_reason: null};
   }
   function bridgeSummary() {
@@ -392,7 +392,12 @@
         B.loggedIn = true;
         return ok();
       case 'POST /api/logout': B.loggedIn = false; return ok();
-      case 'POST /api/admin/password': return ok();
+      case 'POST /api/admin/password': B.admin = 'set'; return ok();
+      case 'DELETE /api/admin/password':
+        if (!body || !body.password) return err(403, 'wrong_password');
+        B.admin = 'declined';
+        log('W', 'http', 'admin password removed');
+        return ok();
       case 'GET /api/status': return ok({bridge: bridgeSummary(), units: B.units.map(summary)});
       case 'GET /api/bridge': return ok(bridgeInfo());
       case 'GET /api/bridge/debug': return ok({demo: true, bridge: bridgeInfo()});

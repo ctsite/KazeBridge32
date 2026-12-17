@@ -107,6 +107,10 @@ esp_err_t auth_decline(void)
     if (!doc) {
         return ESP_ERR_NO_MEM;
     }
+    // Also how a password is removed: auth_admin() reads the hash first.
+    cJSON_DeleteItemFromObjectCaseSensitive(doc, "hash");
+    cJSON_DeleteItemFromObjectCaseSensitive(doc, "salt");
+    cJSON_DeleteItemFromObjectCaseSensitive(doc, "iter");
     kb_json_set_bool(doc, "declined", true);
     esp_err_t err = kb_settings_save("admin", doc);
     cJSON_Delete(doc);
