@@ -44,6 +44,10 @@ cJSON *kb_settings_load_obj(const char *key);
 
 esp_err_t kb_settings_save(const char *key, const cJSON *doc);
 esp_err_t kb_settings_erase(const char *key);
+// Erase the whole nvs partition: every setting, the Wi-Fi driver's data,
+// HomeKit pairings and Matter fabrics. fctry stays. Holds the settings
+// lock afterwards, so nothing is written before the caller restarts.
+esp_err_t kb_settings_erase_all(void);
 bool kb_settings_exists(const char *key);
 
 // Visit every stored document key starting with `prefix` ("" for all).

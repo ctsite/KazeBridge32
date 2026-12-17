@@ -92,6 +92,22 @@ void kb_net_mdns_delegate(void)
     add_web_service();
 }
 
+void net_mdns_rename(const char *old_host)
+{
+    if (!s_mdns) {
+        return; // the name is used once mDNS starts
+    }
+    if (s_delegate) {
+        if (s_delegate_added) {
+            mdns_delegate_hostname_remove(old_host);
+            s_delegate_added = false;
+        }
+        update_delegate();
+    } else {
+        kb_net_mdns_refresh();
+    }
+}
+
 void kb_net_hostname(char *out, size_t len)
 {
     char current[64] = "";

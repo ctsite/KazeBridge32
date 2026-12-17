@@ -186,6 +186,9 @@ uint32_t web_client_ip(httpd_req_t *req)
 
 // ---- The page and captive redirects ---------------------------------------------
 
+// The bridge's names: the hotspot address, its address on the network, and
+// its hostname with or without a domain (.local, or the router's, as in
+// kazebridge32-7f3a.lan).
 static bool host_is_ours(httpd_req_t *req)
 {
     char host[64] = "";
@@ -205,7 +208,27 @@ static bool host_is_ours(httpd_req_t *req)
     }
     char name[48];
     kb_net_hostname(name, sizeof(name));
-    return strcasecmp(host, name) == 0;
+    if (strcasecmp(host, name) == 0) {
+        return true;
+    }
+    char *dot = strchr(name, '.');
+    size_t n = dot ? (size_t)(dot - name) : strlen(name);
+    return strncasecmp(host, name, n) == 0 && (host[n] == '\0' || host[n] == '.');
+}
+
+bool web_signed_in(httpd_req_t *req, bool hotspot, bool *bad_host)
+{
+    *bad_host = false;
+    if (auth_admin() != WEB_ADMIN_DECLINED) {
+        return auth_session_valid(req);
+    }
+    // No cookie to rely on: a page that rebinds its own name to the
+    // bridge's address must not get in.
+    if (!host_is_ours(req)) {
+        *bad_host = true;
+        return false;
+    }
+    return !hotspot;
 }
 
 static esp_err_t redirect_to_setup(httpd_req_t *req)
@@ -260,7 +283,11 @@ static esp_err_t api_handler(httpd_req_t *req)
     ctx.client_ip = web_client_ip(req);
     ctx.hotspot = kb_net_is_hotspot_client(ctx.client_ip);
     ctx.setup = web_setup_mode();
-    ctx.session = auth_session_valid(req);
+    bool bad_host;
+    ctx.session = web_signed_in(req, ctx.hotspot, &bad_host);
+    if (bad_host) {
+        return web_error(req, 403, "host");
+    }
 
     static char path[160];
     // Each request runs on the server task, one at a time, so one buffer
@@ -351,5 +378,6 @@ esp_err_t kb_web_start(void)
 
 void kb_web_end_sessions(void)
 {
+    auth_admin_forget();
     auth_end_all();
 }

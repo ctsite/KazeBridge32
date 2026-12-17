@@ -26,11 +26,11 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 | Mode | Client on the hotspot | Client on the home network |
 |---|---|---|
 | Setup | The Wi-Fi endpoints, `/api/reach`, `/api/info`, language and clock, `PUT /api/setup/screen`, the WebSocket | `/api/info`, `/api/reach`, language and clock, creating the admin password, login; everything else with a session |
-| Normal (after setup) | `/api/info`, `/api/reach`, login; the Wi-Fi endpoints with a session | `/api/info`, `/api/reach`, login; everything else with a session |
+| Normal (after setup) | `/api/info`, `/api/reach`, login; the Wi-Fi endpoints with a session | `/api/info`, `/api/reach`, login; everything else, the Wi-Fi endpoints included, with a session |
 
 - **Open in every mode:** `/api/info`, `/api/reach`, `GET /api/lang`, `POST /api/admin/password` and `POST /api/admin/decline` (only while no password is set), `/api/login`, `/api/logout`.
 - **Open during setup, a session after:** `PUT /api/lang`, `PUT /api/time`. The page uses them on the password screens.
-- **Hotspot only:** the Wi-Fi endpoints (`403 hotspot_only` elsewhere). Open to hotspot clients during setup; after setup they need a session, for when the hotspot came back because the saved network is gone.
+- **The Wi-Fi endpoints:** during setup, hotspot clients only (`403 hotspot_only` elsewhere). After setup, a session on either side: on the home network for Change Network in the settings pages, on the hotspot for when it came back because the saved network is gone.
 - **Setup only:** `PUT /api/setup/screen` and `POST /api/setup/finish` (`403 setup_finished` after setup), for hotspot clients or with a session.
 - **The WebSocket:** hotspot clients during setup, otherwise a session.
 - **Everything else needs a session, in setup mode too:** discovery, probe, candidate credentials, accounts, adding units, platform, pairing, status, units, bridge information, logs, MQTT, firmware, backup, restore and restart. That is why the admin password is created first on the home network ([setup-flow.md](setup-flow.md#protect)). During setup it can't be created over the hotspot (`403 home_network_only`).
@@ -375,6 +375,7 @@ A unit summary (in `/api/status` and the `unit` event):
 | `POST` | `/api/backup` | `{"password"}` → the settings backup as a JSON file download (`Content-Disposition: attachment; filename="kazebridge32-7f3a-2026-12-15.json"`, without the date while the clock is not synced), secrets included. `403 {"error": "wrong_password"}`; wrong passwords count toward the login limit, so `429 {"error": "too_many_attempts", "retry_s": n}` as for `/api/login` |
 | `POST` | `/api/restore/check` | Backup file body → `{"bridge_id", "firmware", "created_at", "network", "units", "same_bridge": bool, "newer": bool}`. `400 {"error": "not_a_backup"}` |
 | `POST` | `/api/restore` | Backup file body → `202`; the bridge replaces its settings and restarts |
+| `POST` | `/api/factory-reset` | `{"bridge_id", "password"}`: erase every setting and restart, as right after installing ([settings-page.md](settings-page.md#erase-all-settings)). `bridge_id` must be this bridge's ID, capitals ignored (`400 {"error": "bad_confirm"}`); with an admin password, `password` must be it (`403 {"error": "wrong_password"}`, counted toward the sign-in limit; `429` while locked out). `202`, then the bridge erases the `nvs` partition, HomeKit pairings and Matter fabrics included, and restarts about 1.5 s later. The firmware and `fctry` (the pairing code) stay |
 
 OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upload`, `verify`, `restart`, `confirm`, `done` or `rejected`; `pct` during transfer; `error` with `rejected` (`unsigned`, `bad_signature`, `wrong_chip`, `wrong_build`, `download_failed`, `not_firmware`, and `not_newer` when a downloaded release isn't newer than the running firmware); `version` of the image being installed.
 

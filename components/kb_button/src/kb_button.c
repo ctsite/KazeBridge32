@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The button: held for 10 seconds, it clears the admin password. The
-// Wi-Fi network, the units and the pairing stay.
+// The button: held for 10 seconds, it clears the admin password (or the
+// choice to go without one), and the callback returns the IP address to
+// automatic. The Wi-Fi network, the units and the pairing stay.
 
 #include "kb_button.h"
 
@@ -26,7 +27,8 @@ static void button_tick(void *arg)
     bool down = gpio_get_level(CONFIG_KB_BUTTON_GPIO) == 0;
     if (!down) {
         if (s_held >= 1000 && !s_done) {
-            ESP_LOGI("boot", "Button released after %d s; hold 10 s to clear the admin password", s_held / 1000);
+            ESP_LOGI("boot", "Button released after %d s; hold 10 s to clear the admin password and IP settings",
+                     s_held / 1000);
         }
         s_held = 0;
         s_done = false;

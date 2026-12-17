@@ -16,7 +16,11 @@ typedef struct {
     char bridge_id[5];
     char ap_ssid[24];
     char display_name[24];
-    char host[24];
+    char host[33];                // the bridge's name: its hostname
+    char default_host[24];        // kazebridge32-xxxx
+    bool static_ip;               // a static address is set on the station
+    esp_timer_handle_t ipv4_timer;
+    bool fell_back;               // a join failed and the saved network is being rejoined
 
     bool setup_done;
     bool ap_on;
@@ -54,4 +58,11 @@ void net_dns_stop(void);
 void net_mdns_up(void);
 void net_sntp_up(void);
 void net_improv_on_result(bool ok);
+void net_mdns_rename(const char *old_host);
+void net_cfg_load(void);
+void net_tz_load(void); // the stored time zone rule, or its offset
+// Before joining `ssid`: its static address, or DHCP.
+void net_ipv4_prepare(const char *ssid);
+// A network other than `ssid` was saved: drop a static address of the old one.
+void net_ipv4_forget_other(const char *ssid);
 

@@ -372,8 +372,10 @@ esp_err_t ws_handler(httpd_req_t *req)
         // The handshake is done; refuse here when the page may not listen.
         // Events go to sessions, and during setup to the hotspot's Wi-Fi
         // screens too.
-        bool hotspot_setup = web_setup_mode() && kb_net_is_hotspot_client(web_client_ip(req));
-        if (!hotspot_setup && !auth_session_valid(req)) {
+        bool hotspot = kb_net_is_hotspot_client(web_client_ip(req));
+        bool bad_host;
+        bool signed_in = web_signed_in(req, hotspot, &bad_host);
+        if (bad_host || (!(web_setup_mode() && hotspot) && !signed_in)) {
             return ESP_FAIL;
         }
         int fd = httpd_req_to_sockfd(req);

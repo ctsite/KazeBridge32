@@ -40,7 +40,9 @@ const kb_platform_t *kb_platform_get(int index);
 const kb_platform_t *kb_platform_find(const char *id);
 
 // The choice stored in settings, or NULL before one is made.
+// The platform chosen, or the image's only one, which counts as chosen.
 const char *kb_platform_chosen(void);
+bool kb_platform_stored(void); // the choice is in the settings, not only implied
 esp_err_t kb_platform_choose(const char *id); // NULL clears the choice
 
 // Start the chosen platform; does nothing when one already runs.

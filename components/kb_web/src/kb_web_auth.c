@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The admin password (a salted PBKDF2-SHA256 hash in the "admin"
-// document), login sessions in RAM, and the lockout after wrong passwords.
+// document) or the choice to go without one ("declined" there), login
+// sessions in RAM, and the lockout after wrong passwords.
 
 #include <stdio.h>
 #include <string.h>
@@ -68,12 +69,49 @@ static bool derive(const char *password, const uint8_t *salt, size_t salt_len, u
                                          salt_len, iter, 32, out) == 0;
 }
 
+// Read once and kept: every request asks.
+static int s_admin = -1;
+
+web_admin_t auth_admin(void)
+{
+    int a = s_admin;
+    if (a < 0) {
+        cJSON *doc = kb_settings_load("admin");
+        a = doc && kb_json_str(doc, "hash", "")[0] ? WEB_ADMIN_SET
+            : kb_json_bool(doc, "declined", false) ? WEB_ADMIN_DECLINED
+                                                    : WEB_ADMIN_UNSET;
+        cJSON_Delete(doc);
+        s_admin = a;
+    }
+    return (web_admin_t)a;
+}
+
+const char *auth_admin_name(web_admin_t a)
+{
+    return a == WEB_ADMIN_SET ? "set" : a == WEB_ADMIN_DECLINED ? "declined" : "unset";
+}
+
 bool auth_admin_set(void)
 {
-    cJSON *doc = kb_settings_load("admin");
-    bool set = doc && kb_json_str(doc, "hash", "")[0];
+    return auth_admin() == WEB_ADMIN_SET;
+}
+
+void auth_admin_forget(void)
+{
+    s_admin = -1;
+}
+
+esp_err_t auth_decline(void)
+{
+    cJSON *doc = kb_settings_load_obj("admin");
+    if (!doc) {
+        return ESP_ERR_NO_MEM;
+    }
+    kb_json_set_bool(doc, "declined", true);
+    esp_err_t err = kb_settings_save("admin", doc);
     cJSON_Delete(doc);
-    return set;
+    auth_admin_forget();
+    return err;
 }
 
 bool auth_check_password(const char *password)
@@ -115,8 +153,10 @@ esp_err_t auth_set_password(const char *password)
     kb_json_set_str(doc, "salt", salt_hex);
     kb_json_set_num(doc, "iter", PBKDF2_ITER);
     kb_json_set_str(doc, "hash", hash_hex);
+    cJSON_DeleteItemFromObjectCaseSensitive(doc, "declined");
     esp_err_t err = kb_settings_save("admin", doc);
     cJSON_Delete(doc);
+    auth_admin_forget();
     return err;
 }
 

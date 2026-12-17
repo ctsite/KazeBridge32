@@ -31,11 +31,13 @@ function boot() {
 //
 //   mode    via      start
 //   setup   hotspot  welcome, or connecting/joined when a join is running or done
-//   setup   home     protect (no password yet), login, then the setup screen
-//                    last reached, discover by default
+//   setup   home     protect (no password decided yet), login, then the setup
+//                    screen last reached, name by default
 //   normal  hotspot  create or login, then joined when the bridge is on the
 //                    home network, else Wi-Fi to join it again
 //   normal  home     create password, login, or the settings page in the hash
+// Without a password (declined), the home network counts as signed in and
+// the hotspot doesn't: its visitor creates one.
 function route() {
   var i = S.info;
   if (i.mode === 'setup' && i.via === 'hotspot') {
@@ -45,13 +47,14 @@ function route() {
     return;
   }
   if (i.mode === 'setup') syncBridge();
-  if (!i.admin_set) { wsStop(); go(i.mode === 'setup' ? 'protect' : 'create'); return; }
+  if (adm() !== 'set' && !i.logged_in) { wsStop(); go(i.mode === 'setup' ? 'protect' : 'create'); return; }
   if (!i.logged_in) { wsStop(); go('login'); return; }
   wsStart();
   syncBridge();
   if (i.mode === 'setup') {
-    var s = /^(discover|choose|pair|done)$/.test(i.setup_screen) ? i.setup_screen : 'discover';
+    var s = /^(name|choose|discover|pair|done)$/.test(i.setup_screen) ? i.setup_screen : 'name';
     if ((s === 'pair' || s === 'done') && !i.platform) s = 'choose';
+    if (s === 'choose' && onePlat()) s = 'discover';
     go(s);
   } else if (i.via === 'hotspot') wifiRoute('wifi');
   else hashRoute();
@@ -75,7 +78,7 @@ function wifiRoute(first) {
 function syncBridge() {
   if (!S.timeSent) {
     S.timeSent = true;
-    api('PUT', '/api/time', {tz_offset_min: -new Date().getTimezoneOffset(), now: Math.floor(Date.now() / 1000)}, {quiet: 1});
+    sendTime();
   }
   if (S.picked && S.picked !== S.info.lang) {
     S.info.lang = S.picked;
@@ -83,8 +86,17 @@ function syncBridge() {
   }
 }
 
+// The clock, the UTC offset and, for a bridge whose time zone is automatic,
+// this browser's zone and its rule.
+function sendTime() {
+  var b = {tz_offset_min: -new Date().getTimezoneOffset(), now: Math.floor(Date.now() / 1000)}, z = tzHere();
+  try { if (z) { b.tz_rule = tzRule(z); b.tz_name = z; } } catch (e) { /* no zone data */ }
+  return api('PUT', '/api/time', b, {quiet: 1});
+}
+
 function hashRoute() {
   var p = location.hash.replace(/^#\/?/, '').split('/');
+  S.chg = false;
   var s = SET[p[0]] ? p[0] : 'status';
   var arg = p[1] ? decodeURIComponent(p[1]) : null;
   if (s === 'unit' && !arg) s = 'status';
@@ -94,13 +106,14 @@ function nav(h) {
   if (location.hash === h) hashRoute(); else location.hash = h;
 }
 window.addEventListener('hashchange', function () {
-  if (S.info.mode === 'normal' && S.info.logged_in && !S.wait) hashRoute();
+  if (S.info.mode === 'normal' && S.info.logged_in && !S.wait && S.scr !== 'erased') hashRoute();
 });
 
 // ---- Actions shared by every screen ----------------------------------------
 
 A.back = function () {
-  var b = BACK[S.scr];
+  var b = S.chg && S.scr === 'wifi' ? '#info' : BACK[S.scr];
+  if (b === 'choose' && onePlat()) b = 'name';
   if (!b) return;
   if (b.charAt(0) === '#') nav(b);
   else if (b === 'pw' && !S.secure) go('wifi');
@@ -125,15 +138,15 @@ A.lang = function (code) {
 };
 
 // Generic text input: the value lives in S.v[id]. data-flt="d13" keeps
-// up to 13 digits, "pfx" keeps MQTT prefix characters.
+// up to 13 digits, "pfx" keeps MQTT prefix characters, "host" lowercases.
 I.v = function (v, el) {
   var f = el.getAttribute('data-flt'), x = v;
   if (f && f.charAt(0) === 'd') x = v.replace(/\D/g, '').slice(0, +f.slice(1) || 99);
   else if (f === 'pfx') x = v.replace(/[^A-Za-z0-9_-]/g, '');
+  else if (f === 'host') x = v.toLowerCase();
   if (x !== v) el.value = x;
   S.v[el.id] = x;
-  S.err = null;
-  S.mqErr = null;
+  S.err = S.mqErr = S.hnErr = S.ipErr = null;
   if (S.sheet) S.sheet.err = null;
 };
 

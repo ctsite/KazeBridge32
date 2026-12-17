@@ -50,7 +50,16 @@ const char *kb_platform_chosen(void)
         s_loaded = true;
         kb_settings_get_str("plat", "platform", s_chosen, sizeof(s_chosen));
     }
-    return s_chosen[0] ? s_chosen : NULL;
+    if (s_chosen[0]) {
+        return s_chosen;
+    }
+    return s_count == 1 ? s_platforms[0]->id : NULL;
+}
+
+bool kb_platform_stored(void)
+{
+    kb_platform_chosen();
+    return s_chosen[0] != '\0';
 }
 
 esp_err_t kb_platform_choose(const char *id)

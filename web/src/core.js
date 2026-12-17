@@ -175,7 +175,7 @@ function needLogin() {
   if (S.info.mode !== 'normal' || S.wait) return;
   S.info.logged_in = false;
   wsStop();
-  if (!LOGIN_SCREENS[S.scr]) go(S.info.admin_set === false ? 'create' : 'login');
+  if (!LOGIN_SCREENS[S.scr]) go(adm() === 'set' ? 'login' : 'create');
 }
 
 // Shows an error code as a short message at the bottom.
@@ -359,14 +359,22 @@ function tick() {
 
 // Waits for the bridge to restart and come back, then starts over from
 // /api/info (which needs no session). then: the hash to open afterwards.
-function waitRestart(msg, then) {
+// With url, the bridge moves to that address: the page opens there once
+// it answers.
+function waitRestart(msg, then, url) {
   wsStop();
   S.sheet = null;
-  S.wait = {msg: msg, then: then || '', from: Date.now(), down: false};
+  S.wait = {msg: msg, then: then || '', from: Date.now(), down: false, url: url};
   R();
+}
+// Whether the bridge answers at base (http://host), from any origin.
+function reach(base) {
+  return timed(fetch(base + '/api/reach', {mode: 'cors', cache: 'no-store', credentials: 'omit'}), 1800)
+    .then(function (r) { return r.json(); }).then(null, function () { return null; });
 }
 POLL.wait = [2000, 2000, function () {
   var w = S.wait;
+  if (w.url) return reach(w.url).then(function (d) { if (d) location.href = w.url + '/' + w.then; });
   return api('GET', '/api/info', undefined, {quiet: 1, timeout: 3000}).then(function (r) {
     if (!S.wait) return;
     if (!r.ok) { w.down = true; return; }

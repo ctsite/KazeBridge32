@@ -183,6 +183,18 @@ Tasmota-style backup and restore, on the Firmware tab below the firmware actions
   - A backup from an older version gets the defaults for its missing keys.
 - A file that isn't a KazeBridge32 backup changes nothing: "This isn't a KazeBridge32 settings backup. Nothing was changed."
 
+## Erase all settings
+
+Last on the Firmware tab, below the settings backup (user's request, 2026-12-17). **Erase All Settings…**, in red, returns the bridge to the state it was in right after installing: it forgets the Wi-Fi network, the admin password (or the choice to go without one), its name and IP address settings, the time zone and language, every device and account, MQTT, the platform choice, and the HomeKit pairings or Matter fabrics. The firmware stays, and so does the pairing code (`fctry`). Holding the bridge's button for 10 seconds is the lighter reset: it clears only the password and the IP address settings ([Admin password](#admin-password)).
+
+It asks three times before anything is erased:
+
+1. A sheet, "Erase All Settings?", lists what will be erased, says the bridge then starts its setup hotspot (`KazeBridge32-7F3A`) and has to be set up and paired again, and suggests backing up first, with "Back Up Settings" as a text button. "Continue" (red) and "Cancel".
+2. A second sheet asks the person to type the bridge ID, which it shows (`7F3A`), and the admin password when the bridge has one. "Erase and Restart" (red) stays disabled until the ID matches; capitals don't matter. "Cancel".
+3. "Erase and Restart" counts down for 5 seconds ("Erasing in 5 s…") with a large "Cancel" before the request goes out.
+
+A wrong password says so under the field and counts toward the sign-in limit. Once the bridge accepts, the page shows "Settings Erased": the bridge is restarting with its setup hotspot; join `KazeBridge32-7F3A` to set it up again, and remove the old accessory from the Home app (or the Matter apps) before pairing it again. Nothing more can be done on this page, because the bridge leaves the network.
+
 ## Switching platform
 
 The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The page puts it on Status, in the Bridge section under the Platform row: "Switch to Matter…" asks first: the bridge restarts with the other platform; remove "KazeBridge32 xxxx" from the home app first, and pair again with the code shown afterwards; devices and settings are kept. It then calls `PUT /api/platform`, waits for the restart and opens the pairing code. A platform the image doesn't carry is not offered.

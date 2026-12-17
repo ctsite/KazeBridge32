@@ -131,14 +131,12 @@ static void seed_presets(void)
     }
 }
 
-static void apply_time_zone(void)
+// The button hold cleared the admin password: the sessions it guarded
+// end, and a static address that can't be reached gives way to DHCP.
+static void on_button_reset(void)
 {
-    cJSON *ui = kb_settings_load_obj("ui");
-    const cJSON *tz = ui ? cJSON_GetObjectItemCaseSensitive(ui, "tz") : NULL;
-    if (cJSON_IsNumber(tz)) {
-        kb_net_set_tz_offset(tz->valueint);
-    }
-    cJSON_Delete(ui);
+    kb_web_end_sessions();
+    kb_net_reset_ipv4();
 }
 
 void app_main(void)
@@ -158,8 +156,7 @@ void app_main(void)
     kb_ota_boot();
 
     seed_presets();
-    ESP_ERROR_CHECK(kb_net_init());
-    apply_time_zone();
+    ESP_ERROR_CHECK(kb_net_init()); // also applies the stored time zone
     seed_platform_doc();
     ESP_ERROR_CHECK(kb_core_init());
 
@@ -195,11 +192,12 @@ void app_main(void)
     kb_net_improv_start(CONFIG_KB_FIRMWARE_NAME, kb_ota_version(), kb_ota_chip_name());
     ESP_ERROR_CHECK(kb_web_start());
     ESP_ERROR_CHECK(kb_core_start());
-    if (kb_platform_chosen()) {
+    // During setup an image's only platform waits for `pair`, like a chosen one.
+    if (kb_platform_chosen() && (done || kb_platform_stored())) {
         kb_platform_start();
     }
     kb_mqtt_start();
-    kb_button_start(kb_web_end_sessions);
+    kb_button_start(on_button_reset);
     kb_ota_self_test_start();
     ESP_LOGI(TAG, "Started; setup %s; %u bytes free, largest block %u", done ? "finished" : "not finished",
              (unsigned)heap_caps_get_free_size(MEM_CAPS), (unsigned)heap_caps_get_largest_free_block(MEM_CAPS));

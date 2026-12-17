@@ -71,6 +71,21 @@ bool kb_net_saved_ssid(char *out, size_t len);
 // The network group of Bridge information (http-api.md, /api/bridge).
 cJSON *kb_net_info_json(void);
 
+// The bridge's name and IPv4 settings (http-api.md#network).
+cJSON *kb_net_network_json(void);
+// NULL: the default, kazebridge32-xxxx. ESP_ERR_INVALID_ARG for a bad name.
+esp_err_t kb_net_set_hostname(const char *name);
+bool kb_net_hostname_valid(const char *name);
+// {"mode": "dhcp"} or {"mode": "static", "ip", "netmask", "gateway", "dns"}.
+// Saved for the current network and applied about a second later.
+// ESP_ERR_INVALID_ARG for addresses that don't make a subnet.
+esp_err_t kb_net_set_ipv4(const cJSON *ipv4);
+// Back to DHCP (the button hold).
+void kb_net_reset_ipv4(void);
+// Change Network after setup: turn the hotspot on and join `ssid`; the saved
+// network stays saved until the new one has an address.
+esp_err_t kb_net_change(const char *ssid, const char *password);
+
 // The setup hotspot.
 bool kb_net_hotspot_on(void);
 void kb_net_hotspot_stop_after(uint32_t seconds);
@@ -82,6 +97,14 @@ bool kb_net_is_hotspot_client(uint32_t addr);
 bool kb_net_time_synced(void);
 void kb_net_set_time(int64_t epoch);
 void kb_net_set_tz_offset(int minutes_east); // applied to log times and "errors today"
+int kb_net_tz_offset_now(void);              // the current UTC offset in minutes east
+// The time zone (http-api.md#time-zone), kept in the "ui" document.
+cJSON *kb_net_timezone_json(void);
+// From the settings page: `automatic`, or a zone `name` and its POSIX `rule`.
+esp_err_t kb_net_set_timezone(bool automatic, const char *name, const char *rule);
+// From the browser (PUT /api/time): taken only while the time zone is
+// automatic. `rule` and `name` may be NULL (an offset alone).
+void kb_net_browser_timezone(int offset_min, const char *name, const char *rule);
 
 // Something changed (phase, connection, hotspot). Called from the event task.
 typedef void (*kb_net_listener_t)(void *ctx);

@@ -39,13 +39,26 @@ char *web_read_body(httpd_req_t *req, size_t max, size_t *len);
 cJSON *web_read_json(httpd_req_t *req);
 
 bool web_setup_mode(void);
+// Whether a request counts as signed in: a session cookie, or without a
+// password, a home-network request naming the bridge in its Host header.
+// `*bad_host` is set when the Host header names something else.
+bool web_signed_in(httpd_req_t *req, bool hotspot, bool *bad_host);
 // Mark setup finished (needs the admin password): turns the setup
 // endpoints off and the hotspot off after 5 minutes. `why` is logged.
 esp_err_t web_finish_setup(const char *why);
 uint32_t web_client_ip(httpd_req_t *req);
 
 // Admin password and sessions (kb_web_auth.c).
+typedef enum {
+    WEB_ADMIN_UNSET,    // no password and no choice yet
+    WEB_ADMIN_SET,
+    WEB_ADMIN_DECLINED, // the person chose to go without one
+} web_admin_t;
+web_admin_t auth_admin(void);
+const char *auth_admin_name(web_admin_t a);
 bool auth_admin_set(void);
+void auth_admin_forget(void); // the "admin" document changed behind auth's back
+esp_err_t auth_decline(void);
 bool auth_check_password(const char *password);
 esp_err_t auth_set_password(const char *password);
 bool auth_session_valid(httpd_req_t *req);

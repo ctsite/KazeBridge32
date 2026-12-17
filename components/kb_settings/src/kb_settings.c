@@ -172,6 +172,12 @@ esp_err_t kb_settings_erase(const char *key)
     return err;
 }
 
+esp_err_t kb_settings_erase_all(void)
+{
+    xSemaphoreTakeRecursive(s_lock, portMAX_DELAY);
+    return nvs_flash_erase();
+}
+
 bool kb_settings_exists(const char *key)
 {
     nvs_handle_t h;

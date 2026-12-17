@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
 #include "esp_log.h"
@@ -34,7 +35,7 @@ typedef enum {
     ACC_SETUP_OPEN,     // open in setup mode (language, clock); a session afterwards
     ACC_SETUP_SESSION,  // an admin session (setup steps that also work after setup)
     ACC_SETUP_ONLY,     // setup mode only: a hotspot client or a session
-    ACC_WIFI,           // hotspot clients; a session once setup has finished
+    ACC_WIFI,           // hotspot clients during setup; a session, from either side, after
 } access_t;
 
 typedef esp_err_t (*handler_t)(web_ctx_t *ctx);
@@ -155,17 +156,12 @@ static esp_err_t put_time(web_ctx_t *ctx)
     }
     const cJSON *tz = cJSON_GetObjectItemCaseSensitive(b, "tz_offset_min");
     const cJSON *now = cJSON_GetObjectItemCaseSensitive(b, "now");
-    if (cJSON_IsNumber(tz) && tz->valueint >= -14 * 60 && tz->valueint <= 14 * 60) {
-        cJSON *ui = kb_settings_load_obj("ui");
-        if (ui && kb_json_num(ui, "tz", 100000) != tz->valueint) {
-            kb_json_set_num(ui, "tz", tz->valueint);
-            kb_settings_save("ui", ui);
-        }
-        cJSON_Delete(ui);
-        kb_net_set_tz_offset(tz->valueint);
-    }
+    // The clock first: a zone's offset depends on the date.
     if (cJSON_IsNumber(now)) {
         kb_net_set_time((int64_t)now->valuedouble);
+    }
+    if (cJSON_IsNumber(tz)) {
+        kb_net_browser_timezone(tz->valueint, kb_json_str(b, "tz_name", NULL), kb_json_str(b, "tz_rule", NULL));
     }
     cJSON_Delete(b);
     return ok(ctx, 200);
@@ -188,7 +184,10 @@ static esp_err_t post_wifi_connect(web_ctx_t *ctx)
     cJSON *b = web_read_json(ctx->req);
     const char *ssid = kb_json_str(b, "ssid", NULL);
     const char *pass = kb_json_str(b, "password", "");
-    esp_err_t err = ssid ? kb_net_join(ssid, pass) : ESP_ERR_INVALID_ARG;
+    esp_err_t err = !ssid ? ESP_ERR_INVALID_ARG : ctx->setup ? kb_net_join(ssid, pass) : kb_net_change(ssid, pass);
+    if (err == ESP_OK && !ctx->setup) {
+        ESP_LOGI(TAG, "Changing Wi-Fi network");
+    }
     cJSON_Delete(b);
     return err == ESP_OK ? ok(ctx, 202) : bad(ctx);
 }
@@ -561,21 +560,17 @@ static esp_err_t put_platform(web_ctx_t *ctx)
     bool same = chosen && strcmp(chosen, id) == 0;
     const kb_platform_t *active = kb_platform_active();
     esp_err_t res;
-    if (same && (active || !ctx->setup)) {
+    if (same && kb_platform_stored()) {
         res = ok(ctx, 200);
     } else if (kb_platform_choose(id) != ESP_OK) {
         res = web_error(ctx->req, 500, "storage");
     } else if (ctx->setup && !active) {
+        // It starts at `pair` (POST /api/platform/start), once the devices
+        // are on the bridge; until then a change of mind costs nothing.
         ESP_LOGI(TAG, "Platform: %s", id);
-        esp_err_t err = kb_platform_start();
-        if (err == ESP_OK) {
-            res = ok(ctx, 200);
-        } else {
-            // Not kept: the next start would try the platform again
-            // before anyone could choose otherwise.
-            kb_platform_choose(NULL);
-            res = web_error(ctx->req, 500, "platform_failed");
-        }
+        res = ok(ctx, 200);
+    } else if (same) {
+        res = ok(ctx, 200);
     } else {
         // The other stack runs; only a restart changes that.
         ESP_LOGI(TAG, "Platform changes to %s", id);
@@ -584,6 +579,25 @@ static esp_err_t put_platform(web_ctx_t *ctx)
     }
     cJSON_Delete(b);
     return res;
+}
+
+static esp_err_t post_platform_start(web_ctx_t *ctx)
+{
+    if (kb_platform_active()) {
+        return ok(ctx, 200);
+    }
+    const char *id = kb_platform_chosen();
+    if (!id) {
+        return web_error(ctx->req, 409, "no_platform");
+    }
+    if (!kb_platform_stored() && kb_platform_choose(id) != ESP_OK) {
+        return web_error(ctx->req, 500, "storage");
+    }
+    ESP_LOGI(TAG, "Starting %s", id);
+    if (kb_platform_start() != ESP_OK) {
+        return web_error(ctx->req, 500, "platform_failed");
+    }
+    return ok(ctx, 200);
 }
 
 static esp_err_t get_pairing(web_ctx_t *ctx)
@@ -626,7 +640,7 @@ static esp_err_t put_setup_screen(web_ctx_t *ctx)
 
 esp_err_t web_finish_setup(const char *why)
 {
-    if (!auth_admin_set()) {
+    if (auth_admin() == WEB_ADMIN_UNSET) {
         return ESP_ERR_INVALID_STATE;
     }
     cJSON *doc = kb_settings_load_obj("setup");
@@ -680,6 +694,24 @@ static esp_err_t post_admin_password(web_ctx_t *ctx)
     }
     ESP_LOGI(TAG, "Admin password set");
     auth_new_session(ctx);
+    return ok(ctx, 200);
+}
+
+static esp_err_t post_admin_decline(web_ctx_t *ctx)
+{
+    if (auth_admin_set()) {
+        return web_error(ctx->req, 409, "password_set");
+    }
+    // Without a password, home-network requests count as signed in; one
+    // made over the hotspot would hand that to anyone in range.
+    if (ctx->hotspot) {
+        return web_error(ctx->req, 403, "home_network_only");
+    }
+    if (auth_decline() != ESP_OK) {
+        return web_error(ctx->req, 500, "storage");
+    }
+    ESP_LOGW(TAG, "Going without an admin password");
+    auth_end_all();
     return ok(ctx, 200);
 }
 
@@ -986,6 +1018,106 @@ static esp_err_t post_firmware_rollback(web_ctx_t *ctx)
     return err == ESP_OK ? ok(ctx, 202) : web_error(ctx->req, 409, "busy");
 }
 
+// ---- Network and time zone ---------------------------------------------------------------
+
+static esp_err_t get_network(web_ctx_t *ctx)
+{
+    return web_json(ctx->req, 200, kb_net_network_json());
+}
+
+static esp_err_t put_network(web_ctx_t *ctx)
+{
+    cJSON *b = web_read_json(ctx->req);
+    if (!b) {
+        return bad(ctx);
+    }
+    const cJSON *host = cJSON_GetObjectItemCaseSensitive(b, "hostname");
+    const cJSON *v4 = cJSON_GetObjectItemCaseSensitive(b, "ipv4");
+    esp_err_t res = ESP_OK;
+    // Both are checked before either changes.
+    if (host && !cJSON_IsNull(host) && !(cJSON_IsString(host) && kb_net_hostname_valid(host->valuestring))) {
+        res = web_error(ctx->req, 400, "bad_hostname");
+    } else if (v4 && !cJSON_IsObject(v4)) {
+        res = bad(ctx);
+    } else {
+        esp_err_t err = v4 ? kb_net_set_ipv4(v4) : ESP_OK;
+        if (err == ESP_OK && host) {
+            err = kb_net_set_hostname(cJSON_IsString(host) ? host->valuestring : NULL);
+        }
+        if (err == ESP_ERR_INVALID_ARG) {
+            res = web_error(ctx->req, 400, "bad_address");
+        } else if (err != ESP_OK) {
+            res = web_error(ctx->req, 500, "storage");
+        } else {
+            res = web_json(ctx->req, 200, kb_net_network_json());
+        }
+    }
+    cJSON_Delete(b);
+    return res;
+}
+
+static esp_err_t get_timezone(web_ctx_t *ctx)
+{
+    return web_json(ctx->req, 200, kb_net_timezone_json());
+}
+
+static esp_err_t put_timezone(web_ctx_t *ctx)
+{
+    cJSON *b = web_read_json(ctx->req);
+    const cJSON *a = cJSON_GetObjectItemCaseSensitive(b, "auto");
+    esp_err_t err = !cJSON_IsBool(a) ? ESP_ERR_INVALID_ARG
+                                     : kb_net_set_timezone(cJSON_IsTrue(a), kb_json_str(b, "name", ""),
+                                                           kb_json_str(b, "rule", NULL));
+    cJSON_Delete(b);
+    if (err == ESP_ERR_INVALID_ARG) {
+        return bad(ctx);
+    }
+    return err == ESP_OK ? web_json(ctx->req, 200, kb_net_timezone_json()) : web_error(ctx->req, 500, "storage");
+}
+
+// ---- Erase all settings -------------------------------------------------------------------
+
+static void erase_task(void *arg)
+{
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(1500)); // the reply goes out first
+    ESP_LOGW("boot", "Erasing every setting");
+    esp_err_t err = kb_settings_erase_all();
+    if (err != ESP_OK) {
+        ESP_LOGE("boot", "Erasing the settings failed: %s", esp_err_to_name(err));
+    }
+    esp_restart();
+}
+
+static esp_err_t post_factory_reset(web_ctx_t *ctx)
+{
+    int locked = auth_locked_s(ctx->client_ip);
+    if (locked) {
+        return too_many(ctx, locked);
+    }
+    cJSON *b = web_read_json(ctx->req);
+    const char *id = kb_json_str(b, "bridge_id", "");
+    const char *pw = kb_json_str(b, "password", NULL);
+    esp_err_t res = ESP_OK;
+    if (strcasecmp(id, kb_net_bridge_id()) != 0) {
+        res = web_error(ctx->req, 400, "bad_confirm");
+    } else if (auth_admin_set() && !(pw && auth_check_password(pw))) {
+        auth_failed(ctx->client_ip);
+        ESP_LOGW(TAG, "Erase all settings: wrong admin password");
+        locked = auth_locked_s(ctx->client_ip);
+        res = locked ? too_many(ctx, locked) : web_error(ctx->req, 403, "wrong_password");
+    } else if (xTaskCreate(erase_task, "kb_erase", 3072, NULL, 5, NULL) != pdPASS) {
+        res = web_error(ctx->req, 503, "no_memory");
+    } else {
+        auth_succeeded(ctx->client_ip);
+        ESP_LOGW(TAG, "Every setting will be erased");
+        auth_end_all();
+        res = ok(ctx, 202);
+    }
+    cJSON_Delete(b);
+    return res;
+}
+
 // ---- Backup and restore ------------------------------------------------------------------
 
 static esp_err_t post_backup(web_ctx_t *ctx)
@@ -1060,12 +1192,33 @@ static esp_err_t post_restore(web_ctx_t *ctx)
     }
     cJSON *summary = NULL;
     esp_err_t err = kb_settings_restore_check(text, len, kb_net_bridge_id(), kb_ota_version(), &summary);
+    bool same = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(summary, "same_bridge"));
     cJSON_Delete(summary);
+    // Another bridge's name and static address would clash with that
+    // bridge's own: this one keeps its own (settings-page.md#settings-backup).
+    cJSON *mine = same ? NULL : kb_settings_load("net");
     if (err == ESP_OK) {
         err = kb_settings_restore(text, len);
     } else {
         err = ESP_ERR_INVALID_ARG;
     }
+    if (err == ESP_OK && !same) {
+        cJSON *net = kb_settings_load_obj("net");
+        static const char *const keep[] = {"host", "ipv4"};
+        for (int i = 0; net && i < 2; i++) {
+            const cJSON *v = cJSON_GetObjectItemCaseSensitive(mine, keep[i]);
+            if (v) {
+                kb_json_set_item(net, keep[i], cJSON_Duplicate(v, true));
+            } else {
+                cJSON_DeleteItemFromObjectCaseSensitive(net, keep[i]);
+            }
+        }
+        if (net) {
+            kb_settings_save("net", net);
+        }
+        cJSON_Delete(net);
+    }
+    cJSON_Delete(mine);
     memset(text, 0, len);
     free(text);
     if (err == ESP_ERR_INVALID_ARG) {
@@ -1104,10 +1257,12 @@ static const route_t ROUTES[] = {
     {HTTP_POST, "units/probe", ACC_SETUP_SESSION, post_probe},
     {HTTP_PUT, "units", ACC_SETUP_SESSION, put_units},
     {HTTP_PUT, "platform", ACC_SETUP_SESSION, put_platform},
+    {HTTP_POST, "platform/start", ACC_SETUP_SESSION, post_platform_start},
     {HTTP_GET, "pairing", ACC_SETUP_SESSION, get_pairing},
     {HTTP_PUT, "setup/screen", ACC_SETUP_ONLY, put_setup_screen},
     {HTTP_POST, "setup/finish", ACC_SETUP_ONLY, post_setup_finish},
     {HTTP_POST, "admin/password", ACC_OPEN, post_admin_password},
+    {HTTP_POST, "admin/decline", ACC_OPEN, post_admin_decline},
     {HTTP_POST, "login", ACC_OPEN, post_login},
     {HTTP_POST, "logout", ACC_OPEN, post_logout},
     {HTTP_GET, "status", ACC_SESSION, get_status},
@@ -1125,6 +1280,11 @@ static const route_t ROUTES[] = {
     {HTTP_POST, "backup", ACC_SESSION, post_backup},
     {HTTP_POST, "restore/check", ACC_SESSION, post_restore_check},
     {HTTP_POST, "restore", ACC_SESSION, post_restore},
+    {HTTP_POST, "factory-reset", ACC_SESSION, post_factory_reset},
+    {HTTP_GET, "network", ACC_SESSION, get_network},
+    {HTTP_PUT, "network", ACC_SESSION, put_network},
+    {HTTP_GET, "timezone", ACC_SESSION, get_timezone},
+    {HTTP_PUT, "timezone", ACC_SESSION, put_timezone},
 };
 
 static esp_err_t check_access(web_ctx_t *ctx, access_t a)
@@ -1161,7 +1321,9 @@ static esp_err_t check_access(web_ctx_t *ctx, access_t a)
         }
         return ESP_OK;
     case ACC_WIFI:
-        if (!ctx->hotspot) {
+        // Change Network after setup runs from the settings pages, on
+        // either side.
+        if (ctx->setup && !ctx->hotspot) {
             web_error(ctx->req, 403, "hotspot_only");
             return ESP_FAIL;
         }

@@ -64,6 +64,7 @@ A language button sits in the top-right corner of every screen (see [Language](w
 - A scan starts when the screen opens. While it runs, the list shows a spinner and "Looking for networks…". "Scan Again" starts a new scan and is disabled while one runs.
 - Each row shows the SSID (ellipsized, UTF-8 safe: SSIDs in Chinese or Japanese are common), a lock icon for secured networks, and a 3-bar signal meter. Each element has an accessible label ("Secured", "Weak/Fair/Strong signal").
 - Picking a secured network goes to `pw`. Picking an open network starts `connecting` directly.
+- The last row, "Other Network…", is for a network that hides its name or that the scan missed (user's decision, 2026-12-17, after Tasmota's Wi-Fi page, where the name is typed). It goes to `pw` with a "Network Name" field above the password, 1 to 32 bytes; the password may stay empty for an open network, else it needs at least 8 characters. The same row is in Change Network after setup.
 - A tip below the list explains that only 2.4 GHz works, and that a router that uses one name for 2.4 and 5 GHz usually works when that name is chosen.
 
 ### pw

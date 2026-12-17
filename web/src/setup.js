@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// First-time setup: welcome to joined on the hotspot, then protect,
-// discover, choose, pair and done on the home network
+// First-time setup: welcome to joined on the hotspot, then protect, name,
+// choose, discover, pair and done on the home network
 // (docs/setup-flow.md). The discover screen is reused as "Add Devices" from
-// the settings pages.
+// the settings pages, and the Wi-Fi screens as Change Network.
 
 // ---- welcome -------------------------------------------------------------
 
 V.welcome = function () {
   var h = '<div class="hero app">' + ic('hero', 50) + '</div><h1 class="big">' + T('welcomeTitle') + '</h1><p class="lead">' +
     T(multi() ? 'welcomeLeadAny' : 'welcomeLead') + '</p><div class="card" style="margin-top:28px">';
-  for (var i = 1; i <= 4; i++) {
+  for (var i = 1; i <= 5; i++) {
     h += '<div class="r"><span class="num">' + i + '</span><span class="tx"><span class="t1" style="font-size:16px">' + T('intro' + i) +
       '</span><span class="t2">' + T('intro' + i + 'Sub') + '</span></span></div>';
   }
@@ -45,8 +45,10 @@ function bars(level) {
 var LOCK = '<svg width="13" height="17" viewBox="0 0 13 17" role="img" aria-label="%"><rect x="1" y="7" width="11" height="9" rx="2" fill="var(--sub)"/>' +
   '<path d="M3.5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="var(--sub)" stroke-width="1.8"/></svg>';
 
+// Change Network (S.chg) says first that the bridge leaves its network.
+function chgLead() { return t('chgLead', {net: S.info.wifi_ssid || ''}); }
 V.wifi = function () {
-  var h = head(t('wifiTitle'), t(S.info.mode === 'setup' ? 'wifiLead' : 'wifiLost')) + '<div class="lh"><span>' + T('nearby') + '</span><button type="button" class="tl" data-a="scan"' +
+  var h = head(t('wifiTitle'), S.chg ? chgLead() : t(S.info.mode === 'setup' ? 'wifiLead' : 'wifiLost')) + '<div class="lh"><span>' + T('nearby') + '</span><button type="button" class="tl" data-a="scan"' +
     dis(S.scanning) + '>' + T('rescan') + '</button></div><div class="card t0">';
   var nets = S.nets || [];
   if (S.scanning) h += wait(t('scanning'));
@@ -56,25 +58,33 @@ V.wifi = function () {
     h += '<button type="button" class="r" data-a="pick" data-v="' + i + '" style="min-height:54px"><span class="tx el" style="font-size:17px"' +
       langAttr(n.ssid) + '>' + esc(n.ssid) + '</span>' + (n.secure ? LOCK.replace('%', T('secured')) : '') + bars(lvl) + CHEV + '</button>';
   });
-  return h + '</div><div class="box">' + T('wifiTip') + '</div>';
+  // A hidden network, or one the scan missed.
+  return h + link(t('otherWifi'), 'pick', -1) + '</div><div class="box">' + T('wifiTip') + '</div>';
 };
 A.pick = function (i) {
-  var n = (S.nets || [])[+i];
-  if (!n) return;
+  var n = (S.nets || [])[+i] || {secure: 1};
+  S.other = i < 0;
   S.ssid = n.ssid;
   S.secure = !!n.secure;
   S.v.pw = '';
-  if (n.secure) { go('pw'); S.focusId = 'pw'; } else go('connecting');
+  if (n.secure) { go('pw'); S.focusId = S.other ? 'ssid' : 'pw'; } else go('connecting');
 };
 
 // ---- pw ------------------------------------------------------------------
 
+// Other Network asks for the name too, 1 to 32 bytes; its password may
+// stay empty for an open network.
 V.pw = function () {
-  return head(t('pwTitle', {net: S.ssid}), t('pwLead')) + '<form class="col" data-f="join">' +
-    pwField('pw', t('pwLabel'), 'current-password') + '<div class="grow"></div>' +
-    btn(t('connect'), null, {type: 'submit', off: (S.v.pw || '').length < 8}) + '</form>';
+  var o = S.other, n = encodeURIComponent(S.v.ssid || '').replace(/%../g, '.').length, p = (S.v.pw || '').length;
+  return head(o ? t('otherTitle') : t('pwTitle', {net: S.ssid}), t('pwLead')) + '<form class="col" data-f="join">' +
+    (o ? '<div class="pw"><label for="ssid">' + T('ssidLbl') + '</label>' + inp('ssid', {max: 32}) + '</div>' : '') +
+    pwField('pw', t('pwLabel'), 'current-password', o && t('pwOpen')) + '<div class="grow"></div>' +
+    btn(t('connect'), null, {type: 'submit', off: p < 8 && !(o && !p) || o && (!n || n > 32)}) + '</form>';
 };
-A.join = function () { go('connecting'); };
+A.join = function () {
+  if (S.other) { S.ssid = S.v.ssid; S.secure = !!S.v.pw; }
+  go('connecting');
+};
 
 // ---- connecting ------------------------------------------------------------
 
@@ -102,7 +112,8 @@ EV.wifi = function (m) { if (S.scr === 'connecting') wifiState(m); };
 // The hotspot may hop channel while the bridge joins, so a failed request
 // only means "keep asking". A result counts once the join had time to start.
 function wifiState(d) {
-  if (!d || d.phase === 'idle' || S.connNext) return;
+  // Before a change of network starts, the bridge still reports the old one.
+  if (!d || d.phase === 'idle' || S.connNext || d.ssid && d.ssid !== S.ssid) return;
   var end = d.phase === 'joined' || d.phase === 'failed';
   if (end && Date.now() - S.connAt < 1500) return;
   for (var k in d) if (d[k] != null || k === 'error') S.wifi[k] = d[k];
@@ -115,13 +126,13 @@ V.connecting = function () {
   var r1 = ph === 'failed' ? (e === 'no_ip' ? 'done' : 'fail') : ph === 'dhcp' || ph === 'joined' ? 'done' : 'active';
   var r2 = ph === 'joined' ? 'done' : ph === 'dhcp' ? 'active' : ph === 'failed' && e === 'no_ip' ? 'fail' : 'todo';
   var rows = [[r1, t('conn1', {net: S.ssid}), t('conn1Sub')], [r2, t('conn2'), t('conn2Sub')]];
-  var h = '<div class="hero" style="background:none">' + spin(64) + '</div><h1>' + T('connTitle') + '</h1><p class="lead">' + T('connLead') + '</p><div class="card" style="margin-top:28px">';
+  var h = '<div class="hero" style="background:none">' + spin(64) + '</div><h1>' + T('connTitle') + '</h1><p class="lead">' + esc(S.chg ? chgLead() : t('connLead')) + '</p><div class="card" style="margin-top:28px">';
   rows.forEach(function (r) {
     h += '<div class="r"><span style="width:26px;display:flex;justify-content:center">' + mark(r[0]) + '</span><span class="tx"><span class="t1' +
       (r[0] === 'fail' ? ' bad' : '') + '" style="font-size:16px">' + esc(r[1]) + '</span><span class="t2">' + esc(r[2]) + '</span></span></div>';
   });
   h += '</div>';
-  if (S.connFails > 4) h += '<p class="note ctr">' + T('connLost', {ap: S.info.hotspot || ''}) + '</p>';
+  if (S.connFails > 4) h += '<p class="note ctr">' + (S.chg ? T('chgLost', {net: S.ssid, host: S.info.hostname || ''}) : T('connLost', {ap: S.info.hotspot || ''})) + '</p>';
   return h;
 };
 
@@ -159,13 +170,11 @@ function joinedAt() {
 POLL.joined = [2000, 2000, function () {
   var a = joinedAt();
   if (!a.ip) return Promise.resolve();
-  return timed(fetch('http://' + a.ip + '/api/reach', {mode: 'cors', cache: 'no-store', credentials: 'omit'}), 1800)
-    .then(function (r) { return r.json(); })
-    .then(function (d) { if (d && d.via === 'home') location.href = 'http://' + a.ip + '/'; }, function () {});
+  return reach('http://' + a.ip).then(function (d) { if (d && d.via === 'home') location.href = 'http://' + a.ip + '/'; });
 }];
 
 V.joined = function () {
-  var a = joinedAt(), set = S.info.mode !== 'setup';
+  var a = joinedAt(), set = S.info.mode !== 'setup' && !S.chg;
   var h = '<div class="hero okc">' + ic('check', 40) + '</div><h1>' + (set ? T('joinedSetTitle') : T('joinedTitle', {net: a.net})) + '</h1>' +
     '<p class="lead">' + T('joinedLead') + '</p>';
   if (a.ip) {
@@ -173,7 +182,7 @@ V.joined = function () {
   }
   h += steps([t('joinedStep1', {net: a.net}), t('joinedStep2')]) +
     '<div class="live" style="margin:18px 0 0 4px">' + spin(16) + '<span>' + T('joinedWait', {net: a.net}) + '</span></div>' +
-    '<p class="note">' + T('joinedKeep') + '</p><div class="grow"></div>';
+    (S.chg ? '' : '<p class="note">' + T('joinedKeep') + '</p>') + '<div class="grow"></div>';
   if (!set) h += btn(t('otherNet'), 'otherNet', {cls: 'b3'});
   return h;
 };
@@ -317,7 +326,7 @@ A.addUnits = function () {
   var ids = cands().filter(isSel).map(function (c) { return c.id; });
   var next = function () {
     if (S.scr === 'add') { nav('#status'); if (ids.length) toast(tn('addedToast', ids.length)); }
-    else go('choose');
+    else go('pair');
   };
   if (!ids.length) return next();
   S.busy.add = true;
@@ -488,32 +497,69 @@ function probeSeen() {
   if (p.result === 'found') { S.sheet = null; toast(t('probeFound')); } else sh.err = t('probeNone', {address: sh.addr});
 }
 
+// ---- name ------------------------------------------------------------------
+
+// The bridge's name is its hostname: a-z, digits and hyphens, without one at
+// either end. Shared with the Name card on Bridge Information.
+function hostOk(v) { return /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(v || ''); }
+function hostField(lbl) {
+  var v = S.v.hn || '', bad = /[^a-z0-9-]/.test(v) || S.hnErr;
+  return '<div class="pw"><label for="hn"' + (lbl ? '' : ' class="vh"') + '>' + T('nameLabel') + '</label>' +
+    inp('hn', {flt: 'host', max: 32, bad: bad, desc: 'hn-e'}) + '<span class="sfx">.local</span></div>' +
+    (bad ? '<p class="fe" id="hn-e" role="alert">' + T('hostBad') + '</p>' : '');
+}
+// Saves the name. A page open at the old .local name follows it there,
+// where a bridge with a password asks to sign in again.
+function saveHost(v, then, done) {
+  var old = S.info.hostname;
+  saveCard('hn', '/api/network', {hostname: v}, function (d) {
+    S.info.hostname = v + '.local';
+    if (!follow(old, 'http://' + v + '.local', then)) done(d);
+  });
+}
+
+ENTER.name = function () {
+  putScreen('name');
+  S.hnErr = 0;
+  S.v.hn = String(S.info.hostname || '').replace(/\.local$/, '');
+};
+V.name = function () {
+  var v = S.v.hn, p = S.info.platforms || [];
+  return head(t('nameTitle'), t('nameLead', {name: hostOk(v) ? v + '.local' : S.info.hostname})) + '<form class="col" data-f="nameGo">' + hostField(1) +
+    (onePlat() ? '<p class="note">' + T('onePlat', {p: t('pn.' + p[0]), q: t('pn.' + (p[0] === 'matter' ? 'homekit' : 'matter'))}) + '</p>' : '') +
+    btn(t('cont'), null, {type: 'submit', cls: 'm16', off: !hostOk(v) || S.busy.hn}) + '</form>';
+};
+A.nameGo = function () {
+  var v = S.v.hn, next = onePlat() ? 'discover' : 'choose';
+  if (v + '.local' === S.info.hostname) return go(next);
+  // Setup continues at the next screen, also at the new name.
+  putScreen(next).then(function () { saveHost(v, '', function () { go(next); }); });
+};
+
 // ---- choose ----------------------------------------------------------------
 
 ENTER.choose = function () {
   putScreen('choose');
-  var all = S.info.platforms || [];
-  if (!S.plat) S.plat = S.info.platform || (all.length === 1 ? all[0] : null);
+  if (!S.plat) S.plat = S.info.platform;
 };
 V.choose = function () {
   return head(t('chooseTitle'), t('chooseLead')) + '<div class="radio" role="radiogroup" aria-label="' + T('platformsAria') + '">' +
     platOpt('homekit') + platOpt('matter') + '</div><div class="grow"></div>' +
     btn(t('cont'), 'platCont', {off: !S.plat || S.busy.plat, cls: 'mt'});
 };
-function hasPlat(p) { return (S.info.platforms || ['homekit']).indexOf(p) >= 0; }
 function platOpt(p) {
-  var has = hasPlat(p), on = S.plat === p, x = t(p === 'matter' ? 'optMatter' : 'optHome');
-  var h = '<button type="button" class="opt" role="radio" aria-checked="' + on + '"' + (has ? ' data-a="plat" data-v="' + p + '"' : ' aria-disabled="true"') + '>' +
+  var on = S.plat === p, x = t(p === 'matter' ? 'optMatter' : 'optHome');
+  var h = '<button type="button" class="opt" role="radio" aria-checked="' + on + '" data-a="plat" data-v="' + p + '">' +
     '<span class="tile" style="width:40px;height:40px">' + ic(p === 'matter' ? 'matter' : 'home', 22) + '</span><span class="tx"><span class="t1" style="display:block">' + esc(x[0]) +
     '</span><span class="t2" style="display:block">' + esc(x[1]) + '</span><span class="fx">';
   for (var i = 2; i < x.length; i++) h += '<span><b class="' + (i < 4 ? 'ok">✓' : 'warn">!') + '</b>' + esc(x[i]) + '</span>';
-  h += '</span>' + (has ? '' : '<span class="t2 warn" style="display:block;margin-top:8px">' + T('notInBuild') + '</span>');
-  return h + '</span><span class="ring">' + (on ? ic('tick', 12) : '') + '</span></button>';
+  return h + '</span></span><span class="ring">' + (on ? ic('tick', 12) : '') + '</span></button>';
 }
 A.plat = function (p) { S.plat = p; };
+// The choice is only stored; the platform starts at pair.
 A.platCont = function () {
   var p = S.plat;
-  if (S.info.platform === p) { go('pair'); return; }
+  if (S.info.platform === p) return go('discover');
   S.busy.plat = true;
   api('PUT', '/api/platform', {platform: p}).then(function (r) {
     S.busy.plat = false;
@@ -521,8 +567,8 @@ A.platCont = function () {
     else {
       S.info.platform = p;
       // 202: the other platform was already running, so the bridge
-      // restarts into this one. The page continues at pair afterwards.
-      if (r.status === 202) { putScreen('pair'); waitRestart(t('waitPlat', {to: t('pn.' + p)})); } else go('pair');
+      // restarts into this one. The page continues at discover afterwards.
+      if (r.status === 202) { putScreen('discover'); waitRestart(t('waitPlat', {to: t('pn.' + p)})); } else go('discover');
     }
     R();
   });
@@ -530,10 +576,19 @@ A.platCont = function () {
 
 // ---- pair (and the settings pages' Pairing Code) -------------------------------
 
+// Setup's pair starts the chosen platform, once the devices are on the
+// bridge; a stack that failed halfway only starts again after a restart.
 ENTER.pair = ENTER.pairing = function () {
-  if (S.scr === 'pair') putScreen('pair');
-  S.pairing = null;
-  loadPairing();
+  S.pairing = S.pfail = null;
+  if (S.scr !== 'pair') return loadPairing();
+  putScreen('pair');
+  S.pstart = 1;
+  api('POST', '/api/platform/start', undefined, {timeout: 60000}).then(function (r) {
+    S.pstart = 0;
+    // No answer: the stack may still be starting, which pairing shows.
+    if (r.ok || r.error === 'no_platform' || !r.status) loadPairing(); else S.pfail = r;
+    R();
+  });
 };
 function loadPairing() {
   return api('GET', '/api/pairing').then(function (r) {
@@ -550,7 +605,7 @@ function loadPairing() {
   });
 }
 // not_ready: the platform stack is still starting; ask again soon.
-function pairEvery() { return S.pairing ? 5000 : 1500; }
+function pairEvery() { return S.pstart || S.pfail ? 0 : S.pairing ? 5000 : 1500; }
 POLL.pair = POLL.pairing = [pairEvery, pairEvery, loadPairing];
 
 // QR module matrix: base64, row by row, one bit per module, MSB first,
@@ -576,9 +631,13 @@ function qrSvg(q) {
 }
 
 V.pair = V.pairing = function () {
-  var p = S.pairing, setup = S.scr === 'pair';
+  var p = S.pairing, setup = S.scr === 'pair', f = S.pfail, pl = S.info.platform;
   // The title comes first, so focus lands on it while the code loads.
-  if (!p) return head(t((S.plat || S.info.platform) === 'matter' ? 'pairTitleMt' : 'pairTitleHk')) + wait(t('loading'));
+  if (!p) {
+    return head(t(pl === 'matter' ? 'pairTitleMt' : 'pairTitleHk')) + (f ? '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' +
+      esc(f.error === 'platform_failed' ? t('platFail', {p: t('pn.' + pl)}) : errText(f)) + '</span></div>' + btn(t('restart'), 'restartGo', {cls: 'mt', off: S.busy.ask}) :
+      '<div class="card mid sk" role="status" aria-label="' + T('loading') + '"><i></i><i></i></div>');
+  }
   var hk = p.platform !== 'matter', name = bridgeName();
   var h = head(t(hk ? 'pairTitleHk' : 'pairTitleMt'), setup ? '' : t('pairLead'));
   if (p.paired) h += '<div class="alert g">' + ic('tick', 20) + '<span>' + Tn(hk ? 'pairedHk' : 'pairedMt', p.controllers || 0) + '</span></div>';

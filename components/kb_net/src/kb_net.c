@@ -287,9 +287,23 @@ esp_err_t kb_net_join(const char *ssid, const char *password)
     ESP_LOGI(TAG, "Joining \"%s\"", ssid);
     esp_wifi_disconnect();
     set_sta_config(ssid, password);
+    net_ipv4_prepare(ssid);
     esp_wifi_connect();
     net_notify();
     return ESP_OK;
+}
+
+esp_err_t kb_net_change(const char *ssid, const char *password)
+{
+    if (!ssid || !ssid[0] || strlen(ssid) > 32 || !password_ok(password)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    // The page may lose the bridge while it tries; the hotspot is the way
+    // back if the old network can't be reached either.
+    esp_timer_stop(g_net.ap_timer);
+    g_net.ap_off_at_us = 0;
+    hotspot_start();
+    return kb_net_join(ssid, password);
 }
 
 kb_wifi_phase_t kb_net_phase(void)
@@ -376,15 +390,24 @@ static void join_failed(kb_wifi_error_t err)
     esp_timer_stop(g_net.dhcp_timer);
     ESP_LOGW(TAG, "Joining \"%s\" failed: %s", g_net.join_ssid, kb_wifi_error_name(err));
     net_improv_on_result(false);
-    // Go back to the saved network, if there is one and it is another.
-    char saved[33], pass[65];
-    if (kb_net_saved_ssid(saved, sizeof(saved)) && strcmp(saved, g_net.join_ssid) != 0) {
+    // Go back to the saved network, if there is one and it is another (or
+    // the same one with its saved password, after Change Network).
+    char saved[33], pass[65] = "";
+    bool have = kb_net_saved_ssid(saved, sizeof(saved));
+    if (have) {
         kb_settings_get_str("net", "pass", pass, sizeof(pass));
+    }
+    if (have && (strcmp(saved, g_net.join_ssid) != 0 || strcmp(pass, g_net.join_pass) != 0)) {
+        ESP_LOGI(TAG, "Back to \"%s\"", saved);
+        g_net.fell_back = true;
+        esp_wifi_disconnect();
         set_sta_config(saved, pass);
+        net_ipv4_prepare(saved);
         esp_wifi_connect();
     } else {
         esp_wifi_disconnect();
     }
+    memset(pass, 0, sizeof(pass));
     net_notify();
 }
 
@@ -413,6 +436,14 @@ static void save_network(void)
     const char *old_ssid = kb_json_str(doc, "ssid", "");
     const char *old_pass = kb_json_str(doc, "pass", "");
     if (strcmp(old_ssid, g_net.join_ssid) != 0 || strcmp(old_pass, g_net.join_pass) != 0) {
+        if (strcmp(old_ssid, g_net.join_ssid) != 0) {
+            net_ipv4_forget_other(g_net.join_ssid);
+            cJSON_Delete(doc);
+            doc = kb_settings_load_obj("net");
+            if (!doc) {
+                return;
+            }
+        }
         kb_json_set_str(doc, "ssid", g_net.join_ssid);
         kb_json_set_str(doc, "pass", g_net.join_pass);
         kb_settings_save("net", doc);
@@ -460,7 +491,7 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             g_net.backoff_ms = 1000;
             net_notify();
         }
-        if (g_net.phase == KB_WIFI_JOINED || g_net.phase == KB_WIFI_IDLE) {
+        if (g_net.phase == KB_WIFI_JOINED || g_net.phase == KB_WIFI_IDLE || g_net.fell_back) {
             // Keep trying the saved network with a growing pause.
             uint32_t ms = g_net.backoff_ms ? g_net.backoff_ms : 1000;
             g_net.backoff_ms = ms * 2 > 30000 ? 30000 : ms * 2;
@@ -502,8 +533,15 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
     g_net.backoff_ms = 0;
     bool was_joining = g_net.joining;
     g_net.joining = false;
-    g_net.phase = KB_WIFI_JOINED;
-    g_net.error = KB_WIFI_ERR_NONE;
+    if (g_net.fell_back) {
+        // Back on the saved network after a failed change: the page still
+        // reads why the new one failed (http-api.md, wifi/status).
+        g_net.fell_back = false;
+        kb_net_saved_ssid(g_net.join_ssid, sizeof(g_net.join_ssid));
+    } else {
+        g_net.phase = KB_WIFI_JOINED;
+        g_net.error = KB_WIFI_ERR_NONE;
+    }
     ESP_LOGI(TAG, "Connected to \"%s\", address " IPSTR, g_net.join_ssid, IP2STR(&ev->ip_info.ip));
     if (was_joining) {
         save_network();
@@ -541,7 +579,7 @@ esp_err_t kb_net_init(void)
     snprintf(g_net.bridge_id, sizeof(g_net.bridge_id), "%02X%02X", g_net.mac[4], g_net.mac[5]);
     snprintf(g_net.ap_ssid, sizeof(g_net.ap_ssid), "KazeBridge32-%s", g_net.bridge_id);
     snprintf(g_net.display_name, sizeof(g_net.display_name), "KazeBridge32 %s", g_net.bridge_id);
-    snprintf(g_net.host, sizeof(g_net.host), "kazebridge32-%02x%02x", g_net.mac[4], g_net.mac[5]);
+    net_cfg_load();
     esp_netif_set_hostname(g_net.sta, g_net.host);
 
     // The network is kept in the bridge's own settings; Wi-Fi itself
@@ -563,14 +601,7 @@ esp_err_t kb_net_init(void)
     const esp_timer_create_args_t rc = {.callback = reconnect_timer_cb, .name = "kb_reconn"};
     esp_timer_create(&rc, &g_net.reconnect_timer);
 
-    cJSON *ui = kb_settings_load("ui");
-    if (ui) {
-        const cJSON *off = cJSON_GetObjectItemCaseSensitive(ui, "tz");
-        if (cJSON_IsNumber(off)) {
-            kb_net_set_tz_offset(off->valueint);
-        }
-        cJSON_Delete(ui);
-    }
+    net_tz_load();
     return ESP_OK;
 }
 
@@ -596,6 +627,7 @@ esp_err_t kb_net_start(bool setup_done)
         strlcpy(g_net.join_ssid, ssid, sizeof(g_net.join_ssid));
         g_net.phase = KB_WIFI_IDLE;
         set_sta_config(ssid, pass);
+        net_ipv4_prepare(ssid);
         ESP_LOGI(TAG, "Connecting to \"%s\"", ssid);
         g_net.lost_since_us = esp_timer_get_time();
         esp_wifi_connect();

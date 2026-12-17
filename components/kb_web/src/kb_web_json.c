@@ -321,6 +321,7 @@ cJSON *json_info(const web_ctx_t *ctx)
     for (int i = 0; i < kb_platform_count(); i++) {
         cJSON_AddItemToArray(plats, cJSON_CreateString(kb_platform_get(i)->id));
     }
+    cJSON_AddStringToObject(o, "admin", auth_admin_name(auth_admin()));
     cJSON_AddBoolToObject(o, "admin_set", auth_admin_set());
     cJSON_AddBoolToObject(o, "logged_in", ctx->session);
     cJSON_AddItemToObject(o, "integrations", integrations_json(true, ctx->session));

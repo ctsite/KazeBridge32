@@ -132,11 +132,11 @@ function errLine(msg) { return msg ? '<p class="fe" role="alert">' + esc(msg) + 
 
 // ---- Page frame ----------------------------------------------------------
 
-// Setup's four steps (Wi-Fi, Password, Devices, Home App), shown as a bar
-// captioned with the step's name. Only in setup mode.
-var STEP = {wifi: 1, pw: 1, connecting: 1, error: 1, joined: 1, protect: 2, login: 2, discover: 3, choose: 4, pair: 4};
-var BACK = {wifi: 'welcome', pw: 'wifi', error: 'pw', choose: 'discover', pair: 'choose',
-  unit: '#status', info: '#status', add: '#status', pairing: '#status'};
+// Setup's five steps (Wi-Fi, Password, Bridge, Devices, Home App), shown as
+// a bar captioned with the step's name. Only in setup mode.
+var STEP = {wifi: 1, pw: 1, connecting: 1, error: 1, joined: 1, protect: 2, login: 2, name: 3, choose: 3, discover: 4, pair: 5};
+var BACK = {wifi: 'welcome', pw: 'wifi', error: 'pw', choose: 'name', discover: 'choose', pair: 'discover',
+  unit: '#status', info: '#status', add: '#status', pairing: '#status', setpw: '#status'};
 var TABS = [['status', 'st'], ['logs', 'logs'], ['mqtt', 'mqtt'], ['fw', 'fw']];
 var TAB_OF = {status: 'status', unit: 'status', info: 'status', add: 'status', pairing: 'status', logs: 'logs', mqtt: 'mqtt', fw: 'fw'};
 var SHEETS = {};
@@ -151,15 +151,16 @@ function view() {
 
 function header(s) {
   var setup = S.info.mode === 'setup', step = setup && !S.wait ? STEP[s] : null, h = '<header class="top">';
-  // Outside setup, Wi-Fi is chosen again only after the network was lost:
-  // there is no welcome screen to go back to.
-  var back = BACK[s] && !S.wait && (setup || s !== 'wifi');
+  // Outside setup, Wi-Fi is chosen again after the network was lost, with
+  // nothing to go back to, or from Change Network, back to its page.
+  var back = BACK[s] && !S.wait && (setup || s !== 'wifi' || S.chg);
   h += back ? '<button type="button" class="ib" data-a="back" aria-label="' + T('back') + '">' + ic('back', 20) + '</button>' : '<div class="sp"></div>';
   h += '<div class="stp">';
   if (step) {
+    var names = tl('stepNames');
     h += '<div class="bar" aria-hidden="true">';
-    for (var i = 1; i <= 4; i++) h += '<i' + (i <= step ? ' class="on"' : '') + '></i>';
-    h += '</div><span>' + T('stepOf', {n: step, name: tl('stepNames')[step - 1]}) + '</span>';
+    for (var i = 1; i <= names.length; i++) h += '<i' + (i <= step ? ' class="on"' : '') + '></i>';
+    h += '</div><span>' + T('stepOf', {n: step, name: names[step - 1]}) + '</span>';
   }
   h += '</div>';
   // An image built with one language has nothing to choose.
@@ -217,8 +218,10 @@ function menuView() {
   return h + '</div>';
 }
 
+// A restart, or a move to another address (url), named as the title.
 function waitView() {
-  return '<div class="hero">' + spin(40) + '</div><h1>' + T('waitTitle') + '</h1><p class="lead">' + esc(S.wait.msg) + '</p>';
+  var w = S.wait;
+  return '<div class="hero">' + spin(40) + '</div><h1>' + (w.url ? esc(w.url.slice(7)) : T('waitTitle')) + '</h1><p class="lead">' + esc(w.msg) + '</p>';
 }
 
 // ---- Shared bits ---------------------------------------------------------
@@ -254,6 +257,12 @@ function lvlOf(r) { return r == null ? null : r >= -50 ? 'excellent' : r >= -60 
 function putScreen(s) {
   if (S.info.mode === 'setup' && S.info.setup_screen !== s) {
     S.info.setup_screen = s;
-    api('PUT', '/api/setup/screen', {screen: s}, {quiet: 1});
+    return api('PUT', '/api/setup/screen', {screen: s}, {quiet: 1});
   }
+  return Promise.resolve();
 }
+// The admin password: unset, set or declined. Older bridges sent only
+// admin_set.
+function adm() { var i = S.info; return i.admin || (i.admin_set ? 'set' : 'unset'); }
+// An image that carries one platform has it chosen from the start.
+function onePlat() { return (S.info.platforms || []).length === 1; }

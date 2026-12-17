@@ -7,13 +7,26 @@
 // ---- admin password ------------------------------------------------------------
 
 // The admin password: created first on the home network during setup
-// (protect), or after a button hold cleared it (create).
-V.create = V.protect = function () {
+// (protect), after a button hold cleared it (create), or later from Status
+// on a bridge that went without one (setpw). Going without one is offered
+// only from the home network, before anything was decided.
+V.create = V.protect = V.setpw = function () {
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('createTitle') + '</h1><p class="lead">' + T('createLead') + '</p>' +
     '<form class="col" data-f="create">' + userField() + pwField('apw', t('adminPw'), 'new-password') + errLine(S.err) +
     btn(t('createBtn'), null, {type: 'submit', cls: 'm16', off: (S.v.apw || '').length < 8 || S.busy.login}) +
+    (adm() === 'unset' && S.info.via === 'home' ? btn(t('skip'), 'skip', {cls: 'b3'}) : '') +
     '<p class="note">' + T('resetNote') + '</p></form>';
 };
+A.skip = function () { ask(t('noPwTitle'), t('noPwLead'), t('noPwBtn'), 'decline', true); };
+A.decline = function () {
+  S.busy.ask = true;
+  api('POST', '/api/admin/decline', undefined, {quiet: 1}).then(function (r) {
+    S.busy.ask = false;
+    if (r.ok) { S.sheet = null; boot(); } else fail(r);
+    R();
+  });
+};
+A.setPw = function () { S.v.apw = ''; go('setpw'); };
 V.login = function () {
   var wait = S.retryAt && S.retryAt > S.now ? Math.ceil((S.retryAt - S.now) / 1000) : 0;
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('loginTitle') + '</h1><p class="lead">' + T('loginLead', {name: bridgeName()}) + '</p>' +
@@ -153,7 +166,10 @@ V.status = function () {
   var b = S.bridge, us = S.units || [];
   var allAc = us.every(function (u) { return !u.kind || u.kind === 'climate'; });
   var h = '<div class="hdr"><h1 class="big">' + T('statusTitle') + '</h1><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
-    T(S.wsUp ? 'live' : 'notLive') + '</span></div>' + accountAlerts() + hd(t(allAc ? 'unitsHd' : 'unitsHdAny'));
+    T(S.wsUp ? 'live' : 'notLive') + '</span></div>' +
+    (adm() === 'set' ? '' : '<div class="alert w"><span class="warn">' + ic('lock', 22) + '</span><span class="tx">' + T('noPwAlert') +
+      '</span><button type="button" class="pill" data-a="setPw">' + T('setPw') + '</button></div>') +
+    accountAlerts() + hd(t(allAc ? 'unitsHd' : 'unitsHdAny'));
   if (!b) return h + card(wait(t('loading')), 't0');
   h += card((us.length ? us.map(unitRow).join('') : '<div class="r"><span class="tx t2" style="margin:0">' + T('noUnits') + '</span></div>') +
     link(t('addDevices'), 'nav', '#add', '', ic('plus', 22)), 't0') + accountRows();
@@ -164,7 +180,7 @@ V.status = function () {
     (b.platform ? link(t('pairCode'), 'nav', '#pairing') : '') +
     (plats && b.platform ? link(t('switchTo', {to: t('pn.' + other)}), 'platAsk') : '') +
     link(t('infoLink'), 'nav', '#info'), 't0');
-  return h + btn(t('signOut'), 'logout', {cls: 'b3 mt'});
+  return h + (adm() === 'set' ? btn(t('signOut'), 'logout', {cls: 'b3 mt'}) : '');
 };
 
 A.platAsk = function () {
@@ -441,16 +457,135 @@ function loadInfo() {
     return api('GET', '/api/bridge/debug').then(function (d) { if (d.ok) S.bdbg = String(d.data); });
   });
 }
+// The settings on top, read once when the page opens, so the live updates
+// below never touch what is being typed. The address fields are named as
+// in the API.
+var IPF = [['ip', 'ck.ip'], ['netmask', 'bi.mask'], ['gateway', 'bi.gw'], ['dns', 'bi.dns']];
+function loadNet() {
+  return api('GET', '/api/network').then(function (r) {
+    var n = S.net = r.ok && r.data, v = S.v, c;
+    if (n) {
+      c = n.ipv4.mode === 'static' ? n.ipv4 : n.current || {};
+      v.hn = n.hostname;
+      v.ipm = n.ipv4.mode;
+      IPF.forEach(function (f) { v[f[0]] = c[f[0]]; });
+    }
+    return api('GET', '/api/timezone');
+  }).then(function (r) {
+    if ((S.tz = r.ok && r.data)) { S.v.tza = S.tz.auto; S.v.tzz = S.tz.name || tzHere(); }
+  });
+}
 ENTER.info = function () {
   S.bi = null;
   S.bdbg = '';
-  loadInfo().then(R);
+  S.hnErr = S.ipErr = null;
+  loadNet().then(loadInfo).then(R);
 };
 POLL.info = [30000, 5000, loadInfo];
+
+// Saves a settings card (k: hn, ip or tz), then(data) on success.
+function saveCard(k, path, body, then) {
+  S.busy[k] = true;
+  api('PUT', path, body).then(function (r) {
+    S.busy[k] = false;
+    S.sheet = null;
+    if (r.ok) then(r.data);
+    else if (r.error === 'bad_hostname') S.hnErr = 1;
+    else if (r.error === 'bad_address') S.ipErr = 1;
+    else fail(r);
+    R();
+  });
+}
+// A page open at the bridge's old address follows it to url.
+function follow(old, url, then) {
+  if (old && location.hostname === old) return waitRestart(t('waitMove'), then, url) || 1;
+}
+function saved(d) { S.net = d; toast(t('mqPwSaved')); }
+
+function utc(o) { var a = Math.abs(o); return 'UTC' + (o < 0 ? '−' : '+') + two(a / 60 | 0) + ':' + two(a % 60); }
+// Time zones to pick from, the saved one and this browser's first, each
+// with its UTC offset now: built once, as the page redraws every second.
+function zones() {
+  if (!S.zl) {
+    var l = [S.v.tzz, tzHere()], ms = Date.now();
+    try { l = l.concat(Intl.supportedValuesOf('timeZone')); } catch (e) { /* only this browser's own */ }
+    S.zl = l.filter(function (z, i) { return z && l.indexOf(z) === i; }).map(function (z) {
+      var o = '';
+      try { o = utc(tzOff(z, ms)) + ' '; } catch (e) { /* a zone this browser doesn't know */ }
+      return '<option value="' + esc(z) + '">' + o + esc(z.replace(/_/g, ' ')) + '</option>';
+    }).join('');
+  }
+  return S.zl.replace('"' + esc(S.v.tzz) + '"', '$& selected');
+}
+// A card's heading, its rows and the buttons right under it.
+function setCard(title, rows, btns) { return hd(title) + rows + '<div class="row2">' + btns + '</div>'; }
+function settings() {
+  var n = S.net, z = S.tz, v = S.v, st = v.ipm === 'static', bad = S.ipErr, h = '', w = S.bi.network || {};
+  if (n) {
+    h += setCard(t('nameLabel'), hostField(), btn(t('hostDef'), 'hnDef', {cls: 'b2 sm', off: v.hn === n.default_hostname}) +
+      btn(t('save'), 'hnSave', {cls: 'sm', off: !hostOk(v.hn) || v.hn === n.hostname || S.busy.hn}));
+    h += setCard(t('ck.ip'), card('<div role="radiogroup" aria-label="' + T('ck.ip') + '">' + ['dhcp', 'static'].map(function (m, i) {
+      return '<button type="button" class="r" role="radio" aria-checked="' + (v.ipm === m) + '" data-a="ipm" data-v="' + m + '"><span class="tx">' +
+        T(i ? 'ipStatic' : 'ipDhcp') + '</span><span class="ring"></span></button>';
+    }).join('') + '</div>' + (st ? '<div class="grp"></div>' + IPF.map(function (f) {
+      return mqField(f[0], t(f[1]), {mode: 'decimal', max: 15, bad: bad === f[0], ph: f[0] === 'dns' ? v.gateway : ''});
+    }).join('') : ''), 't0') + (bad ? errLine(t('ipBad')) : ''), btn(t('save'), 'ipSave', {cls: 'sm', off: S.busy.ip || !st && n.ipv4.mode === 'dhcp'}));
+  }
+  h += hd(t('sumWifi')) + card(row(w.ssid, rssiText(w.rssi, lvlOf(w.rssi))) + link(t('chgNet'), 'chgNet'), 't0');
+  if (z) {
+    h += setCard(t('tzHd'), card('<div class="f"><label for="tza">' + T('tzAuto') + '<span class="t2">' + esc((z.name ? z.name.replace(/_/g, ' ') + ' · ' : '') +
+      utc(z.offset_min || 0)) + '</span></label>' + sw(v.tza, 'tzA', null, null, 'tza') + '</div>' + (v.tza ? '' : '<div class="f"><label class="vh" for="tzz">' +
+      T('tzHd') + '</label><select id="tzz" data-i="v">' + zones() + '</select></div>'), 't0'),
+      btn(t('save'), 'tzSave', {cls: 'sm', off: S.busy.tz || (v.tza ? z.auto : !z.auto && v.tzz === z.name)}));
+  }
+  return h;
+}
+A.hnDef = function () { S.v.hn = S.net.default_hostname; };
+A.hnSave = function () { saveHost(S.v.hn, '#info', saved); };
+A.ipm = function (m) { S.v.ipm = m; S.ipErr = null; };
+// The static address field that is wrong, if any: dotted IPv4 addresses, a
+// contiguous mask, an address that is neither the subnet's network nor its
+// broadcast address, a gateway on the subnet, and nothing on the setup
+// hotspot's 192.168.4.0/24.
+function ip4(x) {
+  var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(x || ''), n = 0;
+  for (var i = 1; m && i < 5; i++) { if (m[i] > 255) return null; n = n * 256 + +m[i]; }
+  return m ? n : null;
+}
+function ipCheck() {
+  var v = S.v, a = ip4(v.ip), m = ip4(v.netmask), g = ip4(v.gateway), inv = ~m >>> 0, host = (a & inv) >>> 0;
+  return a == null ? 'ip' : !m || (inv + 1) & inv ? 'netmask' : !host || host === inv || !(((a ^ 0xC0A80400) & m & 0xFFFFFF00) >>> 0) ? 'ip' :
+    g == null || ((g ^ a) & m) >>> 0 ? 'gateway' : v.dns && ip4(v.dns) == null ? 'dns' : '';
+}
+A.ipSave = function () {
+  var ip = S.v.ip;
+  if (S.v.ipm !== 'static') A.ipGo();
+  else if (!(S.ipErr = ipCheck())) ask(t('ck.ip'), t('ipAsk', {ip: ip}), t('save'), 'ipGo');
+};
+// The bridge answers, then changes its address a second later.
+A.ipGo = function () {
+  var v = S.v, b = {mode: v.ipm}, old = (S.net.current || {}).ip;
+  if (b.mode === 'static') IPF.forEach(function (f) { b[f[0]] = v[f[0]] || ''; });
+  saveCard('ip', '/api/network', {ipv4: b}, function (d) {
+    if (!follow(old, 'http://' + (b.ip || S.info.hostname), '#info')) saved(d);
+  });
+};
+A.chgNet = function () { S.chg = true; go('wifi'); };
+A.tzA = function () { S.v.tza = !S.v.tza; };
+// Automatic takes this browser's zone at once.
+A.tzSave = function () {
+  var z = S.v.tzz, b = {auto: S.v.tza};
+  if (!b.auto) { b.name = z; b.rule = tzRule(z); }
+  saveCard('tz', '/api/timezone', b, function () {
+    toast(t('mqPwSaved'));
+    (b.auto ? sendTime() : Promise.resolve()).then(function () { return api('GET', '/api/timezone'); }).then(function (r) { if (r.ok) S.tz = r.data; R(); });
+  });
+};
 
 V.info = function () {
   var b = S.bi, h = head(t('infoTitle'));
   if (!b) return h + wait(t('loading'));
+  h += settings();
   var f = b.firmware || {}, ru = b.running || {}, hw = b.hardware || {}, me = b.memory || {}, n = b.network || {}, sv = b.services || {}, mq = sv.mqtt || {};
   var grp = function (title, rows) { return hd(title) + card(rows, 't0'); };
   h += grp(t('ig.fw'), row(t('bi.ver'), t('fwRun', {v: f.version, s: f.slot})) + row(t('bi.built'), f.built) + row('ESP-IDF', f.idf) +
@@ -484,10 +619,57 @@ A.restartGo = function () {
   S.busy.ask = true;
   api('POST', '/api/restart').then(function (r) {
     S.busy.ask = false;
-    if (r.ok) waitRestart(t('waitRestart'), '#info'); else fail(r);
+    // From setup's pair, setup continues where it was.
+    if (r.ok) waitRestart(t('waitRestart'), S.scr === 'pair' ? '' : '#info'); else fail(r);
     R();
   });
 };
+
+// ---- Time zones --------------------------------------------------------------
+
+// The bridge gets a zone as a POSIX TZ rule, made here from the browser's
+// own zone data, so it needs no table of zones (docs/http-api.md#time-zone).
+// Zone z's UTC offset at time ms, in minutes east. The calendar and digits
+// are pinned, so the phone's language can't change the numbers.
+function tzOff(z, ms) {
+  var p = {}, n = 'numeric';
+  new Intl.DateTimeFormat(undefined, {timeZone: z, hourCycle: 'h23', calendar: 'gregory', numberingSystem: 'latn',
+    year: n, month: n, day: n, hour: n, minute: n}).formatToParts(ms).forEach(function (x) { p[x.type] = +x.value; });
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(ms / 6e4) * 6e4) / 6e4);
+}
+function two(n) { return (n < 10 ? '0' : '') + n; }
+// <+01>, <-0330>; and the POSIX offset, west positive: -1, 3:30.
+function tzAbbr(o) { var a = Math.abs(o); return '<' + (o < 0 ? '-' : '+') + two(a / 60 | 0) + (a % 60 ? two(a % 60) : '') + '>'; }
+function tzP(o) { var a = Math.abs(o); return (o > 0 ? '-' : '') + (a / 60 | 0) + (a % 60 ? ':' + two(a % 60) : ''); }
+// A change at time t, as Mm.w.d/time on the wall clock just before it
+// (offset o). Week 5 is the month's last; /2 is the default time.
+function tzM(t, o) {
+  var d = new Date(t + o * 6e4), dd = d.getUTCDate(), m = d.getUTCMonth(), h = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return 'M' + (m + 1) + '.' + (dd + 7 > new Date(Date.UTC(d.getUTCFullYear(), m + 1, 0)).getUTCDate() ? 5 : Math.ceil(dd / 7)) + '.' +
+    d.getUTCDay() + (h === 120 ? '' : '/' + (h / 60 | 0) + (h % 60 ? ':' + two(h % 60) : ''));
+}
+// The rule for zone z: this year's offsets, sampled weekly, each change
+// found to the minute. A year without exactly two changes keeps the
+// current offset all year.
+function tzRule(z) {
+  var y = new Date().getFullYear(), t = Date.UTC(y, 0, 1), e = Date.UTC(y + 1, 0, 1), o = tzOff(z, t), ch = [], n, u, lo, hi, mid;
+  for (; t < e; t = u) {
+    u = Math.min(t + 6048e5, e);
+    if ((n = tzOff(z, u)) === o) continue;
+    for (lo = t, hi = u; hi - lo > 6e4;) {
+      mid = lo + Math.floor((hi - lo) / 12e4) * 6e4;
+      if (tzOff(z, mid) === o) lo = mid; else hi = mid;
+    }
+    ch.push([hi, o, n]);
+    o = n;
+  }
+  if (ch.length !== 2) return tzAbbr(o = tzOff(z, Date.now())) + tzP(o);
+  // Daylight saving is the larger offset, whichever change comes first.
+  var on = ch[0][2] > ch[0][1] ? ch[0] : ch[1], off = on === ch[0] ? ch[1] : ch[0], s = on[1], d = on[2];
+  return tzAbbr(s) + tzP(s) + tzAbbr(d) + (d - s === 60 ? '' : tzP(d)) + ',' + tzM(on[0], s) + ',' + tzM(off[0], d);
+}
+// The browser's zone, or '' where Intl lacks time zones.
+function tzHere() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
 
 // ---- Logs ------------------------------------------------------------------
 
@@ -728,7 +910,7 @@ V.fw = function () {
   // Settings backup
   h += hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
   if (S.rsrBad) h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' + T('rsrBad') + '</span></div>';
-  return h;
+  return h + card(link(t('erBtn'), 'erAsk', null, 'bd'));
 };
 A.fwCheck = function () {
   S.busy.chk = true;
@@ -800,10 +982,13 @@ A.rbGo = function () {
   });
 };
 
-// Settings backup: the admin password again, then a JSON download.
+// Settings backup: the admin password again, then a JSON download. A
+// bridge without a password sends it at once.
 A.bkAsk = function () {
   S.v.bkp = '';
   S.show.bkp = false;
+  S.sheet = null;
+  if (adm() !== 'set') return A.backup();
   S.sheet = {k: 'backup'};
   S.focusId = 'bkp';
 };
@@ -814,7 +999,7 @@ SHEETS.backup = function (sh) {
     sheetBtns(sh.busy ? t('bkBusy') : t('bkGo'), null, {type: 'submit', off: !S.v.bkp || sh.busy}) + '</form>';
 };
 A.backup = function () {
-  var sh = S.sheet;
+  var sh = S.sheet || {};
   sh.busy = true;
   api('POST', '/api/backup', {password: S.v.bkp}, {blob: 1, quiet: 1, timeout: 30000}).then(function (r) {
     sh.busy = false;
@@ -824,10 +1009,54 @@ A.backup = function () {
       S.sheet = null;
       S.v.bkp = '';
     } else if (r.status === 401) needLogin();
-    else sh.err = errText(r);
+    else if (S.sheet) sh.err = errText(r);
+    else fail(r);
     R();
   });
 };
+// Erase all settings (docs/settings-page.md#erase-all-settings), asked
+// three times: what goes, the bridge ID and password typed, then 5 s to
+// cancel before the request leaves. Closing the sheet stops the count.
+A.erAsk = function () { S.v.erid = S.v.erpw = ''; S.sheet = {k: 'erase', n: 0}; };
+A.erNext = function () { S.sheet.n = 1; S.focusId = 'erid'; };
+function erAp() { return 'KazeBridge32-' + (S.info.bridge_id || ''); }
+SHEETS.erase = function (sh) {
+  var id = S.info.bridge_id || '', pw = adm() === 'set';
+  if (sh.n === 2) {
+    return sheetHead(t('erTitle')) + '<div class="hero badc">' + (sh.left > 0 ? '<b style="font-size:34px">' + sh.left + '</b>' : spin(40)) +
+      '</div><p class="lead ctr" role="status">' + (sh.left > 0 ? T('erCount', {n: sh.left}) : T('waitTitle')) + '</p>' + (sh.left > 0 ? btn(t('cancel'), 'close', {cls: 'b2 mt'}) : '');
+  }
+  if (!sh.n) {
+    return sheetHead(t('erTitle'), t('erLead', {ap: erAp()})) + '<div class="tips">' + tl('erList').map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') +
+      '</div><p class="note">' + T('erAfter') + '</p><button type="button" class="tl" data-a="bkAsk" style="align-self:flex-start">' + T('bkBtn') + '</button>' +
+      sheetBtns(t('cont'), 'erNext', {cls: 'bred'});
+  }
+  return sheetHead(t('erTitle'), t('erType', {id: id})) + '<form data-f="erGo" class="col">' + userField() +
+    '<label class="lbl" for="erid">' + T('rsr.id') + '</label>' + inp('erid', {cls: 'in', max: 8}) +
+    (pw ? '<label class="lbl" for="erpw">' + T('adminPw') + '</label>' + inp('erpw', {cls: 'in', pw: 1, ac: 'current-password', bad: !!sh.err}) : '') + errLine(sh.err) +
+    sheetBtns(t('erGo'), null, {type: 'submit', cls: 'bred', off: (S.v.erid || '').toUpperCase() !== id.toUpperCase() || pw && !S.v.erpw}) + '</form>';
+};
+A.erGo = function () {
+  var sh = S.sheet;
+  sh.n = 2;
+  sh.left = 5;
+  sh.err = null;
+  var tm = setInterval(function () {
+    if (S.sheet !== sh) return clearInterval(tm);
+    if (--sh.left > 0) return R();
+    clearInterval(tm);
+    R();
+    api('POST', '/api/factory-reset', {bridge_id: S.v.erid, password: S.v.erpw || ''}, {quiet: 1}).then(function (r) {
+      if (r.ok) { wsStop(); go('erased'); } else if (S.sheet === sh) { sh.n = 1; sh.err = errText(r); }
+      R();
+    });
+  }, 1000);
+};
+// Nothing more to do here: the bridge has left the network.
+V.erased = function () {
+  return '<div class="hero okc">' + ic('check', 40) + '</div><h1>' + T('erDone') + '</h1><p class="lead">' + T('erDoneLead', {ap: erAp()}) + '</p>';
+};
+
 A.rsrPick = function () { S.rsrBad = false; document.getElementById('f-bak').click(); };
 // Shows what a backup holds before anything changes.
 function restoreCheck(file) {

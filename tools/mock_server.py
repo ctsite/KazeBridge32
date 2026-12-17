@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import socket
 import struct
 import subprocess
@@ -52,7 +53,7 @@ I18N_SRC = i18n.I18N_DIR
 
 SCENARIOS = {
     "mode": (["setup", "normal"], "start in setup mode or after setup"),
-    "admin": (["unset", "set"], "admin password already set (password: kazebridge)"),
+    "admin": (["unset", "set", "declined"], "admin password already set (password: kazebridge), or declined"),
     "via": (["auto", "hotspot", "home"], "where requests come from; auto: by host name"),
     "wifi": (["ok", "wrong_password", "not_found", "no_ip"], "outcome of joining Wi-Fi"),
     "credential": (["ok", "rejected", "unreachable"], "adapter key check (13 equal digits are always rejected)"),
@@ -61,7 +62,8 @@ SCENARIOS = {
     "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
-    "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build)"),
+    "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build), chosen from the start"),
+    "platform": (["ok", "failed"], "starting the platform at the pairing screen"),
     "integrations": (["all", "daikin"], "every integration, as official images carry them; or Daikin only, as a custom build"),
     "edition": (["full", "no_psram", "flash"], "a full bridge, or a reduced one: no PSRAM, or the 4 MB build"),
     "accounts": (["none", "signed_in", "error"], "the cloud accounts' state at start (with integrations=all)"),
@@ -77,7 +79,8 @@ BRIDGE_ID = "0A1B"
 VERSION = "0.1.0"
 PREVIOUS = "0.0.9"
 LATEST = "0.2.0"
-HOSTNAME = "kazebridge32-%s.local" % BRIDGE_ID.lower()
+HOSTNAME = "kazebridge32-%s" % BRIDGE_ID.lower()
+HOTSPOT_NET = (0xC0A80400, 0xFFFFFF00)
 
 NETWORKS = [
     {"ssid": "Home Network", "rssi": -48, "level": 3, "secure": True, "channel": 6},
@@ -144,12 +147,15 @@ class Bridge:
         sc = self.sc
         normal = sc["mode"] == "normal"
         self.mode = sc["mode"]
-        self.admin_set = sc["admin"] == "set"
+        self.admin = sc["admin"]
         self.admin_password = ADMIN_PASSWORD
         self.sessions = {}
         self.failed_logins = 0
         self.lang = None
-        self.platform = "homekit" if normal else None
+        # An image with one platform reports it as chosen from the start;
+        # in setup it runs only once the pairing screen starts it.
+        self.platform = "homekit" if normal or sc["platforms"] == "homekit" else None
+        self.platform_running = normal
         # When the fake controllers "pair": at once after setup, a few seconds
         # after a platform is chosen during setup.
         self.paired_at = 0 if normal else None
@@ -161,12 +167,17 @@ class Bridge:
         self.slot = "ota_0"
         self.ota = {"phase": "idle", "pct": None, "error": None, "version": None}
         self.scan = {"scanning": False, "networks": []}
-        self.wifi = {"phase": "idle", "error": None, "ssid": None, "ip": None, "hostname": HOSTNAME}
+        self.hostname = HOSTNAME
+        self.ipv4 = {"mode": "dhcp", "ip": "", "netmask": "", "gateway": "", "dns": ""}
+        self.tz = {"auto": True, "name": "", "rule": "", "offset_min": 0}
+        self.wifi = {"phase": "idle", "error": None, "ssid": None, "ip": None, "hostname": HOSTNAME + ".local"}
         self.joined_at = 0
         # A page on the home network means the bridge already joined it,
         # as after Wi-Fi from the web installer.
+        self.net_ssid = None
         if normal or sc["via"] == "home":
             self.wifi.update(phase="joined", ssid="Home Network", ip=self.home_ip())
+            self.net_ssid = "Home Network"
             self.joined_at = now() - (3600 if normal else 60)
         self.disc_running = False
         self.probe = None
@@ -225,6 +236,12 @@ class Bridge:
 
     def reduced(self):
         return self.sc["edition"] != "full"
+
+    def current(self):
+        """The addresses the bridge uses now (made up, apart from a static setting)."""
+        if self.ipv4["mode"] == "static":
+            return {k: self.ipv4[k] or self.ipv4["gateway"] for k in ("ip", "netmask", "gateway", "dns")}
+        return {"ip": "192.0.2.30", "netmask": "255.255.255.0", "gateway": "192.0.2.1", "dns": "192.0.2.1"}
 
     def all_candidates(self, integration):
         base = {
@@ -353,14 +370,18 @@ class Bridge:
                 acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None}
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,
                          "units": sum(1 for u in self.units if u["integration"] == g["id"])})
-        joined = self.wifi["phase"] == "joined"
+        # After setup the bridge stays on its saved network while it tries
+        # another one, and when that fails.
+        joined = self.wifi["phase"] == "joined" or (self.mode == "normal" and self.net_ssid)
         return {
-            "name": "KazeBridge32", "bridge_id": BRIDGE_ID, "hostname": HOSTNAME,
-            "ip": self.wifi["ip"] if joined else None, "hotspot": "KazeBridge32-%s" % BRIDGE_ID, "via": via,
+            "name": "KazeBridge32", "bridge_id": BRIDGE_ID, "hostname": self.hostname + ".local",
+            "ip": self.home_ip() if joined else None,
+            "hotspot": "KazeBridge32-%s" % BRIDGE_ID if self.mode == "setup" or via == "hotspot" else None,
+            "via": via,
             "version": self.version, "chip": "ESP32", "mode": self.mode, "setup_screen": self.setup_screen,
-            "wifi_ssid": self.wifi["ssid"] if joined else None, "lang": self.lang, "platform": self.platform,
+            "wifi_ssid": self.net_ssid if joined else None, "lang": self.lang, "platform": self.platform,
             "platforms": ["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"],
-            "admin_set": self.admin_set, "logged_in": logged_in, "integrations": ints,
+            "admin": self.admin, "admin_set": self.admin == "set", "logged_in": logged_in, "integrations": ints,
             "edition": "reduced" if self.reduced() else "full",
             "edition_reason": self.sc["edition"] if self.reduced() else None,
         }
@@ -372,11 +393,11 @@ class Bridge:
 
     # The firmware ends setup by itself once a controller pairs.
     def auto_finish(self):
-        if self.mode == "setup" and self.admin_set and self.controllers() > 0:
+        if self.mode == "setup" and self.admin != "unset" and self.controllers() > 0:
             self.finish("a controller paired")
 
     def controllers(self):
-        if not self.platform or self.paired_at is None or now() < self.paired_at:
+        if not self.platform_running or self.paired_at is None or now() < self.paired_at:
             return 0
         return 2 if self.mode == "normal" else 1
 
@@ -446,6 +467,8 @@ class Bridge:
                 self.restart_reason = reason
                 if then:
                     then()
+                # A chosen platform starts at boot, before anything else.
+                self.platform_running = bool(self.platform)
             self.log("I", "boot", "KazeBridge32 %s (mock), ESP32, restart reason: %s" % (self.version, reason))
         threading.Thread(target=run, daemon=True).start()
 
@@ -493,6 +516,45 @@ def ws_frame(data, opcode=0x1):
     return head + data
 
 
+HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
+RULE_RE = re.compile(r"^[A-Za-z0-9<>+\-,.:/]{1,63}$")
+
+
+def valid_rule(rule):
+    return isinstance(rule, str) and bool(RULE_RE.match(rule))
+
+
+def rule_offset(rule):
+    """The standard offset of a POSIX TZ rule, in minutes east."""
+    m = re.match(r"^(?:<[^>]*>|[A-Za-z]+)([+-]?)(\d+)(?::(\d+))?", rule)
+    if not m:
+        return 0
+    v = int(m.group(2)) * 60 + int(m.group(3) or 0)
+    return v if m.group(1) == "-" else -v
+
+
+def ip4(s):
+    parts = s.split(".") if isinstance(s, str) else []
+    if len(parts) != 4 or not all(p.isdigit() and len(p) <= 3 and int(p) <= 255 for p in parts):
+        return None
+    return int.from_bytes(bytes(int(p) for p in parts), "big")
+
+
+def bad_ipv4(v):
+    """The bridge's checks of a static address (docs/http-api.md#network)."""
+    a, m, g = ip4(v.get("ip")), ip4(v.get("netmask")), ip4(v.get("gateway"))
+    dns = v.get("dns") or ""
+    if a is None or m is None or g is None or (dns and ip4(dns) is None):
+        return True
+    inv = ~m & 0xFFFFFFFF
+    if m == 0 or (inv + 1) & inv:
+        return True
+    host = a & inv
+    if host in (0, inv) or (g & m) != (a & m):
+        return True
+    return (a ^ HOTSPOT_NET[0]) & m & HOTSPOT_NET[1] == 0
+
+
 def later(s, fn):
     t = threading.Timer(s, fn)
     t.daemon = True
@@ -537,7 +599,7 @@ class Handler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").split(":")[0]
         return "hotspot" if host == "localhost" else "home"
 
-    def session(self):
+    def cookie(self):
         cookie = self.headers.get("Cookie") or ""
         for part in cookie.split(";"):
             k, _, v = part.strip().partition("=")
@@ -545,6 +607,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.b.sessions[v] = now()
                 return v
         return None
+
+    def session(self):
+        """Whether the request counts as signed in: a session cookie, or,
+        without a password, any request from the home network."""
+        if self.b.admin == "declined":
+            return self.via() == "home"
+        return self.cookie() is not None
 
     def body(self):
         # Read once in route(), so an early error answer never leaves the
@@ -637,7 +706,8 @@ class Handler(BaseHTTPRequestHandler):
         return fn(*args)
 
     # Access rules (docs/http-api.md#access-rules), as in kb_web_api.c:
-    #   hotspot         the Wi-Fi endpoints: hotspot clients; a session after setup
+    #   hotspot         the Wi-Fi endpoints: hotspot clients in setup; a session
+    #                   from either side after setup (Change Network)
     #   setup           setup mode only: a hotspot client or a session
     #   setup_open      open in setup mode (language, clock); a session after setup
     #   setup_or_admin  a session (setup steps that also work after setup)
@@ -646,7 +716,7 @@ class Handler(BaseHTTPRequestHandler):
         b, via = self.b, self.via()
         b.auto_finish()
         if kind == "hotspot":
-            if via != "hotspot":
+            if b.mode == "setup" and via != "hotspot":
                 self.err(403, "hotspot_only")
                 return False
             if b.mode != "setup" and not self.session():
@@ -694,7 +764,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "choices": {k: v[0] for k, v in SCENARIOS.items()}})
         with b.lock:
             b.sc.update(changes)
-            if {"mode", "admin", "integrations"} & set(changes):
+            if {"mode", "admin", "integrations", "platforms"} & set(changes):
                 b.reset()
         print("mock: scenario %s" % fmt_scenario(b.sc))
         return self.send(200, {"scenario": b.sc, "choices": {k: v[0] for k, v in SCENARIOS.items()}})
@@ -703,7 +773,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_api_info(self):
         self.b.auto_finish()
-        self.send(200, self.b.info(self.via(), bool(self.session())))
+        self.send(200, self.b.info(self.via(), self.session()))
 
     def get_api_reach(self):
         b, via = self.b, self.via()
@@ -722,8 +792,11 @@ class Handler(BaseHTTPRequestHandler):
         if d is None:
             return self.err(400, "bad_request")
         tz = d.get("tz_offset_min")
-        if isinstance(tz, int) and -840 <= tz <= 840:
-            self.b.tz = tz
+        # The zone is taken only while the time zone is automatic.
+        if self.b.tz["auto"] and isinstance(tz, int) and -840 <= tz <= 840:
+            self.b.tz["offset_min"] = tz
+            if valid_rule(d.get("tz_rule")) and isinstance(d.get("tz_name"), str):
+                self.b.tz.update(name=d["tz_name"][:63], rule=d["tz_rule"])
         self.send(200, {})
 
     def put_api_lang(self):
@@ -810,7 +883,13 @@ class Handler(BaseHTTPRequestHandler):
         if not d or not d.get("ssid"):
             return self.err(400, "bad_request")
         b, outcome = self.b, self.b.sc["wifi"]
-        b.wifi = {"phase": "joining", "error": None, "ssid": d["ssid"], "ip": None, "hostname": HOSTNAME}
+        change = b.mode == "normal"
+        if change:
+            # Change Network: the bridge leaves the saved network for a few
+            # seconds; "wrongpass" fails, anything else joins.
+            outcome = "wrong_password" if d.get("password") == "wrongpass" else "ok"
+            b.down_until = now() + 3
+        b.wifi = {"phase": "joining", "error": None, "ssid": d["ssid"], "ip": None, "hostname": b.hostname + ".local"}
         b.log("I", "wifi", "joining %s" % d["ssid"])
 
         def ev():
@@ -821,6 +900,8 @@ class Handler(BaseHTTPRequestHandler):
             if outcome in ("wrong_password", "not_found"):
                 b.wifi.update(phase="failed", error=outcome)
                 b.log("W", "wifi", "join failed: %s" % outcome)
+                if change:
+                    b.log("I", "wifi", "back on %s" % b.net_ssid)
             else:
                 b.wifi.update(phase="dhcp")
                 later(1.4, step2)
@@ -833,6 +914,10 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 b.wifi.update(phase="joined", ip=b.home_ip())
                 b.joined_at = now()
+                if change and b.net_ssid != b.wifi["ssid"]:
+                    # A static address belongs to the network it was saved on.
+                    b.ipv4 = {"mode": "dhcp", "ip": "", "netmask": "", "gateway": "", "dns": ""}
+                b.net_ssid = b.wifi["ssid"]
                 b.log("I", "wifi", "got IP %s, RSSI -58 dBm" % b.home_ip())
             ev()
         later(1.8, step1)
@@ -1006,11 +1091,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(400, "bad_request")
         if p == b.platform:
             return self.send(200, {})
-        if b.mode == "setup" and not b.platform:
-            b.paired_at = now() + 12
-            b.ready_at = now() + 2
+        if b.mode == "setup" and not b.platform_running:
+            # Only stored: the pairing screen starts it.
             b.platform = p
-            b.log("I", "hap" if p == "homekit" else "matter", "%s started" % p)
+            b.log("I", "boot", "platform %s chosen" % p)
             return self.send(200, {})
 
         def switch():
@@ -1020,13 +1104,30 @@ class Handler(BaseHTTPRequestHandler):
         b.restart("platform_switch", switch)
         self.send(202, {})
 
+    def post_api_platform_start(self):
+        if not self.need("setup_or_admin"):
+            return
+        b = self.b
+        if not b.platform:
+            return self.err(409, "no_platform")
+        if b.platform_running:
+            return self.send(200, {})
+        time.sleep(1.5)
+        if b.sc["platform"] == "failed":
+            b.log("E", "hap" if b.platform == "homekit" else "matter", "start failed: ESP_ERR_NO_MEM")
+            return self.err(500, "platform_failed")
+        b.platform_running = True
+        b.paired_at = now() + 12
+        b.log("I", "hap" if b.platform == "homekit" else "matter", "%s started" % b.platform)
+        self.send(200, {})
+
     def get_api_pairing(self):
         if not self.need("setup_or_admin"):
             return
         b = self.b
         if not b.platform:
             return self.err(409, "no_platform")
-        if now() < getattr(b, "ready_at", 0):
+        if not b.platform_running:
             return self.err(503, "not_ready")
         hk = b.platform == "homekit"
         self.send(200, {
@@ -1050,7 +1151,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.need("setup"):
             return
         b = self.b
-        if not b.admin_set:
+        if b.admin == "unset":
             return self.err(409, "no_password")
         b.finish("by the page")
         self.send(200, {})
@@ -1068,36 +1169,109 @@ class Handler(BaseHTTPRequestHandler):
     def post_api_admin_password(self):
         b = self.b
         d = self.json_body() or {}
-        if b.admin_set:
+        if b.admin == "set":
             return self.err(409, "password_set")
         if b.mode == "setup" and self.via() == "hotspot":
             return self.err(403, "home_network_only")
         if len(d.get("password") or "") < 8:
             return self.err(400, "bad_request")
-        b.admin_set = True
+        b.admin = "set"
         b.admin_password = d["password"]
         b.log("I", "http", "admin password set")
         self.send(200, {}, headers=self.new_session())
 
-    def post_api_login(self):
+    def post_api_admin_decline(self):
         b = self.b
-        d = self.json_body() or {}
+        if b.admin == "set":
+            return self.err(409, "password_set")
+        if self.via() != "home":
+            return self.err(403, "home_network_only")
+        b.admin = "declined"
+        b.log("W", "http", "admin password declined: the home network is trusted")
+        self.send(200, {})
+
+    def check_password(self, d):
+        """The admin password again, counted toward the sign-in limit."""
+        b = self.b
         if b.failed_logins >= 5:
-            return self.err(429, "too_many_attempts", retry_s=30)
+            self.err(429, "too_many_attempts", retry_s=30)
+            return False
         if d.get("password") != b.admin_password:
             b.failed_logins += 1
             if b.failed_logins >= 5:
                 later(30, lambda: setattr(b, "failed_logins", 0))
             b.log("W", "http", "wrong admin password")
-            return self.err(403, "wrong_password")
+            self.err(403, "wrong_password")
+            return False
         b.failed_logins = 0
-        self.send(200, {}, headers=self.new_session())
+        return True
+
+    def post_api_login(self):
+        if self.check_password(self.json_body() or {}):
+            self.send(200, {}, headers=self.new_session())
 
     def post_api_logout(self):
-        sid = self.session()
+        sid = self.cookie()
         if sid:
             self.b.sessions.pop(sid, None)
         self.send(200, {}, headers={"Set-Cookie": "kb_session=; Max-Age=0; Path=/"})
+
+    # ---- network and time zone ---------------------------------------------------
+
+    def network_view(self):
+        b = self.b
+        return {"hostname": b.hostname, "default_hostname": HOSTNAME, "ipv4": dict(b.ipv4), "current": b.current()}
+
+    def get_api_network(self):
+        if self.need("admin"):
+            self.send(200, self.network_view())
+
+    def put_api_network(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        d = self.json_body()
+        if not isinstance(d, dict) or not ({"hostname", "ipv4"} & set(d)):
+            return self.err(400, "bad_request")
+        host = d.get("hostname", b.hostname)
+        if host is None:
+            host = HOSTNAME
+        if not isinstance(host, str) or not HOST_RE.match(host.lower()):
+            return self.err(400, "bad_hostname")
+        v = d.get("ipv4", b.ipv4)
+        if not isinstance(v, dict) or v.get("mode") not in ("dhcp", "static"):
+            return self.err(400, "bad_request")
+        if v["mode"] == "static" and bad_ipv4(v):
+            return self.err(400, "bad_address")
+        if host.lower() != b.hostname:
+            b.hostname = host.lower()
+            b.wifi["hostname"] = b.hostname + ".local"
+            b.log("I", "wifi", "hostname %s.local" % b.hostname)
+        if "ipv4" in d:
+            b.ipv4 = {k: (v.get(k) or "") if v["mode"] == "static" else "" for k in ("ip", "netmask", "gateway", "dns")}
+            b.ipv4["mode"] = v["mode"]
+            b.log("I", "wifi", "IPv4 %s" % (b.ipv4["ip"] if v["mode"] == "static" else "from DHCP"))
+        self.send(200, self.network_view())
+
+    def get_api_timezone(self):
+        if self.need("admin"):
+            self.send(200, self.b.tz)
+
+    def put_api_timezone(self):
+        if not self.need("admin"):
+            return
+        d = self.json_body()
+        tz = self.b.tz
+        if not isinstance(d, dict) or not isinstance(d.get("auto"), bool):
+            return self.err(400, "bad_request")
+        if d["auto"]:
+            tz["auto"] = True
+        elif not valid_rule(d.get("rule")) or not isinstance(d.get("name"), str):
+            return self.err(400, "bad_request")
+        else:
+            tz.update(auto=False, name=d["name"][:63], rule=d["rule"], offset_min=rule_offset(d["rule"]))
+        self.b.log("I", "boot", "time zone %s" % ("automatic" if tz["auto"] else tz["rule"]))
+        self.send(200, tz)
 
     # ---- status and units -----------------------------------------------------------
 
@@ -1124,10 +1298,8 @@ class Handler(BaseHTTPRequestHandler):
                          "psram": 0 if b.reduced() else 4194304, "mac": "02:00:00:00:0a:1b", "bridge_id": BRIDGE_ID},
             "memory": {"heap_free": s["heap_free"], "heap_min": s["heap_min"], "heap_largest": 110592,
                        "psram_free": None if b.reduced() else 3900000},
-            "network": {"ssid": b.wifi["ssid"], "rssi": s["rssi"], "rssi_level": "good", "channel": 6,
-                        "bssid": "02:00:00:00:00:01", "hostname": "kazebridge32-%s.local" % BRIDGE_ID.lower(),
-                        "ip": "192.0.2.30", "netmask": "255.255.255.0", "gateway": "192.0.2.1", "dns": "192.0.2.1",
-                        "hotspot": b.mode == "setup"},
+            "network": dict(b.current(), ssid=b.net_ssid, rssi=s["rssi"], rssi_level="good", channel=6,
+                            bssid="02:00:00:00:00:01", hostname=b.hostname + ".local", hotspot=b.mode == "setup"),
             "services": {"platform": b.platform, "controllers": s["controllers"],
                          "mqtt": {"state": s["mqtt"], "broker": "%s:%d" % (b.mqtt["host"], b.mqtt["port"]) if on else None,
                                   "tls": on and b.mqtt["tls"], "client_id": "%s_%s" % (b.mqtt["prefix"], BRIDGE_ID) if on else None},
@@ -1471,14 +1643,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         b = self.b
         d = self.json_body() or {}
-        if b.failed_logins >= 5:
-            return self.err(429, "too_many_attempts", retry_s=30)
-        if d.get("password") != b.admin_password:
-            b.failed_logins += 1
-            if b.failed_logins >= 5:
-                later(30, lambda: setattr(b, "failed_logins", 0))
-            return self.err(403, "wrong_password")
-        b.failed_logins = 0
+        # A bridge without a password sends it at once.
+        if b.admin == "set" and not self.check_password(d):
+            return
         doc = {"kazebridge32_backup": 1, "bridge_id": BRIDGE_ID, "firmware": b.version, "created_at": int(now()),
                "docs": {"net": {"ssid": b.wifi["ssid"] or "Home Network", "pass": "mock-password"},
                         "mqtt": {"host": b.mqtt["host"], "port": b.mqtt["port"]}}}
@@ -1518,6 +1685,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(400, "not_a_backup")
         self.b.log("I", "boot", "settings restored, restarting")
         self.b.restart("restore")
+        self.send(202, {})
+
+    def post_api_factory_reset(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        d = self.json_body() or {}
+        if str(d.get("bridge_id") or "").upper() != BRIDGE_ID:
+            return self.err(400, "bad_confirm")
+        if b.admin == "set" and not self.check_password(d):
+            return
+        b.log("W", "boot", "erasing every setting, restarting")
+
+        def erased():
+            # As right after installing: setup mode, nothing saved.
+            b.sc.update(mode="setup", admin="unset", accounts="none")
+            b.reset()
+        b.restart("power_on", erased)
         self.send(202, {})
 
 

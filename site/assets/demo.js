@@ -15,6 +15,12 @@
   var L = cfg.langs[code];
   var ID = '0A1B', HOST = 'kazebridge32-0a1b.local', IP = '192.0.2.30', BROKER = '192.0.2.10';
   var VERSION = cfg.version || '0.1.0';
+  // The settings cards on Bridge Information: name and IP address, and the
+  // time zone, automatic from this browser.
+  var NET = {hostname: 'kazebridge32-0a1b', default_hostname: 'kazebridge32-0a1b',
+    ipv4: {mode: 'dhcp', ip: '', netmask: '', gateway: '', dns: ''},
+    current: {ip: IP, netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1'}};
+  var TZ = {auto: true, name: '', rule: '', offset_min: 0};
 
   function now() { return Date.now(); }
   function later(ms, fn) { return setTimeout(fn, ms); }
@@ -156,7 +162,7 @@
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
-      platform: B.platform, platforms: ['homekit', 'matter'], admin_set: true, logged_in: B.loggedIn, integrations: ints,
+      platform: B.platform, platforms: ['homekit', 'matter'], admin: 'set', admin_set: true, logged_in: B.loggedIn, integrations: ints,
       edition: 'full', edition_reason: null};
   }
   function bridgeSummary() {
@@ -352,7 +358,34 @@
       case 'GET /api/reach': return ok({via: 'home'});
       case 'GET /api/lang': return ok({lang: B.lang});
       case 'PUT /api/lang': B.lang = body && body.lang || null; return ok();
-      case 'PUT /api/time': return ok();
+      case 'PUT /api/time':
+        if (TZ.auto && body) { TZ.name = body.tz_name || ''; TZ.rule = body.tz_rule || ''; }
+        return ok();
+      case 'GET /api/network': return ok(NET);
+      case 'PUT /api/network':
+        if (!body) return err(400, 'bad_request');
+        if (body.hostname !== undefined) NET.hostname = body.hostname || NET.default_hostname;
+        if (body.ipv4) NET.ipv4 = body.ipv4.mode === 'static' ? body.ipv4 : {mode: 'dhcp', ip: '', netmask: '', gateway: '', dns: ''};
+        return ok(NET);
+      case 'GET /api/timezone':
+        TZ.offset_min = -new Date().getTimezoneOffset();
+        return ok(TZ);
+      case 'PUT /api/timezone':
+        if (!body) return err(400, 'bad_request');
+        TZ.auto = !!body.auto;
+        if (!TZ.auto) { TZ.name = body.name || ''; TZ.rule = body.rule || ''; }
+        return ok();
+      // Change Network lists the demo's own network, and can't leave it.
+      case 'POST /api/wifi/scan': return ok({}, 202);
+      case 'GET /api/wifi/scan':
+        return ok({scanning: false, networks: [{ssid: L.ssid, rssi: rssi(), level: 3, secure: true, channel: 6}]});
+      case 'POST /api/wifi/connect': return err(409, 'busy');
+      // Nothing is erased: the page shows its last screen, and a reload
+      // starts the demo again.
+      case 'POST /api/factory-reset':
+        if (!body || String(body.bridge_id).toUpperCase() !== ID) return err(400, 'bad_confirm');
+        if (!body.password) return err(403, 'wrong_password');
+        return ok({}, 202);
       case 'GET /api/wifi/status': return ok({phase: 'joined', error: null, ssid: L.ssid, ip: IP, hostname: HOST});
       case 'POST /api/login':
         if (!body || !body.password) return err(403, 'wrong_password');

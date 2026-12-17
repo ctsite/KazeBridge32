@@ -98,6 +98,7 @@ h2 { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; over
 .sk .tile { background: var(--fill); }
 .sk i { display: block; height: 11px; width: 58%; border-radius: 6px; background: var(--fill); animation: pulse 1.4s ease-in-out infinite; }
 .sk i + i { width: 34%; margin-top: 9px; }
+.mid.sk { min-height: 110px; justify-content: center; }
 .dock { position: sticky; bottom: 0; z-index: 4; margin: 16px -20px 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
 .tabbed .dock { bottom: calc(67px + env(safe-area-inset-bottom)); }
 .priv { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; }
@@ -142,6 +143,7 @@ h2 { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; over
 .box { margin-top: 16px; padding: 14px 16px; border-radius: 14px; background: var(--fill); font-size: 13px; line-height: 1.55; color: var(--sub); overflow-wrap: anywhere; }
 .alert { margin-top: 16px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--badbg); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .alert.w { background: var(--warnbg); }
+.alert .tx { flex: 1; }
 .alert.g { background: var(--okbg); color: var(--ok); font-weight: 600; font-size: 15px; align-items: center; }
 .alert b { display: block; font-size: 15px; color: var(--bad); margin-bottom: 4px; }
 .tips { padding: 6px 16px; }
@@ -169,6 +171,11 @@ ol.steps .num { width: 22px; height: 22px; font-size: 13px; }
 .pw { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 6px 0 16px; margin-top: 24px; background: var(--card); border-radius: 16px; }
 .pw label { flex: none; font-size: 17px; }
 .pw input { flex: 1; min-width: 0; height: 52px; border: 0; background: transparent; font-size: 17px; outline: none; }
+.pw .sfx { color: var(--sub); font-size: 17px; padding-right: 10px; }
+.pw .badb, .f .badb { color: var(--bad); }
+.hd + .pw { margin-top: 0; }
+.f .t2 { display: block; font-size: 13px; color: var(--sub); }
+.f select { flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; font-size: 16px; }
 .in { display: block; width: 100%; margin-top: 6px; height: 52px; border-radius: 14px; border: 2px solid var(--sep); background: var(--bg); padding: 0 14px; font-size: 17px; outline: none; }
 .in:focus { border-color: var(--accent); }
 .in.badb { border-color: var(--bad); }
@@ -248,7 +255,9 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .opt .fx span { display: flex; gap: 7px; }
 .opt .fx b { flex: none; }
 .ring { width: 24px; height: 24px; flex: none; border-radius: 12px; border: 2px solid var(--sep); margin-top: 8px; display: flex; align-items: center; justify-content: center; color: #fff; }
-.opt[aria-checked=true] .ring { border-color: var(--accent); background: var(--accent); }
+.opt[aria-checked=true] .ring, .r[aria-checked=true] .ring { border-color: var(--accent); background: var(--accent); }
+.r .ring { margin: 0; }
+.r[aria-checked=true] .ring { box-shadow: inset 0 0 0 4px var(--card); }
 
 .prog { margin-top: 10px; height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; }
 .prog i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s; }
