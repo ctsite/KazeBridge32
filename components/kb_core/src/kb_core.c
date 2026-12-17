@@ -443,6 +443,22 @@ kb_unit_t *kb_unit_find(const char *integration, const char *local_id)
     return u;
 }
 
+void kb_unit_set_unsupported(kb_unit_t *unit, const char *reason)
+{
+    core_lock();
+    bool was = unit->info.supported;
+    unit->info.supported = false;
+    strlcpy(unit->info.unsupported, reason ? reason : "", sizeof(unit->info.unsupported));
+    char id[KB_ID_LEN], name[KB_NAME_LEN];
+    strlcpy(id, unit->info.id, sizeof(id));
+    strlcpy(name, unit->info.name, sizeof(name));
+    core_unlock();
+    if (was) {
+        ESP_LOGW(TAG, "%s: can't run on this bridge (%s); kept as is", name, reason ? reason : "unsupported");
+        core_emit(KB_EV_UNITS, id);
+    }
+}
+
 void kb_unit_request_poll(kb_unit_t *unit)
 {
     unit->poll_now = true;
@@ -604,6 +620,9 @@ static void run_poll(kb_unit_t *u)
     int64_t t1 = core_now_ms();
     u->last_req_end_ms = t1;
 
+    if (!u->info.supported) {
+        return; // the integration found it can't run here
+    }
     if (err == KB_POLL_SKIPPED) {
         core_lock();
         u->next_poll_ms = t1 + u->poll_ms;
@@ -670,6 +689,16 @@ static void unit_task(void *arg)
 
     while (!u->removing) {
         int64_t now = core_now_ms();
+        if (!u->info.supported) {
+            // Its integration found it can't run here: kept, not polled.
+            if (opened && u->integ->close) {
+                u->integ->close(u, u->drv);
+            }
+            opened = false;
+            u->drv = NULL;
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            continue;
+        }
         if (!opened && !g_core.online) {
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60000));
             continue;
@@ -690,6 +719,8 @@ static void unit_task(void *arg)
                 g_core.first_poll_ms = first + FIRST_POLL_SPACING_MS;
                 u->next_poll_ms = first;
                 core_unlock();
+            } else if (!u->info.supported) {
+                continue; // the integration marked it; nothing failed
             } else {
                 core_lock();
                 if (!u->info.health.last_error[0]) {
@@ -844,7 +875,7 @@ static void load_unit(const char *key, void *ctx)
         cJSON_Delete(doc);
         return;
     }
-    if (g_core.n_units >= CONFIG_KB_MAX_UNITS) {
+    if (g_core.n_units >= g_core.max_units) {
         ESP_LOGW("boot", "Unit limit reached; %s is not loaded", key);
         cJSON_Delete(doc);
         return;
@@ -857,11 +888,88 @@ static void load_unit(const char *key, void *ctx)
     }
 }
 
+// Full or reduced, and the limits that follow from the memory found
+// (docs/architecture.md#full-and-reduced-bridges). Nothing is stored, so
+// the same settings run either way.
+static void settle_edition(int *poll_slots, int *tls_slots)
+{
+    size_t psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+    g_core.psram = psram > 0;
+#if CONFIG_KB_REDUCED_ONLY
+    g_core.edition = KB_EDITION_REDUCED;
+    g_core.edition_reason = "flash";
+#elif CONFIG_KB_FULL_WITHOUT_PSRAM
+    g_core.edition = KB_EDITION_FULL;
+#else
+    g_core.edition = g_core.psram ? KB_EDITION_FULL : KB_EDITION_REDUCED;
+    g_core.edition_reason = g_core.psram ? NULL : "no_psram";
+#endif
+    g_core.max_units = CONFIG_KB_MAX_UNITS;
+#if CONFIG_IDF_TARGET_ESP32
+    if (!g_core.psram && g_core.max_units > 8) {
+        g_core.max_units = 8; // measured on a classic ESP32 without PSRAM, 2026-12-17
+    }
+#endif
+    *poll_slots = CONFIG_KB_POLL_SLOTS;
+    if (!*poll_slots) {
+#if CONFIG_IDF_TARGET_ESP32
+        *poll_slots = g_core.psram ? 4 : 1;
+#else
+        *poll_slots = g_core.psram ? 4 : 2;
+#endif
+    }
+    *tls_slots = CONFIG_KB_TLS_SLOTS ? CONFIG_KB_TLS_SLOTS : g_core.psram ? 4 : 2;
+    if (g_core.edition == KB_EDITION_FULL) {
+        ESP_LOGI("boot", "Full bridge; PSRAM %u KB", (unsigned)(psram / 1024));
+    } else {
+        ESP_LOGI("boot", "Reduced bridge (%s): Daikin DSIOT adapters only", g_core.edition_reason);
+    }
+}
+
+kb_edition_t kb_core_edition(void)
+{
+    return g_core.edition;
+}
+
+const char *kb_core_edition_reason(void)
+{
+    return g_core.edition_reason;
+}
+
+bool kb_core_has_psram(void)
+{
+    return g_core.psram;
+}
+
+int kb_core_max_units(void)
+{
+    return g_core.max_units;
+}
+
+void kb_core_skip_integration(const char *id)
+{
+    if (id && g_core.n_skipped < KB_MAX_INTEGRATIONS) {
+        g_core.skipped[g_core.n_skipped++] = id;
+    }
+}
+
+static bool skipped(const char *integration)
+{
+    for (int i = 0; i < g_core.n_skipped; i++) {
+        if (strcmp(g_core.skipped[i], integration) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 esp_err_t kb_core_init(void)
 {
     g_core.lock = xSemaphoreCreateRecursiveMutex();
-    g_core.tls = xSemaphoreCreateCounting(CONFIG_KB_TLS_SLOTS, CONFIG_KB_TLS_SLOTS);
-    g_core.poll_slots = xSemaphoreCreateCounting(CONFIG_KB_POLL_SLOTS, CONFIG_KB_POLL_SLOTS);
+    int poll_slots, tls_slots;
+    settle_edition(&poll_slots, &tls_slots);
+    g_core.tls = xSemaphoreCreateCounting(tls_slots, tls_slots);
+    g_core.poll_slots = xSemaphoreCreateCounting(poll_slots, poll_slots);
     uint8_t mac[6] = {0};
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(g_core.mac_hex, sizeof(g_core.mac_hex), "%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3],
@@ -911,11 +1019,22 @@ esp_err_t kb_core_start(void)
         int idx = core_integ_index(u->info.integration);
         u->integ = idx >= 0 ? g_core.integ[idx] : NULL;
         u->info.supported = u->integ != NULL && u->info.kind != KB_KIND_UNKNOWN;
-        if (!u->info.supported) {
+        if (!u->info.supported && skipped(u->info.integration)) {
+            u->integ = NULL;
+            strlcpy(u->info.unsupported, "needs_full", sizeof(u->info.unsupported));
+            ESP_LOGW("boot", "%s (%s) needs a full bridge; kept as is", u->info.name, u->info.id);
+        } else if (!u->info.supported) {
             u->integ = NULL;
             ESP_LOGW("boot", "%s (%s) is not supported by this version; kept as is", u->info.name, u->info.id);
         } else {
             strlcpy(u->info.brand, u->integ->brand, sizeof(u->info.brand));
+            if (g_core.edition == KB_EDITION_REDUCED && u->integ->runs_reduced &&
+                !u->integ->runs_reduced(cJSON_GetObjectItemCaseSensitive(u->doc, "cfg"))) {
+                u->info.supported = false;
+                u->integ = NULL;
+                strlcpy(u->info.unsupported, "needs_full", sizeof(u->info.unsupported));
+                ESP_LOGW("boot", "%s (%s) needs a full bridge; kept as is", u->info.name, u->info.id);
+            }
         }
     }
     g_core.started = true;

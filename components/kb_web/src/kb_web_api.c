@@ -860,7 +860,8 @@ static esp_err_t put_mqtt(web_ctx_t *ctx)
     if (err == ESP_OK) {
         return ok(ctx, 202);
     }
-    return web_error(ctx->req, strcmp(why, "storage") == 0 ? 500 : 400, why);
+    int status = strcmp(why, "storage") == 0 ? 500 : strcmp(why, "needs_full") == 0 ? 409 : 400;
+    return web_error(ctx->req, status, why);
 }
 
 // ---- Firmware ------------------------------------------------------------------------

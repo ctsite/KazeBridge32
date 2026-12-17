@@ -1,38 +1,53 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 menu "KazeBridge32 device core"
 
+    config KB_REDUCED_ONLY
+        bool "Always a reduced bridge"
+        default n
+        help
+            A reduced bridge controls Daikin air conditioners with a DSIOT
+            adapter only, has no accounts and runs MQTT without TLS. The
+            4 MB build turns this on: its app slots have no room for the
+            rest, which it leaves out.
+
+    config KB_FULL_WITHOUT_PSRAM
+        bool "Full bridge without PSRAM"
+        default n
+        help
+            Without PSRAM a bridge runs reduced. Turn this on for a chip
+            whose internal RAM was measured to be enough for every
+            feature next to the platform and the web UI.
+
     config KB_MAX_UNITS
         int "Units per bridge"
         range 1 64
-        default 8 if IDF_TARGET_ESP32 && !SPIRAM
         default 12 if IDF_TARGET_ESP32
         default 24
         help
-            The most units one bridge serves, whatever their brands. Each
-            unit has its own task, whose stack is the largest cost. Below
-            this limit, a unit is also added only while memory allows.
+            The most units one bridge serves, whatever their brands. A
+            classic ESP32 without PSRAM serves 8 at most, whatever this
+            says. Below this limit, a unit is also added only while
+            memory allows.
 
     config KB_POLL_SLOTS
         int "Units polling at once"
-        range 1 16
-        default 1 if IDF_TARGET_ESP32 && !SPIRAM
-        default 2 if !SPIRAM
-        default 4
+        range 0 16
+        default 0
         help
-            A poll's reply needs several KB for a moment, and a classic
-            ESP32 without PSRAM has room for about one at a time next to
-            the platform and the web UI. Polls over the limit wait their
-            turn; commands never wait, and neither do units that don't
-            answer, whose polls hold little memory.
+            A poll's reply needs several KB for a moment. Polls over the
+            limit wait their turn; commands never wait, and neither do
+            units that don't answer, whose polls hold little memory.
+            0: 4 with PSRAM, 1 on a classic ESP32 without it, 2 on other
+            chips without it. A reduced bridge polls one unit at a time
+            in any case.
 
     config KB_TLS_SLOTS
         int "TLS sessions open at once for integrations"
-        range 1 8
-        default 2 if !SPIRAM
-        default 4
+        range 0 8
+        default 0
         help
             Every TLS request of an integration, and a cloud integration's
             permanent session, holds one slot. Requests over the limit wait
-            their turn.
+            their turn. 0: 4 with PSRAM, 2 without it.
 
 endmenu

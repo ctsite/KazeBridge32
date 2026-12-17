@@ -425,9 +425,9 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
             result = ESP_ERR_NOT_FOUND;
             continue;
         }
-        if (g_core.n_units >= CONFIG_KB_MAX_UNITS) {
+        if (g_core.n_units >= g_core.max_units) {
             result = ESP_ERR_NO_MEM;
-            ESP_LOGW(TAG, "Unit limit (%d) reached; %s not added", CONFIG_KB_MAX_UNITS, id);
+            ESP_LOGW(TAG, "Unit limit (%d) reached; %s not added", g_core.max_units, id);
             break;
         }
         char prefix[16] = {0};

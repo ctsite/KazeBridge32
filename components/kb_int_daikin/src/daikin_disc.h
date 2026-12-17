@@ -107,6 +107,12 @@ void dk_cfg_set_bool(cJSON *cfg, const char *key, bool value);
 // A new cfg for a candidate.
 cJSON *dk_cfg_new(const char *ip, uint16_t port, dk_proto_t proto);
 
+// Whether a reduced bridge runs this unit
+// (docs/architecture.md#full-and-reduced-bridges): DSIOT, or no protocol
+// yet, which the first poll then finds. A stored protocol this firmware
+// doesn't know, a key or a password all mean another protocol.
+bool dk_cfg_runs_reduced(const dk_cfg_t *c);
+
 // Whether `s` is exactly 13 digits.
 bool dk_key_valid(const char *s);
 

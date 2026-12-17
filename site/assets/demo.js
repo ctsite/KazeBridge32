@@ -87,7 +87,7 @@
     var d = DEVICES[i], n = B.units.length, integ = d[0].split(':')[0], name = L.names[d[1]];
     return {
       id: d[0], integration: integ, name: name, brand: BRAND[integ], kind: d[2], protocol: d[3], cloud: d[4],
-      supported: true, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
+      supported: true, reason: null, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
       ip: d[4] ? null : '192.0.2.' + (41 + i), mac: d[4] ? null : '02:00:00:a1:00:' + pad(i + 1),
       firmware: ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
       mqtt_topic: B.mqtt.prefix + '_' + slug(name, d[0])
@@ -109,7 +109,7 @@
     return c;
   }
   function summary(u) {
-    var s = {}, ks = ['id', 'name', 'brand', 'kind', 'protocol', 'cloud', 'supported', 'health', 'errors_today', 'state'];
+    var s = {}, ks = ['id', 'name', 'brand', 'kind', 'protocol', 'cloud', 'supported', 'reason', 'health', 'errors_today', 'state'];
     for (var i = 0; i < ks.length; i++) s[ks[i]] = clone(u[ks[i]]);
     s.updated_s = Math.max(0, Math.round((now() - u.last_ok) / 1000));
     s.silent_s = null;
@@ -156,7 +156,8 @@
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
-      platform: B.platform, platforms: ['homekit', 'matter'], admin_set: true, logged_in: B.loggedIn, integrations: ints};
+      platform: B.platform, platforms: ['homekit', 'matter'], admin_set: true, logged_in: B.loggedIn, integrations: ints,
+      edition: 'full', edition_reason: null};
   }
   function bridgeSummary() {
     return {version: VERSION, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384,
@@ -168,9 +169,9 @@
         image_size: 1572864, slot_size: 3932160},
       running: {uptime_s: uptime(), started_at: Math.floor(B.started / 1000), restart_reason: B.reason,
         boot_count: B.boot, clock_synced: true},
-      hardware: {chip: 'ESP32', revision: '3.1', cores: 2, mhz: 240, flash: 8388608, psram: 0, mac: '02:00:00:00:0a:1b',
+      hardware: {chip: 'ESP32', revision: '3.1', cores: 2, mhz: 240, flash: 8388608, psram: 4194304, mac: '02:00:00:00:0a:1b',
         bridge_id: ID},
-      memory: {heap_free: heap(), heap_min: 144384, heap_largest: 110592, psram_free: null},
+      memory: {heap_free: heap(), heap_min: 144384, heap_largest: 110592, psram_free: 3900000},
       network: {ssid: L.ssid, rssi: rssi(), rssi_level: 'good', channel: 6, bssid: '02:00:00:00:00:01', hostname: HOST,
         ip: IP, netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1', hotspot: false},
       services: {platform: B.platform, controllers: 2,

@@ -166,12 +166,23 @@ void app_main(void)
 #if CONFIG_KB_INT_DAIKIN
     kb_core_register(kb_int_daikin());
 #endif
+    // A reduced bridge runs Daikin's DSIOT adapters only; units of the
+    // others are kept for a full bridge. Integration IDs never change.
+    bool full = kb_core_edition() == KB_EDITION_FULL;
 #if CONFIG_KB_INT_PANASONIC
-    kb_core_register(kb_int_panasonic());
+    if (full) {
+        kb_core_register(kb_int_panasonic());
+    }
 #endif
 #if CONFIG_KB_INT_HITACHI
-    kb_core_register(kb_int_hitachi());
+    if (full) {
+        kb_core_register(kb_int_hitachi());
+    }
 #endif
+    if (!full) {
+        kb_core_skip_integration("panasonic");
+        kb_core_skip_integration("hitachi");
+    }
 
     kb_platform_register(kb_homekit_platform());
 #if KB_HAVE_MATTER

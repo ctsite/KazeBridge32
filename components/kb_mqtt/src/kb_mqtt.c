@@ -236,6 +236,11 @@ esp_err_t kb_mqtt_config_put(const cJSON *b, char *err, size_t err_len)
         if (!cJSON_IsBool(v)) {
             FAIL("bad_request");
         }
+        if (cJSON_IsTrue(v) && kb_core_edition() == KB_EDITION_REDUCED) {
+            // A TLS connection keeps about 25 KB, which a reduced bridge
+            // doesn't have (docs/architecture.md#full-and-reduced-bridges).
+            FAIL("needs_full");
+        }
         kb_json_set_bool(d, "tls", cJSON_IsTrue(v));
     }
     if ((v = cJSON_GetObjectItemCaseSensitive(b, "user"))) {
@@ -1019,6 +1024,14 @@ static void start_client(void)
     load_cfg(&s.cfg);
     snprintf(s.bridge_dt, sizeof(s.bridge_dt), "%s_%s", s.cfg.prefix, kb_net_bridge_id());
     if (!s.cfg.enabled || !s.cfg.host[0]) {
+        return;
+    }
+    if (s.cfg.tls && kb_core_edition() == KB_EDITION_REDUCED) {
+        // Kept from a full bridge or a backup: say why it stays off.
+        if (strcmp(s.error, "needs_full") != 0) {
+            ESP_LOGW(TAG, "MQTT over TLS needs a full bridge; MQTT stays off");
+        }
+        set_state(KB_MQTT_ERROR, "needs_full");
         return;
     }
     if (s.cfg.tls) {

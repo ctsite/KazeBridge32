@@ -256,6 +256,7 @@ A unit summary (in `/api/status` and the `unit` event):
   "protocol": "DSIOT",
   "cloud": false,
   "supported": true,
+  "reason": null,
   "health": "online",
   "updated_s": 12,
   "errors_today": 0,
@@ -286,6 +287,7 @@ A unit summary (in `/api/status` and the `unit` event):
 - `updated_s`: seconds since the last answer, or `null` (never).
 - `silent_s`: while offline, seconds since the last answer (or since start).
 - `supported`: `false` for a unit whose integration or kind this firmware doesn't have ([compatibility](architecture.md#compatibility-across-versions)); its `state` is `null`.
+- `reason`: why an unsupported unit isn't run, when the firmware knows: `needs_full` for a unit a [reduced bridge](architecture.md#full-and-reduced-bridges) doesn't run (a Daikin adapter other than DSIOT, or a Panasonic or Hitachi unit); else `null`.
 - `protocol`: as in a candidate, `""` when it isn't known.
 - `state`: `null` before the first answer. `mode` is a climate mode (`auto`, `cool`, `heat`, `dry`, `fan`); for other kinds it is `null` and `mode_name` carries the unit's own mode name. `fan` is `auto`, `quiet` or `1`…`5`, or `null` for a unit without fan control. `activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. `power_w` is the power draw for units that measure it, else `null`. `features` holds the unit's features only (`caps.features`).
 

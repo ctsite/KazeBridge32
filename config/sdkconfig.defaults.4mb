@@ -5,3 +5,6 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_4mb.csv"
 # Its own release asset and installer manifest: the layout differs from 8 MB.
 CONFIG_KB_OTA_BUILD="esp32-4mb"
 CONFIG_KB_FIRMWARE_NAME="KazeBridge32 (4 MB)"
+# Always a reduced bridge: Daikin DSIOT adapters only, no Panasonic or
+# Hitachi in the image (docs/architecture.md#full-and-reduced-bridges).
+CONFIG_KB_REDUCED_ONLY=y

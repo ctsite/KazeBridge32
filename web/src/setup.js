@@ -279,7 +279,9 @@ function section(g, list, run, m) {
 V.discover = V.add = function () {
   var c = cands(), m = multi(), run = S.disc && S.disc.running, adding = S.scr === 'add';
   var title = adding ? t('addTitle') : run ? t(m ? 'discFindingAny' : 'discFinding') : tn(m ? 'foundAny' : 'found', c.length);
-  var h = head(title, adding || !S.info.wifi_ssid ? t('addLead') : t('discLead', {net: S.info.wifi_ssid})) +
+  var lead = adding || !S.info.wifi_ssid ? t('addLead') : t('discLead', {net: S.info.wifi_ssid});
+  if (S.info.edition === 'reduced') lead += ' ' + t('discReduced');
+  var h = head(title, lead) +
     '<div class="lh"><span>' + T(m ? 'sumUnitsAny' : 'sumUnits') + '</span><button type="button" class="tl" data-a="disc"' + dis(run) + '>' +
     (run ? spin(16) + ' ' : '') + T('searchAgain') + '</button></div>';
   groups().forEach(function (g) {
@@ -300,7 +302,7 @@ function candRow(c) {
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(pw ? 'needPw' : 'needKey') + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
-  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : 'cantUse') + '</span>';
+  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : 'cantUse') + '</span>';
   h += '</span>';
   if (needKey) h += '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
   else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));

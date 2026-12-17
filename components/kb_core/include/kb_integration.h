@@ -91,6 +91,9 @@ typedef struct kb_integration {
     // Optional: the stack a unit needs, from its stored integration object
     // (for example more for a TLS adapter). NULL or 0 = unit_stack.
     uint32_t (*unit_stack_for)(const cJSON *cfg);
+    // Whether a reduced bridge runs this stored unit
+    // (docs/architecture.md#full-and-reduced-bridges). NULL: every unit.
+    bool (*runs_reduced)(const cJSON *cfg);
     uint32_t min_gap_ms;          // default minimum gap between two requests to one unit
     uint32_t poll_ms;             // default interval between status polls
     const kb_account_decl_t *account; // NULL when the integration has no account
@@ -181,6 +184,10 @@ kb_unit_t *kb_unit_find(const char *integration, const char *local_id);
 
 // Ask kb_core to poll the unit soon (for example after a push hinted at a change).
 void kb_unit_request_poll(kb_unit_t *unit);
+// This unit can't run on this bridge, for a reason the UI explains
+// ("needs_full": a reduced bridge doesn't run its protocol). kb_core stops
+// polling it and keeps it, as it keeps units of unknown integrations.
+void kb_unit_set_unsupported(kb_unit_t *unit, const char *reason);
 
 // ---- Bridge-wide services for integrations ----------------------------
 

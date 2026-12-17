@@ -13,6 +13,7 @@
 #include "daikin_kv.h"
 #include "daikin_priv.h"
 #include "daikin_udp.h"
+#include "kb_core.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "mbedtls/md5.h"
@@ -232,6 +233,12 @@ static void report(kb_found_cb found, void *ctx, const char *host, uint16_t port
         snprintf(c.firmware, sizeof(c.firmware), "%s", firmware);
     }
     c.kind = KB_KIND_CLIMATE;
+    if (kb_core_edition() == KB_EDITION_REDUCED && proto != DK_PROTO_NONE && proto != DK_PROTO_DSIOT &&
+        status != KB_CAND_UNSUPPORTED) {
+        // Listed, so people learn why it can't be added here.
+        status = KB_CAND_UNSUPPORTED;
+        reason = "needs_full";
+    }
     c.status = status;
     if (status == KB_CAND_NEEDS_CREDENTIAL) {
         if (proto == DK_PROTO_SKYFI) {
@@ -496,6 +503,12 @@ static esp_err_t dk_verify(kb_candidate_t *cand, const char *secret, char *err, 
 
 // ---- Units ------------------------------------------------------------------------
 
+static bool dk_runs_reduced(const cJSON *cfg)
+{
+    dk_cfg_t c;
+    return dk_cfg_read(cfg, &c) && dk_cfg_runs_reduced(&c);
+}
+
 static uint32_t dk_stack_for(const cJSON *cfg)
 {
     dk_cfg_t c;
@@ -521,6 +534,11 @@ static esp_err_t dk_open(kb_unit_t *unit, cJSON *cfg, void **drv)
         kb_unit_set_error(unit, "No adapter address stored");
         free(u);
         return ESP_ERR_INVALID_ARG;
+    }
+    if (kb_core_edition() == KB_EDITION_REDUCED && !dk_cfg_runs_reduced(&u->c)) {
+        kb_unit_set_unsupported(unit, "needs_full");
+        free(u);
+        return ESP_ERR_NOT_SUPPORTED;
     }
     dk_mac_norm(kb_unit_local_id(unit), u->mac);
     u->proto = u->c.proto;
@@ -598,6 +616,10 @@ static esp_err_t ensure_proto(dk_unit_t *u)
         u->c.proto = p;
         u->c.proto_stored = true;
         kb_unit_save_cfg(u->unit);
+    }
+    if (kb_core_edition() == KB_EDITION_REDUCED && p != DK_PROTO_DSIOT) {
+        kb_unit_set_unsupported(u->unit, "needs_full");
+        return ESP_ERR_NOT_SUPPORTED;
     }
     kb_unit_set_gap(u->unit, dk_gap_ms(p));
     kb_unit_set_info(u->unit, NULL, NULL, dk_proto_label(p), d.id.firmware[0] ? d.id.firmware : NULL, NULL);
@@ -699,6 +721,7 @@ static const kb_integration_t DAIKIN = {
     .brand = "Daikin",
     .unit_stack = UNIT_STACK,
     .unit_stack_for = dk_stack_for,
+    .runs_reduced = dk_runs_reduced,
     .min_gap_ms = DK_GAP_DSIOT_MS,
     .poll_ms = 30000,
     .account = NULL,

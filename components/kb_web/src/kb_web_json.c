@@ -105,6 +105,11 @@ cJSON *json_unit_summary(const kb_unit_info_t *u)
     cJSON_AddStringToObject(o, "protocol", u->protocol);
     cJSON_AddBoolToObject(o, "cloud", u->cloud || u->health.via_cloud);
     cJSON_AddBoolToObject(o, "supported", u->supported);
+    if (!u->supported && u->unsupported[0]) {
+        cJSON_AddStringToObject(o, "reason", u->unsupported);
+    } else {
+        cJSON_AddNullToObject(o, "reason");
+    }
     cJSON_AddStringToObject(o, "health", kb_health_name(u->health.state));
     if (u->health.last_ok_ms) {
         cJSON_AddNumberToObject(o, "updated_s", (double)((now - u->health.last_ok_ms) / 1000));
@@ -306,6 +311,12 @@ cJSON *json_info(const web_ctx_t *ctx)
     kb_settings_get_str("ui", "lang", lang, sizeof(lang));
     add_str_or_null(o, "lang", lang);
     add_str_or_null(o, "platform", kb_platform_chosen());
+    cJSON_AddStringToObject(o, "edition", kb_core_edition() == KB_EDITION_FULL ? "full" : "reduced");
+    if (kb_core_edition_reason()) {
+        cJSON_AddStringToObject(o, "edition_reason", kb_core_edition_reason());
+    } else {
+        cJSON_AddNullToObject(o, "edition_reason");
+    }
     cJSON *plats = cJSON_AddArrayToObject(o, "platforms");
     for (int i = 0; i < kb_platform_count(); i++) {
         cJSON_AddItemToArray(plats, cJSON_CreateString(kb_platform_get(i)->id));

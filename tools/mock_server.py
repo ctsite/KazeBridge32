@@ -63,6 +63,7 @@ SCENARIOS = {
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
     "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build)"),
     "integrations": (["all", "daikin"], "every integration, as official images carry them; or Daikin only, as a custom build"),
+    "edition": (["full", "no_psram", "flash"], "a full bridge, or a reduced one: no PSRAM, or the 4 MB build"),
     "accounts": (["none", "signed_in", "error"], "the cloud accounts' state at start (with integrations=all)"),
     "sessions": (["drop", "keep"], "whether a restart ends login sessions"),
     "mqtt": (["ok", "error"], "MQTT connection result"),
@@ -172,7 +173,8 @@ class Bridge:
         self.candidates = []
         self.accounts = {}
         self.integrations = [{"id": "daikin", "brand": "Daikin", "probe": True, "account": None}]
-        if sc["integrations"] == "all":
+        # A reduced bridge registers Daikin only, whatever the image has.
+        if sc["integrations"] == "all" and not self.reduced():
             self.integrations += [
                 {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
                 {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email"},
@@ -188,12 +190,13 @@ class Bridge:
         if normal:
             for c in self.all_candidates("daikin")[:3]:
                 self.units.append(self.unit_from(c))
-            self.units[1]["errors_today"] = 2
-            self.units[1]["last_error"] = "HTTP 429, retried after 2 s"
-            self.units[2]["health"] = "offline"
-            self.units[2]["last_ok"] = now() - 260
-            self.units[2]["errors_today"] = 14
-            self.units[2]["last_error"] = "Timeout after 20 s"
+            if not self.reduced():
+                self.units[1]["errors_today"] = 2
+                self.units[1]["last_error"] = "HTTP 429, retried after 2 s"
+                self.units[2]["health"] = "offline"
+                self.units[2]["last_ok"] = now() - 260
+                self.units[2]["errors_today"] = 14
+                self.units[2]["last_error"] = "Timeout after 20 s"
             self.units.append({
                 "id": "fujitsu:2c3d4e5f6a7b", "integration": "fujitsu", "name": "Old Unit", "brand": "Fujitsu",
                 "kind": "climate", "protocol": "", "cloud": False, "supported": False, "health": "unknown",
@@ -201,7 +204,11 @@ class Bridge:
                 "last_error": None, "mqtt_topic": "kaze_old_unit"})
             if sc["integrations"] == "all":
                 for c in self.all_candidates("panasonic")[:2]:
-                    self.units.append(self.unit_from(c))
+                    u = self.unit_from(c)
+                    if self.reduced():
+                        # Kept from a full bridge, as a reduced one keeps them.
+                        u.update(supported=False, reason="needs_full", health="unknown", state=None, last_ok=None)
+                    self.units.append(u)
         self.seq = 0
         self.logs = []
         self.log("I", "boot", "KazeBridge32 %s (mock), ESP32, restart reason: power_on" % self.version)
@@ -215,6 +222,9 @@ class Bridge:
 
     def home_ip(self):
         return "127.0.0.1:%d" % self.port
+
+    def reduced(self):
+        return self.sc["edition"] != "full"
 
     def all_candidates(self, integration):
         base = {
@@ -250,6 +260,8 @@ class Bridge:
                 "reason": "cloud_only" if status == "unsupported" and integration == "daikin" else None,
                 "cloud": cloud, "added": False,
             })
+            if self.reduced() and integration == "daikin" and proto and proto != "DSIOT":
+                out[-1].update(status="unsupported", reason="needs_full", credential=None)
         return out
 
     def unit_from(self, c):
@@ -282,9 +294,16 @@ class Bridge:
                      "swing_v": False, "swing_h": False, "activity": "cooling", "pm25": None, "tank_full": False,
                      "mode_name": None, "power_w": None, "features": {"econo": False}}
         slug = "".join(ch if ch.isalnum() else "_" for ch in c["name"].lower()) if c["name"].isascii() else "unit%d" % (n + 1)
+        if c.get("reason") == "needs_full":
+            # A stored unit a reduced bridge doesn't run: kept, not polled.
+            return {"id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"],
+                    "kind": kind, "protocol": c["protocol"], "cloud": c["cloud"], "supported": False,
+                    "reason": "needs_full", "health": "unknown", "last_ok": None, "errors_today": 0, "state": None,
+                    "ip": c["ip"], "mac": None, "firmware": None, "last_error": None,
+                    "mqtt_topic": "%s_%s" % (self.mqtt["prefix"], slug)}
         return {
             "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
-            "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "health": "online",
+            "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "reason": None, "health": "online",
             "last_ok": now() - 5 - n * 3, "errors_today": 0, "state": state,
             "ip": c["ip"], "mac": "02:00:00:a1:00:%02x" % (n + 1), "firmware": ["3.12.3", "1.14.48", "3.3.6"][n % 3],
             "resp_ms": 150 + n * 60, "last_error": None, "last_error_at": None,
@@ -294,8 +313,8 @@ class Bridge:
     def summary(self, u):
         t = now()
         last = u.get("last_ok")
-        s = {k: u.get(k) for k in ("id", "name", "brand", "kind", "protocol", "cloud", "supported", "health",
-                                   "errors_today", "state")}
+        s = {k: u.get(k) for k in ("id", "name", "brand", "kind", "protocol", "cloud", "supported", "reason",
+                                   "health", "errors_today", "state")}
         s["updated_s"] = int(t - last) if last else None
         s["silent_s"] = int(t - (last or self.started)) if u.get("health") == "offline" else None
         if s["errors_today"] and s["health"] == "online":
@@ -342,6 +361,8 @@ class Bridge:
             "wifi_ssid": self.wifi["ssid"] if joined else None, "lang": self.lang, "platform": self.platform,
             "platforms": ["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"],
             "admin_set": self.admin_set, "logged_in": logged_in, "integrations": ints,
+            "edition": "reduced" if self.reduced() else "full",
+            "edition_reason": self.sc["edition"] if self.reduced() else None,
         }
 
     def finish(self, why):
@@ -882,7 +903,8 @@ class Handler(BaseHTTPRequestHandler):
                     b.candidates.append({
                         "id": "daikin:0200009%05d" % n, "integration": "daikin", "brand": "Daikin", "kind": "climate",
                         "name": "Unit at %s" % d["address"], "protocol": "SkyFi", "ip": d["address"],
-                        "status": "ready", "credential": None, "credential_ok": False, "reason": None,
+                        "status": "unsupported" if b.reduced() else "ready", "credential": None,
+                        "credential_ok": False, "reason": "needs_full" if b.reduced() else None,
                         "cloud": False, "added": False})
                 b.probe = dict(b.probe, result=b.sc["probe"])
                 b.disc_running = False
@@ -1097,9 +1119,11 @@ class Handler(BaseHTTPRequestHandler):
                          "image_size": 1500000, "slot_size": 3932160},
             "running": {"uptime_s": s["uptime_s"], "started_at": int(b.started), "restart_reason": b.restart_reason,
                         "boot_count": b.boot_count, "clock_synced": True},
-            "hardware": {"chip": "ESP32", "revision": "3.1", "cores": 2, "mhz": 240, "flash": 8388608, "psram": 0,
-                         "mac": "02:00:00:00:0a:1b", "bridge_id": BRIDGE_ID},
-            "memory": {"heap_free": s["heap_free"], "heap_min": s["heap_min"], "heap_largest": 110592, "psram_free": None},
+            "hardware": {"chip": "ESP32", "revision": "3.1", "cores": 2, "mhz": 240,
+                         "flash": 4194304 if b.sc["edition"] == "flash" else 8388608,
+                         "psram": 0 if b.reduced() else 4194304, "mac": "02:00:00:00:0a:1b", "bridge_id": BRIDGE_ID},
+            "memory": {"heap_free": s["heap_free"], "heap_min": s["heap_min"], "heap_largest": 110592,
+                       "psram_free": None if b.reduced() else 3900000},
             "network": {"ssid": b.wifi["ssid"], "rssi": s["rssi"], "rssi_level": "good", "channel": 6,
                         "bssid": "02:00:00:00:00:01", "hostname": "kazebridge32-%s.local" % BRIDGE_ID.lower(),
                         "ip": "192.0.2.30", "netmask": "255.255.255.0", "gateway": "192.0.2.1", "dns": "192.0.2.1",
@@ -1286,6 +1310,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(400, "bad_request")
         if d.get("enabled", b.mqtt["enabled"]) and not host:
             return self.err(400, "bad_host")
+        if d.get("tls") is True and b.reduced():
+            return self.err(409, "needs_full")
         m = b.mqtt
         old_prefix = m["prefix"]
         for k in ("enabled", "host", "port", "tls", "user", "prefix", "telemetry_s", "ha_discovery"):

@@ -108,10 +108,11 @@ EV.mqtt = function (m) {
 };
 
 function health(u) { return u.supported === false ? 'unknown' : u.health || 'unknown'; }
-function stateWord(u) { return u.supported === false ? t('unsupported') : t('h.' + health(u)); }
+function unsupWord(u) { return t(u.reason === 'needs_full' ? 'unsupHere' : 'unsupported'); }
+function stateWord(u) { return u.supported === false ? unsupWord(u) : t('h.' + health(u)); }
 function unitNote(u) {
   var h = health(u), s = stateWord(u);
-  if (u.supported === false) return t('unsupNote');
+  if (u.supported === false) return t(u.reason === 'needs_full' ? 'needsFull' : 'unsupNote');
   // "no reply for 4 min" already says it isn't responding.
   if (h === 'offline') return u.silent_s != null ? ago('silent', u.silent_s + since(u.rx)) : s;
   if (h === 'unknown' || u.updated_s == null) return s;
@@ -145,7 +146,7 @@ function unitRow(u) {
   var h = health(u);
   return '<button type="button" class="r" data-a="nav" data-v="#unit/' + esc(enc(u.id)) + '"><span class="dot c-' + h + '"></span><span class="tx">' +
     '<span class="nm"><span class="t1 el"' + langAttr(u.name) + '>' + esc(u.name) + '</span><span class="pr">' + esc(u.protocol || u.brand || '') + cloudMark(u.cloud) + '</span></span>' +
-    '<span class="t2">' + esc(u.supported === false ? t('unsupported') : activity(u)) + '</span><span class="t3 x-' + h + '">' + esc(unitNote(u)) + '</span></span>' + CHEV + '</button>';
+    '<span class="t2">' + esc(u.supported === false ? unsupWord(u) : activity(u)) + '</span><span class="t3 x-' + h + '">' + esc(unitNote(u)) + '</span></span>' + CHEV + '</button>';
 }
 
 V.status = function () {
@@ -358,6 +359,14 @@ function fanRow(list, cur, on, turn) {
   return h + '</div></div>';
 }
 
+// Full, or reduced and why, with what a reduced bridge controls.
+function edRow() {
+  var i = S.info, red = i.edition === 'reduced';
+  if (!i.edition) return '';
+  return row(t('bi.ed'), t(red ? 'ed.' + (i.edition_reason || 'no_psram') : 'ed.full')) +
+    (red ? '<div class="r"><span class="tx t2" style="margin:0">' + T('edNote') + '</span></div>' : '');
+}
+
 V.unit = function () {
   var u = S.ud;
   if (!u) return wait(t('loading'));
@@ -365,7 +374,7 @@ V.unit = function () {
   var html = '<div class="hdr" style="justify-content:flex-start"><span class="dot big c-' + h + '"></span><h1' + langAttr(u.name) + '>' + esc(u.name) + '</h1></div>' +
     '<p class="lead x-' + h + '" style="font-weight:600;margin-top:6px">' + esc(u.supported === false ? stateWord(u) : unitNote(u)) + '</p>';
   if (u.cloud) html += '<p class="note">' + ic('cloud', 14) + ' ' + T('cloudNote') + '</p>';
-  if (u.supported === false) html += '<div class="box">' + T('unsupLong') + '</div>';
+  if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
   else html += controls(u) + '<p class="note">' + T('findHint') + '</p>';
   html += hd(t('connHd')) + card(row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + row(t('ck.mac'), u.mac) + row(t('ck.afw'), u.firmware) +
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
@@ -451,7 +460,7 @@ V.info = function () {
     row(t('bi.reason'), te('rr.', ru.restart_reason || 'unknown')) + row(t('bi.boots'), ru.boot_count) +
     row(t('bi.clock'), t(ru.clock_synced ? 'synced' : 'unsynced')));
   h += grp(t('ig.hw'), row(t('bi.chip'), t('chipV', {chip: hw.chip, rev: hw.revision, cores: hw.cores, mhz: hw.mhz})) + row(t('bi.flash'), mb(hw.flash)) +
-    row('PSRAM', hw.psram ? mb(hw.psram) : t('none')) + row(t('bi.mac'), hw.mac ? t('macV', {mac: hw.mac, id: hw.bridge_id}) : null));
+    row('PSRAM', hw.psram ? mb(hw.psram) : t('none')) + edRow() + row(t('bi.mac'), hw.mac ? t('macV', {mac: hw.mac, id: hw.bridge_id}) : null));
   h += grp(t('ig.mem'), row(t('bi.heap'), kb(me.heap_free)) + row(t('bi.low'), kb(me.heap_min)) + row(t('bi.big'), kb(me.heap_largest)) +
     (me.psram_free != null ? row(t('bi.psram'), kb(me.psram_free)) : ''));
   h += grp(t('ig.net'), row(t('sumWifi'), n.ssid) + row(t('bk.rssi'), rssiText(n.rssi, lvlOf(n.rssi))) + row(t('bi.chan'), n.channel) + row('BSSID', n.bssid) +
@@ -589,7 +598,8 @@ V.mqtt = function () {
   var pwSet = m.password && m.password.set && !S.mqClear;
   h += '<div class="card" style="margin-top:10px">' + mqSw('en', t('mf.en')) +
     mqField('mq-host', t('mf.host'), {bad: e === 'host', max: 63}) + mqField('mq-port', t('mf.port'), {mode: 'numeric', flt: 'd5', bad: e === 'port'}) +
-    mqSw('tls', t('mf.tls')) + mqField('mq-user', t('mf.user'), {ac: 'off', max: 63}) +
+    // A reduced bridge offers no TLS; the switch stays only to turn a restored one off.
+    (S.info.edition !== 'reduced' || S.mqOn.tls ? mqSw('tls', t('mf.tls')) : '') + mqField('mq-user', t('mf.user'), {ac: 'off', max: 63}) +
     mqField('mq-pass', t('mf.pass'), {pw: 1, ac: 'new-password', max: 63, ph: pwSet ? t('mqPwSaved') : S.mqClear ? t('mqPwCleared') : ''}) +
     mqField('mq-prefix', t('mf.prefix'), {flt: 'pfx', max: 16, bad: badPfx || e === 'prefix'}) +
     mqField('mq-tele', t('mf.tele'), {mode: 'numeric', flt: 'd4'}) + mqSw('ha', t('mf.ha')) + '</div>';

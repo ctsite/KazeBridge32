@@ -4,6 +4,7 @@ menu "KazeBridge32 Hitachi"
 
     config KB_INT_HITACHI
         bool "Hitachi (Taiwan) air conditioners through the AirCloud Home cloud"
+        depends on !KB_REDUCED_ONLY
         default y
         help
             Official images include every integration. Turn this off only in

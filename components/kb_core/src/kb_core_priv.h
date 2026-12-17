@@ -61,6 +61,12 @@ typedef struct {
     SemaphoreHandle_t tls;
     SemaphoreHandle_t poll_slots;
     char mac_hex[13];
+    kb_edition_t edition;
+    const char *edition_reason;
+    bool psram;
+    int max_units;
+    const char *skipped[KB_MAX_INTEGRATIONS]; // integrations the edition doesn't run
+    int n_skipped;
     bool started;
     bool online;            // the network has been up since the start
     int64_t first_poll_ms;  // the earliest first poll of the next unit to open

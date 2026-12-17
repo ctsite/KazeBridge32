@@ -248,6 +248,14 @@ static const char *cfg_str(const cJSON *cfg, const char *key)
     return cJSON_IsString(v) ? v->valuestring : NULL;
 }
 
+bool dk_cfg_runs_reduced(const dk_cfg_t *c)
+{
+    if (c->proto_stored) {
+        return c->proto == DK_PROTO_DSIOT;
+    }
+    return !c->key[0] && !c->pass[0];
+}
+
 bool dk_cfg_read(const cJSON *cfg, dk_cfg_t *out)
 {
     memset(out, 0, sizeof(*out));

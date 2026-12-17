@@ -156,6 +156,22 @@ static void test_cfg(void)
     CHECK(!dk_cfg_read(cfg, &c));
     cJSON_Delete(cfg);
 
+    // What a reduced bridge runs: DSIOT, or a protocol still to be found.
+    const char *const reduced[][2] = {
+        {"{\"ip\":\"192.0.2.30\",\"proto\":\"dsiot\"}", "y"},
+        {"{\"ip\":\"192.0.2.30\"}", "y"},
+        {"{\"ip\":\"192.0.2.30\",\"proto\":\"brp069\"}", "n"},
+        {"{\"ip\":\"192.0.2.30\",\"proto\":\"brp999\"}", "n"},
+        {"{\"ip\":\"192.0.2.30\",\"key\":\"0123456789012\"}", "n"},
+        {"{\"ip\":\"192.0.2.30\",\"pass\":\"secret\"}", "n"},
+    };
+    for (size_t i = 0; i < sizeof(reduced) / sizeof(reduced[0]); i++) {
+        cfg = cJSON_Parse(reduced[i][0]);
+        CHECK(dk_cfg_read(cfg, &c));
+        CHECK(dk_cfg_runs_reduced(&c) == (reduced[i][1][0] == 'y'));
+        cJSON_Delete(cfg);
+    }
+
     cfg = dk_cfg_new("192.0.2.23", 2000, DK_PROTO_SKYFI);
     char *s = cJSON_PrintUnformatted(cfg);
     CHECK_STR(s, "{\"ip\":\"192.0.2.23\",\"proto\":\"skyfi\"}");

@@ -57,6 +57,7 @@ typedef struct {
     uint16_t aid;                // HomeKit accessory ID, stable
     uint16_t endpoint;           // Matter endpoint ID, stable
     bool supported;              // this firmware has the unit's integration and kind
+    char unsupported[12];        // why not, when the firmware knows: "needs_full"; else ""
     bool cloud;                  // reached through a vendor cloud
     bool state_valid;            // at least one successful poll
     kb_state_t state;
@@ -73,6 +74,24 @@ esp_err_t kb_core_start(void);                                  // open units, s
 // The station has an address. Units make their first request only after
 // this, one after another rather than all at once.
 void kb_core_network_up(void);
+
+// ---- Edition -------------------------------------------------------------
+// A bridge is full when its memory and flash are enough for every feature,
+// and reduced otherwise: Daikin DSIOT adapters only, no accounts, MQTT
+// without TLS (docs/architecture.md#full-and-reduced-bridges). Settled in
+// kb_core_init, never stored.
+
+typedef enum { KB_EDITION_FULL, KB_EDITION_REDUCED } kb_edition_t;
+
+kb_edition_t kb_core_edition(void);
+// Why a bridge is reduced: "flash" or "no_psram"; NULL when it is full.
+const char *kb_core_edition_reason(void);
+bool kb_core_has_psram(void);
+// The most units this bridge serves.
+int kb_core_max_units(void);
+// An integration this image knows but the edition doesn't run (main, before
+// kb_core_start): its units are kept and shown as needing a full bridge.
+void kb_core_skip_integration(const char *id);
 
 // Called from the heap's failed-allocation callback, so a request that
 // fails at the same time is reported as a memory shortage rather than as
