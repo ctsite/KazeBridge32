@@ -28,7 +28,7 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 | Setup | The Wi-Fi endpoints, `/api/reach`, `/api/info`, language and clock, `PUT /api/setup/screen`, the WebSocket | `/api/info`, `/api/reach`, language and clock, creating the admin password, login; everything else with a session |
 | Normal (after setup) | `/api/info`, `/api/reach`, login; the Wi-Fi endpoints with a session | `/api/info`, `/api/reach`, login; everything else with a session |
 
-- **Open in every mode:** `/api/info`, `/api/reach`, `GET /api/lang`, `POST /api/admin/password` (only while no password is set), `/api/login`, `/api/logout`.
+- **Open in every mode:** `/api/info`, `/api/reach`, `GET /api/lang`, `POST /api/admin/password` and `POST /api/admin/decline` (only while no password is set), `/api/login`, `/api/logout`.
 - **Open during setup, a session after:** `PUT /api/lang`, `PUT /api/time`. The page uses them on the password screens.
 - **Hotspot only:** the Wi-Fi endpoints (`403 hotspot_only` elsewhere). Open to hotspot clients during setup; after setup they need a session, for when the hotspot came back because the saved network is gone.
 - **Setup only:** `PUT /api/setup/screen` and `POST /api/setup/finish` (`403 setup_finished` after setup), for hotspot clients or with a session.
@@ -36,6 +36,8 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 - **Everything else needs a session, in setup mode too:** discovery, probe, candidate credentials, accounts, adding units, platform, pairing, status, units, bridge information, logs, MQTT, firmware, backup, restore and restart. That is why the admin password is created first on the home network ([setup-flow.md](setup-flow.md#protect)). During setup it can't be created over the hotspot (`403 home_network_only`).
 
 A request without the session it needs gets `401 login_required`. Sessions live in RAM, so every restart ends them and the page signs in again.
+
+**Without a password.** When the admin password was declined (`"admin": "declined"` in `/api/info`), every request from the home network counts as having a session, and no request from the hotspot does. A hotspot visitor then creates a password first, as after a reset (`POST /api/admin/password` is open while there is no password, outside setup on the hotspot too). With no cookie to rely on, the bridge also checks the `Host` header of every `/api/` request and the WebSocket: it must name the bridge, as its IP address, its hostname with or without a domain (`kazebridge32-7f3a`, `kazebridge32-7f3a.local`, `kazebridge32-7f3a.lan`) or the hotspot address, else `403 {"error": "host"}`. This keeps a web page that rebinds its own domain name to the bridge's address from using the API.
 
 ## Common
 
@@ -66,6 +68,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
   "lang": null,
   "platform": "homekit",
   "platforms": ["homekit", "matter"],
+  "admin": "unset",
   "admin_set": false,
   "logged_in": false,
   "integrations": [
@@ -76,10 +79,12 @@ A request without the session it needs gets `401 login_required`. Sessions live 
 ```
 
 - `mode`: `setup` until `/api/setup/finish`, then `normal`.
-- `setup_screen`: the last setup screen reached on the home network (`discover`, `choose`, `pair` or `done`), or `null`. Opening the bridge's address continues there.
+- `setup_screen`: the last setup screen reached on the home network (`name`, `choose`, `discover`, `pair` or `done`), or `null`. Opening the bridge's address continues there.
+- `admin`: `unset` (no password, nothing decided), `set`, or `declined` (the person chose to go without one). `admin_set` is `admin == "set"`, kept for pages that read it. `logged_in` is `true` for a request that counts as signed in, which without a password is every request from the home network.
+- `hostname`: the bridge's `.local` name as it actually got it ([Network](#network)).
 - `ip`, `wifi_ssid`: the station's address and network, or `null` before joining.
 - `hotspot`: the setup hotspot's name, or `null` while it is off.
-- `platform`: `homekit`, `matter`, or `null` before one is chosen. `platforms` lists the ones this image carries (a 4 MB build has no Matter).
+- `platform`: `homekit`, `matter`, or `null` before one is chosen. `platforms` lists the ones this image carries (a 4 MB build has no Matter). An image with one platform reports it as chosen from the start.
 - `integrations[].account`: `null` when the integration has no account. `state` is `none`, `connecting`, `connected` or `error`. `user` is the signed-in account's user name, sent only to a page with a session (`null` otherwise), because `/api/info` answers anyone.
 
 ## Setup
@@ -106,10 +111,11 @@ These endpoints serve the setup flow. Discovery, credentials, accounts, adding u
 | `PUT` | `/api/units` | `{"ids": [...]}`: add these candidates. Units already added stay. `200` once any is added, or when all were added already. `404 {"error": "not_found"}` when none of the IDs is a candidate ready to add (still `needs_credential`, `unsupported`, or gone after a new discovery). `409 {"error": "unit_limit"}` when the bridge holds as many units as its chip allows |
 | `POST` | `/api/accounts/{integration}` | `{"user", "password"}` → `200` once signed in, `403 {"error": "account_rejected"}`, `504 {"error": "unreachable"}` |
 | `DELETE` | `/api/accounts/{integration}` | Sign out; the integration's units stay but stop answering |
-| `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}`. The platform already chosen and running: `200`, nothing changes. In setup mode the first choice starts at once (`200`, or `500 {"error": "platform_failed"}`). Any other change restarts the bridge into the new platform (`202`): every change after setup, where the bridge must then be paired again, and in setup mode a change once a platform already runs. `400 {"error": "bad_request"}` for a platform this image doesn't have (Matter in 4 MB builds; `/api/info` lists the ones it has) |
+| `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}`. The platform already chosen: `200`, nothing changes. In setup mode, while no platform runs, the choice is only stored (`200`); it starts with `POST /api/platform/start`. Any other change restarts the bridge into the new platform (`202`): every change after setup, where the bridge must then be paired again, and in setup mode a change once a platform runs. `400 {"error": "bad_request"}` for a platform this image doesn't have (Matter in 4 MB builds; `/api/info` lists the ones it has) |
+| `POST` | `/api/platform/start` | Start the chosen platform, which the `pair` screen does when it opens. `200` once it runs, also when it ran already; `409 {"error": "no_platform"}` before one is chosen; `500 {"error": "platform_failed"}` |
 | `GET` | `/api/pairing` | Pairing code and QR, below. `409 {"error": "no_platform"}` before one is chosen, `503 {"error": "not_ready"}` while it is still starting |
 | `PUT` | `/api/setup/screen` | `{"screen"}`: remember the screen reached |
-| `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown. `409 {"error": "no_password"}` while no admin password is set. The bridge also ends setup by itself once a HomeKit controller or Matter fabric has paired, if the password is set; until then, the hotspot turns off 30 minutes after the bridge joined the network |
+| `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown. `409 {"error": "no_password"}` while the admin password was neither created nor declined. The bridge also ends setup by itself once a HomeKit controller or Matter fabric has paired, if the password was created or declined; until then, the hotspot turns off 30 minutes after the bridge joined the network |
 
 A candidate in `/api/units/discovered`:
 
@@ -160,11 +166,35 @@ A candidate in `/api/units/discovered`:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/admin/password` | `{"password"}`, at least 8 characters. Only while no password is set (`409 {"error": "password_set"}` otherwise); logs in as well. During setup only from the home network (`403 {"error": "home_network_only"}` on the hotspot) |
+| `POST` | `/api/admin/password` | `{"password"}`, at least 8 characters. Only while no password is set (`409 {"error": "password_set"}` otherwise), also after it was declined, which it ends; logs in as well. During setup only from the home network (`403 {"error": "home_network_only"}` on the hotspot) |
+| `POST` | `/api/admin/decline` | Go without a password ([setup-flow.md](setup-flow.md#protect)). Only while no password is set (`409 {"error": "password_set"}`), and only from the home network, in every mode (`403 {"error": "home_network_only"}`) |
 | `POST` | `/api/login` | `{"password"}` → session cookie `kb_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`). `403 {"error": "wrong_password"}`. After 5 wrong attempts, `429 {"error": "too_many_attempts", "retry_s": n}` |
 | `POST` | `/api/logout` | Ends the session |
 
 Sessions end after 7 days, or 30 minutes without a request. The bridge keeps at most 4 sessions; a fifth login ends the oldest.
+
+## Network
+
+The bridge's name and IP address settings ([settings-page.md](settings-page.md#network)). With a session.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/network` | Below |
+| `PUT` | `/api/network` | `{"hostname"}`, `{"ipv4"}` or both. `hostname`: 1 to 32 characters of `a`–`z`, `0`–`9` and `-`, not starting or ending with `-` (capitals are lowercased), or `null` for the default; `400 {"error": "bad_hostname"}` otherwise. It applies at once. `ipv4`: `{"mode": "dhcp"}` or `{"mode": "static", "ip", "netmask", "gateway", "dns"}` (`dns` may be `""`, meaning the gateway); `400 {"error": "bad_address"}` for addresses that don't make a subnet, a gateway off the subnet, or the hotspot's subnet. The reply (`200`, the `GET` body with the new settings) goes out first; the address changes about a second later |
+
+`GET /api/network`:
+
+```json
+{
+  "hostname": "kazebridge32-7f3a",
+  "default_hostname": "kazebridge32-7f3a",
+  "ipv4": {"mode": "dhcp", "ip": "", "netmask": "", "gateway": "", "dns": ""},
+  "current": {"ip": "192.0.2.42", "netmask": "255.255.255.0", "gateway": "192.0.2.1", "dns": "192.0.2.1"}
+}
+```
+
+- `ipv4` is what is saved; its addresses are `""` in `dhcp` mode. `current` is what the bridge uses now, `null` while it has no address.
+- A static address is kept for the Wi-Fi network it was saved on. Joining another network (`POST /api/wifi/connect`, Improv) returns to `dhcp`, and so does holding the button for 10 seconds.
 
 ## Status and units
 

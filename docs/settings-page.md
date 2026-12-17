@@ -1,12 +1,13 @@
 # Settings pages
 
-After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network. `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details and Bridge information open from Status.
+After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Network](#network)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details and Bridge information open from Status.
 
 ## Admin password
 
 - The password is created during setup, on the home network, before devices are added ([setup-flow.md](setup-flow.md#protect)): "Protect This Bridge", with why it matters (others on the network could change the settings or read the Wi-Fi and account passwords stored on the bridge). The minimum length is 8 characters. Button: "Save and Continue", right under the field.
 - Later visits ask for the same password. A visit after the password was cleared (see Reset) asks for a new one with the same screen.
-- **Reset**: holding the button on the bridge for 10 seconds clears the admin password only. The Wi-Fi network, the added units and the HomeKit/Matter pairing are kept. The page says so under the password field.
+- **No password.** Setup lets the person go without one, after a warning ([setup-flow.md](setup-flow.md#protect)). The bridge then treats every device on the home network as signed in. A device on the setup hotspot never is: when the hotspot comes back because the network was lost, its visitor creates a password first, as after a Reset. Status shows an alert at the top, "No admin password: anyone on your network can change these settings.", with "Set Password", which opens the create screen; once set, the bridge asks for it as usual. Sign Out is hidden while there is no password.
+- **Reset**: holding the button on the bridge for 10 seconds clears the admin password, or the choice to go without one, and returns the IP address settings to automatic (DHCP). The Wi-Fi network, the bridge's name, the added units and the HomeKit/Matter pairing are kept. The page says so under the password field.
 - The password is stored as a salted hash, never in plain text (see [architecture.md](architecture.md#settings-kb_settings)).
 
 ## Status
@@ -41,8 +42,22 @@ The section ends with links:
 
 - **Pairing Code**: the current HomeKit setup code or Matter pairing code with its QR code, as on the setup [pair](setup-flow.md#pair) screen, for adding the bridge to a home app again.
 - **Switch to Matter…** (or **Switch to Apple Home…**), see [Switching platform](#switching-platform).
+- **Network**: the bridge's name and its IP address settings, see [Network](#network).
 - **Bridge Information**, which opens the page below.
-- **Sign Out**.
+- **Sign Out**, while the bridge has a password.
+
+## Network
+
+Opened from Status. One card per setting, each with its own "Save" button right under it.
+
+**Bridge name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 characters of `a`–`z`, digits and hyphens. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again.
+
+**IP address.** Two radio rows, "Automatic (DHCP)" and "Static". Static shows four fields, filled in with the current values: IP address, subnet mask, gateway and DNS server (optional; the gateway when empty).
+
+- The page checks them before saving, and the bridge checks again (`bad_address`): dotted IPv4 addresses, a contiguous mask, an address that is neither the subnet's network nor its broadcast address, a gateway on the same subnet, and nothing on the setup hotspot's subnet (`192.168.4.0/24`).
+- "Save" asks first: "The bridge moves to <address>. If it can't be reached there, hold its button for 10 seconds to return to automatic." The bridge answers, then switches about a second later. The page moves to the new address and waits until it answers; with a password, it asks to sign in there.
+- The static address belongs to the Wi-Fi network it was saved on. Joining another network, from the Wi-Fi screens or over USB with Improv, returns to automatic, because the old address would rarely fit the new network.
+- Holding the bridge's button for 10 seconds also returns to automatic ([Admin password](#admin-password)).
 
 ## Bridge information
 
@@ -54,7 +69,7 @@ Everything about the bridge itself on one page, for troubleshooting and bug repo
 | Running | Uptime (2 d 4 h 13 min). Started: date and time of the last start, or "clock not synced" before SNTP has synced. Last restart reason. Boot count. Clock: synced or not |
 | Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. MAC address (the base MAC), with the bridge ID taken from it |
 | Memory | Free heap, lowest since start, largest free block. Free PSRAM, when there is PSRAM |
-| Network | Wi-Fi network, signal (dBm and level), channel, BSSID. Hostname, as the bridge actually got it. IP address, subnet mask, gateway, DNS server. Setup hotspot: on or off |
+| Network | Wi-Fi network, signal (dBm and level), channel, BSSID. Hostname, as the bridge actually got it. IP address, subnet mask, gateway, DNS server, and whether they are automatic (DHCP) or static. Setup hotspot: on or off |
 | Services | Platform, with controllers or ecosystems. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
 
 **Last restart reason.** Power on, reset button, firmware update, rollback, platform switch, watchdog, crash, or power supply too weak (brownout). The chip reports every deliberate restart only as a software restart, so the firmware records its own reason just before restarting and shows that.
@@ -147,11 +162,11 @@ All end with "X is still running." A permanent footnote says that only firmware 
 
 Tasmota-style backup and restore, on the Firmware tab below the firmware actions.
 
-- **Back Up Settings** asks for the admin password again (wrong attempts count toward the sign-in limit), then downloads `kazebridge32-<id>-<date>.json`. The file holds every settings document as stored, keys unknown to this version included ([architecture.md](architecture.md#compatibility-across-versions)). It also records the bridge ID and the firmware version that wrote it.
+- **Back Up Settings** asks for the admin password again (wrong attempts count toward the sign-in limit), then downloads `kazebridge32-<id>-<date>.json`. A bridge without a password downloads it at once. The file holds every settings document as stored, keys unknown to this version included ([architecture.md](architecture.md#compatibility-across-versions)). It also records the bridge ID and the firmware version that wrote it.
 - **Secrets are included:** the Wi-Fi password, adapter keys, the MQTT password, cloud account sign-ins and the admin password hash. The file is plain JSON, so the button says so: "This file contains your Wi-Fi password and device keys. Keep it private." Access tokens are left out, because the bridge gets new ones by signing in.
 - **Not included:** the pairing codes in `fctry`, and the HomeKit pairings and Matter fabrics, which belong to the platform SDKs. Restoring onto the same bridge leaves its pairing alone. Restoring onto another bridge, or onto one that was erased, works like a fresh bridge: remove the old accessory from the home apps and pair again.
-- **Restore Settings** takes such a file and shows what it holds before changing anything: bridge ID, firmware version, network name, number of units. "Restore and Restart" replaces the settings and restarts the bridge. The admin password is then the one stored in the backup, and the page says so.
-  - A backup from another bridge is accepted, with a note that the bridge ID differs. Names follow this bridge's own ID.
+- **Restore Settings** takes such a file and shows what it holds before changing anything: bridge ID, firmware version, network name, number of units, and whether it has an admin password. "Restore and Restart" replaces the settings and restarts the bridge. The admin password is then the one stored in the backup, and the page says so; a backup made without a password leaves the bridge without one, and the page warns about that.
+  - A backup from another bridge is accepted, with a note that the bridge ID differs. Names follow this bridge's own ID: its name and static IP address are left out, so the two bridges don't share an address, and this bridge keeps its own.
   - A backup from a newer version is accepted. Keys this version doesn't know are stored and kept.
   - A backup from an older version gets the defaults for its missing keys.
 - A file that isn't a KazeBridge32 backup changes nothing: "This isn't a KazeBridge32 settings backup. Nothing was changed."

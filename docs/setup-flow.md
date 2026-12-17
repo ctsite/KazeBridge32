@@ -8,7 +8,8 @@ This is the specification for what a person sees between unboxing the bridge and
 - Joining the hotspot opens the setup page through the phone's captive portal. The page is the same single HTML file as the settings pages (see [web-ui.md](web-ui.md)).
 - The bridge runs in AP+STA mode while it joins the home network. The hotspot stays up, so the result of joining is shown on the page the person already has open. They never have to guess whether it worked.
 - **Only Wi-Fi happens on the hotspot.** Once the bridge has joined and has an IP address, the page shows that address. The person switches the phone back to the home network and continues setup there, by tapping the address or by being moved there automatically. Tasmota uses the same pattern. Everything after joining runs on the home network, where the phone has to be anyway for HomeKit and Matter pairing, and in a normal browser instead of the captive portal mini-browser.
-- **The admin password comes first on the home network.** Every screen after it can see or change the bridge's devices and accounts, so the person creates the password before anything else, and the rest of setup runs in that admin session. During setup the password can't be created over the hotspot, where anyone nearby could connect first.
+- **The admin password comes first on the home network.** Every screen after it can see or change the bridge's devices and accounts, so the person creates the password before anything else, and the rest of setup runs in that admin session. During setup the password can't be created over the hotspot, where anyone nearby could connect first. The person may also go without a password, after a warning ([protect](#protect)); the bridge then trusts every device on the home network, never the hotspot.
+- **Then the bridge itself:** its name, which is its address on the network, and the smart home platform. Devices come after that, and pairing last.
 - The hotspot stays up after the handoff, so a person who can't reach the new address can rejoin it and read the address again. It switches itself off 5 minutes after setup finishes. If setup is never finished, it switches off 30 minutes after the bridge joined the network.
 
 ### Wi-Fi from the installer
@@ -26,34 +27,35 @@ A custom build can carry the network in its build options (`KB_WIFI_SSID`). The 
 
 ## Screens
 
-A bar of four segments at the top shows the step, captioned with its name: "Step 2 of 4: Password". The steps are Wi-Fi, Password, Devices and Home App. `welcome` lists the same four steps instead, and `done` shows none. The bar appears only in setup mode; the same screens reached after setup (`create`, `login`, `wifi`) have none.
+A bar of five segments at the top shows the step, captioned with its name: "Step 2 of 5: Password". The steps are Wi-Fi, Password, Bridge, Devices and Home App. `welcome` lists the same five steps instead, and `done` shows none. The bar appears only in setup mode; the same screens reached after setup (`create`, `login`, `wifi`) have none.
 
 | Screen | Served on | Step | Back goes to | Purpose |
 |---|---|---|---|---|
-| `welcome` | hotspot | none | none | Lists the four steps; shows which hotspot the phone is on |
+| `welcome` | hotspot | none | none | Lists the five steps; shows which hotspot the phone is on |
 | `wifi` | hotspot | 1 | `welcome` | Pick the home network from a scan |
 | `pw` | hotspot | 1 | `wifi` | Enter the Wi-Fi password |
 | `connecting` | hotspot | 1 | none | Live progress of joining the network |
 | `error` | hotspot | 1 | `pw` | Why joining failed and what to try |
 | `joined` | hotspot | 1 | none | The bridge's new address, and the handoff to it |
-| `protect` | home network | 2 | none | Create the admin password |
+| `protect` | home network | 2 | none | Create the admin password, or go without one |
 | `login` | home network | 2 | none | Sign in again, when the session ended (for example after a restart) |
-| `discover` | home network | 3 | none | Find devices, sign in to accounts, choose what to add |
-| `key` (sheet over `discover`) | home network | 3 | `discover` | Enter an adapter's key or password |
-| `acct` (sheet over `discover`) | home network | 3 | `discover` | Sign in to a brand's account |
-| `probe` (sheet over `discover`) | home network | 3 | `discover` | Add a device by its address |
-| `choose` | home network | 4 | `discover` | Pick Apple Home (HomeKit) or Matter |
-| `pair` | home network | 4 | `choose` | Show the pairing code and QR code |
+| `name` | home network | 3 | none | Name the bridge: its address on the network |
+| `choose` | home network | 3 | `name` | Pick Apple Home (HomeKit) or Matter. Skipped when the image carries one platform |
+| `discover` | home network | 4 | `choose` (`name` when it was skipped) | Find devices, sign in to accounts, choose what to add |
+| `key` (sheet over `discover`) | home network | 4 | `discover` | Enter an adapter's key or password |
+| `acct` (sheet over `discover`) | home network | 4 | `discover` | Sign in to a brand's account |
+| `probe` (sheet over `discover`) | home network | 4 | `discover` | Add a device by its address |
+| `pair` | home network | 5 | `discover` | Start the platform; show the pairing code and QR code |
 | `done` | home network | none | none | Summary; setup is finished |
 
-Opening the bridge's address on the home network while setup is unfinished goes to `protect` when there is no admin password yet, to `login` when this browser has no session, and otherwise to the screen the person last reached there (`discover` by default).
+Opening the bridge's address on the home network while setup is unfinished goes to `protect` when the admin password was neither created nor declined, to `login` when there is a password and this browser has no session, and otherwise to the screen the person last reached there (`name` by default).
 
 A language button sits in the top-right corner of every screen (see [Language](web-ui.md#language)). An image built with one language has no button.
 
 ### welcome
 
 - Title "Set Up KazeBridge32" and a one-line pitch: your air conditioners and other appliances in a smart home app without Homebridge. An image with Daikin's integration alone names Daikin air conditioners.
-- Four numbered steps, the same as the bar: connect to your home Wi-Fi (2.4 GHz only); protect the bridge (a password for its settings); add your devices (found on your network, or through your account); add to your smart home app (HomeKit or Matter, by QR code).
+- Five numbered steps, the same as the bar: connect to your home Wi-Fi (2.4 GHz only); protect the bridge (a password for its settings); name the bridge and pick your smart home app (HomeKit or Matter); add your devices (found on your network, or through your account); add to your smart home app (by QR code).
 - Primary button "Get Started" goes to `wifi`.
 - Footnote "Connected to setup hotspot KazeBridge32-XXXX".
 
@@ -108,12 +110,35 @@ The automatic move only works where the page survives the network switch: a norm
 
 - Lock icon, title "Protect This Bridge", and why: the password keeps others on the network from changing the settings or reading the Wi-Fi and account passwords stored on the bridge.
 - A password field with a show/hide toggle, and the primary button "Save and Continue" right under it, enabled at 8 characters.
-- Note: holding the bridge's button for 10 seconds clears the password and keeps everything else.
-- Success signs this browser in and goes on to `discover`. Password managers file the password under the bridge's hostname.
+- Note: holding the bridge's button for 10 seconds clears the password and the IP address settings, and keeps everything else.
+- Success signs this browser in and goes on to `name`. Password managers file the password under the bridge's hostname.
+- **Going without a password.** A text button, "Skip", sits under the primary button. It opens a sheet, "Use Without a Password?": anyone on your home network will be able to change the bridge's settings and read the Wi-Fi and account passwords stored on it; a password can be set later in the settings. "Use Without a Password" (red) and "Cancel". Confirming goes on to `name`. The bridge then treats every device on the home network as signed in, and never a device on the setup hotspot, which anyone nearby can join. Skipping is refused over the hotspot, like creating the password.
 
 ### login
 
 The settings pages' sign-in screen ([settings-page.md](settings-page.md#admin-password)), shown during setup when the session is gone, for example after the restart that switches platform. After signing in the page continues where it was.
+
+### name
+
+- Title "Name This Bridge". Lead: the name is the bridge's address on your network, so you can open its settings at `http://<name>.local`.
+- One field, filled in with the current name (`kazebridge32-7f3a` by default), followed by a fixed `.local`. A hostname: 1 to 32 characters, letters `a`–`z`, digits and hyphens, not starting or ending with a hyphen. Capitals become lowercase as typed. Anything else, Chinese or Japanese characters included, shows "Use letters a–z, digits and hyphens." under the field and disables the button. "Continue" sits right under the field.
+- The name changes only the hostname, for `.local` and for the router (DHCP). The setup hotspot keeps `KazeBridge32-XXXX`, and Apple Home, Matter and MQTT keep `KazeBridge32 XXXX` and the bridge ID, so several bridges stay apart there.
+- When the image carries one platform (a 4 MB build carries only HomeKit), a note under the field says so: "This bridge uses Apple Home (HomeKit). This firmware build doesn't include Matter." `choose` is skipped, and the platform is already chosen.
+- A page opened at the old `.local` name moves to the new one after saving. The session cookie belongs to the old name, so with a password the person signs in again there (`login`), and setup continues where it was.
+
+### choose
+
+Two radio cards; "Continue" is disabled until one is picked.
+
+| Apple Home (HomeKit) | Matter |
+|---|---|
+| ✓ Simplest if everyone uses iPhone, iPad or Mac | ✓ Works with Apple Home, Google Home and Alexa |
+| ✓ Works at home without an Apple TV or HomePod | ✓ Can be added to several apps at once |
+| ! Shows "Uncertified Accessory"; tap Add Anyway | ! Apple Home needs an Apple TV or HomePod as a home hub |
+
+Lead line: the bridge supports both, and the choice can be changed later in the settings pages, followed by pairing again. Only one is active at a time (see [homekit-matter.md](homekit-matter.md)).
+
+The choice is stored, and the platform starts at `pair`, once the devices are on the bridge. Until then a change of mind costs nothing. Once the platform runs, coming back here and picking the other one restarts the bridge into it, because only one stack can run; the page waits for the restart and continues where it was.
 
 ### discover
 
@@ -130,7 +155,7 @@ The screen has one section per integration in the image, in the order `/api/info
   - **Cloud-only adapter**: dimmed, "Works only through its maker's cloud, which this bridge doesn't use." No switch. Listed so people understand why the unit is missing later.
   - **Not supported**: a device on a signed-in account that this firmware can't control, such as a washer, dimmed with "This firmware can't control it." No switch. Every device an account returns is listed (owner's decision, 2026-12-15).
 - When nothing at all was found: a note to check that the devices are on and on the same network, then search again.
-- **The bottom bar** stays in view while the list scrolls. Its button reads "Add N Devices" ("Add 1 Air Conditioner" and so on in a Daikin-only image); "Continue" when nothing is selected but devices were added before; otherwise "Select at Least One", disabled. It goes to `choose`.
+- **The bottom bar** stays in view while the list scrolls. Its button reads "Add N Devices" ("Add 1 Air Conditioner" and so on in a Daikin-only image); "Continue" when nothing is selected but devices were added before; otherwise "Select at Least One", disabled. It goes to `pair`.
 
 The settings pages reuse this screen as "Add Devices" ([settings-page.md](settings-page.md)), where the bar sits above the tab bar.
 
@@ -159,24 +184,9 @@ A SkyFi adapter asks for its password instead, in a password field.
 - Title "Add by IP Address", for a device that search can't find, for example on another subnet. It is opened from a brand's section, so it needs no brand picker.
 - One address field ("Look Up"). While the bridge asks, a spinner and "Looking at <address>…". Found: the sheet closes and the device appears in its section. Not found: "Nothing answered at <address>."
 
-### choose
-
-Two radio cards; "Continue" is disabled until one is picked.
-
-| Apple Home (HomeKit) | Matter |
-|---|---|
-| ✓ Simplest if everyone uses iPhone, iPad or Mac | ✓ Works with Apple Home, Google Home and Alexa |
-| ✓ Works at home without an Apple TV or HomePod | ✓ Can be added to several apps at once |
-| ! Shows "Uncertified Accessory"; tap Add Anyway | ! Apple Home needs an Apple TV or HomePod as a home hub |
-
-Lead line: the bridge supports both, and the choice can be changed later in the settings pages, followed by pairing again. Only one is active at a time (see [homekit-matter.md](homekit-matter.md)).
-
-A platform the image doesn't carry (Matter on a 4 MB build, per `platforms` in `/api/info`) is shown disabled with "Not included in this firmware build." When the image carries only one, it is picked already.
-
-The first choice starts at once. Coming back to `choose` after that and picking the other platform restarts the bridge into it, because only one stack can run; the page waits for the restart and continues at `pair`.
-
 ### pair
 
+- Opening the screen starts the chosen platform (`POST /api/platform/start`), unless it runs already. While it starts, the code area shows a skeleton. When it fails, the screen says "The bridge couldn't start <platform>." with "Try Again", and the log has the details.
 - Title "Add to Apple Home" or "Add to Your Smart Home App".
 - The phone is already on the home network, which pairing needs. The page is usually open on the same phone that does the pairing, which can't scan its own screen. So the **code** comes first:
   - "HomeKit Setup Code" `XXX-XX-XXX`, or "Matter Manual Pairing Code", 11 digits shown as `XXXX-XXX-XXXX`;
@@ -196,11 +206,11 @@ The first choice starts at once. Coming back to `choose` after that and picking 
 
 ### done
 
-Reaching `done` finishes setup (`POST /api/setup/finish`): the settings pages take over and the hotspot turns off 5 minutes later. The bridge also finishes setup by itself once the first controller pairs, so a person who closes the page after pairing isn't left in setup mode.
+Reaching `done` finishes setup (`POST /api/setup/finish`): the settings pages take over and the hotspot turns off 5 minutes later. The bridge also finishes setup by itself once the first controller pairs, if the admin password was created or declined, so a person who closes the page after pairing isn't left in setup mode.
 
 - Title "You're All Set", and "N devices can now be controlled in <app>." After "Pair Later" with nothing paired, the lead says instead that the devices are on the bridge, and that its code is under Pairing Code in the settings.
-- Summary rows: Wi-Fi network, the names of the added devices, platform, settings page address (`kazebridge32-xxxx.local` and the IP address), and "Setup hotspot: turns off in 5 minutes".
-- Note: to add units or update firmware later, open `kazebridge32-xxxx.local` or the IP address in a browser on the same network. Suggest reserving the address in the router's DHCP settings, so the IP stays the same.
+- Summary rows: Wi-Fi network, the names of the added devices, platform, settings page address (the bridge's `.local` name and the IP address), and "Setup hotspot: turns off in 5 minutes".
+- Note: to add units or update firmware later, open the `.local` name or the IP address in a browser on the same network. To keep the IP address the same, reserve it in the router's DHCP settings, or give the bridge a static address in its settings ([Network](settings-page.md#network)).
 - Note for Home Assistant: turn on MQTT in the settings to add the devices there.
 - One button, "Open Settings Page", goes to Status. There is no back.
 
