@@ -15,7 +15,12 @@ Until the first release, build KazeBridge32 from source and flash the ESP32 over
 | ESP32-S3 with 8 MB flash | `esp32s3` | HomeKit or Matter |
 | ESP32-C6 with 8 MB flash | `esp32c6` | HomeKit or Matter |
 
-Which builds fit which modules for good, and whether PSRAM is needed, is still being measured.
+What a board can do depends on its memory:
+
+- **Full**: every supported device and brand, Panasonic and Hitachi accounts, and MQTT with or without TLS. It needs 8 MB of flash and PSRAM: a classic ESP32 on a WROVER module, or an ESP32-S3 with 8 MB of octal PSRAM (modules named N8R8 or N16R8, for example).
+- **Reduced**: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 and later) only, no accounts, and MQTT without TLS. Every 4 MB board runs reduced, and so does a board without PSRAM, such as an ESP32-WROOM board, an ESP32-S3 without PSRAM or an ESP32-C6. The ESP32-S3 without PSRAM and the ESP32-C6 may move to full once they are measured.
+
+The web installer reads the board and warns before installing when it will run reduced; after installing, Bridge information shows the edition.
 
 ## Building and flashing from source
 

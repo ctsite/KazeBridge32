@@ -68,6 +68,8 @@ A request without the session it needs gets `401 login_required`. Sessions live 
   "lang": null,
   "platform": "homekit",
   "platforms": ["homekit", "matter"],
+  "edition": "full",
+  "edition_reason": null,
   "admin": "unset",
   "admin_set": false,
   "logged_in": false,
@@ -85,6 +87,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
 - `ip`, `wifi_ssid`: the station's address and network, or `null` before joining.
 - `hotspot`: the setup hotspot's name, or `null` while it is off.
 - `platform`: `homekit`, `matter`, or `null` before one is chosen. `platforms` lists the ones this image carries (a 4 MB build has no Matter). An image with one platform reports it as chosen from the start.
+- `edition`: `full` or `reduced` ([architecture.md](architecture.md#full-and-reduced-bridges)). `edition_reason` says why a bridge is reduced, `flash` (the 4 MB build) or `no_psram`, and is `null` when it is full. `integrations` lists only what the edition runs, so a reduced bridge lists Daikin alone.
 - `integrations[].account`: `null` when the integration has no account. `state` is `none`, `connecting`, `connected` or `error`. `user` is the signed-in account's user name, sent only to a page with a session (`null` otherwise), because `/api/info` answers anyone.
 
 ## Setup
@@ -140,7 +143,7 @@ A candidate in `/api/units/discovered`:
 - `protocol`: the adapter's protocol, `""` when it isn't known.
 - `status`: `ready`, `needs_credential` or `unsupported`. A candidate whose credential was accepted is `ready`, with `credential_ok: true`.
 - `credential`: `{"type": "digits", "length": 13}` or `{"type": "password", "length": 64}` for a unit that takes a credential, else `null`; the page draws the matching sheet. It stays after the credential is accepted, so the page can still tell a key from a password.
-- `reason`: `cloud_only` for unsupported cloud-only adapters, else `null`. A device on a vendor account that this firmware can't control, such as a washer, is `unsupported` with `reason: null`: every device an account returns is listed.
+- `reason`: `cloud_only` for unsupported cloud-only adapters, `needs_full` for a Daikin adapter other than DSIOT found by a [reduced bridge](architecture.md#full-and-reduced-bridges), else `null`. A device on a vendor account that this firmware can't control, such as a washer, is `unsupported` with `reason: null`: every device an account returns is listed.
 - `cloud`: the unit is reached through a vendor cloud.
 - `added`: the unit is already on this bridge.
 
@@ -354,7 +357,7 @@ A unit summary (in `/api/status` and the `unit` event):
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/mqtt` | `{"enabled", "host", "port", "tls", "user", "password": {"set": bool}, "prefix", "telemetry_s", "ha_discovery", "state", "error", "bridge_topic"}` |
-| `PUT` | `/api/mqtt` | The same fields, any subset; `password` is a string to change it, `null` to clear it, absent to keep it. Saves and reconnects (`202`); state changes arrive over the WebSocket. Errors, all `400`: `bad_host` (empty while enabled, 64 bytes or more, or with a `/`), `bad_port` (not 1 to 65535), `bad_prefix` (not 1 to 16 letters, digits, `-` or `_`), `bad_request` (`telemetry_s` not 10 to 3600, `user` or `password` of 64 bytes or more, a wrong type) |
+| `PUT` | `/api/mqtt` | The same fields, any subset; `password` is a string to change it, `null` to clear it, absent to keep it. Saves and reconnects (`202`); state changes arrive over the WebSocket. Errors, all `400`: `bad_host` (empty while enabled, 64 bytes or more, or with a `/`), `bad_port` (not 1 to 65535), `bad_prefix` (not 1 to 16 letters, digits, `-` or `_`), `bad_request` (`telemetry_s` not 10 to 3600, `user` or `password` of 64 bytes or more, a wrong type); `409 {"error": "needs_full"}` for `tls: true` on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
 
 `state` is `off`, `connecting`, `connected` or `error`. `error` comes with the `error` state as a code, else it is `null`: `unreachable`, `refused` (the broker refused the connection), `auth` (wrong user name or password), `dns` (the host name didn't resolve), `tls` or `no_memory`.
 

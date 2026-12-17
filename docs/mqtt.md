@@ -102,8 +102,9 @@ A sensor config is published only when the unit has that reading, and cleared wh
 ## Connection
 
 - Broker host, port (1883, or 8883 with TLS), optional username and password. The client ID is the bridge topic, `<prefix>_<XXXX>`, with a keep-alive of 60 s.
+- TLS is offered on a full bridge only. A [reduced bridge](architecture.md#full-and-reduced-bridges) connects without it, and an MQTT document with TLS on (restored from a full bridge) leaves MQTT off with the error `needs_full`.
 - With TLS, the broker certificate is verified against ESP-IDF's bundle of public certificate authorities. A broker with a self-signed certificate needs a custom build whose build options name its CA certificate (`KB_MQTT_CA_FILE` in `config/user_config.h`, see [custom-builds.md](guide/custom-builds.md)). Verification can't be switched off.
 - A TLS connection holds one of `kb_core`'s bridge-wide TLS slots for as long as the client runs ([architecture.md](architecture.md#flash-and-memory)). When no slot frees up within 10 s, the state is `error` with the code `tls`, and the bridge tries again every 30 s.
 - The MQTT password is write-only in the API. The settings page never receives it back.
-- Once started, the client reconnects every 10 s after a lost or failed connection (esp-mqtt's own retry). The state shown is `connecting`, `connected`, or `error` with a code: `unreachable`, `dns`, `tls`, `auth`, `refused` or `no_memory`. State changes are logged under the `mqtt` tag.
+- Once started, the client reconnects every 10 s after a lost or failed connection (esp-mqtt's own retry). The state shown is `connecting`, `connected`, or `error` with a code: `unreachable`, `dns`, `tls`, `auth`, `refused`, `no_memory` or `needs_full`. State changes are logged under the `mqtt` tag.
 - A first-boot preset in the build options can turn MQTT on with a broker for a new bridge (`KB_MQTT_*` in `config/user_config.h`); it applies only while the bridge has no MQTT settings.

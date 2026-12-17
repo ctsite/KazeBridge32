@@ -49,7 +49,7 @@ The integration's object in the unit document. Keys are only ever added, never r
 |---|---|---|
 | `ip` | string | Address of the adapter, IP or host name. Updated when the adapter is found at a new address |
 | `port` | number | Only when not the protocol's default (80, 443 for BRP072C, 2000 for SkyFi) |
-| `proto` | string | `dsiot`, `brp069`, `airbase`, `brp072c` or `skyfi`; missing until settled |
+| `proto` | string | `dsiot`, `brp069`, `airbase`, `brp072c` or `skyfi`; missing until settled. A [reduced bridge](architecture.md#full-and-reduced-bridges) runs `dsiot` only |
 | `key` | string | BRP072C adapter key, 13 digits |
 | `pass` | string | SkyFi password, at most 64 bytes |
 | `whole` | bool | The unit refused a half-degree setpoint and took the whole one: setpoints are rounded to whole degrees |

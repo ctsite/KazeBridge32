@@ -21,7 +21,7 @@ KazeBridge32 is free and open source. To help me test more devices and maintain 
 - **Safe firmware updates** from GitHub Releases or an uploaded file. Only signed releases are installed, and a bad update rolls itself back. Settings survive updates and rollbacks in either direction.
 - **English, 繁體中文 and 日本語**, picked from your phone's language.
 
-All of these are written, but none has run on real hardware yet and nothing is released; the first release will say what has been tested ([roadmap](docs/roadmap.md)). The device layer is brand-neutral, and one bridge serves every brand at once, so there is no brand to pick when installing. The rule for every brand: the local network first, and a vendor's cloud only where a device offers no local way in or as a fallback when the local path fails, clearly marked as such.
+All of these are written, but none has run on real hardware yet and nothing is released; the first release will say what has been tested ([roadmap](docs/roadmap.md)). The device layer is brand-neutral, and one bridge serves every brand at once, so there is no brand to pick when installing. That takes a board with PSRAM; a board without it, and every 4 MB board, runs a reduced bridge for Daikin DSIOT adapters only ([boards](docs/guide/installation.md#boards)). The rule for every brand: the local network first, and a vendor's cloud only where a device offers no local way in or as a fallback when the local path fails, clearly marked as such.
 
 ## Repository layout
 

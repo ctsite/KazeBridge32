@@ -154,6 +154,7 @@ The screen has one section per integration in the image, in the order `/api/info
   - **Added**: a badge; it is already on this bridge.
   - **Cloud-only adapter**: dimmed, "Works only through its maker's cloud, which this bridge doesn't use." No switch. Listed so people understand why the unit is missing later.
   - **Not supported**: a device on a signed-in account that this firmware can't control, such as a washer, dimmed with "This firmware can't control it." No switch. Every device an account returns is listed (owner's decision, 2026-12-15).
+- **On a reduced bridge** ([architecture.md](architecture.md#full-and-reduced-bridges)) only the Daikin section is there, and the lead line adds "This bridge controls Daikin air conditioners with a DSIOT adapter. Other devices need a bridge with more memory." Other Daikin adapters it finds are dimmed, "Needs a bridge with more memory." No switch.
 - When nothing at all was found: a note to check that the devices are on and on the same network, then search again.
 - **The bottom bar** stays in view while the list scrolls. Its button reads "Add N Devices" ("Add 1 Air Conditioner" and so on in a Daikin-only image); "Continue" when nothing is selected but devices were added before; otherwise "Select at Least One", disabled. It goes to `pair`.
 

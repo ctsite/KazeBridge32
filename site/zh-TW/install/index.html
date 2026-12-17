@@ -57,7 +57,7 @@
   </nav>
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">開始之前</h2>
-    <dl class="checklist"><div><dt>開發板</dt><dd>使用 8 MB 的 ESP32、ESP32-S3 或 ESP32-C6。傳統 ESP32 若只有 4 MB，需使用專用韌體，僅支援 HomeKit；安裝程式會自動選用。</dd></div><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。</dd></div><div><dt>傳輸線</dt><dd>需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。</dd></div></dl>
+    <dl class="checklist"><div><dt>開發板</dt><dd>使用 8 MB 的 ESP32、ESP32-S3 或 ESP32-C6。完整功能還需要 PSRAM，例如 WROVER 模組的傳統 ESP32，或有 8 MB PSRAM 的 ESP32-S3（N8R8、N16R8）。沒有 PSRAM 的開發板，以及只有 4 MB 的傳統 ESP32（需使用專用的 HomeKit 版本，安裝程式會自動選用），會以精簡版執行：只支援使用 DSIOT 轉接器（韌體 2.8.0 以上）的大金冷氣，不能登入 Panasonic 或日立帳號，MQTT 也不能加密。</dd></div><div><dt>瀏覽器</dt><dd>電腦上的 Chrome、Edge 或 Firefox，或 Android 上的 Chrome。iPhone 和 iPad 無法安裝韌體。</dd></div><div><dt>傳輸線</dt><dd>需要能傳輸資料的 USB 線。有些線只能充電；如果看不到序列埠，請換一條試試。</dd></div></dl>
     <details class="build" data-usb-help><summary>USB 連線疑難排解</summary><dl class="reqs"><div><dt>驅動程式</dt><dd>使用 CP210x 或 CH34x USB 轉序列晶片的開發板，可能需要安裝驅動程式：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。透過晶片內建 USB 埠連接的 ESP32-S3 和 ESP32-C6 開發板不需要。</dd></div><div><dt>BOOT 按鈕</dt><dd>如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。</dd></div></dl></details>
   </section>
 

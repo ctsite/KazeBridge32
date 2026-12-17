@@ -36,7 +36,7 @@ An account the bridge can no longer sign in to puts an alert above the list: "Si
 
 The unit list ends with **Add Devices**, which runs the same discovery as [setup](setup-flow.md#discover) and adds the chosen units without leaving the settings pages.
 
-**Accounts**, when the image has an integration that signs in: one row per such brand, with its mark, "<brand> Account", and "Signed in as <user>", "Signing in…", "Sign-in failed." or "Not signed in". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, or sign out after a confirmation that the devices stay but those reached through the cloud stop answering.
+**Accounts**, when the bridge runs an integration that signs in (never on a [reduced bridge](architecture.md#full-and-reduced-bridges)): one row per such brand, with its mark, "<brand> Account", and "Signed in as <user>", "Signing in…", "Sign-in failed." or "Not signed in". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, or sign out after a confirmation that the devices stay but those reached through the cloud stop answering.
 
 The section ends with links:
 
@@ -79,7 +79,7 @@ Four cards at the top, each with its own "Save" button right under it.
 |---|---|
 | Firmware | Version and running slot (`0.4.1`, slot `ota_0`). Build date and time. ESP-IDF version. `esp-matter` and `esp-homekit-sdk` versions. Image size against the app slot size, so the room left for future versions shows |
 | Running | Uptime (2 d 4 h 13 min). Started: date and time of the last start, or "clock not synced" before SNTP has synced. Last restart reason. Boot count. Clock: synced or not |
-| Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. MAC address (the base MAC), with the bridge ID taken from it |
+| Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. Edition: "Full", or "Reduced (no PSRAM)" or "Reduced (4 MB flash)", with a line on what a reduced bridge controls ([architecture.md](architecture.md#full-and-reduced-bridges)). MAC address (the base MAC), with the bridge ID taken from it |
 | Memory | Free heap, lowest since start, largest free block. Free PSRAM, when there is PSRAM |
 | Network | Wi-Fi network, signal (dBm and level), channel, BSSID. Hostname, as the bridge actually got it. IP address, subnet mask, gateway, DNS server, and whether they are automatic (DHCP) or static. Setup hotspot: on or off |
 | Services | Platform, with controllers or ecosystems. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
@@ -134,7 +134,7 @@ A status line above the form: "Connected to host:port", "Connecting to host:port
 | Enable MQTT | switch | off |
 | Broker | text | |
 | Port | digits | 1883 |
-| Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone |
+| Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone. Not offered on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
 | Username | text | |
 | Password | password | |
 | Topic prefix | `[A-Za-z0-9_-]`, 1 to 16 characters | `kaze` |
