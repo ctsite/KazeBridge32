@@ -71,13 +71,14 @@ jobs:
           merge-multiple: true
           path: assets
 
-      # Every build's five assets, under the names fixed from the first
-      # release (docs/firmware-update.md#release-source).
+      # Every build's six assets, under the names fixed from the first
+      # release (docs/firmware-update.md#release-source); the factory image
+      # was added after 0.1.0.
       - name: Check the assets
         run: |
           missing=0
           for build in esp32 esp32s3 esp32c6 esp32-4mb; do
-            for suffix in .bin -bootloader.bin -partition-table.bin -ota-data-initial.bin -flasher-args.json; do
+            for suffix in .bin -bootloader.bin -partition-table.bin -ota-data-initial.bin -flasher-args.json -factory.bin; do
               f="assets/kazebridge32-$TAG-$build$suffix"
               [ -f "$f" ] || { echo "::error::missing $f"; missing=1; }
             done

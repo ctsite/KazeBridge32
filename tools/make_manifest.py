@@ -8,6 +8,14 @@
       ESP-IDF's flasher_args.json with the file names replaced by the asset
       names. The offsets travel with the release in that file.
 
+      It also writes kazebridge32-<version>-<build>-factory.bin: every part
+      merged into one image that starts at flash offset 0, the gaps filled
+      with 0xFF, so a first install with esptool or another flashing tool
+      writes one file at 0x0. It covers nvs, so it erases the settings.
+
+  make_manifest.py factory --version 0.1.0 --assets DIR
+      Write the factory image of every build found in a release's assets.
+
   make_manifest.py site --version 0.1.0 --assets DIR --out site/firmware
       From a release's assets (every build found in DIR), lay out
       <out>/<version>/<build>/ and write the ESP Web Tools manifests
@@ -24,8 +32,9 @@
       reads, so bridges don't use it.
 
 Offsets are never hardcoded here: they come from flasher_args.json. The
-manifests list separate parts, never one merged image, so a reinstall that
-keeps the data leaves nvs alone (docs/firmware-update.md).
+manifests list separate parts, never the factory image, so a reinstall that
+keeps the data leaves nvs alone (docs/firmware-update.md). The site copies
+the factory images next to the parts for the esptool instructions.
 """
 
 import argparse
@@ -83,6 +92,10 @@ def asset_name(version, build, suffix, ext=".bin"):
 
 def flasher_args_name(version, build):
     return asset_name(version, build, "-flasher-args", ".json")
+
+
+def factory_name(version, build):
+    return asset_name(version, build, "-factory")
 
 
 def load_json(path):
@@ -198,6 +211,22 @@ def check_build(build, args, parts, where):
             check_image(path, chip_id, role)
 
 
+def write_factory(parts, dest):
+    """Merge the parts into one image from flash offset 0: what flash holds
+    after writing each part at its offset onto erased flash."""
+    end = max(off + os.path.getsize(path) for _, off, path in parts)
+    image = bytearray(b"\xff" * end)
+    for _, off, path in parts:
+        with open(path, "rb") as f:
+            data = f.read()
+        image[off:off + len(data)] = data
+    tmp = dest + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(image)
+    os.replace(tmp, dest)
+    print("wrote %s (%d bytes, from 0x0)" % (dest, end))
+
+
 def cmd_assets(opts):
     build, version = opts.build, opts.version
     src = os.path.join(opts.build_dir, "flasher_args.json")
@@ -222,6 +251,22 @@ def cmd_assets(opts):
     dest = os.path.join(opts.out, flasher_args_name(version, build))
     write_json(dest, out)
     print("wrote", dest)
+    write_factory(read_parts(out, opts.out, dest), os.path.join(opts.out, factory_name(version, build)))
+
+
+def cmd_factory(opts):
+    found = 0
+    for build in BUILDS:
+        src = os.path.join(opts.assets, flasher_args_name(opts.version, build))
+        if not os.path.isfile(src):
+            continue
+        args = load_json(src)
+        parts = read_parts(args, opts.assets, src)
+        check_build(build, args, parts, src)
+        write_factory(parts, os.path.join(opts.assets, factory_name(opts.version, build)))
+        found += 1
+    if not found:
+        raise Error("%s: no build of %s" % (opts.assets, opts.version))
 
 
 def cmd_site(opts):
@@ -246,6 +291,11 @@ def cmd_site(opts):
             shutil.copyfile(path, os.path.join(dest, name))
             entry.append({"path": "%s/%s/%s" % (version, build, name), "offset": offset})
         builds[manifest].append({"chipFamily": family, "parts": entry})
+        # The factory image, for the esptool instructions only: the
+        # installer writes the parts, which can leave nvs alone.
+        factory = os.path.join(opts.assets, factory_name(version, build))
+        if os.path.isfile(factory):
+            shutil.copyfile(factory, os.path.join(dest, os.path.basename(factory)))
 
     if not builds["manifest.json"]:
         raise Error("%s: no ESP32, ESP32-S3 or ESP32-C6 build for %s" % (opts.assets, version))
@@ -299,6 +349,9 @@ def main(argv=None):
     a.add_argument("--build", required=True, choices=sorted(BUILDS))
     a.add_argument("--build-dir", required=True, help="ESP-IDF build directory")
     a.add_argument("--out", required=True, help="directory for the release assets")
+    f = sub.add_parser("factory", help="write the factory images of a release's builds")
+    f.add_argument("--version", required=True)
+    f.add_argument("--assets", required=True, help="directory holding the release assets")
     s = sub.add_parser("site", help="lay out a release for the web installer")
     s.add_argument("--version", required=True)
     s.add_argument("--assets", required=True, help="directory holding the release assets")
@@ -317,7 +370,7 @@ def main(argv=None):
         print("error: %r is not a version like 0.1.0" % opts.version, file=sys.stderr)
         return 2
     try:
-        {"assets": cmd_assets, "site": cmd_site, "release-json": cmd_release_json}[opts.cmd](opts)
+        {"assets": cmd_assets, "factory": cmd_factory, "site": cmd_site, "release-json": cmd_release_json}[opts.cmd](opts)
     except Error as e:
         print("error: %s" % e, file=sys.stderr)
         return 1

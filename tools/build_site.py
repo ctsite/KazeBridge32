@@ -480,23 +480,34 @@ def home_page(t, lang, release):
 
 
 def esptool_builds(t, release, up):
-    """One <details> per build: its files and the esptool command."""
+    """One <details> per build: the factory image and its esptool command
+    for a new install, then the separate parts for an update."""
     rows = []
     sets = [(release["main"], t["build_main"])]
     if release.get("four"):
         sets.append((release["four"], t["build_4mb"]))
+
+    def files(parts):
+        return '<ul class="files">%s</ul>' % "".join(
+            '<li><a href="%sfirmware/%s" download><code>%s</code></a> <small>0x%x</small></li>'
+            % (up, esc(p["path"]), esc(p["path"].rsplit("/", 1)[-1]), p["offset"]) for p in parts)
+
+    def command(chip, parts):
+        cmd = " \\\n  ".join(["python -m esptool --chip %s write_flash" % chip] +
+                             ["0x%x %s" % (p["offset"], p["path"].rsplit("/", 1)[-1]) for p in parts])
+        return "<pre><code>%s</code></pre>" % esc(cmd)
+
     for manifest, label in sets:
         for b in manifest["builds"]:
             family = b["chipFamily"]
-            chip_arg = family.lower().replace("-", "")
-            files = "".join('<li><a href="%sfirmware/%s" download><code>%s</code></a> <small>0x%x</small></li>'
-                            % (up, esc(p["path"]), esc(p["path"].rsplit("/", 1)[-1]), p["offset"])
-                            for p in b["parts"])
-            cmd = " \\\n  ".join(["python -m esptool --chip %s write_flash" % chip_arg] +
-                                 ["0x%x %s" % (p["offset"], p["path"].rsplit("/", 1)[-1]) for p in b["parts"]])
-            rows.append('<details class="build"><summary>%s</summary><ul class="files">%s</ul>'
-                        '<pre><code>%s</code></pre></details>'
-                        % (rich(label, chip=family), files, esc(cmd)))
+            chip = family.lower().replace("-", "")
+            body = ""
+            if b.get("factory"):
+                one = [{"path": b["factory"], "offset": 0}]
+                body += "<p>%s</p>%s%s<p>%s</p>" % (rich(t["esptool_factory"]), files(one), command(chip, one),
+                                                     rich(t["esptool_parts"]))
+            body += files(b["parts"]) + command(chip, b["parts"])
+            rows.append('<details class="build"><summary>%s</summary>%s</details>' % (rich(label, chip=family), body))
     return "\n    ".join(rows)
 
 
@@ -657,6 +668,12 @@ def load_release(out):
                 for p in b["parts"]:
                     if not (out / "firmware" / p["path"]).is_file():
                         raise Error("%s: part missing: firmware/%s" % (out, p["path"]))
+                # The factory image sits next to the app, which is the last
+                # part (tools/make_manifest.py); releases before it had none.
+                app = b["parts"][-1]["path"]
+                factory = app[:-len(".bin")] + "-factory.bin"
+                if (out / "firmware" / factory).is_file():
+                    b["factory"] = factory
     return release
 
 

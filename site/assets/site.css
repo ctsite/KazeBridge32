@@ -319,6 +319,8 @@ esp-web-install-button:not(:defined) > * { display: none; }
 .reqs dd { color: var(--muted); }
 .build { margin-top: 14px; padding: 14px 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); }
 .build summary { cursor: pointer; font-weight: 650; }
+.build > p { margin-top: 20px; font-size: 16px; }
+.build summary + p { margin-top: 12px; }
 .files { display: grid; gap: 4px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 14.5px; }
 .files small { color: var(--muted); font-family: var(--mono); }
 .credit { margin-top: 56px; }

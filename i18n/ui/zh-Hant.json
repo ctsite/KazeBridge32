@@ -473,6 +473,7 @@
  "rej.bad_signature": "簽章驗證失敗，檔案可能被改過或已損毀。沒有做任何變更。",
  "rej.wrong_chip": "這個韌體是給 {img} 用的，但這台橋接器是 {chip}。沒有做任何變更。",
  "rej.not_firmware": "這不是 KazeBridge32 的韌體檔。沒有做任何變更。",
+ "rej.factory": "這是用 USB 第一次安裝用的檔案。要更新的話，請上傳檔名裡沒有「-factory」的那個檔案。沒有做任何變更。",
  "rej.not_newer": "這個版本沒有比目前執行的版本新，所以沒有安裝。沒有做任何變更。",
  "rej.wrong_build": "這個韌體是給 {img} 快閃記憶體的板子用的，這台橋接器需要 {have} 的版本。沒有做任何變更。",
  "rej.upload_failed": "上傳中斷了。沒有做任何變更。",

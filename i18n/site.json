@@ -189,7 +189,9 @@
       ["BOOT button", "If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts."]
     ],
     "esptool_h2": "Install with esptool",
-    "esptool_p": "Without a supported browser, write the same parts from a terminal with [esptool](https://github.com/espressif/esptool) (`pip install esptool`). Download the files for your board and run the command in the folder that holds them. Like an update, this keeps the settings of a bridge that already runs KazeBridge32.",
+    "esptool_p": "Without a supported browser, flash from a terminal with [esptool](https://github.com/espressif/esptool) (`pip install esptool`). Open your board below, download its files and run the command in the folder that holds them.",
+    "esptool_factory": "**New install: one file.** The factory image holds every part and is written at 0x0. It erases the settings and pairing, like the installer’s erase.",
+    "esptool_parts": "**Update: the separate parts.** Written one by one, they keep the settings of a bridge that already runs KazeBridge32.",
     "esptool_erase": "For a clean install, erase first, then pair again as described above:",
     "esptool_none": "The commands for each board appear here once a release is out.",
     "build_main": "{chip}, 8 MB",
@@ -385,7 +387,9 @@
       ["BOOT 按鈕", "如果連線失敗，請按住開發板上的 BOOT 按鈕再按「連線」，開始安裝後再放開。"]
     ],
     "esptool_h2": "用 esptool 安裝",
-    "esptool_p": "如果沒有支援的瀏覽器，可以在終端機用 [esptool](https://github.com/espressif/esptool)（`pip install esptool`）寫入同樣的檔案。下載開發板對應的檔案，在存放檔案的資料夾執行指令。這和「更新」一樣，已在執行 KazeBridge32 的橋接器會保留設定。",
+    "esptool_p": "如果沒有支援的瀏覽器，可以在終端機用 [esptool](https://github.com/espressif/esptool)（`pip install esptool`）寫入。打開下面對應的開發板，下載檔案，在存放檔案的資料夾執行指令。",
+    "esptool_factory": "**全新安裝：只要一個檔案。**合併檔包含所有部分，從 0x0 寫入。它會清除設定和配對，和安裝頁的抹除一樣。",
+    "esptool_parts": "**更新：分開的檔案。**逐一寫入，已在執行 KazeBridge32 的橋接器會保留設定。",
     "esptool_erase": "想全新安裝的話，先抹除，再依上面的說明重新配對：",
     "esptool_none": "版本發布後，這裡會列出各種開發板的指令。",
     "build_main": "{chip}，8 MB",
@@ -581,7 +585,9 @@
       ["BOOT ボタン", "接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。"]
     ],
     "esptool_h2": "esptool でインストール",
-    "esptool_p": "対応ブラウザーがない場合は、ターミナルから [esptool](https://github.com/espressif/esptool)（`pip install esptool`）で同じファイルを書き込めます。ボードに合ったファイルをダウンロードし、そのフォルダーでコマンドを実行してください。アップデートと同じく、すでに KazeBridge32 が動いているブリッジの設定は残ります。",
+    "esptool_p": "対応ブラウザーがない場合は、ターミナルから [esptool](https://github.com/espressif/esptool)（`pip install esptool`）で書き込めます。下でボードを開き、ファイルをダウンロードして、そのフォルダーでコマンドを実行してください。",
+    "esptool_factory": "**新規インストール：ファイル 1 つ。**ファクトリーイメージにはすべてのパーツが入っていて、0x0 に書き込みます。インストーラーの消去と同じく、設定とペアリングは消えます。",
+    "esptool_parts": "**アップデート：個別のパーツ。**1 つずつ書き込むので、すでに KazeBridge32 が動いているブリッジの設定は残ります。",
     "esptool_erase": "まっさらな状態からインストールするには、先に消去してから、上の説明どおりペアリングし直してください：",
     "esptool_none": "リリースが公開されると、ボードごとのコマンドがここに表示されます。",
     "build_main": "{chip}、8 MB",

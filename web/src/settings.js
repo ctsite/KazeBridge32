@@ -742,6 +742,10 @@ A.fwPick = function () { document.getElementById('f-bin').click(); };
 // Streams the file to the bridge. XMLHttpRequest, because fetch can't
 // report upload progress.
 function fwUpload(file) {
+  // A factory image (-factory.bin) is for a first install over USB: it
+  // holds the bootloader and partition table too, and the bridge would
+  // only call it not firmware.
+  if (/-factory\.bin$/i.test(file.name)) { S.fwRej = {error: 'factory'}; S.fwChk = null; R(); return; }
   S.fwAck = S.fw && S.fw.version;
   S.fwRej = null;
   S.fwChk = null;

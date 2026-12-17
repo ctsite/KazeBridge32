@@ -487,6 +487,7 @@
  "rej.bad_signature": "Signature check failed. The file may have been modified or damaged. Nothing was changed.",
  "rej.wrong_chip": "This firmware is for the {img}, but this bridge is an {chip}. Nothing was changed.",
  "rej.not_firmware": "This file isn’t KazeBridge32 firmware. Nothing was changed.",
+ "rej.factory": "This is the image for a first install over USB. To update, upload the file without “-factory” in its name. Nothing was changed.",
  "rej.not_newer": "This version isn’t newer than the one running, so it wasn’t installed. Nothing was changed.",
  "rej.wrong_build": "This firmware is the build for boards with {img} of flash, but this bridge needs the {have} build. Nothing was changed.",
  "rej.upload_failed": "The upload broke off. Nothing was changed.",
