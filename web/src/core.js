@@ -102,7 +102,6 @@ function num(x) {
   try { return x.toLocaleString(LANGS[S.lang].html, {maximumFractionDigits: 1, useGrouping: false}); } catch (e) { return String(x); }
 }
 function deg(x) { return num(x) + '°'; }
-function pct(x) { return t('u.pct', {n: num(x)}); }
 function kb(b) { return b == null ? '—' : t('u.kb', {n: Math.round(b / 1024)}); }
 function mb(b) { return b == null ? '—' : t('u.mb', {n: num(b / 1048576)}); }
 function dur(s) {

@@ -177,7 +177,7 @@ Sessions end after 7 days, or 30 minutes without a request. The bridge keeps at 
 | `PATCH` | `/api/units/{id}` | `{"name"}`: rename. A name longer than 63 bytes of UTF-8 is cut at a character boundary. The MQTT topic stays |
 | `DELETE` | `/api/units/{id}` | Remove the unit from the bridge and from HomeKit or Matter |
 | `POST` | `/api/units/{id}/poll` | Poll now (`202`); the result arrives as a `unit` event and a log line |
-| `POST` | `/api/units/{id}/command` | `{"power", "mode", "mode_name", "setpoint", "fan", "swing_v", "swing_h", "target_humidity", "features": {"econo": true}}`, any subset → `202`. `mode` is for climate units, `mode_name` (one of `caps.mode_names`) for the other kinds. `400 {"error": "bad_request"}` for an empty or malformed body or an unknown value, `409 {"error": "offline"}` when the unit is not responding, `409 {"error": "unsupported"}` for a value the unit doesn't offer |
+| `POST` | `/api/units/{id}/command` | `{"power", "mode", "mode_name", "setpoint", "fan", "swing_v", "swing_h", "target_humidity", "features": {"econo": true}}`, any subset → `202`. `mode` is for climate units, `mode_name` (one of `caps.mode_names`) for the other kinds. `400 {"error": "bad_request"}` for an empty or malformed body or an unknown value, `409 {"error": "offline"}` when the unit is not responding, `409 {"error": "unsupported"}` for a value the unit doesn't offer. The unit's task writes the change a moment later; the result arrives as a `unit` event, carrying the new state once the unit took it and the old state when it didn't |
 | `GET` | `/api/units/{id}/debug` | `text/plain`: the "Copy Debug Info" block |
 | `POST` | `/api/restart` | Restart the bridge (`202`) |
 

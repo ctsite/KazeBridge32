@@ -50,6 +50,8 @@ Scenarios choose the outcome of each action. Start with `--scenario wifi=no_ip,u
 | `integrations` | `all` (every integration, as official images: Panasonic and Hitachi with accounts, and units of other kinds), `daikin` (a Daikin-only custom build) |
 | `sessions` | `drop`, `keep`: whether restarts end the login session |
 | `mqtt` | `ok`, `error` |
+| `command` | `ok`, `ignored`: unit controls take effect after 0.8 s, or are accepted but never confirmed by the unit |
+| `ws` | `on`, `off`: live updates over the WebSocket, or none, so the page falls back to polling |
 
 Restarts (firmware install, rollback, platform switch, restore, Restart Bridge) take the mock offline for a few seconds, like the real bridge.
 

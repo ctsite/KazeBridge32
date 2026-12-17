@@ -172,6 +172,33 @@ function start() {
     e.preventDefault();
     if (a && A[a] && !(b && b.disabled)) { A[a](null, f); R(); }
   });
+  // A press or slide across a track (data-sl) picks the step under the
+  // pointer: drawn while it moves, sent once on release as A[data-sl](i).
+  // pan-y on the track lets a vertical swipe scroll instead (pointercancel).
+  var slide = null;
+  function slideAt(e) {
+    var r = slide.getBoundingClientRect(), n = slide.children.length;
+    S.drag = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n)));
+    R();
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-sl]') : null;
+    if (!el || e.button || el.getAttribute('aria-disabled') === 'true') return;
+    slide = el;
+    try { el.setPointerCapture(e.pointerId); } catch (x) { /* not every browser */ }
+    slideAt(e);
+  });
+  document.addEventListener('pointermove', function (e) { if (slide) slideAt(e); });
+  document.addEventListener('pointerup', function () {
+    if (!slide) return;
+    var a = slide.getAttribute('data-sl'), i = S.drag;
+    slide = null;
+    S.drag = null;
+    S.slid = Date.now();
+    A[a](i);
+    R();
+  });
+  document.addEventListener('pointercancel', function () { slide = null; S.drag = null; R(); });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
     if (S.menu) { S.menu = false; S.focusId = 'langbtn'; R(); } else if (S.sheet) { S.sheet = null; R(); }

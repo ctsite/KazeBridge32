@@ -86,6 +86,7 @@ EV.unit = function (m) {
     for (var k in u) S.ud[k] = u[k];
     S.lastPoll = 0;
   }
+  settle(u);
   if (S.pollId === u.id) S.pollId = null;
 };
 EV.units = function () { loadStatus().then(R); };
@@ -117,22 +118,27 @@ function unitNote(u) {
   return s + ' · ' + ago('upd', u.updated_s + since(u.rx)) + (u.errors_today ? ' · ' + tn('errs', u.errors_today) : '');
 }
 function join(a) { return a.filter(function (x) { return x; }).join(' · '); }
+// What a unit is doing: "Cooling to 26°", "Off", the other kinds' mode.
+function doing(k, s) {
+  if (s.power === false) return t('actOff');
+  if (k === 'dehumidifier') return s.target_humidity != null ? t('dryTo', {n: num(s.target_humidity)}) : s.mode_name || t('actOn');
+  if (k === 'air_purifier') return s.mode_name || t('actOn');
+  if (k === 'ventilator' || k === 'fan') return join([s.mode_name || t('actOn'), s.fan != null ? fanText(s.fan) : '']);
+  var m = s.mode, sp = s.setpoint;
+  if (!m) return t('actOff');
+  return sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? te('to.', m, {t: num(sp)}) : te('doing.', m);
+}
+// Its readings. The list rows leave out the outdoor temperature, and a
+// climate unit's humidity unless it is drying.
+function readings(k, s, all) {
+  return join([s.room != null ? t('roomV', {t: num(s.room)}) : '', all && s.outdoor != null ? t('outV', {t: num(s.outdoor)}) : '',
+    s.humidity != null && (all || k !== 'climate' || s.mode === 'dry') ? t('humV', {n: num(s.humidity)}) : '',
+    s.pm25 != null ? t('pmV', {n: num(s.pm25)}) : '', s.tank_full ? t('tankFull') : '']);
+}
 // "Cooling to 26° · Room 27.5°" and the other kinds' equivalents.
 function activity(u) {
   var s = u.state;
-  if (!s) return t('noState');
-  var on = s.power !== false, hum = s.humidity != null ? t('humV', {n: num(s.humidity)}) : '';
-  if (u.kind === 'dehumidifier') {
-    if (!on) return join([t('actOff'), hum]);
-    return join([s.target_humidity != null ? t('dryTo', {n: num(s.target_humidity)}) : s.mode_name || t('actOn'), hum, s.tank_full ? t('tankFull') : '']);
-  }
-  if (u.kind === 'air_purifier') return join([on ? s.mode_name || t('actOn') : t('actOff'), s.pm25 != null ? t('pmV', {n: num(s.pm25)}) : '']);
-  var room = s.room != null ? t('roomV', {t: num(s.room)}) : '';
-  if (u.kind === 'ventilator' || u.kind === 'fan') return join([on ? s.mode_name || t('actOn') : t('actOff'), on && s.fan != null ? fanText(s.fan) : '', room]);
-  if (!on || !s.mode) return join([t('actOff'), room]);
-  var m = s.mode, sp = s.setpoint;
-  var what = sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? te('to.', m, {t: num(sp)}) : te('doing.', m);
-  return join([what, room, hum && m === 'dry' ? hum : '']);
+  return s ? join([doing(u.kind, s), readings(u.kind, s)]) : t('noState');
 }
 
 function unitRow(u) {
@@ -180,7 +186,7 @@ A.platGo = function () {
 
 function loadUnit(id) {
   return api('GET', '/api/units/' + enc(id)).then(function (r) {
-    if (r.ok) { S.ud = r.data; S.ud.rx = Date.now(); R(); }
+    if (r.ok) { S.ud = r.data; S.ud.rx = Date.now(); settle(S.ud); R(); }
     else if (r.status === 404) { nav('#status'); return; }
     return api('GET', '/api/units/' + enc(id) + '/debug').then(function (d) { if (d.ok) S.udbg = String(d.data); });
   });
@@ -193,26 +199,151 @@ ENTER.unit = function (id) {
 POLL.unit = [15000, 4000, function () { return loadUnit(S.arg); }];
 
 function fanText(f) { return f == null ? '—' : /^\d$/.test(f) ? t('fanLvl', {n: f}) : te('fan.', f); }
-function stateRows(u) {
-  var s = u.state;
-  if (!s) return row(t('st.power'), null);
-  var onoff = s.power === false ? t('offV') : t('onV'), r = row(t('st.power'), onoff);
-  if (u.kind === 'dehumidifier') {
-    return r + row(t('st.mode'), s.mode_name) + row(t('st.target'), s.target_humidity != null ? pct(s.target_humidity) : null) +
-      row(t('st.hum'), s.humidity != null ? pct(s.humidity) : null) + row(t('st.tank'), t(s.tank_full ? 'tankFull' : 'tankOk'), s.tank_full ? 'warn' : '');
+
+// ---- unit controls ---------------------------------------------------------------
+
+// A change waits in S.pend[id].v until the unit reports it, and shows as
+// sending until then: the page is also how people find which unit is
+// which, so it must not claim what the unit hasn't confirmed. b holds what
+// the unit reported when the change was made. A change still unconfirmed
+// after CMD_WAIT (a slow request plus one queued ahead of it) is dropped
+// with a note.
+var CMD_WAIT = 20000;
+S.pend = {};
+
+function pend(id) { var p = S.pend[id]; return p && Object.keys(p.v).length ? p : null; }
+// The state as it will be once the waiting changes are made.
+function shown(u) {
+  var s = u.state, p = S.pend[u.id], o = {}, k;
+  if (!s) return null;
+  for (k in s) o[k] = s[k];
+  if (p) for (k in p.v) o[k] = p.v[k];
+  return o;
+}
+// Called with every fresh state: what the unit reports is no longer
+// waiting. A setpoint may come back rounded to a whole degree, so one that
+// moved off its old value to within half a degree counts too.
+function settle(u) {
+  var p = pend(u.id), s = u.state, k, x;
+  if (!p || !s) return;
+  for (k in p.v) {
+    x = s[k];
+    if (x === p.v[k] || k === 'setpoint' && x != null && x !== p.b[k] && Math.abs(x - p.v[k]) <= 0.5) delete p.v[k];
   }
-  if (u.kind === 'air_purifier') return r + row(t('st.mode'), s.mode_name) + row(t('st.pm'), s.pm25 != null ? t('u.pm', {n: num(s.pm25)}) : null);
-  if (u.kind === 'ventilator') {
-    return r + row(t('st.mode'), s.mode_name) + row(t('st.fan'), fanText(s.fan)) + row(t('st.room'), s.room != null ? deg(s.room) : null) +
-      row(t('st.out'), s.outdoor != null ? deg(s.outdoor) : null);
+  if (pend(u.id)) return;
+  clearTimeout(p.tm);
+  delete S.pend[u.id];
+  if (p.sent) S.cf = {id: u.id, until: Date.now() + 3000};
+}
+function expire(id) {
+  var p = pend(id);
+  delete S.pend[id];
+  if (p && S.scr === 'unit' && S.arg === id) toast(t('noAck'));
+  R();
+}
+// Sends a change at once, or once the taps stop (later), so a run of taps
+// is one request. A request carries every change not sent yet.
+function change(ch, later) {
+  var id = S.ud.id, p = S.pend[id] || (S.pend[id] = {v: {}, b: {}, q: {}}), k;
+  for (k in ch) {
+    if (!(k in p.v)) p.b[k] = S.ud.state[k];
+    p.v[k] = ch[k];
+    p.q[k] = 1;
   }
-  if (u.kind === 'fan') {
-    var osc = u.caps && (u.caps.swing_h || u.caps.swing_v) ? row(t('st.osc'), t(s.swing_h || s.swing_v ? 'onV' : 'offV')) : '';
-    return r + row(t('st.mode'), s.mode_name) + row(t('st.fan'), fanText(s.fan)) + osc;
+  S.cf = null;
+  clearTimeout(p.tm);
+  p.tm = setTimeout(function () { expire(id); }, CMD_WAIT);
+  clearTimeout(p.db);
+  if (later) p.db = setTimeout(function () { flush(p, id); }, 700); else flush(p, id);
+}
+function flush(p, id) {
+  var b = {}, n = 0, k;
+  for (k in p.q) if (k in p.v) { b[k] = p.v[k]; n++; }
+  p.q = {};
+  if (n && S.pend[id] === p) send(p, id, b);
+}
+function send(p, id, body) {
+  p.sent = true;
+  api('POST', '/api/units/' + enc(id) + '/command', body).then(function (r) {
+    // Without live updates, read the unit again soon.
+    if (r.ok) return setTimeout(function () { S.lastPoll = 0; }, 1500);
+    for (var k in body) delete p.v[k];
+    if (!pend(id) && S.pend[id] === p) delete S.pend[id];
+    fail(r);
+    R();
+  });
+}
+A.power = function () { change({power: shown(S.ud).power === false}); };
+A.mode = function (m) { change(S.ud.kind === 'climate' ? {mode: m} : {mode_name: m}); };
+// A fan step: a bar or the Auto chip by click or keys, a bar by a press or
+// slide on the track (fanAt, on release). The click that follows a slide
+// is the slide itself.
+function setFan(f) { if (f && shown(S.ud).fan !== f) change({fan: f}); }
+function fanSteps(c) { return (c || []).filter(function (x) { return x !== 'auto'; }); }
+A.fan = function (f) { if (Date.now() - (S.slid || 0) > 500) setFan(f); };
+A.fanAt = function (i) { setFan(fanSteps(S.ud.caps.fan)[i]); };
+A.step = function (d) {
+  var c = S.ud.caps || {}, st = c.setpoint_step || 0.5, v = Math.round((shown(S.ud).setpoint + d * st) / st) * st;
+  if (c.setpoint_max > c.setpoint_min) v = Math.min(c.setpoint_max, Math.max(c.setpoint_min, v));
+  change({setpoint: v}, true);
+};
+
+// The control card: what the unit is doing, its readings, power, target
+// temperature, mode and fan. Every control the unit has is always drawn,
+// disabled while it can't be used, so nothing moves under a finger.
+function controls(u) {
+  var s = shown(u), c = u.caps || {}, k = u.kind, cl = k === 'climate';
+  var live = !!s && u.health !== 'offline', on = live && s.power !== false;
+  var cf = S.cf && S.cf.id === u.id && S.cf.until > S.now, sub;
+  if (!s) s = {};
+  if (!live) sub = u.state ? T('ctlOff') : '';
+  else if (pend(u.id)) sub = spin(14) + T('sending');
+  else if (cf) sub = ic('tick', 14) + T('confirmed');
+  else sub = esc(readings(k, s, 1));
+  var h = '<div class="cs top"><span class="ct' + (on ? ' on' : '') + '">' + (on && cl ? ic('hero', 32) : kindIcon(k, 26)) + '</span>' +
+    '<span class="tx"><span class="t1">' + esc(u.state ? doing(k, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="polite">' + sub + '</span></span>' +
+    '<button type="button" class="pwr" role="switch" data-a="power" aria-label="' + T('st.power') + '" aria-checked="' + (u.state ? s.power !== false : false) + '"' +
+    dis(!live) + '>' + ic('power', 24) + '</button></div>';
+  if (cl) {
+    var m = s.mode, sp = m === 'dry' || m === 'fan' ? null : s.setpoint, can = on && sp != null, rg = c.setpoint_max > c.setpoint_min;
+    h += '<div class="cs spr' + (can ? '' : ' dim') + '">' + stepBtn(-1, 'minus', 'spDown', !can || rg && sp <= c.setpoint_min) +
+      '<span class="spv m-' + esc(m) + '"><b aria-live="polite">' + (sp != null ? deg(sp) : '—') + '</b><span>' + T('spLbl') + '</span></span>' +
+      stepBtn(1, 'plus', 'spUp', !can || rg && sp >= c.setpoint_max) + '</div>';
   }
-  var m = s.mode ? te('mode.', s.mode) + (s.setpoint != null && s.mode !== 'fan' && s.mode !== 'dry' ? ' ' + deg(s.setpoint) : '') : s.mode_name;
-  return r + row(t('st.mode'), m) + row(t('st.fan'), fanText(s.fan)) + row(t('st.room'), s.room != null ? deg(s.room) : null) +
-    row(t('st.out'), s.outdoor != null ? deg(s.outdoor) : null) + (s.humidity != null ? row(t('st.hum'), pct(s.humidity)) : '');
+  var modes = (cl ? c.modes : c.mode_names) || [];
+  if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', x); });
+  if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on);
+  return card(h, 'ctl');
+}
+function stepBtn(d, icon, label, off) {
+  return '<button type="button" class="rb" data-a="step" data-v="' + d + '" aria-label="' + T(label) + '"' + dis(off) + '>' + ic(icon, 24) + '</button>';
+}
+// A row of choices. name gives a choice's label; without it the choices
+// are the unit's own mode names, shown as they are.
+function segRow(label, act, list, cur, off, name) {
+  var h = '<div class="cs"><div class="cap">' + T(label) + '</div><div class="seg" role="group" aria-label="' + T(label) + '">';
+  list.forEach(function (x) {
+    h += '<button type="button" data-a="' + act + '" data-v="' + esc(x) + '" aria-pressed="' + (x === cur) + '"' +
+      (name ? '' : langAttr(x)) + dis(off) + '>' + esc(name ? name(x) : x) + '</button>';
+  });
+  return h + '</div></div>';
+}
+// The fan: one bar per step, rising from Quiet to the fastest level and
+// lit up to the current one, with Auto as a chip beside the setting in
+// words. A slide shows S.drag until it is let go. The fan mark turns
+// faster with the speed.
+function fanRow(list, cur, on) {
+  var st = fanSteps(list), n = st.length, v = S.drag != null ? st[S.drag] : cur, i = st.indexOf(v), h;
+  var sp = on ? (i < 0 ? 1.3 : 2.4 - 1.9 * i / Math.max(1, n - 1)).toFixed(2) : 0;
+  h = '<div class="cs"><div class="fh"><span class="fi' + (on ? ' on' : '') + '" style="--d:' + sp + 's">' + ic('fan', 18) + '</span><span class="cap">' +
+    T('st.fan') + '</span><b>' + esc(fanText(v)) + '</b>' + (list.indexOf('auto') < 0 ? '' : '<button type="button" class="pill" data-a="fan" data-v="auto" aria-pressed="' +
+    (v === 'auto') + '"' + dis(!on) + '>' + T('fan.auto') + '</button>') + '</div><div class="sl" data-sl="fanAt" role="group" aria-label="' +
+    T('st.fan') + '"' + (on ? '' : ' aria-disabled="true"') + '>';
+  st.forEach(function (x, j) {
+    h += '<button type="button" data-a="fan" data-v="' + esc(x) + '" aria-label="' + esc(fanText(x)) + '" aria-pressed="' + (j === i) + '"' + dis(!on) +
+      '><i' + (j <= i ? ' class="on"' : '') + ' style="height:' + Math.round(8 + 32 * j / Math.max(1, n - 1)) + 'px"></i></button>';
+  });
+  return h + '</div></div>';
 }
 
 V.unit = function () {
@@ -220,15 +351,15 @@ V.unit = function () {
   if (!u) return wait(t('loading'));
   var h = health(u), bad = h === 'online' ? '' : 'x-' + h, el = since(u.rx);
   var html = '<div class="hdr" style="justify-content:flex-start"><span class="dot big c-' + h + '"></span><h1' + langAttr(u.name) + '>' + esc(u.name) + '</h1></div>' +
-    '<p class="lead x-' + h + '" style="font-weight:600;margin-top:6px">' + esc(stateWord(u)) + '</p>';
+    '<p class="lead x-' + h + '" style="font-weight:600;margin-top:6px">' + esc(u.supported === false ? stateWord(u) : unitNote(u)) + '</p>';
   if (u.cloud) html += '<p class="note">' + ic('cloud', 14) + ' ' + T('cloudNote') + '</p>';
   if (u.supported === false) html += '<div class="box">' + T('unsupLong') + '</div>';
+  else html += controls(u) + '<p class="note">' + T('findHint') + '</p>';
   html += hd(t('connHd')) + card(row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + row(t('ck.mac'), u.mac) + row(t('ck.afw'), u.firmware) +
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +
     row(t('ck.lastErr'), u.last_error ? u.last_error + (u.last_error_s != null ? ' (' + ago('agoAt', u.last_error_s + el) + ')' : '') : t('noErr'), u.last_error ? bad || 'warn' : '') +
     row(t('ck.topic'), u.mqtt_topic), 't0');
-  if (u.supported !== false) html += hd(t('stateHd')) + card(stateRows(u), 't0');
   var polling = S.pollId === u.id;
   html += '<div class="row2">' + btn(polling ? t('polling') : t('pollNow'), 'poll', {off: polling || u.supported === false, cls: 'sm'}) +
     btn(copyLabel('dbg', T('copyDbg')), 'copyDbg', {cls: 'b2 sm', html: 1}) + '</div>';

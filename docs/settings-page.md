@@ -67,11 +67,21 @@ Labels are translated like the rest of the UI. Versions, chip names and addresse
 
 ## Unit detail
 
-Header: status dot, unit name, and state text (Online / Online, with errors / Not responding).
+Header: status dot, unit name, and state text with its freshness, as in the Status row ("Online · updated 12 s ago · 2 errors today", "no reply for 4 min").
+
+**Controls**, a card right under the header, for checking a unit and finding which one it is. It is the unit's state too, so there is no separate state card. Everything the unit offers is always drawn, and a control that can't be used is dimmed rather than hidden, so nothing moves under a finger:
+
+- What the unit is doing ("Cooling to 26°", "Off", a dehumidifier's "Drying to 55%"), and under it the readings: room and outdoor temperature, humidity, PM2.5, "Tank full". A climate unit's mark shows moving air while it runs.
+- **Power**, a round switch on the right.
+- Climate units: the target temperature, large, between − and + buttons that step by the unit's own step within its range. Blue while cooling, orange while heating. Taps are collected and sent as one change once they stop for 0.7 s, or at once with any other change made meanwhile. Dry and fan modes have no target: "—".
+- **Mode**: the climate modes the unit offers, or another kind's own mode names as the device gives them.
+- **Fan**: one bar per speed the unit offers, rising from Quiet (the shortest) to the fastest level and lit up to the current one, with no digits on it. Tapping a bar or sliding across them picks a speed; a slide shows the speed under the finger and sends it once on release. A vertical swipe still scrolls the page. **Auto**, when the unit has it, is a chip beside the label, which says the setting in words ("Auto", "Quiet", "Level 3"). A small fan mark turns faster with the speed. Each bar is a button named after its speed, for keyboards and screen readers.
+- Mode, fan and the target are dimmed while the unit is off; everything is dimmed while it isn't responding, with "Controls come back when the device answers."
+- Below the card: "Not sure which device this is? Turn it on or off here and see which one responds."
+
+Changes go through `POST /api/units/{id}/command` ([http-api.md](http-api.md#status-and-units)). The page shows a change at once, with "Sending…" in place of the readings, until the unit reports the new value (a setpoint that moved to the nearest whole degree counts). Then it shows "Confirmed by the device" for 3 s. A change the unit hasn't reported after 20 s, enough for a slow request with another queued ahead of it, is dropped, the page shows what the unit reports, and a note says the device hasn't confirmed it. A refused request (offline, unsupported) shows its error and drops the change at once. A unit this firmware doesn't support shows no controls.
 
 **Connection**: Protocol, IP address, MAC address, adapter firmware, last update, response time, errors today, last error (for example "HTTP 429, retried after 2 s" or "Timeout after 20 s"), MQTT topic. Error values are shown in the status colour.
-
-**Current state**: Power, Mode with setpoint, Fan, Room temperature, Outdoor temperature.
 
 Buttons:
 

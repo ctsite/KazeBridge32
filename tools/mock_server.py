@@ -63,6 +63,8 @@ SCENARIOS = {
     "accounts": (["none", "signed_in", "error"], "the cloud accounts' state at start (with integrations=all)"),
     "sessions": (["drop", "keep"], "whether a restart ends login sessions"),
     "mqtt": (["ok", "error"], "MQTT connection result"),
+    "command": (["ok", "ignored"], "unit controls: applied after a moment, or accepted but never confirmed by the unit"),
+    "ws": (["on", "off"], "live updates over /api/ws, or refused so the page falls back to polling"),
 }
 DEFAULTS = {k: v[0][0] for k, v in SCENARIOS.items()}
 
@@ -310,9 +312,7 @@ class Bridge:
                      "room": True, "outdoor": True, "humidity": False, "setpoint_min": 18, "setpoint_max": 32,
                      "setpoint_step": 0.5, "features": ["econo"], "pm25": False},
         })
-        if u.get("kind") == "fan":
-            d["caps"].update({"modes": [], "mode_names": ["一般", "自然風", "睡眠風"], "swing_v": False,
-                              "swing_h": True, "room": False, "outdoor": False, "features": ["nanoe"]})
+        d["caps"].update(KIND_CAPS.get(u.get("kind"), {}))
         return d
 
     def unit(self, uid):
@@ -465,6 +465,22 @@ def later(s, fn):
     t = threading.Timer(s, fn)
     t.daemon = True
     t.start()
+
+
+# What units of the other kinds offer, over the climate caps in detail().
+# Their mode names are the device's own words, as the bridge reports them.
+KIND_CAPS = {
+    "dehumidifier": {"modes": [], "mode_names": ["Continuous", "Auto", "Laundry"], "fan": [], "swing_v": False,
+                     "room": False, "outdoor": False, "humidity": True, "features": [],
+                     "target_humidity_min": 40, "target_humidity_max": 70, "target_humidity_step": 5},
+    "air_purifier": {"modes": [], "mode_names": ["Auto", "Turbo", "Sleep"], "fan": ["auto", "1", "2", "3"],
+                     "swing_v": False, "room": False, "outdoor": False, "features": [], "pm25": True},
+    "ventilator": {"modes": [], "mode_names": ["全熱交換", "普通換氣"], "fan": ["1", "2", "3"], "swing_v": False,
+                   "features": []},
+    "fan": {"modes": [], "mode_names": ["一般", "自然風", "睡眠風"], "fan": ["1", "2", "3", "4", "5"],
+            "swing_v": False, "swing_h": True, "room": False, "outdoor": False, "features": ["nanoe"]},
+}
+ACTIVITY = {"cool": "cooling", "heat": "heating", "auto": "cooling", "dry": "drying", "fan": "fan"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -696,6 +712,8 @@ class Handler(BaseHTTPRequestHandler):
         b = self.b
         if not (b.mode == "setup" and self.via() == "hotspot") and not self.session():
             return self.err(401, "login_required")
+        if b.sc["ws"] == "off":
+            return self.err(503, "busy")
         key = self.headers.get("Sec-WebSocket-Key")
         if not key or "websocket" not in (self.headers.get("Upgrade") or "").lower():
             return self.err(400, "bad_request")
@@ -1161,15 +1179,48 @@ class Handler(BaseHTTPRequestHandler):
     def post_api_units_command(self, uid):
         if not self.need("admin"):
             return
-        u = self.b.unit(uid)
+        b = self.b
+        u = b.unit(uid)
         if not u:
             return self.err(404, "not_found")
-        if u.get("health") == "offline":
+        d = self.json_body()
+        keys = ("power", "mode", "mode_name", "setpoint", "fan", "swing_v", "swing_h", "target_humidity", "features")
+        if not isinstance(d, dict) or not d or any(k not in keys for k in d):
+            return self.err(400, "bad_request")
+        # The bridge's checks: types and names it knows are a bad request,
+        # a value this unit doesn't offer is unsupported.
+        types = {"power": bool, "swing_v": bool, "swing_h": bool, "mode": str, "mode_name": str, "fan": str,
+                 "features": dict}
+        if (any(k in d and not isinstance(d[k], t) for k, t in types.items())
+                or any(k in d and (isinstance(d[k], bool) or not isinstance(d[k], (int, float)))
+                       for k in ("setpoint", "target_humidity"))
+                or d.get("mode", "auto") not in ("auto", "cool", "heat", "dry", "fan")
+                or d.get("fan", "auto") not in ("auto", "quiet", "1", "2", "3", "4", "5")):
+            return self.err(400, "bad_request")
+        caps = b.detail(u)["caps"]
+        climate = u.get("kind") == "climate"
+        if (("mode" in d and (not climate or d["mode"] not in caps["modes"]))
+                or ("mode_name" in d and d["mode_name"] not in caps["mode_names"])
+                or ("setpoint" in d and not climate) or ("fan" in d and d["fan"] not in caps["fan"])):
+            return self.err(409, "unsupported")
+        if u.get("health") == "offline" or not u.get("state"):
             return self.err(409, "offline")
-        d = self.json_body() or {}
-        if u["state"]:
-            u["state"].update({k: v for k, v in d.items() if k in u["state"]})
-        self.b.emit({"type": "unit", "unit": self.b.summary(u)})
+        if "setpoint" in d:
+            step = caps["setpoint_step"] or 0.5
+            d["setpoint"] = min(caps["setpoint_max"], max(caps["setpoint_min"], round(d["setpoint"] / step) * step))
+
+        # The unit's task writes it a moment later, as on the bridge; with
+        # command=ignored the unit answers but nothing changes.
+        def done():
+            st = u["state"]
+            if b.sc["command"] == "ok":
+                st.update({k: v for k, v in d.items() if k in st})
+                st["activity"] = "off" if not st["power"] else ACTIVITY.get(st["mode"], st["activity"]) if climate else st["activity"]
+                u["last_ok"] = now()
+            what = " ".join("%s %s" % (k, json.dumps(v)) for k, v in d.items())
+            b.log("I", "poll", "%-8s %s" % (u["name"][:8], what))
+            b.emit({"type": "unit", "unit": b.summary(u)})
+        later(0.8, done)
         self.send(202, {})
 
     def post_api_restart(self):
