@@ -336,8 +336,10 @@ static bool units_back(const char *ids)
         if (!u) {
             return false;
         }
+        // A unit this version doesn't run can't answer: one it no longer
+        // knows, or one that needs a full bridge when this one is reduced.
         bool found = kb_core_unit_find(id, u);
-        bool ok = !found || u->health.answered_locally;
+        bool ok = !found || !u->supported || u->health.answered_locally;
         free(u);
         if (!ok) {
             return false;

@@ -24,7 +24,7 @@ The new version is marked valid only when, within a time limit:
 1. Wi-Fi is connected and has an IP address, and
 2. the units on the local network answer: at least those that answered over the local network before the update.
 
-Units reached through a vendor's cloud don't count, so an internet or vendor outage during the self-test can't roll back a working image. A Panasonic unit counts when it answered locally before the update.
+Units reached through a vendor's cloud don't count, so an internet or vendor outage during the self-test can't roll back a working image. A Panasonic unit counts when it answered locally before the update. Units the new version doesn't run don't count either: a unit of an integration it doesn't have, or, on a reduced bridge, one that needs a full bridge. Otherwise a board without PSRAM that ran a BRP069 or Panasonic unit on 0.1.0 would roll back from every later version ([architecture.md](architecture.md#full-and-reduced-bridges)).
 
 Open question: if every unit was already offline before the update (for example a power cut), the second check must not cause a pointless rollback. Record the reachable set before rebooting into the new image.
 
