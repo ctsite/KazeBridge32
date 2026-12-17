@@ -20,7 +20,11 @@ struct kb_unit {
     const kb_integration_t *integ; // NULL: not supported by this firmware
     void *drv;
     kb_unit_info_t info;          // protected by the core lock
-    TaskHandle_t task;
+    TaskHandle_t task;            // its own task on a full bridge; NULL on a reduced one
+    bool running;                 // a task runs it, its own or the shared ones
+    bool opened;                  // integ->open succeeded; the running task's only
+    bool busy;                    // a shared task is talking to it (core lock)
+    int64_t open_at;              // next open attempt after a failure
 
     kb_change_t pending;
     bool has_pending;
@@ -62,6 +66,11 @@ typedef struct {
     SemaphoreHandle_t poll_slots;
     char mac_hex[13];
     kb_edition_t edition;
+    bool shared;                  // a reduced bridge: two shared tasks run every unit
+    TaskHandle_t poll_task;       // shared: opens and polls units in turn
+    TaskHandle_t cmd_task;        // shared: runs commands
+    uint32_t shared_stack;
+    int cmd_next;                 // shared: where the command task looks first
     const char *edition_reason;
     bool psram;
     int max_units;

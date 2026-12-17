@@ -42,6 +42,7 @@ kb_core_t g_core;
 #define UNIT_OVERHEAD 1024
 // How often a unit waiting for a poll slot looks again.
 #define POLL_SLOT_RETRY_MS 250
+#define OFFLINE_POLL_MS (2 * 60 * 1000) // shared tasks: how often a unit that doesn't answer is polled
 // How long a sign-in waits for a running poll to finish.
 #define SIGN_IN_SLOT_WAIT_MS 10000
 
@@ -459,12 +460,34 @@ void kb_unit_set_unsupported(kb_unit_t *unit, const char *reason)
     }
 }
 
+// Wake whatever runs the unit: its own task, or on a reduced bridge the
+// shared poll task, or the command task for a command.
+static void unit_wake(kb_unit_t *u, bool command)
+{
+    if (u->task) {
+        xTaskNotifyGive(u->task);
+    } else if (g_core.shared) {
+        TaskHandle_t t = command ? g_core.cmd_task : g_core.poll_task;
+        if (t) {
+            xTaskNotifyGive(t);
+        }
+    }
+}
+
+static void shared_wake(void)
+{
+    if (g_core.poll_task) {
+        xTaskNotifyGive(g_core.poll_task);
+    }
+    if (g_core.cmd_task) {
+        xTaskNotifyGive(g_core.cmd_task);
+    }
+}
+
 void kb_unit_request_poll(kb_unit_t *unit)
 {
     unit->poll_now = true;
-    if (unit->task) {
-        xTaskNotifyGive(unit->task);
-    }
+    unit_wake(unit, false);
 }
 
 // ---- Health ------------------------------------------------------------------
@@ -649,6 +672,11 @@ static void run_poll(kb_unit_t *u)
     }
     kb_health_state_t after = u->info.health.state;
     u->next_poll_ms = t1 + u->poll_ms;
+    if (g_core.shared && after == KB_HEALTH_OFFLINE && u->poll_ms < OFFLINE_POLL_MS) {
+        // Each poll of a unit that doesn't answer holds up the shared task
+        // for a timeout: ask it less often.
+        u->next_poll_ms = t1 + OFFLINE_POLL_MS;
+    }
     char name[KB_NAME_LEN], error[KB_ERR_LEN], id[KB_ID_LEN];
     strlcpy(name, u->info.name, sizeof(name));
     strlcpy(error, u->info.health.last_error, sizeof(error));
@@ -681,67 +709,116 @@ static void run_poll(kb_unit_t *u)
     core_emit(KB_EV_HEALTH, id);
 }
 
+// Open the unit in the calling task. On failure the next try is
+// OPEN_RETRY_MS later, unless the integration marked the unit unsupported.
+static void unit_open(kb_unit_t *u, int64_t now)
+{
+    // The integration works on its own copy, so it can change it without
+    // the lock while other tasks read or save the document.
+    core_lock();
+    if (!u->cfg) {
+        u->cfg = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(u->doc, "cfg"), true);
+    }
+    core_unlock();
+    esp_err_t err = u->cfg ? u->integ->open(u, u->cfg, &u->drv) : ESP_ERR_NO_MEM;
+    if (err == ESP_OK) {
+        core_lock();
+        u->opened = true;
+        int64_t first = g_core.first_poll_ms > now ? g_core.first_poll_ms : now;
+        g_core.first_poll_ms = first + FIRST_POLL_SPACING_MS;
+        u->next_poll_ms = first;
+        core_unlock();
+        return;
+    }
+    if (!u->info.supported) {
+        return; // the integration marked it; nothing failed
+    }
+    core_lock();
+    if (!u->info.health.last_error[0]) {
+        snprintf(u->info.health.last_error, sizeof(u->info.health.last_error), "Open failed: %s", esp_err_to_name(err));
+    }
+    health_failure(u, err);
+    u->open_at = now + OPEN_RETRY_MS;
+    core_unlock();
+    ESP_LOGW(TAG, "%s: %s", u->info.name, u->info.health.last_error);
+    core_emit(KB_EV_HEALTH, u->info.id);
+}
+
+// Fail the commands still waiting, outside the lock.
+static void fail_waiters(kb_unit_t *u, esp_err_t err)
+{
+    core_lock();
+    int nw = u->n_waiters;
+    struct {
+        kb_done_cb cb;
+        void *ctx;
+    } waiters[KB_MAX_WAITERS];
+    memcpy(waiters, u->waiters, sizeof(waiters[0]) * (size_t)nw);
+    u->n_waiters = 0;
+    u->has_pending = false;
+    char id[KB_ID_LEN];
+    strlcpy(id, u->info.id, sizeof(id));
+    core_unlock();
+    for (int i = 0; i < nw; i++) {
+        waiters[i].cb(id, err, waiters[i].ctx);
+    }
+}
+
+// The integration found the unit can't run here: close it and keep it.
+static void unit_shut(kb_unit_t *u)
+{
+    if (u->opened && u->integ->close) {
+        u->integ->close(u, u->drv);
+    }
+    u->opened = false;
+    u->drv = NULL;
+    fail_waiters(u, ESP_ERR_NOT_SUPPORTED);
+}
+
+// Close and free a unit that is no longer in the registry.
+static void unit_free(kb_unit_t *u)
+{
+    if (u->opened && u->integ && u->integ->close) {
+        u->integ->close(u, u->drv);
+    }
+    fail_waiters(u, ESP_ERR_INVALID_STATE);
+    core_lock();
+    cJSON_Delete(u->doc);
+    cJSON_Delete(u->cfg);
+    core_unlock();
+    free(u);
+}
+
+// A full bridge: one task per unit.
 static void unit_task(void *arg)
 {
     kb_unit_t *u = arg;
-    bool opened = false;
-    int64_t open_at = 0;
 
     while (!u->removing) {
         int64_t now = core_now_ms();
         if (!u->info.supported) {
             // Its integration found it can't run here: kept, not polled.
-            if (opened && u->integ->close) {
-                u->integ->close(u, u->drv);
+            if (u->opened || u->has_pending) {
+                unit_shut(u);
             }
-            opened = false;
-            u->drv = NULL;
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
         }
-        if (!opened && !g_core.online) {
+        if (!u->opened && !g_core.online) {
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60000));
             continue;
         }
-        if (!opened && now >= open_at) {
-            // The integration works on its own copy, so it can change it
-            // without the lock while other tasks read or save the document.
-            core_lock();
-            if (!u->cfg) {
-                u->cfg = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(u->doc, "cfg"), true);
-            }
-            core_unlock();
-            esp_err_t err = u->cfg ? u->integ->open(u, u->cfg, &u->drv) : ESP_ERR_NO_MEM;
-            if (err == ESP_OK) {
-                opened = true;
-                core_lock();
-                int64_t first = g_core.first_poll_ms > now ? g_core.first_poll_ms : now;
-                g_core.first_poll_ms = first + FIRST_POLL_SPACING_MS;
-                u->next_poll_ms = first;
-                core_unlock();
-            } else if (!u->info.supported) {
-                continue; // the integration marked it; nothing failed
-            } else {
-                core_lock();
-                if (!u->info.health.last_error[0]) {
-                    snprintf(u->info.health.last_error, sizeof(u->info.health.last_error), "Open failed: %s",
-                             esp_err_to_name(err));
-                }
-                health_failure(u, err);
-                core_unlock();
-                ESP_LOGW(TAG, "%s: %s", u->info.name, u->info.health.last_error);
-                open_at = now + OPEN_RETRY_MS;
-                core_emit(KB_EV_HEALTH, u->info.id);
-            }
+        if (!u->opened && now >= u->open_at) {
+            unit_open(u, now);
             continue;
         }
         core_lock();
-        bool do_cmd = opened && u->has_pending;
-        bool do_poll = opened && (u->poll_now || now >= u->next_poll_ms);
+        bool do_cmd = u->opened && u->has_pending;
+        bool do_poll = u->opened && (u->poll_now || now >= u->next_poll_ms);
         // Only a unit whose last poll succeeded takes a slot: one that
         // stops answering holds it for one timeout at most.
         bool answering = u->failures == 0;
-        int64_t wake = opened ? u->next_poll_ms : open_at;
+        int64_t wake = u->opened ? u->next_poll_ms : u->open_at;
         core_unlock();
         if (do_cmd) {
             run_command(u);
@@ -768,21 +845,153 @@ static void unit_task(void *arg)
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait));
         }
     }
-
-    if (opened && u->integ->close) {
-        u->integ->close(u, u->drv);
-    }
-    // Fail whatever still waits, then free the unit: it is no longer in
-    // the registry.
-    for (int i = 0; i < u->n_waiters; i++) {
-        u->waiters[i].cb(u->info.id, ESP_ERR_INVALID_STATE, u->waiters[i].ctx);
-    }
-    core_lock();
-    cJSON_Delete(u->doc);
-    cJSON_Delete(u->cfg);
-    core_unlock();
-    free(u);
+    // It is no longer in the registry.
+    unit_free(u);
     vTaskDelete(NULL);
+}
+
+// ---- Shared tasks (a reduced bridge) ---------------------------------------
+//
+// Two tasks run every unit: one opens and polls them in turn, one runs
+// commands, so a command never waits behind another unit's poll. A unit
+// still gets one request at a time: whichever task talks to it marks it
+// busy, and the other leaves it alone until it is done. A unit removed
+// while busy is freed by the task that holds it.
+
+static void shared_release(kb_unit_t *u)
+{
+    core_lock();
+    u->busy = false;
+    bool gone = u->removing;
+    core_unlock();
+    if (gone) {
+        unit_free(u);
+    }
+    shared_wake();
+}
+
+static void shared_poll_task(void *arg)
+{
+    (void)arg;
+    enum { JOB_OPEN, JOB_POLL, JOB_SHUT } job = JOB_POLL;
+    for (;;) {
+        if (!g_core.online) {
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60000));
+            continue;
+        }
+        int64_t now = core_now_ms();
+        int64_t wake = now + 60000, pick_due = 0;
+        kb_unit_t *pick = NULL;
+        core_lock();
+        for (int i = 0; i < g_core.n_units; i++) {
+            kb_unit_t *u = g_core.units[i];
+            if (!u->running || u->busy) {
+                continue;
+            }
+            if (!u->info.supported) {
+                if (u->opened || u->has_pending) {
+                    pick = u;
+                    job = JOB_SHUT;
+                    break;
+                }
+                continue;
+            }
+            int64_t due;
+            if (!u->opened) {
+                due = u->open_at;
+            } else if (u->has_pending) {
+                continue; // the command task goes first
+            } else {
+                // A poll asked for by hand goes before the others.
+                due = u->poll_now ? 0 : u->next_poll_ms;
+                int64_t ready = u->last_req_end_ms + u->gap_ms;
+                if (ready > due) {
+                    due = ready;
+                }
+            }
+            if (due <= now) {
+                if (!pick || due < pick_due) {
+                    pick = u;
+                    pick_due = due;
+                    job = u->opened ? JOB_POLL : JOB_OPEN;
+                }
+            } else if (due < wake) {
+                wake = due;
+            }
+        }
+        if (pick) {
+            pick->busy = true;
+        }
+        core_unlock();
+        if (!pick) {
+            int64_t wait = wake - now;
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait < 10 ? 10 : wait));
+            continue;
+        }
+        if (job == JOB_OPEN) {
+            unit_open(pick, now);
+        } else if (job == JOB_SHUT) {
+            unit_shut(pick);
+        } else {
+            run_poll(pick);
+        }
+        shared_release(pick);
+    }
+}
+
+static void shared_cmd_task(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        kb_unit_t *pick = NULL;
+        bool held = false;
+        core_lock();
+        int n = g_core.n_units;
+        for (int k = 0; k < n; k++) {
+            int i = (g_core.cmd_next + k) % n;
+            kb_unit_t *u = g_core.units[i];
+            if (!u->running || !u->opened || !u->has_pending || !u->info.supported) {
+                continue;
+            }
+            if (u->busy) {
+                held = true; // its poll ends first
+                continue;
+            }
+            pick = u;
+            g_core.cmd_next = (i + 1) % n;
+            break;
+        }
+        if (pick) {
+            pick->busy = true;
+        }
+        core_unlock();
+        if (!pick) {
+            // A finished poll wakes this task; the timeout is a safety net.
+            ulTaskNotifyTake(pdTRUE, held ? pdMS_TO_TICKS(POLL_SLOT_RETRY_MS) : portMAX_DELAY);
+            continue;
+        }
+        run_command(pick);
+        shared_release(pick);
+    }
+}
+
+// The shared tasks start with the first unit, so a bridge without units
+// allocates nothing for them.
+static esp_err_t shared_start(void)
+{
+    if (g_core.poll_task) {
+        return ESP_OK;
+    }
+    if (xTaskCreate(shared_poll_task, "kb_poll", g_core.shared_stack, NULL, 4, &g_core.poll_task) != pdPASS) {
+        g_core.poll_task = NULL;
+        return ESP_ERR_NO_MEM;
+    }
+    if (xTaskCreate(shared_cmd_task, "kb_cmd", g_core.shared_stack, NULL, 4, &g_core.cmd_task) != pdPASS) {
+        g_core.cmd_task = NULL;
+        return ESP_ERR_NO_MEM;
+    }
+    ESP_LOGI(TAG, "Units share two tasks (%lu bytes of stack each)", (unsigned long)g_core.shared_stack);
+    return ESP_OK;
 }
 
 static uint32_t unit_stack(const kb_integration_t *in, const cJSON *cfg)
@@ -818,16 +1027,37 @@ static uint32_t platform_room(int units)
     return most;
 }
 
+// Shared tasks run units whose stack fits theirs: the largest any
+// registered integration declares.
+static uint32_t shared_stack_size(void)
+{
+    uint32_t most = 4096;
+    for (int i = 0; i < g_core.n_integ; i++) {
+        uint32_t st = g_core.integ[i]->unit_stack ? g_core.integ[i]->unit_stack : 4096;
+        if (st > most) {
+            most = st;
+        }
+    }
+    return most;
+}
+
 bool core_unit_fits(const kb_integration_t *in, const cJSON *cfg, int units_after)
 {
     size_t free_now = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    size_t need = unit_stack(in, cfg) + UNIT_OVERHEAD + KEEP_FREE + platform_room(units_after);
+    size_t tasks;
+    if (g_core.shared) {
+        // Only the first unit starts the two shared tasks.
+        tasks = g_core.poll_task ? 0 : 2 * (size_t)shared_stack_size();
+    } else {
+        tasks = unit_stack(in, cfg);
+    }
+    size_t need = tasks + UNIT_OVERHEAD + KEEP_FREE + platform_room(units_after);
     return free_now >= need;
 }
 
 esp_err_t core_start_unit(kb_unit_t *u)
 {
-    if (!u->integ || u->task) {
+    if (!u->integ || u->running) {
         return ESP_OK;
     }
     core_lock();
@@ -850,6 +1080,23 @@ esp_err_t core_start_unit(kb_unit_t *u)
     }
     u->gap_ms = u->integ->min_gap_ms;
     u->poll_ms = u->integ->poll_ms ? u->integ->poll_ms : 30000;
+    if (g_core.shared) {
+        if (!g_core.shared_stack) {
+            g_core.shared_stack = shared_stack_size();
+        }
+        if (stack > g_core.shared_stack) {
+            // Not something a reduced bridge runs (TLS to the unit).
+            ESP_LOGE(TAG, "%s: not started: needs %lu bytes of stack", u->info.name, (unsigned long)stack);
+            return ESP_ERR_NOT_SUPPORTED;
+        }
+        if (shared_start() != ESP_OK) {
+            ESP_LOGE(TAG, "%s: no memory for the shared tasks", u->info.name);
+            return ESP_ERR_NO_MEM;
+        }
+        u->running = true;
+        unit_wake(u, false);
+        return ESP_OK;
+    }
     char name[16];
     snprintf(name, sizeof(name), "kb_%s", u->key);
     if (xTaskCreate(unit_task, name, stack, u, 4, &u->task) != pdPASS) {
@@ -857,6 +1104,7 @@ esp_err_t core_start_unit(kb_unit_t *u)
         u->task = NULL;
         return ESP_ERR_NO_MEM;
     }
+    u->running = true;
     return ESP_OK;
 }
 
@@ -904,6 +1152,7 @@ static void settle_edition(int *poll_slots, int *tls_slots)
     g_core.edition = g_core.psram ? KB_EDITION_FULL : KB_EDITION_REDUCED;
     g_core.edition_reason = g_core.psram ? NULL : "no_psram";
 #endif
+    g_core.shared = g_core.edition == KB_EDITION_REDUCED;
     g_core.max_units = CONFIG_KB_MAX_UNITS;
 #if CONFIG_IDF_TARGET_ESP32
     if (!g_core.psram && g_core.max_units > 8) {
@@ -1059,6 +1308,7 @@ void kb_core_network_up(void)
                 xTaskNotifyGive(g_core.units[i]->task);
             }
         }
+        shared_wake();
     }
     core_unlock();
 }
@@ -1166,7 +1416,7 @@ esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb 
         core_unlock();
         return ESP_ERR_NOT_FOUND;
     }
-    if (!u->info.supported || !u->task) {
+    if (!u->info.supported || !u->running) {
         core_unlock();
         return ESP_ERR_NOT_SUPPORTED;
     }
@@ -1191,7 +1441,7 @@ esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb 
             core_lock();
         }
     }
-    xTaskNotifyGive(u->task);
+    unit_wake(u, true);
     core_unlock();
     return ESP_OK;
 }
@@ -1201,9 +1451,9 @@ esp_err_t kb_core_poll_now(const char *id)
     core_lock();
     kb_unit_t *u = core_find_unit(id);
     esp_err_t err = ESP_ERR_NOT_FOUND;
-    if (u && u->task) {
+    if (u && u->running) {
         u->poll_now = true;
-        xTaskNotifyGive(u->task);
+        unit_wake(u, false);
         err = ESP_OK;
     } else if (u) {
         err = ESP_ERR_NOT_SUPPORTED;
@@ -1252,14 +1502,15 @@ esp_err_t kb_core_unit_remove(const char *id)
     u->removing = true;
     char name[KB_NAME_LEN];
     strlcpy(name, u->info.name, sizeof(name));
+    // Its own task, or a shared task talking to it, closes and frees it.
+    bool task_frees = u->task != NULL || u->busy;
     if (u->task) {
-        // The task closes the unit and frees it.
         xTaskNotifyGive(u->task);
-    } else {
-        cJSON_Delete(u->doc);
-        free(u);
     }
     core_unlock();
+    if (!task_frees) {
+        unit_free(u);
+    }
     ESP_LOGI(TAG, "%s (%s) removed", name, id);
     core_emit(KB_EV_UNITS, id);
     return ESP_OK;
