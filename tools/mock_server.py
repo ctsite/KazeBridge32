@@ -390,6 +390,14 @@ class Bridge:
             self.ws.remove(c)
         except ValueError:
             pass
+        # close() alone leaves the connection open while the handler's rfile
+        # and wfile still hold the socket, so the page would keep a silent
+        # WebSocket across a restart. shutdown() ends it for all of them and
+        # wakes the handler's blocked read.
+        try:
+            c[0].shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         try:
             c[0].close()
         except OSError:
