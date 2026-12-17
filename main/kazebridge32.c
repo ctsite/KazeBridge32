@@ -50,6 +50,7 @@ static void on_alloc_failed(size_t size, uint32_t caps, const char *fn)
 {
     (void)caps;
     s_fail_count++;
+    kb_core_alloc_failed();
     s_fail_size = size;
     s_fail_where = fn;
 }

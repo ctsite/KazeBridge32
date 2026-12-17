@@ -172,6 +172,11 @@ ol.steps .num { width: 22px; height: 22px; font-size: 13px; }
 .in { display: block; width: 100%; margin-top: 6px; height: 52px; border-radius: 14px; border: 2px solid var(--sep); background: var(--bg); padding: 0 14px; font-size: 17px; outline: none; }
 .in:focus { border-color: var(--accent); }
 .in.badb { border-color: var(--bad); }
+.pwi { position: relative; display: block; margin-top: 6px; }
+.pwi .in { margin-top: 0; padding-right: 52px; }
+.pwi .ib { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.f .pwi { margin: 0; width: 55%; max-width: 240px; }
+.f .pwi input { width: 100%; max-width: none; padding-right: 44px; }
 .in.key { font-size: 22px; letter-spacing: 3px; font-family: ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
 .lbl { display: block; margin-top: 18px; font-size: 13px; color: var(--sub); }
 .cnt { margin-top: 8px; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 1.45; }

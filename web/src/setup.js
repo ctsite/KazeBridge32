@@ -334,6 +334,7 @@ function credOf(c) {
 }
 A.key = function (id) {
   S.v.kk = '';
+  S.show.kk = false;
   S.sheet = {k: 'key', id: id};
   S.focusId = 'kk';
 };
@@ -344,7 +345,7 @@ SHEETS.key = function (sh) {
   return sheetHead(t(cr.dig ? 'keyTitle' : 'pwKeyTitle', {name: c.name}), cr.dig ? t('keyLead', {n: cr.len}) : t('pwKeyLead')) +
     '<form data-f="verify" class="col"><label class="lbl" for="kk">' + T(cr.dig ? 'keyLabel' : 'pwLabel') + '</label>' +
     inp('kk', cr.dig ? {cls: 'in key', mode: 'numeric', flt: 'd' + cr.len, ph: new Array(cr.len + 1).join('0'), bad: !!sh.err, desc: 'kk-e'}
-      : {cls: 'in', type: 'password', max: cr.len, bad: !!sh.err, desc: 'kk-e'}) +
+      : {cls: 'in', pw: 1, max: cr.len, bad: !!sh.err, desc: 'kk-e'}) +
     '<div class="cnt">' + err + (cr.dig ? '<span>' + v.length + ' / ' + cr.len + '</span>' : '') + '</div>' +
     sheetBtns(sh.busy ? t('verifying') : t('verify'), null, {type: 'submit', off: !ready || sh.busy}) + '</form>';
 };
@@ -393,6 +394,7 @@ function accountAlerts() {
 A.acct = function (id) {
   S.v.acu = '';
   S.v.acp = '';
+  S.show.acp = false;
   S.sheet = {k: 'acct', id: id};
   var g = integration(id);
   if (!g.account || g.account.state !== 'connected') S.focusId = 'acu';
@@ -406,8 +408,8 @@ SHEETS.acct = function (sh) {
   var ready = (S.v.acu || '').length && (S.v.acp || '').length;
   return sheetHead(t('acctTitle', {brand: g.brand}), t('acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
     '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : 'acctUser') + '</label>' +
-    inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: !!sh.err}) +
-    '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', type: 'password', ac: 'current-password', bad: !!sh.err}) +
+    inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: sh.bad}) +
+    '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', pw: 1, ac: 'current-password', bad: sh.bad}) +
     errLine(sh.err) + sheetBtns(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !ready || sh.busy}) +
     '<p class="note priv">' + ic('lock', 16) + '<span>' + T('acctPriv', {brand: g.brand}) + '</span></p>' +
     (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '') + '</form>';
@@ -429,7 +431,9 @@ A.acctIn = function () {
       acctChanged();
       toast(t('acctOk', {brand: g.brand}));
     } else {
-      sh.err = r.error === 'account_rejected' ? t('acctRejected') : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) : errText(r);
+      // Only a rejected account marks the fields: the other errors aren't about what was typed.
+      sh.bad = r.error === 'account_rejected';
+      sh.err = sh.bad ? t('acctRejected') : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) : errText(r);
     }
     R();
   });

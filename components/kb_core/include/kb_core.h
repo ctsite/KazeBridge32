@@ -74,6 +74,11 @@ esp_err_t kb_core_start(void);                                  // open units, s
 // this, one after another rather than all at once.
 void kb_core_network_up(void);
 
+// Called from the heap's failed-allocation callback, so a request that
+// fails at the same time is reported as a memory shortage rather than as
+// an unreachable server.
+void kb_core_alloc_failed(void);
+
 // ---- Units -------------------------------------------------------------
 
 int kb_core_unit_count(void);

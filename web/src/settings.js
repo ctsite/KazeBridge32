@@ -590,7 +590,7 @@ V.mqtt = function () {
   h += '<div class="card" style="margin-top:10px">' + mqSw('en', t('mf.en')) +
     mqField('mq-host', t('mf.host'), {bad: e === 'host', max: 63}) + mqField('mq-port', t('mf.port'), {mode: 'numeric', flt: 'd5', bad: e === 'port'}) +
     mqSw('tls', t('mf.tls')) + mqField('mq-user', t('mf.user'), {ac: 'off', max: 63}) +
-    mqField('mq-pass', t('mf.pass'), {type: 'password', ac: 'new-password', max: 63, ph: pwSet ? t('mqPwSaved') : S.mqClear ? t('mqPwCleared') : ''}) +
+    mqField('mq-pass', t('mf.pass'), {pw: 1, ac: 'new-password', max: 63, ph: pwSet ? t('mqPwSaved') : S.mqClear ? t('mqPwCleared') : ''}) +
     mqField('mq-prefix', t('mf.prefix'), {flt: 'pfx', max: 16, bad: badPfx || e === 'prefix'}) +
     mqField('mq-tele', t('mf.tele'), {mode: 'numeric', flt: 'd4'}) + mqSw('ha', t('mf.ha')) + '</div>';
   if (badPfx || e) h += errLine(t(badPfx || e === 'prefix' ? 'mqBadPrefix' : e === 'host' ? 'mqNeedHost' : 'mqBadPort'));
@@ -793,12 +793,13 @@ A.rbGo = function () {
 // Settings backup: the admin password again, then a JSON download.
 A.bkAsk = function () {
   S.v.bkp = '';
+  S.show.bkp = false;
   S.sheet = {k: 'backup'};
   S.focusId = 'bkp';
 };
 SHEETS.backup = function (sh) {
   return sheetHead(t('bkTitle'), t('bkLead')) + '<form data-f="backup" class="col">' + userField() + '<label class="lbl" for="bkp">' + T('adminPw') + '</label>' +
-    inp('bkp', {cls: 'in', type: 'password', ac: 'current-password', bad: !!sh.err}) + errLine(sh.err) +
+    inp('bkp', {cls: 'in', pw: 1, ac: 'current-password', bad: !!sh.err}) + errLine(sh.err) +
     '<div class="alert w" style="color:var(--warn)">' + T('bkWarn') + '</div>' +
     sheetBtns(sh.busy ? t('bkBusy') : t('bkGo'), null, {type: 'submit', off: !S.v.bkp || sh.busy}) + '</form>';
 };

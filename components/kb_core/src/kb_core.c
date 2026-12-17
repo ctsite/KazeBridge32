@@ -42,6 +42,15 @@ kb_core_t g_core;
 #define UNIT_OVERHEAD 1024
 // How often a unit waiting for a poll slot looks again.
 #define POLL_SLOT_RETRY_MS 250
+// How long a sign-in waits for a running poll to finish.
+#define SIGN_IN_SLOT_WAIT_MS 10000
+
+static volatile uint32_t s_alloc_failures;
+
+void kb_core_alloc_failed(void)
+{
+    s_alloc_failures++;
+}
 
 int64_t core_now_ms(void)
 {
@@ -1220,13 +1229,28 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     strlcpy(job->user, user ? user : "", sizeof(job->user));
     strlcpy(job->password, password ? password : "", sizeof(job->password));
     ESP_LOGI("cloud", "%s account: signing in", in->brand);
+    // A TLS handshake to a cloud needs about 33 KB at its peak (measured on
+    // a classic ESP32), as much as a poll and the web UI together. Where
+    // polls take turns because memory is short, the sign-in takes a turn
+    // too, so no poll runs beside it.
+    bool slot = xSemaphoreTake(g_core.poll_slots, pdMS_TO_TICKS(SIGN_IN_SLOT_WAIT_MS)) == pdTRUE;
+    uint32_t fails = s_alloc_failures;
     esp_err_t res = core_run_in_worker(sign_in_work, job, 10240, 45000);
+    if (slot) {
+        xSemaphoreGive(g_core.poll_slots);
+    }
     if (res == ESP_ERR_TIMEOUT) {
         // The worker owns the job now.
         if (err_len) {
             strlcpy(err, "Timeout", err_len);
         }
         return res;
+    }
+    if (res != ESP_OK && res != ESP_ERR_INVALID_ARG && s_alloc_failures != fails) {
+        // The request failed because memory ran out, not because the
+        // cloud can't be reached; the password was probably never sent.
+        res = ESP_ERR_NO_MEM;
+        strlcpy(job->err, "not enough memory", sizeof(job->err));
     }
     if (err_len) {
         strlcpy(err, job->err, err_len);

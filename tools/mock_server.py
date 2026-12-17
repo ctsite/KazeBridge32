@@ -56,7 +56,7 @@ SCENARIOS = {
     "via": (["auto", "hotspot", "home"], "where requests come from; auto: by host name"),
     "wifi": (["ok", "wrong_password", "not_found", "no_ip"], "outcome of joining Wi-Fi"),
     "credential": (["ok", "rejected", "unreachable"], "adapter key check (13 equal digits are always rejected)"),
-    "account": (["ok", "rejected", "unreachable"], "cloud account sign-in"),
+    "account": (["ok", "rejected", "unreachable", "no_memory"], "cloud account sign-in"),
     "probe": (["found", "not_found"], "Add by IP Address"),
     "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
@@ -958,6 +958,8 @@ class Handler(BaseHTTPRequestHandler):
             b.emit({"type": "account", "integration": gid, "state": "error"})
             if outcome == "rejected":
                 return self.err(403, "account_rejected")
+            if outcome == "no_memory":
+                return self.err(503, "no_memory")
             return self.err(504, "unreachable")
         a.update(state="connected", user=d.get("user") or "user@example.com")
         b.log("I", "http", "%s account signed in" % gid)

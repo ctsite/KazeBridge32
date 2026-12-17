@@ -52,6 +52,7 @@ Every screen has to be obvious to use and look finished (owner's rule, 2026-12-1
 - Setup shows its progress as a bar of four segments captioned with the step's name ([setup-flow.md](setup-flow.md#screens)).
 - Light and dark themes follow `prefers-color-scheme`.
 - The phone width (390 px) is the main target, and the layout must also work on desktop browsers.
+- **Passwords.** Every password or key field has an eye button that shows what was typed and hides it again (Wi-Fi, admin, account sign-in, adapter key, MQTT, backup). A field opened again starts hidden.
 - Touch targets are at least 44 px. Buttons are real `<button>`s, inputs have `<label>`s, switches use `role="switch"` and `aria-checked`, icon-only buttons have `aria-label`, decorative SVG is `aria-hidden`.
 - Icons are inline stroke SVG on a 24 px grid. No emoji and no icon fonts.
 - Status colours always come with text ("Online", "Not responding"), so colour alone never carries the meaning.

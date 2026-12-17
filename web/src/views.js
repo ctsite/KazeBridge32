@@ -101,21 +101,32 @@ function tl(k, v) {
 }
 
 // A text input bound to S.v[id]. o: {type, ac (autocomplete), flt (filter),
-// mode (inputmode), ph (placeholder), max, cls, bad}
+// mode (inputmode), ph (placeholder), max, cls, bad, pw}. pw: a password,
+// with a button that shows it.
 function inp(id, o) {
   o = o || {};
+  if (o.pw) {
+    var shown = !!S.show[id];
+    var c = {};
+    for (var k in o) c[k] = o[k];
+    c.pw = 0;
+    c.type = shown ? 'text' : 'password';
+    return '<span class="pwi">' + inp(id, c) + eyeBtn(id, shown) + '</span>';
+  }
   return '<input' + attrs({id: id, 'data-i': 'v', type: o.type || 'text', value: S.v[id] || '', autocomplete: o.ac || 'off',
     autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'data-flt': o.flt, inputmode: o.mode,
     placeholder: o.ph, maxlength: o.max, 'class': (o.cls || '') + (o.bad ? ' badb' : '') || null,
     'aria-invalid': o.bad ? 'true' : null, 'aria-describedby': o.desc}) + '>';
 }
+function eyeBtn(id, shown) {
+  return '<button type="button" class="ib" data-a="eye" data-v="' + id + '" aria-pressed="' + shown + '" aria-label="' +
+    T(shown ? 'hidePw' : 'showPw') + '">' + ic(shown ? 'eyeOff' : 'eye', 22) + '</button>';
+}
 // A password field with a show/hide button, in a card.
 function pwField(id, label, ac, ph) {
   var shown = !!S.show[id];
   return '<div class="pw"><label for="' + id + '">' + esc(label) + '</label>' +
-    inp(id, {type: shown ? 'text' : 'password', ac: ac, ph: ph || t('pwPh'), max: 64}) +
-    '<button type="button" class="ib" data-a="eye" data-v="' + id + '" aria-pressed="' + shown + '" aria-label="' +
-    T(shown ? 'hidePw' : 'showPw') + '">' + ic(shown ? 'eyeOff' : 'eye', 22) + '</button></div>';
+    inp(id, {type: shown ? 'text' : 'password', ac: ac, ph: ph || t('pwPh'), max: 64}) + eyeBtn(id, shown) + '</div>';
 }
 function errLine(msg) { return msg ? '<p class="fe" role="alert">' + esc(msg) + '</p>' : ''; }
 
