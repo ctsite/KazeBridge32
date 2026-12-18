@@ -135,7 +135,7 @@ A status line above the form: "Connected to host:port", "Connecting to host:port
 | Field | Type | Default |
 |---|---|---|
 | Enable MQTT | switch | off |
-| Broker | text | |
+| Broker | text | empty, with `homeassistant.local` as its placeholder. Turning MQTT on while it is empty fills in `homeassistant.local`, Home Assistant's usual address, where its Mosquitto add-on runs, and an empty port with 1883 (8883 with TLS); a note under the field says so until the address is changed (user's request, 2026-12-18). The bridge resolves `.local` names over mDNS |
 | Port | digits | 1883 |
 | Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone. Not offered on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
 | Username | text | |

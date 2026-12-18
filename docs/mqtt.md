@@ -101,7 +101,7 @@ A sensor config is published only when the unit has that reading, and cleared wh
 
 ## Connection
 
-- Broker host, port (1883, or 8883 with TLS), optional username and password. The client ID is the bridge topic, `<prefix>_<XXXX>`, with a keep-alive of 60 s.
+- Broker host, port (1883, or 8883 with TLS), optional username and password. Turning MQTT on with no broker fills in Home Assistant's usual address, `homeassistant.local`, which the bridge resolves over mDNS ([settings-page.md](settings-page.md#mqtt)). The client ID is the bridge topic, `<prefix>_<XXXX>`, with a keep-alive of 60 s.
 - TLS is offered on a full bridge only. A [reduced bridge](architecture.md#full-and-reduced-bridges) connects without it, and an MQTT document with TLS on (restored from a full bridge) leaves MQTT off with the error `needs_full`.
 - With TLS, the broker certificate is verified against ESP-IDF's bundle of public certificate authorities. A broker with a self-signed certificate needs a custom build whose build options name its CA certificate (`KB_MQTT_CA_FILE` in `config/user_config.h`, see [custom-builds.md](guide/custom-builds.md)). Verification can't be switched off.
 - A TLS connection holds one of `kb_core`'s bridge-wide TLS slots for as long as the client runs ([architecture.md](architecture.md#flash-and-memory)). When no slot frees up within 10 s, the state is `error` with the code `tls`, and the bridge tries again every 30 s.

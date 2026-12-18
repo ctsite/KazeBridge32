@@ -746,6 +746,10 @@ A.logF = function (v) { S.logF = v; };
 
 // ---- MQTT ------------------------------------------------------------------
 
+// Home Assistant's usual address, where its Mosquitto add-on runs: what
+// turning MQTT on puts in an empty Broker field. The bridge resolves
+// .local names over mDNS.
+var MQ_HOST = 'homeassistant.local';
 function mqForm(d) {
   S.v['mq-host'] = d.host || '';
   S.v['mq-port'] = String(d.port || (d.tls ? 8883 : 1883));
@@ -756,6 +760,7 @@ function mqForm(d) {
   S.mqOn = {en: !!d.enabled, tls: !!d.tls, ha: d.ha_discovery !== false};
   S.mqClear = false;
   S.mqErr = null;
+  S.mqAuto = false;
 }
 ENTER.mqtt = function () {
   S.mq = null;
@@ -801,7 +806,8 @@ V.mqtt = function () {
   var pfx = S.v['mq-prefix'] || '', badPfx = !/^[A-Za-z0-9_-]+$/.test(pfx), e = S.mqErr;
   var pwSet = m.password && m.password.set && !S.mqClear;
   h += '<div class="card" style="margin-top:10px">' + mqSw('en', t('mf.en')) +
-    mqField('mq-host', t('mf.host'), {bad: e === 'host', max: 63}) + mqField('mq-port', t('mf.port'), {mode: 'numeric', flt: 'd5', bad: e === 'port'}) +
+    mqField('mq-host', t('mf.host'), {bad: e === 'host', max: 63, ph: MQ_HOST}) +
+    (S.mqAuto && S.v['mq-host'] === MQ_HOST ? '<p class="fn">' + T('mqHostAuto') + '</p>' : '') + mqField('mq-port', t('mf.port'), {mode: 'numeric', flt: 'd5', bad: e === 'port'}) +
     // A reduced bridge offers no TLS; the switch stays only to turn a restored one off.
     (S.info.edition !== 'reduced' || S.mqOn.tls ? mqSw('tls', t('mf.tls')) : '') + mqField('mq-user', t('mf.user'), {ac: 'off', max: 63}) +
     mqField('mq-pass', t('mf.pass'), {pw: 1, ac: 'new-password', max: 63, ph: pwSet ? t('mqPwSaved') : S.mqClear ? t('mqPwCleared') : ''}) +
@@ -832,6 +838,13 @@ V.mqtt = function () {
 A.mqSw = function (k) {
   var o = S.mqOn, p = S.v['mq-port'];
   o[k] = !o[k];
+  // Turning MQTT on with no broker fills in Home Assistant's, and says so.
+  if (k === 'en' && o.en && !S.v['mq-host'].trim()) {
+    S.v['mq-host'] = MQ_HOST;
+    S.mqAuto = true;
+    if (S.mqErr === 'host') S.mqErr = null;
+  }
+  if (k === 'en' && o.en && !S.v['mq-port']) S.v['mq-port'] = o.tls ? '8883' : '1883';
   if (k === 'tls') {
     if (o.tls && p === '1883') S.v['mq-port'] = '8883';
     else if (!o.tls && p === '8883') S.v['mq-port'] = '1883';
