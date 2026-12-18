@@ -397,7 +397,7 @@ V.unit = function () {
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +
     row(t('ck.lastErr'), u.last_error ? u.last_error + (u.last_error_s != null ? ' (' + ago('agoAt', u.last_error_s + el) + ')' : '') : t('noErr'), u.last_error ? bad || 'warn' : '') +
-    row(t('ck.topic'), u.mqtt_topic), 't0');
+    urlRow(t('ck.topic'), u.mqtt_topic), 't0');
   var polling = S.pollId === u.id;
   html += '<div class="row2">' + btn(polling ? t('polling') : t('pollNow'), 'poll', {off: polling || u.supported === false, cls: 'sm'}) +
     btn(copyLabel('dbg', T('copyDbg')), 'copyDbg', {cls: 'b2 sm', html: 1}) + '</div>';
@@ -756,6 +756,7 @@ function mqForm(d) {
   S.mqOn = {en: !!d.enabled, tls: !!d.tls, ha: d.ha_discovery !== false};
   S.mqClear = false;
   S.mqErr = null;
+  S.dropped = false;
 }
 ENTER.mqtt = function () {
   S.mq = null;
@@ -804,7 +805,8 @@ V.mqtt = function () {
     mqField('mq-pass', t('mf.pass'), {pw: 1, ac: 'new-password', max: 63, ph: pwSet ? t('mqPwSaved') : S.mqClear ? t('mqPwCleared') : ''}) +
     mqField('mq-topic', t('mf.topic'), {flt: 'pfx', max: 32, ac: 'off', ph: m.topic_default || '', bad: badTp || e === 'topic'}) +
     mqField('mq-tele', t('mf.tele'), {mode: 'numeric', flt: 'd4'}) + mqSw('ha', t('mf.ha')) + '</div>';
-  var bad = badTp ? 'topic' : e;
+  // Characters the field took out say why, though what is left is valid.
+  var bad = badTp || (S.dropped && !e) ? 'topic' : e;
   if (bad) h += errLine(t(mqWhy(bad)));
   if (pwSet) h += '<button type="button" class="tl" data-a="mqClear" style="align-self:flex-start">' + T('mqPwClear') + '</button>';
   // Topics preview, with the device name as typed: each unit is a level
@@ -903,9 +905,9 @@ function rejText(e) {
   return k in BASE ? t(k) : t('e.generic', {code: x});
 }
 
-// The source breaks only after a "/", never inside a word.
-function srcRow(v) {
-  return '<div class="r"><span class="k">' + T('fk.src') + '</span><span class="v url">' + esc(v).replace(/\//g, '/<wbr>') + '</span></div>';
+// A source or a topic breaks only after a "/", never inside a word.
+function urlRow(k, v) {
+  return v ? '<div class="r"><span class="k">' + esc(k) + '</span><span class="v url">' + esc(v).replace(/\//g, '/<wbr>') + '</span></div>' : '';
 }
 V.fw = function () {
   var f = S.fw, h = head(t('fwTitle'));
@@ -916,7 +918,7 @@ V.fw = function () {
     (busy || S.busy.ch ? ' disabled' : '') + '>' + chs.map(function (c) {
       return '<option value="' + esc(c) + '"' + (c === f.channel ? ' selected' : '') + '>' + esc(te('ch.', c)) + '</option>';
     }).join('') + '</select></div>' : '';
-  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + srcRow(f.source || t('fwSrcDefault')) + ch + siteLink(), 'm16');
+  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + urlRow(t('fk.src'), f.source || t('fwSrcDefault')) + ch + siteLink(), 'm16');
   if (busy) {
     // A download from a server that names no size has no percentage: the
     // bar then moves without one.
