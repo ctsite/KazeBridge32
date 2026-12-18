@@ -623,7 +623,61 @@ static esp_err_t get_pairing(web_ctx_t *ctx)
     cJSON_AddBoolToObject(o, "factory", pr.factory);
     cJSON_AddBoolToObject(o, "paired", pr.paired);
     cJSON_AddNumberToObject(o, "controllers", pr.controllers);
+    if (!strcmp(p->id, "matter")) {
+        cJSON *list = cJSON_AddArrayToObject(o, "pairings");
+        for (int i = 0; list && i < pr.n_list; i++) {
+            cJSON *e = cJSON_CreateObject();
+            cJSON_AddNumberToObject(e, "id", pr.list[i].id);
+            cJSON_AddNumberToObject(e, "vendor_id", pr.list[i].vendor_id);
+            cJSON_AddStringToObject(e, "label", pr.list[i].label);
+            cJSON_AddItemToArray(list, e);
+        }
+    }
     return web_json(ctx->req, 200, o);
+}
+
+// DELETE /api/pairing (id -1) and /api/pairing/<id>.
+static esp_err_t unpair(web_ctx_t *ctx, int id)
+{
+    const kb_platform_t *p = kb_platform_find(kb_platform_chosen());
+    if (!p) {
+        return web_error(ctx->req, 409, "no_platform");
+    }
+    int removed = 0;
+    bool restarts = false;
+    esp_err_t err = p->unpair ? p->unpair(id, &removed, &restarts) : ESP_ERR_NOT_SUPPORTED;
+    if (err == ESP_ERR_NOT_FOUND) {
+        return web_error(ctx->req, 404, "not_found");
+    }
+    if (err == ESP_ERR_NOT_SUPPORTED) {
+        return web_error(ctx->req, 409, "unsupported");
+    }
+    if (err != ESP_OK) {
+        return web_error(ctx->req, 503, "not_ready");
+    }
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "removed", removed);
+    cJSON_AddBoolToObject(o, "restart", restarts);
+    return web_json(ctx->req, 200, o);
+}
+
+static esp_err_t delete_pairing(web_ctx_t *ctx)
+{
+    return unpair(ctx, -1);
+}
+
+static esp_err_t pairing_path(web_ctx_t *ctx)
+{
+    const char *s = ctx->path + 8;
+    char *end = NULL;
+    long id = strtol(s, &end, 10);
+    if (!isdigit((unsigned char)s[0]) || *end || id > 254) {
+        return web_error(ctx->req, 404, "not_found");
+    }
+    if (ctx->req->method != HTTP_DELETE) {
+        return web_error(ctx->req, 405, "bad_method");
+    }
+    return unpair(ctx, (int)id);
 }
 
 static esp_err_t put_setup_screen(web_ctx_t *ctx)
@@ -1314,6 +1368,7 @@ static const route_t ROUTES[] = {
     {HTTP_PUT, "platform", ACC_SETUP_SESSION, put_platform},
     {HTTP_POST, "platform/start", ACC_SETUP_SESSION, post_platform_start},
     {HTTP_GET, "pairing", ACC_SETUP_SESSION, get_pairing},
+    {HTTP_DELETE, "pairing", ACC_SESSION, delete_pairing},
     {HTTP_PUT, "setup/screen", ACC_SETUP_ONLY, put_setup_screen},
     {HTTP_POST, "setup/finish", ACC_SETUP_ONLY, post_setup_finish},
     {HTTP_POST, "admin/password", ACC_OPEN, post_admin_password},
@@ -1422,6 +1477,12 @@ esp_err_t api_dispatch(web_ctx_t *ctx)
             return ESP_OK;
         }
         return units_path(ctx);
+    }
+    if (!strncmp(ctx->path, "pairing/", 8) && ctx->path[8]) {
+        if (check_access(ctx, ACC_SESSION) != ESP_OK) {
+            return ESP_OK;
+        }
+        return pairing_path(ctx);
     }
     if (!strncmp(ctx->path, "accounts/", 9) && ctx->path[9]) {
         if (check_access(ctx, ACC_SETUP_SESSION) != ESP_OK) {

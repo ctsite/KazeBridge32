@@ -117,6 +117,8 @@ These endpoints serve the setup flow. Discovery, credentials, accounts, adding u
 | `PUT` | `/api/platform` | `{"platform": "homekit" \| "matter"}`. The platform already chosen: `200`, nothing changes. In setup mode, while no platform runs, the choice is only stored (`200`); it starts with `POST /api/platform/start`. Any other change restarts the bridge into the new platform (`202`): every change after setup, where the bridge must then be paired again, and in setup mode a change once a platform runs. `400 {"error": "bad_request"}` for a platform this image doesn't have (Matter in 4 MB builds; `/api/info` lists the ones it has) |
 | `POST` | `/api/platform/start` | Start the chosen platform, which the `pair` screen does when it opens. `200` once it runs, also when it ran already; `409 {"error": "no_platform"}` before one is chosen; `500 {"error": "platform_failed"}` |
 | `GET` | `/api/pairing` | Pairing code and QR, below. `409 {"error": "no_platform"}` before one is chosen, `503 {"error": "not_ready"}` while it is still starting |
+| `DELETE` | `/api/pairing` | Remove every pairing of the running platform: all Matter fabrics, or all HomeKit controllers ([settings-page.md](settings-page.md#status)). With a session. `200 {"removed": 2, "restart": false}`; `restart` true means the bridge restarts about a second later to finish, as HomeKit's SDK does, with a new HomeKit identity so no controller still takes it for paired. Matter opens pairing as soon as the last fabric goes. `409 {"error": "no_platform"}`, `503 {"error": "not_ready"}` as above |
+| `DELETE` | `/api/pairing/{id}` | Remove one Matter pairing, an `id` from `pairings`, with a session. `200 {"removed": 1, "restart": false}`; `404 {"error": "not_found"}` for no such fabric; `409 {"error": "unsupported"}` with HomeKit, whose controllers are the people of the home and are managed in the Home app |
 | `PUT` | `/api/setup/screen` | `{"screen"}`: remember the screen reached |
 | `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown. `409 {"error": "no_password"}` while the admin password was neither created nor declined. The bridge also ends setup by itself once a HomeKit controller or Matter fabric has paired, if the password was created or declined; until then, the hotspot turns off 30 minutes after the bridge joined the network |
 
@@ -163,7 +165,8 @@ A candidate in `/api/units/discovered`:
 
 - `modules` is the QR module matrix as base64, row by row, one bit per module, most significant bit first, rows padded to whole bytes. The page draws it as one SVG path.
 - `factory`: the codes come from the factory data (and so are printed on the bridge).
-- `controllers`: HomeKit controllers or Matter fabrics.
+- `controllers`: HomeKit controllers, or Matter ecosystems: fabrics, with the iPhone's own (Apple Keychain, vendor 0x1384) counted with Apple Home's (0x1349) while both are there ([homekit-matter.md](homekit-matter.md#matter)). `paired` is true as soon as there is any controller or fabric. `/api/status` and `/api/bridge` report the same count.
+- `pairings`, Matter only: every fabric, `{"id": 4, "vendor_id": 4937, "label": "Home"}`, where `id` is the fabric index (the ID for `DELETE /api/pairing/{id}`), `vendor_id` the commissioner's vendor ID and `label` the label it gave the fabric, possibly empty. HomeKit lists none.
 - For Matter, asking opens commissioning for 15 minutes when it isn't open, also on a bridge that already has fabrics, so the code shown can be used to add the bridge to another ecosystem, or again after it was removed from one ([homekit-matter.md](homekit-matter.md#matter)).
 
 ## Admin

@@ -666,13 +666,33 @@ static esp_err_t mt_start(void)
     return ESP_OK;
 }
 
+// Apple Home commissions twice for each home: one fabric for the home
+// (Apple, 0x1349) and one for the iPhone's own list of Matter accessories
+// (Apple Keychain, 0x1384, under Settings, General, Matter Accessories).
+// The page counts them as one ecosystem while both are there.
+static constexpr uint16_t kVidApple = 0x1349;
+static constexpr uint16_t kVidAppleKeychain = 0x1384;
+
+static int ecosystems(const chip::FabricTable &table)
+{
+    bool apple = false;
+    for (const chip::FabricInfo &f : table) {
+        apple = apple || static_cast<uint16_t>(f.GetVendorId()) == kVidApple;
+    }
+    int n = 0;
+    for (const chip::FabricInfo &f : table) {
+        n += apple && static_cast<uint16_t>(f.GetVendorId()) == kVidAppleKeychain ? 0 : 1;
+    }
+    return n;
+}
+
 static int mt_controllers(void)
 {
     if (!s_started) {
         return 0;
     }
     lock::ScopedChipStackLock lock(portMAX_DELAY);
-    return chip::Server::GetInstance().GetFabricTable().FabricCount();
+    return ecosystems(chip::Server::GetInstance().GetFabricTable());
 }
 
 static esp_err_t mt_pairing(kb_pairing_t *out)
@@ -697,6 +717,21 @@ static esp_err_t mt_pairing(kb_pairing_t *out)
         if (GetQRCode(q, flags) == CHIP_NO_ERROR) {
             qr[q.size()] = '\0';
         }
+        const chip::FabricTable &table = chip::Server::GetInstance().GetFabricTable();
+        for (const chip::FabricInfo &f : table) {
+            if (out->n_list >= KB_PAIRINGS_MAX) {
+                break;
+            }
+            kb_pairing_entry_t *e = &out->list[out->n_list++];
+            e->id = f.GetFabricIndex();
+            e->vendor_id = static_cast<uint16_t>(f.GetVendorId());
+            chip::CharSpan label = f.GetFabricLabel();
+            size_t n = label.size() < sizeof(e->label) - 1 ? label.size() : sizeof(e->label) - 1;
+            memcpy(e->label, label.data(), n);
+            e->label[n] = '\0';
+        }
+        out->controllers = ecosystems(table);
+        out->paired = table.FabricCount() > 0;
     }
     // 11 digits shown as 4-3-4.
     if (strlen(manual) == 11) {
@@ -706,9 +741,44 @@ static esp_err_t mt_pairing(kb_pairing_t *out)
     }
     strlcpy(out->setup_uri, qr, sizeof(out->setup_uri));
     out->factory = false;
-    out->controllers = mt_controllers();
-    out->paired = out->controllers > 0;
     return ESP_OK;
+}
+
+// As a controller's RemoveFabric does, for one fabric or every fabric; the
+// last one's removal opens pairing (on_event).
+static esp_err_t mt_unpair(int id, int *removed, bool *restarts)
+{
+    *removed = 0;
+    *restarts = false;
+    if (!s_started) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+    chip::Server &server = chip::Server::GetInstance();
+    chip::FabricTable &table = server.GetFabricTable();
+    chip::FabricIndex idx[CHIP_CONFIG_MAX_FABRICS];
+    int n = 0;
+    for (const chip::FabricInfo &f : table) {
+        if (n < CHIP_CONFIG_MAX_FABRICS && (id < 0 || f.GetFabricIndex() == id)) {
+            idx[n++] = f.GetFabricIndex();
+        }
+    }
+    if (id >= 0 && !n) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    esp_err_t res = ESP_OK;
+    for (int i = 0; i < n; i++) {
+        CHIP_ERROR e = table.Delete(idx[i]);
+        if (e != CHIP_NO_ERROR) {
+            ESP_LOGW(TAG, "Fabric %u could not be removed: %" CHIP_ERROR_FORMAT, idx[i], e.Format());
+            res = ESP_FAIL;
+            continue;
+        }
+        server.GetSecureSessionManager().ExpireAllSessionsForFabric(idx[i]);
+        (*removed)++;
+    }
+    ESP_LOGW(TAG, "Removed %d of %d fabrics from the settings page; %u left", *removed, n, table.FabricCount());
+    return res;
 }
 
 static const kb_platform_t s_platform = {
@@ -716,6 +786,7 @@ static const kb_platform_t s_platform = {
     .start = mt_start,
     .pairing = mt_pairing,
     .controllers = mt_controllers,
+    .unpair = mt_unpair,
 };
 
 extern "C" const kb_platform_t *kb_matter_platform(void)

@@ -121,6 +121,7 @@ a.r.lnk { text-decoration: none; }
 .pill { flex: none; min-height: 34px; min-width: 44px; padding: 0 14px; border-radius: 17px; border: 0; background: var(--fill); color: var(--accent); font-size: 15px; font-weight: 600; position: relative; }
 .pill::after, .sw::after { content: ""; position: absolute; top: -7px; bottom: -7px; left: -2px; right: -2px; }
 .tl { border: 0; background: transparent; color: var(--accent); font-size: 15px; padding: 8px 10px; min-height: 44px; }
+.tl.bd { color: var(--bad); }
 .mt { margin-top: 16px; }
 .ac { display: flex; flex-direction: column; margin-top: 16px; }
 

@@ -15,12 +15,23 @@
 extern "C" {
 #endif
 
+#define KB_PAIRINGS_MAX 8
+
+// One Matter fabric: the ecosystem that commissioned the bridge.
+typedef struct {
+    uint8_t id;          // fabric index
+    uint16_t vendor_id;  // the commissioner's vendor ID
+    char label[33];      // the label it gave the fabric; may be empty
+} kb_pairing_entry_t;
+
 typedef struct {
     char code[24];       // HomeKit "XXX-XX-XXX", or the Matter manual code "XXXX-XXX-XXXX"
     char setup_uri[48];  // "X-HM://…" or "MT:…"
     bool factory;        // the codes come from the factory data
     bool paired;
-    int controllers;     // HomeKit controllers or Matter fabrics
+    int controllers;     // HomeKit controllers, or Matter ecosystems (kb_matter)
+    int n_list;          // Matter lists its fabrics; HomeKit lists none
+    kb_pairing_entry_t list[KB_PAIRINGS_MAX];
 } kb_pairing_t;
 
 typedef struct {
@@ -28,6 +39,12 @@ typedef struct {
     esp_err_t (*start)(void);
     esp_err_t (*pairing)(kb_pairing_t *out);
     int (*controllers)(void);
+    // Removes the pairing with an id from the list (ESP_ERR_NOT_FOUND when
+    // there is none, ESP_ERR_NOT_SUPPORTED when the platform lists none), or
+    // with id -1 every pairing (HomeKit controllers or Matter fabrics), so
+    // the bridge can be added again from scratch. *removed is how many went;
+    // *restarts is set when the bridge restarts to finish (HomeKit).
+    esp_err_t (*unpair)(int id, int *removed, bool *restarts);
     // Internal RAM the platform takes when it starts, and for each unit it
     // bridges. kb_core keeps this much free for it while adding units.
     uint32_t mem_base;

@@ -167,7 +167,7 @@
   }
   function bridgeSummary() {
     return {version: VERSION, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384,
-      platform: B.platform, controllers: 2, mqtt: mqttState(), hotspot: false};
+      platform: B.platform, controllers: ctl(), mqtt: mqttState(), hotspot: false};
   }
   function bridgeInfo() {
     return {
@@ -180,7 +180,7 @@
       memory: {heap_free: heap(), heap_min: 144384, heap_largest: 110592, psram_free: 3900000},
       network: {ssid: L.ssid, rssi: rssi(), rssi_level: 'good', channel: 6, bssid: '02:00:00:00:00:01', hostname: HOST,
         ip: IP, netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1', hotspot: false},
-      services: {platform: B.platform, controllers: 2,
+      services: {platform: B.platform, controllers: ctl(),
         mqtt: {state: mqttState(), broker: B.mqtt.host + ':' + B.mqtt.port, tls: B.mqtt.tls, client_id: mqttTopic()},
         integrations: info().integrations}
     };
@@ -227,6 +227,18 @@
     });
   }
   function isDown() { return now() < B.down; }
+  // HomeKit: two controllers. Matter: Apple Home's two fabrics (the home,
+  // and the iPhone's own list) and Google Home's, as in tools/mock_server.py;
+  // Apple's two count as one ecosystem. Until the settings page removes them.
+  var FABRICS = [{id: 1, vendor_id: 0x1349, label: 'Home'}, {id: 2, vendor_id: 0x1384, label: ''}, {id: 3, vendor_id: 0x6006, label: 'Google Home'}];
+  function fabrics() {
+    return B.platform !== 'matter' || B.unpaired ? [] : FABRICS.filter(function (f) { return !(B.gone || {})[f.id]; });
+  }
+  function ctl() {
+    if (B.platform !== 'matter') return B.unpaired ? 0 : 2;
+    var fs = fabrics(), apple = fs.some(function (f) { return f.vendor_id === 0x1349; });
+    return fs.filter(function (f) { return !(apple && f.vendor_id === 0x1384); }).length;
+  }
 
   // ---- The API --------------------------------------------------------------
 
@@ -443,12 +455,19 @@
         if (!body || ['homekit', 'matter'].indexOf(body.platform) < 0) return err(400, 'bad_request');
         if (body.platform === B.platform) return ok();
         log('I', 'boot', 'switching platform to ' + body.platform + ', restarting');
-        restart('platform_switch', function () { B.platform = body.platform; });
+        restart('platform_switch', function () { B.platform = body.platform; B.unpaired = false; B.gone = {}; });
         return ok({}, 202);
       case 'GET /api/pairing':
         var hk = B.platform === 'homekit';
         return ok({platform: B.platform, code: hk ? '111-22-333' : '1111-222-3333', setup_uri: hk ? 'X-HM://0000DEMO' + ID : null,
-          qr: {size: 25, modules: fakeQr(25, hk ? 7 : 11)}, factory: false, paired: true, controllers: 2});
+          qr: {size: 25, modules: fakeQr(25, hk ? 7 : 11)}, factory: false, paired: ctl() > 0, controllers: ctl(),
+          pairings: hk ? undefined : fabrics()});
+      case 'DELETE /api/pairing':
+        var rs = B.platform === 'homekit', n = rs ? ctl() : fabrics().length;
+        B.unpaired = true;
+        log('W', rs ? 'hap' : 'matter', 'removed ' + n + ' pairings from the settings page');
+        if (rs) restart('restart');
+        return ok({removed: n, restart: rs});
       case 'POST /api/units/discover': return discover();
       case 'GET /api/units/discovered':
         B.cands.forEach(function (c) { c.added = !!unit(c.id); });
@@ -478,6 +497,13 @@
         return ok();
       case 'POST /api/setup/finish':
       case 'PUT /api/setup/screen': return ok();
+    }
+    if ((mm = /^DELETE \/api\/pairing\/(\d+)$/.exec(key))) {
+      if (B.platform !== 'matter') return err(409, 'unsupported');
+      if (!fabrics().some(function (f) { return String(f.id) === mm[1]; })) return err(404, 'not_found');
+      (B.gone = B.gone || {})[mm[1]] = true;
+      log('W', 'matter', 'removed 1 of 1 fabrics from the settings page; ' + fabrics().length + ' left');
+      return ok({removed: 1, restart: false});
     }
     if ((mm = /^(POST|DELETE) \/api\/accounts\/([a-z0-9_]+)$/.exec(key))) return account(method, mm[2], body);
     if ((mm = /^(GET|DELETE|PATCH|POST) \/api\/units\/([^/]+)(\/(command|poll|debug|credential))?$/.exec(key))) {

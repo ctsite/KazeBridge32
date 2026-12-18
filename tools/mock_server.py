@@ -79,6 +79,13 @@ DEFAULTS = {k: v[0][0] for k, v in SCENARIOS.items()}
 
 ADMIN_PASSWORD = "kazebridge"
 BRIDGE_ID = "0A1B"
+# Matter fabrics once paired: Apple Home's two (the home, and the iPhone's
+# own list), plus Google Home after setup (docs/homekit-matter.md#matter).
+FABRICS = [
+    {"id": 1, "vendor_id": 0x1349, "label": "Home"},
+    {"id": 2, "vendor_id": 0x1384, "label": ""},
+    {"id": 3, "vendor_id": 0x6006, "label": "Google Home"},
+]
 VERSION = "0.1.0"
 PREVIOUS = "0.0.9"
 LATEST = "0.2.0"
@@ -162,6 +169,10 @@ class Bridge:
         # When the fake controllers "pair": at once after setup, a few seconds
         # after a platform is chosen during setup.
         self.paired_at = 0 if normal else None
+        # DELETE /api/pairing: no controller pairs again until a reset;
+        # DELETE /api/pairing/<id> drops one Matter fabric.
+        self.unpaired = False
+        self.fabrics_gone = set()
         self.setup_screen = None
         self.started = now()
         self.boot_count = 7
@@ -405,8 +416,22 @@ class Bridge:
         if self.mode == "setup" and self.admin != "unset" and self.controllers() > 0:
             self.finish("a controller paired")
 
+    def paired_yet(self):
+        return not (self.unpaired or not self.platform_running or self.paired_at is None or now() < self.paired_at)
+
+    def fabrics(self):
+        if self.platform != "matter" or not self.paired_yet():
+            return []
+        return [f for f in FABRICS[:3 if self.mode == "normal" else 2] if f["id"] not in self.fabrics_gone]
+
+    # HomeKit controllers, or Matter ecosystems: Apple's two fabrics count
+    # as one while both are there (kb_matter's ecosystems()).
     def controllers(self):
-        if not self.platform_running or self.paired_at is None or now() < self.paired_at:
+        if self.platform == "matter":
+            fs = self.fabrics()
+            apple = any(f["vendor_id"] == 0x1349 for f in fs)
+            return len([f for f in fs if not (apple and f["vendor_id"] == 0x1384)])
+        if not self.paired_yet():
             return 0
         return 2 if self.mode == "normal" else 1
 
@@ -704,6 +729,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.mock(method, path, url.query)
         if method != "GET" and self.headers.get("X-KazeBridge") != "1":
             return self.err(403, "csrf")
+        if path.startswith("/api/pairing/") and method == "DELETE":
+            return self.delete_pairing_one(unquote(path[len("/api/pairing/"):]))
         if path.startswith("/api/accounts/") and method in ("POST", "DELETE"):
             return self.account(method, unquote(path[len("/api/accounts/"):]))
         parts = [unquote(p) for p in path[len("/api/"):].split("/")]
@@ -1132,6 +1159,8 @@ class Handler(BaseHTTPRequestHandler):
         def switch():
             b.platform = p
             b.paired_at = now() + 20
+            b.unpaired = False
+            b.fabrics_gone = set()
         b.log("I", "boot", "switching platform to %s, restarting" % p)
         b.restart("platform_switch", switch)
         self.send(202, {})
@@ -1170,7 +1199,39 @@ class Handler(BaseHTTPRequestHandler):
             "factory": False,
             "paired": b.controllers() > 0,
             "controllers": b.controllers(),
+            **({"pairings": b.fabrics()} if not hk else {}),
         })
+
+    def delete_api_pairing(self):
+        if not self.need("admin"):
+            return
+        b = self.b
+        if not b.platform:
+            return self.err(409, "no_platform")
+        if not b.platform_running:
+            return self.err(503, "not_ready")
+        restart = b.platform == "homekit"
+        removed = b.controllers() if restart else len(b.fabrics())
+        b.unpaired = True
+        b.log("W", "hap" if restart else "matter", "removed %d pairings from the settings page" % removed)
+        self.send(200, {"removed": removed, "restart": restart})
+        if restart:
+            b.restart("restart")
+
+    def delete_pairing_one(self, sid):
+        if not self.need("admin"):
+            return
+        b = self.b
+        if not b.platform:
+            return self.err(409, "no_platform")
+        if b.platform != "matter":
+            return self.err(409, "unsupported")
+        f = [f for f in b.fabrics() if str(f["id"]) == sid]
+        if not f:
+            return self.err(404, "not_found")
+        b.fabrics_gone.add(f[0]["id"])
+        b.log("W", "matter", "removed 1 of 1 fabrics from the settings page; %d left" % len(b.fabrics()))
+        self.send(200, {"removed": 1, "restart": False})
 
     def put_api_setup_screen(self):
         if not self.need("setup"):

@@ -1077,11 +1077,33 @@ static int hk_controllers(void)
     return s_started ? hap_get_paired_controller_count() : 0;
 }
 
+// The HomeKit core forgets every controller and the bridge's own pairing
+// identity, so no controller still takes it for paired, then restarts the
+// bridge about a second later. HomeKit lists no pairings to remove one by
+// one: its controllers are the people of the home, which the Home app
+// manages.
+static esp_err_t hk_unpair(int id, int *removed, bool *restarts)
+{
+    *removed = 0;
+    *restarts = false;
+    if (id >= 0) {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    if (!s_started) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    *removed = hap_get_paired_controller_count();
+    *restarts = true;
+    ESP_LOGW(TAG, "Removing %d HomeKit pairings from the settings page; the bridge restarts", *removed);
+    return hap_reset_pairings() == HAP_SUCCESS ? ESP_OK : ESP_FAIL;
+}
+
 static const kb_platform_t s_platform = {
     .id = "homekit",
     .start = hk_start,
     .pairing = hk_pairing,
     .controllers = hk_controllers,
+    .unpair = hk_unpair,
     .mem_base = HK_MEM_BASE,
     .mem_per_unit = HK_MEM_PER_UNIT,
 };

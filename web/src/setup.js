@@ -656,7 +656,55 @@ V.pair = V.pairing = function () {
       (p.factory ? '<span class="note" style="margin:0">' + T('qrPrinted') + '</span>' : '') + '</div>';
   }
   if (setup) h += '<div class="grow"></div>' + btn(t('addedIt'), 'added', {cls: 'mt'}) + btn(t('pairLater'), 'pairLater', {cls: 'b3'});
+  else if (p.paired) h += pairingRows(p) + card(link(t('unpairBtn'), 'unpairAsk', null, 'bd'));
   return h;
+};
+// Matter lists its pairings, one per fabric, each removable on its own
+// (docs/settings-page.md#status). HomeKit lists none.
+function vidName(v) { return ('vid.' + v) in BASE ? t('vid.' + v) : t('vidOther', {id: ('000' + Number(v).toString(16).toUpperCase()).slice(-4)}); }
+function pairingRows(p) {
+  var list = p.pairings || [], apple2 = false, h = '';
+  list.forEach(function (f) {
+    var app = vidName(f.vendor_id);
+    apple2 = apple2 || f.vendor_id === 4996;
+    h += '<div class="r"><span class="tx"><span class="t1" style="font-size:16px">' + esc(app) + '</span>' +
+      (f.label && f.label !== app ? '<span class="t2">' + esc(f.label) + '</span>' : '') + '</span>' +
+      '<button type="button" class="tl bd" data-a="unpairOneAsk" data-v="' + f.id + '">' + T('remove') + '</button></div>';
+  });
+  return h ? hd(t('pairingsHd')) + card(h, 't0') + (apple2 ? '<p class="note">' + T('pairingsApple') + '</p>' : '') : '';
+}
+A.unpairOneAsk = function (id) {
+  var f = (S.pairing.pairings || []).filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!f) return;
+  var app = vidName(f.vendor_id);
+  ask(t('unpairOneTitle', {app: app}), t('unpairOneLead', {app: app, name: bridgeName()}), t('remove'), 'unpairOneGo', true);
+  S.sheet.id = f.id;
+};
+A.unpairOneGo = function () {
+  var id = S.sheet.id;
+  S.busy.ask = true;
+  api('DELETE', '/api/pairing/' + id).then(function (r) {
+    S.busy.ask = false;
+    if (r.ok) { S.sheet = null; toast(t('unpaired1')); loadPairing().then(R); } else fail(r);
+    R();
+  });
+};
+// Remove every pairing from the bridge's side (docs/settings-page.md#pairing-code),
+// for a home app that lost the bridge but left its pairing behind.
+A.unpairAsk = function () {
+  var hk = S.pairing.platform !== 'matter';
+  ask(t('unpairTitle'), t('unpairLead', {app: t('pa.' + S.pairing.platform), name: bridgeName()}) + (hk ? ' ' + t('unpairRestart') : ''),
+    t('unpairGo'), 'unpairGo', true);
+};
+A.unpairGo = function () {
+  S.busy.ask = true;
+  api('DELETE', '/api/pairing').then(function (r) {
+    S.busy.ask = false;
+    if (!r.ok) fail(r);
+    else if (r.data.restart) waitRestart(t('waitRestart'), '#pairing');
+    else { S.sheet = null; toast(t('unpaired')); loadPairing().then(R); }
+    R();
+  });
 };
 A.copyCode = function () { if (S.pairing) copyText(S.pairing.code, 'code'); };
 A.saveQr = function () {
