@@ -30,7 +30,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="assets/site.css?v=5b6c3af143">
+<link rel="stylesheet" href="assets/site.css?v=fe34b709eb">
 <script>
 try {
   if (!localStorage.getItem('lang')) {
@@ -102,16 +102,16 @@ try {
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">
       <h2 id="h-dev">Which devices</h2>
-      <p>One bridge serves every brand at once, so there is nothing to choose when you install. That takes a board with PSRAM. Without it, or on a 4 MB board, the bridge controls only Daikin adapters with firmware 2.8.0 or later (DSIOT): Panasonic and Hitachi need encrypted connections, and such boards lack the memory for them. <a href="install/#boards">Which board should I buy?</a> Everything below is in the firmware; the label on each row says whether it has run on real hardware.</p>
+      <p>One bridge serves every brand at once, so there is nothing to choose when you install. That takes a board with PSRAM. Without it, or on a 4 MB board, the bridge controls only Daikin adapters with firmware 2.8.0 or later (DSIOT): Panasonic and Hitachi need encrypted connections, and such boards lack the memory for them. <a href="install/#boards">Which board should I buy?</a></p>
     </div>
     <div class="brand">
       <h3>Daikin</h3>
       <p class="brand-p">Daikin Wi-Fi adapters on your local network, by protocol family.</p>
-      <dl class="devs"><div><dt>Adapters with firmware 2.8.0 or later (DSIOT) <span class="chip chip-yes">Runs on hardware</span></dt><dd>The current local protocol of Daikin’s Wi-Fi adapters.</dd></div><div><dt>BRP069-era adapters <span class="chip chip-untested">Written, untested</span></dt><dd>Older adapters with the classic local HTTP interface.</dd></div><div><dt>Secure BRP072C adapters <span class="chip chip-untested">Written, untested</span></dt><dd>They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library, so this is the first thing tested on real hardware.</dd></div><div><dt>AirBase and SkyFi ducted systems <span class="chip chip-untested">Written, untested</span></dt><dd>SkyFi units are added by address, with their password if they have one.</dd></div><div><dt>Cloud-only adapters <span class="chip chip-no">Not possible</span></dt><dd>Recognised and explained during setup, but they can’t be added: they have no local interface.</dd></div></dl>
+      <dl class="devs"><div><dt>Adapters with firmware 2.8.0 or later (DSIOT)</dt><dd>The current local protocol of Daikin’s Wi-Fi adapters.</dd></div><div><dt>BRP069-era adapters</dt><dd>Older adapters with the classic local HTTP interface.</dd></div><div><dt>Secure BRP072C adapters</dt><dd>They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library.</dd></div><div><dt>AirBase and SkyFi ducted systems</dt><dd>SkyFi units are added by address, with their password if they have one.</dd></div><div><dt>Cloud-only adapters <span class="chip chip-no">Not possible</span></dt><dd>Recognised and explained during setup, but they can’t be added: they have no local interface.</dd></div></dl>
     </div>
     <div class="brand">
       <h3>Panasonic and Hitachi (Taiwan)</h3>
-      <ul class="brands"><li><h4>Panasonic <span class="chip chip-yes">Runs on hardware</span></h4><p>Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances on your account are listed too, but can’t be added.</p></li><li><h4>Hitachi <span class="chip chip-yes">Runs on hardware</span></h4><p>Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the AirCloud Go app are not supported.</p></li></ul>
+      <ul class="brands"><li><h4>Panasonic</h4><p>Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances on your account are listed too, but can’t be added.</p></li><li><h4>Hitachi</h4><p>Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the AirCloud Go app are not supported.</p></li></ul>
     </div>
     <div class="brand" id="apps">
       <h3>Which app do you use today?</h3>

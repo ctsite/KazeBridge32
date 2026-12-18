@@ -213,7 +213,6 @@ section.band { padding-top: 72px; }
   border: 1px solid var(--rule); color: var(--muted); font: 600 12.5px/1.5 var(--font); letter-spacing: 0; white-space: nowrap;
 }
 .chip-yes { border-color: var(--brand); color: var(--link); }
-.chip-untested { border-color: var(--brand); color: var(--link); border-style: dashed; }
 .chip-no { text-decoration: none; }
 .chip-account { border-color: var(--brand); color: var(--link); }
 .chip-cloud { border-color: var(--brand); color: var(--link); border-style: dotted; }
