@@ -13,3 +13,7 @@ CONFIG_ESP_MATTER_BRIDGE_INFO_PART_NAME="nvs"
 CONFIG_CHIP_FACTORY_NAMESPACE_PARTITION_LABEL="fctry"
 # Passcode, discriminator and salt are made on first boot (kb_matter).
 CONFIG_CUSTOM_COMMISSIONABLE_DATA_PROVIDER=y
+# The bridge's own maker, name and serial number (kb_matter), and its name
+# in the commissionable announcement.
+CONFIG_CUSTOM_DEVICE_INSTANCE_INFO_PROVIDER=y
+CONFIG_CHIP_PROJECT_CONFIG="components/kb_matter/chip_project_config.h"

@@ -22,6 +22,8 @@
 #include <esp_matter_providers.h>
 #include <lib/support/Span.h>
 #include <platform/CommissionableDataProvider.h>
+#include <platform/ESP32/ConfigurationManagerImpl.h>
+#include <platform/internal/GenericDeviceInstanceInfoProvider.h>
 #include <setup_payload/OnboardingCodesUtil.h>
 
 #include "esp_log.h"
@@ -93,6 +95,35 @@ private:
     size_t mVerifierLen = 0;
 };
 
+// What the bridge tells controllers about itself in Basic Information: the
+// maker, name and serial number it gives HomeKit, in place of the SDK's
+// test values. Everything else comes from the SDK's own provider.
+class BridgeInstanceInfo
+    : public chip::DeviceLayer::Internal::GenericDeviceInstanceInfoProvider<chip::DeviceLayer::Internal::ESP32Config> {
+public:
+    BridgeInstanceInfo() : GenericDeviceInstanceInfoProvider(chip::DeviceLayer::ConfigurationManagerImpl::GetDefaultInstance())
+    {
+    }
+    CHIP_ERROR GetVendorName(char *buf, size_t n) override { return copy("KazeBridge32", buf, n); }
+    CHIP_ERROR GetProductName(char *buf, size_t n) override { return copy(kb_net_display_name(), buf, n); }
+    CHIP_ERROR GetSerialNumber(char *buf, size_t n) override
+    {
+        uint8_t mac[6];
+        kb_net_base_mac(mac);
+        char serial[13];
+        snprintf(serial, sizeof(serial), "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+        return copy(serial, buf, n);
+    }
+
+private:
+    static CHIP_ERROR copy(const char *s, char *buf, size_t n)
+    {
+        VerifyOrReturnError(strlen(s) < n, CHIP_ERROR_BUFFER_TOO_SMALL);
+        strcpy(buf, s);
+        return CHIP_NO_ERROR;
+    }
+};
+
 struct mt_unit_t {
     char id[KB_ID_LEN];
     uint16_t ep;
@@ -121,6 +152,12 @@ uint32_t s_passcode;
 uint16_t s_discriminator;
 
 } // namespace
+
+// The name in the bridge's commissionable announcement (DNS-SD "DN"), which
+// controllers show while adding it; chip_project_config.h points the SDK at
+// it. Filled in before Matter starts.
+extern "C" char kb_matter_device_name[33];
+char kb_matter_device_name[33];
 
 static bool passcode_ok(uint32_t p)
 {
@@ -318,16 +355,19 @@ static esp_err_t on_identify(identification::callback_type_t type, uint16_t endp
 static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u)
 {
     uint8_t flags = ENDPOINT_FLAG_DESTROYABLE | ENDPOINT_FLAG_BRIDGE;
-    endpoint_t *ep = u->endpoint ? endpoint::resume(s_node, flags, u->endpoint, m) : NULL;
+    endpoint::bridged_node::config_t bc;
+    strlcpy(bc.bridged_device_basic_information.unique_id, u->id, sizeof(bc.bridged_device_basic_information.unique_id));
+    // bridged_node's create and resume give the endpoint its Descriptor
+    // cluster; add() alone does not, and without a Descriptor controllers
+    // see the endpoint in the Aggregator's parts but not what it is, so
+    // Apple Home showed the bridge with no devices (0.3.0 and earlier).
+    endpoint_t *ep = u->endpoint ? endpoint::bridged_node::resume(s_node, &bc, flags, u->endpoint, m) : NULL;
     if (!ep) {
-        ep = endpoint::create(s_node, flags, m);
+        ep = endpoint::bridged_node::create(s_node, &bc, flags, m);
     }
     if (!ep) {
         return NULL;
     }
-    endpoint::bridged_node::config_t bc;
-    strlcpy(bc.bridged_device_basic_information.unique_id, u->id, sizeof(bc.bridged_device_basic_information.unique_id));
-    endpoint::bridged_node::add(ep, &bc);
     cluster_t *info = cluster::get(ep, BridgedDeviceBasicInformation::Id);
     if (info) {
         char name[33];
@@ -573,6 +613,9 @@ static esp_err_t mt_start(void)
         return err;
     }
     set_custom_commissionable_data_provider(&s_data);
+    static BridgeInstanceInfo info;
+    set_custom_device_instance_info_provider(&info);
+    strlcpy(kb_matter_device_name, kb_net_display_name(), sizeof(kb_matter_device_name));
     node::config_t cfg;
     s_node = node::create(&cfg, on_attribute, on_identify);
     if (!s_node) {

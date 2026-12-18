@@ -97,7 +97,7 @@ The first full implementation had to pick an answer for several open questions b
 | Matter and mDNS | Matter names its mDNS host after the MAC; the bridge adds `kazebridge32-xxxx` as a delegated host so the documented name still answers |
 | Matter device types | Climate units are Thermostats, air purifiers are Air Purifiers, and ventilators and fans are Fans (all on and off only). Dehumidifiers are not exposed over Matter until controllers show a device type for them |
 | Modes in HomeKit | Dehumidifier, ventilator and fan modes are not shown in HomeKit (the reference adds one switch per mode); they can be set over MQTT |
-| Matter vendor and product ID | The test IDs of the default device instance provider, until the project has its own |
+| Matter vendor and product ID | The test IDs, until the project has its own. The names are the bridge's own: `KazeBridge32` as the vendor, `KazeBridge32 7F3A` as the product and in the commissionable announcement ([homekit-matter.md](homekit-matter.md#matter)) |
 | Cloud-reached flag | Kept in RAM and shown live; only the way a unit was added is stored |
 | Panasonic cloud budget | At least 2 s between cloud requests across the bridge, and none for 60 s after an HTTP 429 ([panasonic-protocols.md](panasonic-protocols.md)) |
 | Switching platform | On the Status page's Bridge section: "Switch to …", a confirmation, a restart, then the pairing page. The other platform's pairing data stays on the bridge, so switching back may need no new pairing |
