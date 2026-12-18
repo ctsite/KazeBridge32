@@ -184,6 +184,8 @@ def repo_link(t, version):
 
 CHECK = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" '
          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>')
+CROSS = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" '
+         'stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>')
 
 
 def unit_art(alt):
@@ -408,6 +410,11 @@ def home_page(t, lang, release):
         '<li class="plat"><h3>%s</h3><p class="plat-sub">%s</p><ul>%s</ul></li>'
         % (esc(p[0]), esc(p[1]), "".join("<li>%s%s</li>" % (CHECK, rich(b)) for b in p[2:]))
         for p in t["plats"])
+    # Why it exists: modifying the device (crosses) against the bridge (checks).
+    why = "".join(
+        '<li class="plat %s"><h3>%s</h3><p class="plat-sub">%s</p><ul>%s</ul></li>'
+        % (cls, esc(c[0]), esc(c[1]), "".join("<li>%s%s</li>" % (mark, rich(b)) for b in c[2:]))
+        for c, cls, mark in zip(t["why"], ("why-no", "why-yes"), (CROSS, CHECK)))
     docs = "".join('<li><a href="%s/blob/%s/%s">%s</a><small>%s</small></li>'
                    % (REPO, BRANCH, path, esc(label), esc(sub)) for label, path, sub in t["docs"])
     docs_lang = '<p class="fine">%s</p>' % esc(t["docs_lang"]) if t["docs_lang"] else ""
@@ -449,6 +456,14 @@ def home_page(t, lang, release):
     <a href="#h-feat">{feat_h2}</a>
     <a href="#docs">{docs_h2}</a>
   </nav>
+
+  <section class="band" id="why" aria-labelledby="h-why">
+    <div class="intro">
+      <h2 id="h-why">{why_h2}</h2>
+      <p>{why_p}</p>
+    </div>
+    <ul class="plats">{why}</ul>
+  </section>
 
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">
@@ -537,7 +552,8 @@ def home_page(t, lang, release):
         h1=rich(t["h1"]), lede=rich(t["lede"]), install=install, cta_install=esc(t["cta_install"]),
         cta_devices=esc(t["cta_devices"]), fine=fine, unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
         tile_room=esc(t["tile_room"]), tile_status=esc(t["tile_status"]), tile_now=esc(t["tile_now"]),
-        tile_via=esc(t["tile_via"]), local_h2=esc(t["local_h2"]), local_p=rich(t["local_p"]),
+        tile_via=esc(t["tile_via"]), why_h2=esc(t["why_h2"]), why_p=rich(t["why_p"]), why=why,
+        local_h2=esc(t["local_h2"]), local_p=rich(t["local_p"]),
         flow="\n      ".join(flow), privacy=pairs(t["privacy"]), feat_h2=esc(t["feat_h2"]),
         feat_p=rich(t["feat_p"]), feats=pairs(t["feats"]), dev_h2=esc(t["dev_h2"]), dev_p=rich(t["dev_p"]),
         daikin_h3=esc(t["daikin_h3"]), daikin_p=rich(t["daikin_p"]), daikin=daikin, next_h3=esc(t["next_h3"]),

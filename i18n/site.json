@@ -26,9 +26,9 @@
     "tm": "KazeBridge32 is an independent project, not affiliated with or endorsed by Daikin, Panasonic or Hitachi. Daikin, Panasonic, Hitachi, Apple Home, HomeKit, Matter and the other names on this page are trademarks of their respective owners.",
 
     "home_title": "KazeBridge32 | ESP32 AC bridge for HomeKit or Matter",
-    "home_desc": "Connect compatible Daikin and Taiwan-market Panasonic and Hitachi units to HomeKit or Matter with one low-cost ESP32. Keep the original firmware and app.",
+    "home_desc": "Connect compatible Daikin and Taiwan-market Panasonic and Hitachi units to HomeKit or Matter with one low-cost ESP32. Keep the official firmware and app.",
     "h1": "Add HomeKit or Matter to your existing AC",
-    "lede": "One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Keep using the original app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.",
+    "lede": "One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Keep using the official app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.",
     "cta_install": "Open installer",
     "cta_devices": "Check compatibility",
     "fine_release": "Free and open source. Latest release: {version}, a test release, only partly tested on real hardware.",
@@ -36,6 +36,25 @@
     "tile_room": "Living Room",
     "tile_via": "Through KazeBridge32, on your own network",
     "unit_alt": "A wall-mounted air conditioner blowing cool air, and its tile in a smart home app.",
+
+    "why_h2": "Keep the official app, add HomeKit or Matter",
+    "why_p": "Your air conditioners and appliances already have official firmware and an official app. What they lack is HomeKit or Matter.",
+    "why": [
+      [
+        "Modifying the device",
+        "A common route elsewhere",
+        "Open the device up and swap its Wi-Fi adapter for another board",
+        "Or replace its official firmware with another one",
+        "Either way, the official app can no longer control it"
+      ],
+      [
+        "KazeBridge32",
+        "One extra board, nothing changed on the device",
+        "Install the firmware on one ESP32, set it up from your phone, then leave it in a corner on USB power, with no wire to the device",
+        "It talks to each device’s official firmware the way the official app does, and brings it to HomeKit or Matter",
+        "The official app and remote keep working"
+      ]
+    ],
 
     "local_h2": "Local network first",
     "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Daikin needs no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Panasonic needs your account for the device list, then talks to the Wi-Fi module locally. Hitachi has no known local interface, so it goes through Hitachi’s cloud.",
@@ -269,6 +288,25 @@
     "tile_via": "透過 KazeBridge32，全程在你家的網路裡",
     "unit_alt": "一台吹出冷風的壁掛式空調，以及它在智慧家庭 App 裡的控制卡片。",
 
+    "why_h2": "原廠 App 照用，再加上 HomeKit 或 Matter",
+    "why_p": "你的冷氣和家電本來就有原廠韌體和原廠 App，只是不支援 HomeKit 或 Matter。",
+    "why": [
+      [
+        "改機、改韌體",
+        "不少方案的做法",
+        "拆開機器，把 Wi-Fi 網路卡換成別的板子",
+        "或是把原廠韌體換成別的韌體",
+        "不論哪一種，原廠 App 都無法再控制裝置"
+      ],
+      [
+        "KazeBridge32",
+        "多一片開發板，裝置本身完全不動",
+        "在一片 ESP32 開發板上裝好韌體、用手機設定，接上 USB 電源放在角落就好，不必和裝置接線",
+        "和原廠 App 一樣與裝置的原廠韌體溝通，讓裝置支援 HomeKit 或 Matter",
+        "原廠 App 和遙控器照常使用"
+      ]
+    ],
+
     "local_h2": "區網優先",
     "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。大金不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，空調照樣能控制。Panasonic 需要帳號取得裝置清單，之後直接和區網裡的 Wi-Fi 模組溝通。日立目前沒有已知的區網介面，所以要透過日立的雲端。",
     "flow": [
@@ -500,6 +538,25 @@
     "tile_room": "リビング",
     "tile_via": "KazeBridge32 経由、自宅のネットワークだけで",
     "unit_alt": "冷たい風を送る壁掛けエアコンと、スマートホームアプリでの操作パネル。",
+
+    "why_h2": "純正アプリはそのまま、HomeKit や Matter に対応",
+    "why_p": "エアコンや家電には、もともとメーカーのファームウェアと純正アプリがあります。足りないのは HomeKit や Matter への対応です。",
+    "why": [
+      [
+        "機器の改造",
+        "ほかでよくある方法",
+        "本体を開けて、Wi-Fi アダプターを別のボードに交換する",
+        "またはメーカーのファームウェアを別のものに書き換える",
+        "どちらの場合も、純正アプリでは操作できなくなる"
+      ],
+      [
+        "KazeBridge32",
+        "ボードを 1 枚足すだけ。機器には手を加えない",
+        "ESP32 ボード 1 枚にファームウェアを書き込んでスマホで設定し、USB 電源につないで部屋の隅に置くだけ。機器への配線は不要",
+        "純正アプリと同じようにメーカーのファームウェアと通信し、HomeKit や Matter に対応させる",
+        "純正アプリもリモコンもそのまま使える"
+      ]
+    ],
 
     "local_h2": "ローカルネットワーク優先",
     "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。ダイキンはアカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。パナソニックは機器の一覧を取得するためにアカウントが必要で、その後はネットワーク上の Wi-Fi モジュールと直接通信します。日立はローカルのインターフェースが知られていないため、日立のクラウドを経由します。",

@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KazeBridge32 | ESP32 AC bridge for HomeKit or Matter</title>
-<meta name="description" content="Connect compatible Daikin and Taiwan-market Panasonic and Hitachi units to HomeKit or Matter with one low-cost ESP32. Keep the original firmware and app.">
+<meta name="description" content="Connect compatible Daikin and Taiwan-market Panasonic and Hitachi units to HomeKit or Matter with one low-cost ESP32. Keep the official firmware and app.">
 <link rel="canonical" href="https://kazebridge32.ctsite.cc/">
 <link rel="alternate" hreflang="en" href="https://kazebridge32.ctsite.cc/">
 <link rel="alternate" hreflang="zh-TW" href="https://kazebridge32.ctsite.cc/zh-TW/">
@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="KazeBridge32">
 <meta property="og:type" content="website">
 <meta property="og:title" content="KazeBridge32 | ESP32 AC bridge for HomeKit or Matter">
-<meta property="og:description" content="Connect compatible Daikin and Taiwan-market Panasonic and Hitachi units to HomeKit or Matter with one low-cost ESP32. Keep the original firmware and app.">
+<meta property="og:description" content="Connect compatible Daikin and Taiwan-market Panasonic and Hitachi units to HomeKit or Matter with one low-cost ESP32. Keep the official firmware and app.">
 <meta property="og:url" content="https://kazebridge32.ctsite.cc/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_TW">
@@ -28,7 +28,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="assets/site.css?v=0d62b21ecc">
+<link rel="stylesheet" href="assets/site.css?v=5b6c3af143">
 <script>
 try {
   if (!localStorage.getItem('lang')) {
@@ -61,7 +61,7 @@ try {
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-copy">
       <h1 id="hero-title">Add HomeKit or Matter to your existing AC</h1>
-      <p class="lede">One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Keep using the original app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.</p>
+      <p class="lede">One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Keep using the official app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.</p>
       <div class="actions">
         <a class="btn" href="install/">Open installer</a>
         <a href="#devices">Check compatibility</a>
@@ -88,6 +88,14 @@ try {
     <a href="#h-feat">What it does</a>
     <a href="#docs">Documentation</a>
   </nav>
+
+  <section class="band" id="why" aria-labelledby="h-why">
+    <div class="intro">
+      <h2 id="h-why">Keep the official app, add HomeKit or Matter</h2>
+      <p>Your air conditioners and appliances already have official firmware and an official app. What they lack is HomeKit or Matter.</p>
+    </div>
+    <ul class="plats"><li class="plat why-no"><h3>Modifying the device</h3><p class="plat-sub">A common route elsewhere</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>Open the device up and swap its Wi-Fi adapter for another board</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>Or replace its official firmware with another one</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>Either way, the official app can no longer control it</li></ul></li><li class="plat why-yes"><h3>KazeBridge32</h3><p class="plat-sub">One extra board, nothing changed on the device</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>Install the firmware on one ESP32, set it up from your phone, then leave it in a corner on USB power, with no wire to the device</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>It talks to each device’s official firmware the way the official app does, and brings it to HomeKit or Matter</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>The official app and remote keep working</li></ul></li></ul>
+  </section>
 
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">

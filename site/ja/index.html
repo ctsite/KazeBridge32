@@ -28,7 +28,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/site.css?v=0d62b21ecc">
+<link rel="stylesheet" href="../assets/site.css?v=5b6c3af143">
 </head>
 <body>
 <a class="skip" href="#main">本文へスキップ</a>
@@ -78,6 +78,14 @@
     <a href="#h-feat">できること</a>
     <a href="#docs">ドキュメント</a>
   </nav>
+
+  <section class="band" id="why" aria-labelledby="h-why">
+    <div class="intro">
+      <h2 id="h-why">純正アプリはそのまま、HomeKit や Matter に対応</h2>
+      <p>エアコンや家電には、もともとメーカーのファームウェアと純正アプリがあります。足りないのは HomeKit や Matter への対応です。</p>
+    </div>
+    <ul class="plats"><li class="plat why-no"><h3>機器の改造</h3><p class="plat-sub">ほかでよくある方法</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>本体を開けて、Wi-Fi アダプターを別のボードに交換する</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>またはメーカーのファームウェアを別のものに書き換える</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>どちらの場合も、純正アプリでは操作できなくなる</li></ul></li><li class="plat why-yes"><h3>KazeBridge32</h3><p class="plat-sub">ボードを 1 枚足すだけ。機器には手を加えない</p><ul><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>ESP32 ボード 1 枚にファームウェアを書き込んでスマホで設定し、USB 電源につないで部屋の隅に置くだけ。機器への配線は不要</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>純正アプリと同じようにメーカーのファームウェアと通信し、HomeKit や Matter に対応させる</li><li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>純正アプリもリモコンもそのまま使える</li></ul></li></ul>
+  </section>
 
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">
