@@ -140,11 +140,11 @@ A status line above the form: "Connected to host:port", "Connecting to host:port
 | Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone. Not offered on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
 | Username | text | |
 | Password | password | |
-| Topic prefix | `[A-Za-z0-9_-]`, 1 to 16 characters | `kaze` |
+| Device name | `[A-Za-z0-9_-]`, up to 32 characters; the MQTT device topic ([mqtt.md](mqtt.md#topic-names)). Left empty, its placeholder shows the default and saving restores it | `kaze_<bridge ID>` |
 | Telemetry every (s) | digits, 10 to 3600 | 60 |
 | Home Assistant discovery | switch | on |
 
-Below the form, a preview lists the topics of the first unit with the current prefix, so people can see the effect before saving. "Save" shows "Saving…" while the bridge reconnects.
+Below the form, a preview lists the topics of the first unit with the device name as typed, so people can see the effect before saving. "Save" shows "Saving…" while the bridge reconnects.
 
 ## Firmware
 

@@ -305,7 +305,7 @@ A unit summary (in `/api/status` and the `unit` event):
   "resp_ms": 182,
   "last_error": "HTTP 429, retried after 2 s",
   "last_error_s": 3600,
-  "mqtt_topic": "kaze_living_room",
+  "mqtt_topic": "kaze_7F3A/living_room",
   "caps": {
     "modes": ["auto", "cool", "heat", "dry", "fan"],
     "mode_names": [],
@@ -359,8 +359,8 @@ A unit summary (in `/api/status` and the `unit` event):
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/mqtt` | `{"enabled", "host", "port", "tls", "user", "password": {"set": bool}, "prefix", "telemetry_s", "ha_discovery", "state", "error", "bridge_topic"}` |
-| `PUT` | `/api/mqtt` | The same fields, any subset; `password` is a string to change it, `null` to clear it, absent to keep it. Saves and reconnects (`202`); state changes arrive over the WebSocket. Errors, all `400`: `bad_host` (empty while enabled, 64 bytes or more, or with a `/`), `bad_port` (not 1 to 65535), `bad_prefix` (not 1 to 16 letters, digits, `-` or `_`), `bad_request` (`telemetry_s` not 10 to 3600, `user` or `password` of 64 bytes or more, a wrong type); `409 {"error": "needs_full"}` for `tls: true` on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
+| `GET` | `/api/mqtt` | `{"enabled", "host", "port", "tls", "user", "password": {"set": bool}, "topic", "topic_default", "telemetry_s", "ha_discovery", "state", "error"}`: `topic` is the device topic in use, `topic_default` the one an empty name gives |
+| `PUT` | `/api/mqtt` | The same fields, any subset; `password` is a string to change it, `null` to clear it, absent to keep it. Saves and reconnects (`202`); state changes arrive over the WebSocket. Errors, all `400`: `bad_host` (empty while enabled, 64 bytes or more, or with a `/`), `bad_port` (not 1 to 65535), `bad_topic` (not 1 to 32 letters, digits, `-` or `_`; `null`, `""` or the default itself restores the default), `bad_request` (`telemetry_s` not 10 to 3600, `user` or `password` of 64 bytes or more, a wrong type); `409 {"error": "needs_full"}` for `tls: true` on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
 
 `state` is `off`, `connecting`, `connected` or `error`. `error` comes with the `error` state as a code, else it is `null`: `unreachable`, `refused` (the broker refused the connection), `auth` (wrong user name or password), `dns` (the host name didn't resolve), `tls` or `no_memory`.
 

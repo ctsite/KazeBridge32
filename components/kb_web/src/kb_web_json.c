@@ -183,13 +183,6 @@ static cJSON *caps_json(const kb_unit_info_t *u)
     return o;
 }
 
-static void mqtt_prefix(char *out, size_t len)
-{
-    if (!kb_settings_get_str("mqtt", "prefix", out, len) || !out[0]) {
-        strlcpy(out, "kaze", len);
-    }
-}
-
 cJSON *json_unit_detail(const kb_unit_info_t *u)
 {
     cJSON *o = json_unit_summary(u);
@@ -215,9 +208,9 @@ cJSON *json_unit_detail(const kb_unit_info_t *u)
     } else {
         cJSON_AddNullToObject(o, "last_error_s");
     }
-    char prefix[24], topic[64];
-    mqtt_prefix(prefix, sizeof(prefix));
-    snprintf(topic, sizeof(topic), "%s_%s", prefix, u->mqtt);
+    char device[40], topic[80];
+    kb_mqtt_topic(device, sizeof(device));
+    snprintf(topic, sizeof(topic), "%s/%s", device, u->mqtt);
     cJSON_AddStringToObject(o, "mqtt_topic", topic);
     cJSON_AddItemToObject(o, "caps", caps_json(u));
     return o;

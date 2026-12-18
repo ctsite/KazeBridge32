@@ -4,19 +4,19 @@ MQTT is optional and runs alongside HomeKit or Matter. It publishes each unit's 
 
 ## Topic names
 
-Each unit gets a device topic `<prefix>_<unit>`, and the bridge itself gets `<prefix>_<XXXX>`, where `XXXX` is the [bridge ID](architecture.md#wi-fi-and-setup-kb_net), the same as in the hotspot name. The default prefix is `kaze`. A prefix is 1 to 16 ASCII letters, digits, `_` or `-`.
+The bridge has a device topic, `<topic>`, and each unit is a level below it, `<topic>/<unit>` (user's decision, 2026-12-18, replacing 0.2's `<prefix>_<unit>` beside the bridge). The device topic is the "Device name" on the MQTT tab: 1 to 32 ASCII letters, digits, `_` or `-`, so it is also a valid Home Assistant node ID. Left empty it is `kaze_<XXXX>`, where `XXXX` is the [bridge ID](architecture.md#wi-fi-and-setup-kb_net), the same as in the hotspot name; a bridge that had a prefix of its own in 0.2, or a custom build's first-boot prefix (`KB_MQTT_PREFIX`), gets `<prefix>_<XXXX>` instead, its old bridge topic. Only a name set by hand is stored, so a [backup](settings-page.md#settings-backup) restored on another bridge takes that bridge's ID. With the device topic `kaze_7F3A`:
 
 | Topic | Direction | Payload |
 |---|---|---|
-| `cmnd/<prefix>_<unit>/<Command>` | to bridge | a [command](#commands-proposed), for example `cmnd/kaze_living_room/Power` with `ON` |
-| `stat/<prefix>_<unit>/RESULT` | from bridge | JSON result of each command |
-| `tele/<prefix>_<unit>/STATE` | from bridge | JSON state, after each change and every telemetry interval (default 60 s, 10 to 3600 s) |
-| `tele/<prefix>_<unit>/LWT` | from bridge, retained | `Online` or `Offline`: whether the **unit** answers |
-| `tele/<prefix>_<XXXX>/STATE` | from bridge | the bridge's own state, every telemetry interval |
-| `tele/<prefix>_<XXXX>/LWT` | from bridge, retained | `Online` or `Offline`: the bridge itself (MQTT last will) |
-| `homeassistant/<component>/<prefix>_<unit>…/config` | from bridge, retained | [Home Assistant discovery](#home-assistant-discovery-proposed), when enabled |
+| `cmnd/<topic>/<unit>/<Command>` | to bridge | a [command](#commands-proposed), for example `cmnd/kaze_7F3A/living_room/Power` with `ON` |
+| `stat/<topic>/<unit>/RESULT` | from bridge | JSON result of each command |
+| `tele/<topic>/<unit>/STATE` | from bridge | JSON state, after each change and every telemetry interval (default 60 s, 10 to 3600 s) |
+| `tele/<topic>/<unit>/LWT` | from bridge, retained | `Online` or `Offline`: whether the **unit** answers |
+| `tele/<topic>/STATE` | from bridge | the bridge's own state, every telemetry interval |
+| `tele/<topic>/LWT` | from bridge, retained | `Online` or `Offline`: the bridge itself (MQTT last will) |
+| `homeassistant/<component>/<topic>/<unit>…/config` | from bridge, retained | [Home Assistant discovery](#home-assistant-discovery-proposed), when enabled: `<topic>` is the node ID |
 
-- **Subscriptions.** For each unit the bridge subscribes to `cmnd/<prefix>_<unit>/+`, one filter per unit, so it never receives the commands of other devices on the broker. The bridge's own topic takes no commands. A new connection subscribes again.
+- **Subscriptions.** The bridge subscribes to `cmnd/<topic>/+/+`, one filter for every unit, so it never receives the commands of other devices on the broker. The bridge's own topic takes no commands. A new connection subscribes again.
 - **Unit LWT.** `Online` while the unit answers, also when it had errors in the last hour; `Offline` when it isn't responding or hasn't been polled yet. It is published when the bridge connects and again every telemetry interval, and at once when it changes.
 - Retained topics are published with QoS 1, the others with QoS 0.
 
@@ -36,7 +36,7 @@ Payloads follow Tasmota. Command names are case-insensitive. `ON`, `OFF` and `TO
 
 **An empty payload** publishes the unit's `STATE` again and gives no `RESULT`.
 
-Every other command is answered on `stat/<prefix>_<unit>/RESULT`:
+Every other command is answered on `stat/<topic>/<unit>/RESULT`:
 
 - **Accepted:** `{"<Command>": "<payload>"}`, with the command name and the payload as they were sent; the payload is always a string, for example `{"SetTemp": "25.5"}`. Accepted means queued for the unit, merged with other changes that arrive meanwhile. The next `STATE` shows what the unit did.
 - **Refused:** `{"Command": "Error", "Error": "<code>", "Input": "<Command>"}`, where the code is:
@@ -61,7 +61,7 @@ Commands to a topic that is not one of this bridge's units are ignored.
 
 ## STATE (proposed)
 
-`tele/<prefix>_<unit>/STATE` carries only what the unit has:
+`tele/<topic>/<unit>/STATE` carries only what the unit has:
 
 ```json
 {"Power": "ON", "Mode": "cool", "HAMode": "cool", "SetTemp": 26, "Temp": 27.5, "OutdoorTemp": 33,
@@ -70,7 +70,7 @@ Commands to a topic that is not one of this bridge's units are ignored.
 
 Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier) and `PowerW` (units with a power meter). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. Readings are rounded to one decimal. `STATE` is published only once the unit has answered since the bridge started.
 
-The bridge's own `tele/<prefix>_<XXXX>/STATE` has its uptime (`UptimeSec`), free heap (`Heap`), Wi-Fi signal (`RSSI`) and unit count (`Units`).
+The bridge's own `tele/<topic>/STATE` has its uptime (`UptimeSec`), free heap (`Heap`), Wi-Fi signal (`RSSI`) and unit count (`Units`).
 
 ## Home Assistant discovery (proposed)
 
@@ -78,12 +78,12 @@ When enabled (the default), each unit publishes retained discovery configs once 
 
 | Topic | Entity |
 |---|---|
-| `homeassistant/climate/<prefix>_<unit>/config` | air conditioners |
-| `homeassistant/humidifier/<prefix>_<unit>/config` | dehumidifiers (device class `dehumidifier`) |
-| `homeassistant/fan/<prefix>_<unit>/config` | air purifiers, ventilators and fans |
-| `homeassistant/sensor/<prefix>_<unit>_temp/config` | indoor temperature, for kinds other than climate, whose entity shows it |
-| `homeassistant/sensor/<prefix>_<unit>_outdoor/config` | outdoor temperature |
-| `homeassistant/sensor/<prefix>_<unit>_pm25/config` | PM2.5 |
+| `homeassistant/climate/<topic>/<unit>/config` | air conditioners |
+| `homeassistant/humidifier/<topic>/<unit>/config` | dehumidifiers (device class `dehumidifier`) |
+| `homeassistant/fan/<topic>/<unit>/config` | air purifiers, ventilators and fans |
+| `homeassistant/sensor/<topic>/<unit>_temp/config` | indoor temperature, for kinds other than climate, whose entity shows it |
+| `homeassistant/sensor/<topic>/<unit>_outdoor/config` | outdoor temperature |
+| `homeassistant/sensor/<topic>/<unit>_pm25/config` | PM2.5 |
 
 A sensor config is published only when the unit has that reading, and cleared when it hasn't.
 
@@ -91,9 +91,11 @@ A sensor config is published only when the unit has that reading, and cleared wh
 - A `climate` entity offers `off` and the unit's modes, sent as `HAMode`, the setpoint (`SetTemp`) with the unit's range and step, the fan speeds (`FanSpeed`) and the up-and-down swing (`SwingV`) when the unit has them, and the `Activity` as its action.
 - A `humidifier` entity switches power and sets the target humidity, and offers the unit's mode names as modes (`ModeName`).
 - A `fan` entity offers the unit's mode names as preset modes and, when the fan speed can be set, a speed range from 1 to the unit's number of speeds, sent as `FanSpeed`; automatic speed shows as no percentage. A unit that oscillates gets the oscillation switch, sent as `SwingH` (or `SwingV` when it only swings up and down).
-- Unique IDs are `kazebridge32_<XXXX>_<unit>`, plus the sensor's suffix. The device entry names the brand (or the integration), the model (or the protocol) and the firmware, and points at the bridge with `via_device`.
+- Unique IDs are `kazebridge32_<XXXX>_<unit>`, plus the sensor's suffix. They don't contain the device topic, so they stay the same under a new device name or layout. Whether Home Assistant then keeps what was set on an entity (its entity ID, area, name) when its config moves to a new discovery topic hasn't been tried. The device entry names the brand (or the integration), the model (or the protocol) and the firmware, and points at the bridge with `via_device`.
 - **Availability.** Every entity lists two availability topics, the unit's `LWT` and the bridge's `LWT`, with `availability_mode: all`: it is available only while both say `Online`.
 - Turning discovery off, or a unit this firmware doesn't support, clears that unit's configs.
+
+**Discovery waits for the old topics to go.** Home Assistant refuses a config whose unique ID another discovery topic already has. So each connection first clears, for every unit, the retained `LWT` and discovery configs 0.2 versions published under `<prefix>_<unit>` (with QoS 0, so nothing waits in the outbox), and publishes discovery two seconds later; a unit that first answers after that gets its config when it does. This also tidies up after a bridge that went back to 0.2 and forward again. **Changing the device name** while connected clears the units' and the bridge's retained topics under the old name before reconnecting; changed while MQTT is off or disconnected, the old ones stay on the broker.
 
 **Removed units.** When a unit is removed, the bridge clears its retained `LWT` and its discovery configs (the main entity and the three sensors), and stops listening to its commands. It can only do that for units it has published since it started or since the MQTT settings last changed, because it keeps that list in RAM: a unit removed during a broker outage is cleared when the connection is back, but one removed while MQTT was off, or before a restart, leaves its retained topics on the broker.
 
@@ -101,10 +103,11 @@ A sensor config is published only when the unit has that reading, and cleared wh
 
 ## Connection
 
-- Broker host, port (1883, or 8883 with TLS), optional username and password. Saving with MQTT on and no broker fails, on the page and on the bridge ([settings-page.md](settings-page.md#mqtt)). The client ID is the bridge topic, `<prefix>_<XXXX>`, with a keep-alive of 60 s.
+- Broker host, port (1883, or 8883 with TLS), optional username and password. Saving with MQTT on and no broker fails, on the page and on the bridge ([settings-page.md](settings-page.md#mqtt)). The client ID is the device topic, `<topic>`, with a keep-alive of 60 s.
 - TLS is offered on a full bridge only. A [reduced bridge](architecture.md#full-and-reduced-bridges) connects without it, and an MQTT document with TLS on (restored from a full bridge) leaves MQTT off with the error `needs_full`.
 - With TLS, the broker certificate is verified against ESP-IDF's bundle of public certificate authorities. A broker with a self-signed certificate needs a custom build whose build options name its CA certificate (`KB_MQTT_CA_FILE` in `config/user_config.h`, see [custom-builds.md](guide/custom-builds.md)). Verification can't be switched off.
 - A TLS connection holds one of `kb_core`'s bridge-wide TLS slots for as long as the client runs ([architecture.md](architecture.md#flash-and-memory)). When no slot frees up within 10 s, the state is `error` with the code `tls`, and the bridge tries again every 30 s.
 - The MQTT password is write-only in the API. The settings page never receives it back.
+- Before it closes a connection, for new settings or with MQTT turned off, the bridge waits up to 3 s for the broker to acknowledge what it sent. Closing with the broker's replies unread resets the connection, which loses what is still unsent and makes the broker publish the last will.
 - Once started, the client reconnects every 10 s after a lost or failed connection (esp-mqtt's own retry). The state shown is `connecting`, `connected`, or `error` with a code: `unreachable`, `dns`, `tls`, `auth`, `refused`, `no_memory` or `needs_full`. State changes are logged under the `mqtt` tag.
 - A first-boot preset in the build options can turn MQTT on with a broker for a new bridge (`KB_MQTT_*` in `config/user_config.h`); it applies only while the bridge has no MQTT settings.
