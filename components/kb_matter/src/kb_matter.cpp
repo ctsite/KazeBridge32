@@ -40,6 +40,10 @@ using namespace chip::app::Clusters;
 
 static const char *TAG = "matter";
 
+// The longest a commissioning window may stay open on a commissioned
+// device (Matter 5.4.2.3).
+#define PAIRING_WINDOW_S (15 * 60)
+
 // ---- Commissioning data -----------------------------------------------------
 
 namespace {
@@ -582,6 +586,25 @@ static void on_core(kb_event_t ev, const char *unit_id, void *ctx)
     xQueueSend(s_q, &it, 0);
 }
 
+// Let a controller commission the bridge, unless it already can. Matter
+// opens the window by itself only at a start without fabrics; a bridge
+// that keeps a fabric (Apple keeps one per iPhone after the bridge is
+// removed from Home) could otherwise never be added again. Called with
+// the stack lock held.
+static void open_pairing(const char *why)
+{
+    chip::CommissioningWindowManager &w = chip::Server::GetInstance().GetCommissioningWindowManager();
+    if (w.IsCommissioningWindowOpen()) {
+        return;
+    }
+    CHIP_ERROR e = w.OpenBasicCommissioningWindow(chip::System::Clock::Seconds32(PAIRING_WINDOW_S));
+    if (e == CHIP_NO_ERROR) {
+        ESP_LOGI(TAG, "Pairing open for %d minutes (%s)", PAIRING_WINDOW_S / 60, why);
+    } else {
+        ESP_LOGW(TAG, "Pairing could not be opened: %" CHIP_ERROR_FORMAT, e.Format());
+    }
+}
+
 static void on_event(const ChipDeviceEvent *event, intptr_t arg)
 {
     (void)arg;
@@ -591,6 +614,9 @@ static void on_event(const ChipDeviceEvent *event, intptr_t arg)
         break;
     case chip::DeviceLayer::DeviceEventType::kFabricRemoved:
         ESP_LOGI(TAG, "A controller was removed");
+        if (chip::Server::GetInstance().GetFabricTable().FabricCount() == 0) {
+            open_pairing("no controller left");
+        }
         break;
     case chip::DeviceLayer::DeviceEventType::kDnssdInitialized:
         kb_net_mdns_delegate();
@@ -659,6 +685,10 @@ static esp_err_t mt_pairing(kb_pairing_t *out)
     char qr[48] = "";
     {
         lock::ScopedChipStackLock lock(portMAX_DELAY);
+        // Whoever is shown the code can use it: the page asks again every
+        // few seconds while it shows the code, so pairing stays open as
+        // long as the code is on screen and closes by itself after that.
+        open_pairing("pairing code shown");
         chip::MutableCharSpan m(manual, sizeof(manual) - 1);
         if (GetManualPairingCode(m, flags) == CHIP_NO_ERROR) {
             manual[m.size()] = '\0';

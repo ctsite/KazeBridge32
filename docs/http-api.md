@@ -164,6 +164,7 @@ A candidate in `/api/units/discovered`:
 - `modules` is the QR module matrix as base64, row by row, one bit per module, most significant bit first, rows padded to whole bytes. The page draws it as one SVG path.
 - `factory`: the codes come from the factory data (and so are printed on the bridge).
 - `controllers`: HomeKit controllers or Matter fabrics.
+- For Matter, asking opens commissioning for 15 minutes when it isn't open, also on a bridge that already has fabrics, so the code shown can be used to add the bridge to another ecosystem, or again after it was removed from one ([homekit-matter.md](homekit-matter.md#matter)).
 
 ## Admin
 
