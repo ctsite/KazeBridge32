@@ -274,7 +274,6 @@ cJSON *kb_ota_firmware_json(void)
     } else {
         cJSON_AddNullToObject(o, "previous");
     }
-    cJSON_AddBoolToObject(o, "can_rollback", s.previous[0] && !s.trial && esp_ota_check_rollback_is_possible());
     char source[96];
     const char *ch = channel();
     otar_source_name(strcmp(ch, "beta") == 0 ? KB_CFG_OTA_BETA_URL : KB_CFG_OTA_URL, source, sizeof(source));
@@ -779,7 +778,7 @@ static void download_task(void *arg)
             fail = "not_firmware";
         } else if (kb_version_compare(d.version, kb_ota_version()) <= 0) {
             // An older signed image offered as an update is refused, so a
-            // server can't push a bridge back. Upload and Roll Back can.
+            // server can't push a bridge back. An uploaded file can.
             ESP_LOGW(TAG, "Downloaded image %s is not newer than %s", d.version, kb_ota_version());
             err = ESP_FAIL;
             fail = "not_newer";
@@ -851,27 +850,5 @@ esp_err_t kb_ota_install_latest(void)
         set_phase(KB_OTA_IDLE, NULL);
         return ESP_ERR_NO_MEM;
     }
-    return ESP_OK;
-}
-
-// ---- Rollback ---------------------------------------------------------------------------------
-
-esp_err_t kb_ota_rollback(void)
-{
-    if (s.busy) {
-        return ESP_ERR_INVALID_STATE;
-    }
-    if (!s.previous[0] || !esp_ota_check_rollback_is_possible()) {
-        return ESP_ERR_NOT_FOUND;
-    }
-    const esp_partition_t *other = esp_ota_get_next_update_partition(NULL);
-    if (!other || esp_ota_set_boot_partition(other) != ESP_OK) {
-        return ESP_ERR_NOT_FOUND;
-    }
-    ESP_LOGI(TAG, "Rolling back to %s", s.previous);
-    s.busy = true;
-    strlcpy(s.version, s.previous, sizeof(s.version));
-    kb_sys_set_restart_reason("rollback");
-    restart_soon();
     return ESP_OK;
 }

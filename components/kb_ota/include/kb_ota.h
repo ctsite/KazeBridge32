@@ -54,7 +54,6 @@ esp_err_t kb_ota_upload_write(const void *data, size_t len, char *err, size_t er
 esp_err_t kb_ota_upload_end(char *err, size_t err_len); // then the bridge restarts
 void kb_ota_upload_abort(void);
 
-esp_err_t kb_ota_rollback(void);
 bool kb_ota_busy(void);
 // Stores the update channel ("stable", or "beta" when the build offers it).
 // ESP_ERR_NOT_SUPPORTED for one it doesn't, ESP_ERR_INVALID_STATE while busy.

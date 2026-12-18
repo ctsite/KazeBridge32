@@ -1632,7 +1632,7 @@ class Handler(BaseHTTPRequestHandler):
     def firmware_view(self):
         b = self.b
         chs = self.channels()
-        return {"version": b.version, "slot": b.slot, "previous": b.previous, "can_rollback": bool(b.previous),
+        return {"version": b.version, "slot": b.slot, "previous": b.previous,
                 "source": "kazebridge32.ctsite.cc/firmware", "channel": b.channel if b.channel in chs else "stable",
                 "channels": chs, "chip": "ESP32", "ota": b.ota}
 
@@ -1753,21 +1753,6 @@ class Handler(BaseHTTPRequestHandler):
             later(3, confirmed)
         b.restart("update", swap)
         self.send(200, {})
-
-    def post_api_firmware_rollback(self):
-        if not self.need("admin"):
-            return
-        b = self.b
-        if not b.previous:
-            return self.err(409, "no_previous")
-
-        def swap():
-            b.previous, b.version = b.version, b.previous
-            b.slot = "ota_1" if b.slot == "ota_0" else "ota_0"
-            b.ota = {"phase": "idle", "pct": None, "error": None, "version": None}
-        b.log("W", "ota", "rolling back to %s" % b.previous)
-        b.restart("rollback", swap)
-        self.send(202, {})
 
     # ---- settings backup -------------------------------------------------------------
 

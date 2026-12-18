@@ -85,7 +85,7 @@ With `KB_SIGNING_KEY ""` the build uses `keys/` in the repository, which `tools/
 ```
 
 - GitHub, Gitea or Forgejo releases work as they are, and so does a static file on any web server. `tools/make_manifest.py release-json` writes such a file for a release.
-- The bridge installs the asset named `kazebridge32-<version>-<build>.bin`, and only when the version is newer than the one running. Uploading a file on the Firmware tab and Roll Back still install older versions.
+- The bridge installs the asset named `kazebridge32-<version>-<build>.bin`, and only when the version is newer than the one running. Uploading a file on the Firmware tab still installs an older version.
 - A URL starting with `http://` is allowed, and then its downloads may be `http://` too. Images are signature-checked either way, so plain http can at worst hold an update back. With an `https://` URL every download must be https.
 - For a server with a self-signed certificate, set `KB_OTA_CA_FILE` to the CA certificate that signed it, or to the server's own certificate. It is trusted for the hosts in `KB_OTA_URL` and `KB_OTA_BETA_URL` only; a redirect to another host is checked against the public certificate authorities.
 - The Firmware tab names the source: `github.com/<owner>/<repo>` for GitHub, otherwise the server's host and folder, without the file name.

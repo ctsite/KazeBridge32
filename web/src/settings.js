@@ -931,8 +931,8 @@ V.fw = function () {
   } else {
     // The bridge keeps reporting "done" until the next install; hide it once
     // the person moves on to another check or upload.
-    if ((ph === 'done' && S.fwAck !== f.version) || (S.fwRolledTo && f.version === S.fwRolledTo)) {
-      h += '<div class="alert g">' + ic('tick', 20) + '<span>' + (S.fwRolledTo ? T('fwRolled', {v: f.version}) : T('fwDone', {v: o.version || f.version})) + '</span></div>';
+    if (ph === 'done' && S.fwAck !== f.version) {
+      h += '<div class="alert g">' + ic('tick', 20) + '<span>' + T('fwDone', {v: o.version || f.version}) + '</span></div>';
     }
     var rej = S.fwRej || (ph === 'rejected' ? o : null);
     if (rej && rej.error) {
@@ -949,7 +949,6 @@ V.fw = function () {
     if (chk && !chk.available) h += '<p class="note">' + (chk.err ? esc(chk.err) : T('fwLatest')) + '</p>';
   }
   h += '<p class="note">' + T('fwSigned') + '</p>';
-  if (!busy && f.can_rollback && f.previous) h += btn(t('rollback', {v: f.previous}), 'rbAsk', {cls: 'b3 bd'});
 
   // Settings backup
   h += hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
@@ -972,7 +971,6 @@ A.fwCheck = function () {
   S.busy.chk = true;
   S.fwAck = S.fw && S.fw.version;
   S.fwRej = null;
-  S.fwRolledTo = null;
   api('POST', '/api/firmware/check', undefined, {timeout: 30000}).then(function (r) {
     S.busy.chk = false;
     S.fwChk = r.ok ? r.data : {available: false, err: r.error === 'check_failed' ? t('e.check_failed') : errText(r)};
@@ -997,7 +995,6 @@ function fwUpload(file) {
   S.fwAck = S.fw && S.fw.version;
   S.fwRej = null;
   S.fwChk = null;
-  S.fwRolledTo = null;
   S.up = {phase: 'upload', pct: 0, file: file.name};
   var x = new XMLHttpRequest();
   x.open('POST', '/api/firmware/upload');
@@ -1027,16 +1024,6 @@ function fwUpload(file) {
   x.send(file);
   R();
 }
-A.rbAsk = function () { ask(t('rbTitle', {v: S.fw.previous}), t('rbLead', {v: S.fw.previous}), t('rbBtn'), 'rbGo', true); };
-A.rbGo = function () {
-  var v = S.fw.previous;
-  S.busy.ask = true;
-  api('POST', '/api/firmware/rollback').then(function (r) {
-    S.busy.ask = false;
-    if (r.ok) { S.sheet = null; S.fwRolledTo = v; S.fwRej = null; S.fwHold = {at: Date.now(), down: false}; } else fail(r);
-    R();
-  });
-};
 
 // Settings backup: the admin password again, then a JSON download. A
 // bridge without a password sends it at once.

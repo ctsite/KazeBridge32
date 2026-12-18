@@ -1117,15 +1117,6 @@ static esp_err_t post_firmware_upload(web_ctx_t *ctx)
     return ok(ctx, 200);
 }
 
-static esp_err_t post_firmware_rollback(web_ctx_t *ctx)
-{
-    esp_err_t err = kb_ota_rollback();
-    if (err == ESP_ERR_NOT_FOUND) {
-        return web_error(ctx->req, 409, "no_previous");
-    }
-    return err == ESP_OK ? ok(ctx, 202) : web_error(ctx->req, 409, "busy");
-}
-
 // ---- Network and time zone ---------------------------------------------------------------
 
 static esp_err_t get_network(web_ctx_t *ctx)
@@ -1388,7 +1379,6 @@ static const route_t ROUTES[] = {
     {HTTP_POST, "firmware/check", ACC_SESSION, post_firmware_check},
     {HTTP_POST, "firmware/install", ACC_SESSION, post_firmware_install},
     {HTTP_POST, "firmware/upload", ACC_SESSION, post_firmware_upload},
-    {HTTP_POST, "firmware/rollback", ACC_SESSION, post_firmware_rollback},
     {HTTP_POST, "backup", ACC_SESSION, post_backup},
     {HTTP_POST, "restore/check", ACC_SESSION, post_restore_check},
     {HTTP_POST, "restore", ACC_SESSION, post_restore},

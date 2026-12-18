@@ -158,7 +158,7 @@ Actions while idle:
 
 - **Check for Updates** shows "Checking…", then either "You're on the latest version." or a card: "Version X is available", the release notes as bullets, and "Install X".
 - **Upload .bin File** installs a file from the computer.
-- **Roll Back to X** boots the previous version. It is shown in red and is hidden while an update runs.
+- There is no Roll Back button (user's decision, 2026-12-18): going back to an older version is not recommended, since it can bring back the faults the newer one fixed. An update that fails its self-test still returns to the previous version by itself ([firmware-update.md](firmware-update.md#mechanism-esp-idf)).
 
 While installing, a card shows the phase, a percentage during transfer, and a progress bar:
 

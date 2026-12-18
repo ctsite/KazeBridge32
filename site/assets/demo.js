@@ -244,7 +244,7 @@
 
   function ok(data, status) { return {status: status || 200, data: data || {}}; }
   function firmware() {
-    return {version: VERSION, slot: 'ota_0', previous: null, can_rollback: false, source: 'kazebridge32.ctsite.cc/firmware',
+    return {version: VERSION, slot: 'ota_0', previous: null, source: 'kazebridge32.ctsite.cc/firmware',
       channel: 'stable', channels: ['stable'], chip: 'ESP32', ota: {phase: 'idle', pct: null, error: null, version: null}};
   }
   function err(status, e) { return {status: status, data: {error: e}}; }
@@ -430,8 +430,7 @@
         return body && body.channel === 'stable' ? ok(firmware()) : err(400, 'bad_channel');
       case 'POST /api/firmware/check':
         return new Promise(function (done) { later(900, function () { done(ok({latest: VERSION, available: false, notes: []})); }); });
-      case 'POST /api/firmware/install':
-      case 'POST /api/firmware/rollback': return err(409, 'busy');
+      case 'POST /api/firmware/install': return err(409, 'busy');
       case 'POST /api/restart':
         log('I', 'boot', 'restart requested from the settings page');
         restart('restart');

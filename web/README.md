@@ -53,7 +53,7 @@ Scenarios choose the outcome of each action. Start with `--scenario wifi=no_ip,u
 | `command` | `ok`, `ignored`: unit controls take effect after 0.8 s, or are accepted but never confirmed by the unit |
 | `ws` | `on`, `off`: live updates over the WebSocket, or none, so the page falls back to polling |
 
-Restarts (firmware install, rollback, platform switch, restore, Restart Bridge) take the mock offline for a few seconds, like the real bridge.
+Restarts (firmware install, platform switch, restore, Restart Bridge) take the mock offline for a few seconds, like the real bridge.
 
 ## How the page works
 
