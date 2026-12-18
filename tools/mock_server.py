@@ -215,7 +215,7 @@ class Bridge:
                 "id": "fujitsu:2c3d4e5f6a7b", "integration": "fujitsu", "name": "Old Unit", "brand": "Fujitsu",
                 "kind": "climate", "protocol": "", "cloud": False, "supported": False, "health": "unknown",
                 "last_ok": None, "errors_today": 0, "state": None, "ip": None, "mac": None, "firmware": None,
-                "last_error": None, "mqtt_topic": "kaze_old_unit"})
+                "last_error": None, "mqtt_topic": "%s/old_unit" % self.mqtt_topic()})
             if sc["integrations"] == "all":
                 for c in self.all_candidates("panasonic")[:2]:
                     u = self.unit_from(c)

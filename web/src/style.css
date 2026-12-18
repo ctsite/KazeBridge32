@@ -211,7 +211,7 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .topics { background: var(--card); border-radius: 14px; padding: 10px 14px; font: 11.5px/1.75 ui-monospace, Menlo, Consolas, monospace; }
 .topics div { display: flex; justify-content: space-between; gap: 10px; }
 .topics span:last-child { color: var(--sub); flex: none; }
-.topics .tp { white-space: normal; overflow: visible; overflow-wrap: normal; min-width: 0; }
+.topics .tp { white-space: normal; overflow: visible; overflow-wrap: normal; min-width: 0; padding-left: 1.2em; text-indent: -1.2em; }
 
 .cs { position: relative; padding: 14px 16px; }
 .cs + .cs::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--sep); }
