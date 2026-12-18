@@ -155,7 +155,6 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 .hint { margin-top: 14px; font-size: 14px; color: var(--muted); text-align: center; }
 
 main [id] { scroll-margin-top: 24px; }
-.hero-copy .fine { border-left: 3px solid var(--brand); padding-left: 12px; }
 .jump {
   display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 36px; padding-block: 10px;
   border-block: 1px solid var(--rule);

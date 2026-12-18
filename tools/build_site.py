@@ -394,7 +394,6 @@ def home_page(t, lang, release):
     ldir = lang["site"]["dir"]
     up = rel(ldir.count("/"))
     install = page_href(up, ldir, "install/")
-    fine = rich(t["fine_release"], version=release["version"]) if release else rich(t["fine_dev"])
 
     flow_icons = (ICON_APP, ICON_BOARD, ICON_UNIT)
     flow = []
@@ -441,7 +440,6 @@ def home_page(t, lang, release):
         <a href="#devices">{cta_devices}</a>
         <a href="#demo">{cta_demo}</a>
       </div>
-      <p class="fine">{fine}</p>
     </div>
     <div class="room">
       {unit}
@@ -556,7 +554,7 @@ def home_page(t, lang, release):
 </div>
 """.format(
         h1=rich(t["h1"]), lede=rich(t["lede"]), install=install, cta_install=esc(t["cta_install"]),
-        cta_devices=esc(t["cta_devices"]), fine=fine, unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
+        cta_devices=esc(t["cta_devices"]), unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
         tile_room=esc(t["tile_room"]), tile_status=esc(t["tile_status"]), tile_now=esc(t["tile_now"]),
         tile_via=esc(t["tile_via"]), why_h2=esc(t["why_h2"]), why_p=rich(t["why_p"]), why=why,
         local_h2=esc(t["local_h2"]), local_p=rich(t["local_p"]),
