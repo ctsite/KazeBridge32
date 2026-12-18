@@ -785,7 +785,8 @@ function withPrefix(topic, prefix) {
   return topic && old && topic.indexOf(old + '_') === 0 ? prefix + topic.slice(old.length) : topic;
 }
 function mqField(id, label, o) {
-  return '<div class="f"><label for="' + id + '">' + esc(label) + '</label>' + inp(id, o || {}) + '</div>';
+  // A field to fix shows it in its label too: an empty input has no text to colour.
+  return '<div class="f' + (o && o.bad ? ' bad' : '') + '"><label for="' + id + '">' + esc(label) + '</label>' + inp(id, o || {}) + '</div>';
 }
 function mqSw(k, label) {
   return '<div class="f"><label for="mq-' + k + '">' + esc(label) + '</label>' + sw(S.mqOn[k], 'mqSw', k, null, 'mq-' + k) + '</div>';
@@ -903,6 +904,10 @@ function rejText(e) {
   return k in BASE ? t(k) : t('e.generic', {code: x});
 }
 
+// The source breaks only after a "/", never inside a word.
+function srcRow(v) {
+  return '<div class="r"><span class="k">' + T('fk.src') + '</span><span class="v url">' + esc(v).replace(/\//g, '/<wbr>') + '</span></div>';
+}
 V.fw = function () {
   var f = S.fw, h = head(t('fwTitle'));
   if (!f) return h + wait(t('loading'));
@@ -912,7 +917,7 @@ V.fw = function () {
     (busy || S.busy.ch ? ' disabled' : '') + '>' + chs.map(function (c) {
       return '<option value="' + esc(c) + '"' + (c === f.channel ? ' selected' : '') + '>' + esc(te('ch.', c)) + '</option>';
     }).join('') + '</select></div>' : '';
-  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || t('fwSrcDefault')) + ch + siteLink(), 'm16');
+  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + srcRow(f.source || t('fwSrcDefault')) + ch + siteLink(), 'm16');
   if (busy) {
     // A download from a server that names no size has no percentage: the
     // bar then moves without one.

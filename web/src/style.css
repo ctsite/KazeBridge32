@@ -78,7 +78,8 @@ h2 { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; over
 .r .k { color: var(--sub); flex: none; max-width: 50%; }
 .r .v { flex: 1; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .r .tx { flex: 1; min-width: 0; }
-.r select.v { height: 32px; border: 0; background: transparent; font-size: 15px; color: var(--accent); text-align-last: right; cursor: pointer; }
+.r .v.url { overflow-wrap: normal; }
+.r select.v { height: 26px; padding: 0; border: 0; background: transparent; font-size: 16px; color: var(--accent); text-align-last: right; cursor: pointer; }
 .r select.v:disabled { color: var(--sub); cursor: default; }
 .r .t1 { font-size: 17px; font-weight: 600; }
 .r .t1.el { display: block; }
@@ -178,7 +179,7 @@ ol.steps .num { width: 22px; height: 22px; font-size: 13px; }
 .pw label { flex: none; font-size: 17px; }
 .pw input { flex: 1; min-width: 0; height: 52px; border: 0; background: transparent; font-size: 17px; outline: none; }
 .pw .sfx { color: var(--sub); font-size: 17px; padding-right: 10px; }
-.pw .badb, .f .badb { color: var(--bad); }
+.pw .badb, .f .badb, .f.bad label { color: var(--bad); }
 .hd + .pw { margin-top: 0; }
 .f .t2 { display: block; font-size: 13px; color: var(--sub); }
 .f select { flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; font-size: 16px; }

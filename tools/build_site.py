@@ -649,7 +649,8 @@ def install_page(t, lang, release):
     # How to search for a board, then, for languages whose text names
     # shops, example listings and their disclaimer; the links are marked
     # sponsored for search engines.
-    shop = '\n      <p>%s</p>' % rich(t["hw_search"])
+    search = '\n      <p>%s</p>' % rich(t["hw_search"])
+    shop = ""
     if t["hw_shop"]:
         links = rich(t["hw_shop"]).replace('<a href=', '<a rel="sponsored nofollow noopener" href=')
         shop += '\n      <p class="shop">%s</p>' % links + ('\n      <p class="fine">%s</p>' % rich(t["hw_shop_note"]) if t["hw_shop_note"] else "")
@@ -667,7 +668,7 @@ def install_page(t, lang, release):
     <details class="guide" id="boards">
       <summary>{hw_btn}</summary>
       <p>{hw_lede}</p>
-      <dl class="reqs">{hw}</dl>
+      <dl class="reqs">{hw}</dl>{search}
       <p class="fine">{hw_why}</p>{shop}
     </details>
   </section>
@@ -735,7 +736,7 @@ def install_page(t, lang, release):
         opt_more=esc(t["opt_more"]), choose_open="" if release else " open",
         after_h2=esc(t["after_h2"]), after=after, adv_h2=esc(t["adv_h2"]),
         req_h2=esc(t["req_h2"]), reqs=requirements(t["reqs"][:3]),
-        hw_btn=esc(t["hw_btn"]), hw_lede=rich(t["hw_lede"]), hw=hw, hw_why=rich(t["hw_why"]), shop=shop,
+        hw_btn=esc(t["hw_btn"]), hw_lede=rich(t["hw_lede"]), hw=hw, hw_why=rich(t["hw_why"]), search=search, shop=shop,
         usb_help=esc(t["usb_help"]), help_rows=requirements(t["reqs"][3:]), esptool_h2=esc(t["esptool_h2"]), esptool=esptool,
         own_h2=esc(t["own_h2"]), own=own,
         credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE",
