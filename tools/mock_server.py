@@ -62,6 +62,7 @@ SCENARIOS = {
     "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
+    "size": (["known", "unknown"], "Install: download size known, or not (pct null, as from a server sending chunks)"),
     "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build), chosen from the start"),
     "platform": (["ok", "failed"], "starting the platform at the pairing screen"),
     "integrations": (["all", "daikin"], "every integration, as official images carry them; or Daikin only, as a custom build"),
@@ -1565,7 +1566,8 @@ class Handler(BaseHTTPRequestHandler):
         def run():
             if phase == "download":
                 for pct in range(start_pct, 101, 10):
-                    b.ota.update(phase="download", pct=pct, version=version, error=None)
+                    shown = None if b.sc["size"] == "unknown" else pct
+                    b.ota.update(phase="download", pct=shown, version=version, error=None)
                     self.ota_event()
                     time.sleep(0.4)
             b.ota.update(phase="verify", pct=None)

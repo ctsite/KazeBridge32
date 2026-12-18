@@ -144,6 +144,9 @@ h2 { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; over
 .alert { margin-top: 16px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--badbg); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .alert.w { background: var(--warnbg); }
 .alert .tx { flex: 1; }
+.alert.wr { flex-wrap: wrap; }
+.alert.wr .tx { flex: 1 1 180px; }
+.alert.wr .pill { margin-left: auto; }
 .alert.g { background: var(--okbg); color: var(--ok); font-weight: 600; font-size: 15px; align-items: center; }
 .alert b { display: block; font-size: 15px; color: var(--bad); margin-bottom: 4px; }
 .tips { padding: 6px 16px; }

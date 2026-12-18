@@ -11,6 +11,7 @@ The project website, published with GitHub Pages at <https://kazebridge32.ctsite
 | `assets/boba.png` | The icon of the support links | By hand |
 | `assets/install.js` | Installer options, the own-build file check, and reading the board before installing | By hand |
 | `assets/demo.js` | The demo's pretend bridge: answers the bridge page's API in the browser | By hand |
+| `assets/og.png` | The link preview image, 1200×630 | Drawn by `tools/og_image.html` (render command in its header) |
 | `firmware/`, `assets/esp-web-tools/`, `assets/ewt-dialog.js`, `assets/esptool-js/` | Release parts, manifests, ESP Web Tools and esptool-js; added when deploying | Never committed |
 | `demo/app.html` | The demo: the bridge's page from `tools/build_web.py`, with `assets/demo.js` loaded first; added when deploying | Never committed |
 

@@ -168,7 +168,7 @@ V.status = function () {
   var allAc = us.every(function (u) { return !u.kind || u.kind === 'climate'; });
   var h = '<div class="hdr"><h1 class="big">' + T('statusTitle') + '</h1><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
     T(S.wsUp ? 'live' : 'notLive') + '</span></div>' +
-    (adm() === 'set' ? '' : '<div class="alert w"><span class="warn">' + ic('lock', 22) + '</span><span class="tx">' + T('noPwAlert') +
+    (adm() === 'set' ? '' : '<div class="alert w wr"><span class="warn">' + ic('lock', 22) + '</span><span class="tx">' + T('noPwAlert') +
       '</span><button type="button" class="pill" data-a="setPw">' + T('setPw') + '</button></div>') +
     accountAlerts() + hd(t(allAc ? 'unitsHd' : 'unitsHdAny'));
   if (!b) return h + card(wait(t('loading')), 't0');
@@ -580,7 +580,7 @@ A.pwRmAsk = function () { S.v.rmpw = ''; S.show.rmpw = false; S.sheet = {k: 'pwR
 SHEETS.pwRm = function (sh) {
   return sheetHead(t('pwRmTitle'), t('noPwLead')) + '<form data-f="pwRm" class="col">' + userField() + '<label class="lbl" for="rmpw">' + T('adminPw') + '</label>' +
     inp('rmpw', {cls: 'in', pw: 1, ac: 'current-password', bad: !!sh.err}) + errLine(sh.err) +
-    sheetBtns(t('pwRm'), null, {type: 'submit', cls: 'bred', off: !S.v.rmpw || sh.busy}) + '</form>';
+    sheetBtns(t('remove'), null, {type: 'submit', cls: 'bred', off: !S.v.rmpw || sh.busy}) + '</form>';
 };
 A.pwRm = function () {
   var sh = S.sheet;
