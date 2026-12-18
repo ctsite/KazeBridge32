@@ -245,7 +245,7 @@
   function ok(data, status) { return {status: status || 200, data: data || {}}; }
   function firmware() {
     return {version: VERSION, slot: 'ota_0', previous: null, source: 'kazebridge32.ctsite.cc/firmware',
-      channel: 'stable', channels: ['stable'], chip: 'ESP32', ota: {phase: 'idle', pct: null, error: null, version: null}};
+      channel: 'stable', channels: ['stable'], chip: 'ESP32', build: 'esp32', ota: {phase: 'idle', pct: null, error: null, version: null}};
   }
   function err(status, e) { return {status: status, data: {error: e}}; }
 

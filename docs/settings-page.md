@@ -157,7 +157,7 @@ The card ends with a link to the project site, "News and guides on the website" 
 Actions while idle:
 
 - **Check for Updates** shows "Checking…", then either "You're on the latest version." or a card: "Version X is available", the release notes as bullets, and "Install X".
-- **Upload .bin File** installs a file from the computer.
+- **Upload .bin File** installs a file from the computer. An (i) beside it opens "Which File to Upload?" (user's request, 2026-12-18): the name of this bridge's file for the running version, `kazebridge32-<version>-<build>.bin` from `build` in `GET /api/firmware`, and that another version takes its own number; that the installer's parts (`-factory.bin`, bootloader, partition table, `otadata`) are not for uploading; that a wrong file is refused and changes nothing; and that an older version can be installed but isn't recommended. It ends with Close and "Open GitHub", the project's releases page.
 - There is no Roll Back button (user's decision, 2026-12-18): going back to an older version is not recommended, since it can bring back the faults the newer one fixed. An update that fails its self-test still returns to the previous version by itself ([firmware-update.md](firmware-update.md#mechanism-esp-idf)).
 
 While installing, a card shows the phase, a percentage during transfer, and a progress bar:

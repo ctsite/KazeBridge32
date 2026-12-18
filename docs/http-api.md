@@ -372,7 +372,7 @@ A unit summary (in `/api/status` and the `unit` event):
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "source": "kazebridge32.ctsite.cc/firmware", "channel": "stable", "channels": ["stable"], "chip": "ESP32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info` |
+| `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "source": "kazebridge32.ctsite.cc/firmware", "channel": "stable", "channels": ["stable"], "chip": "ESP32", "build": "esp32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info`; `build` is the build's part of a release file's name (`esp32`, `esp32-4mb`, `esp32s3`, `esp32c6`), for naming the file to upload |
 | `PUT` | `/api/firmware/channel` | `{"channel": "stable" \| "beta"}`, one of `channels`. Answers like `GET /api/firmware`, whose `source` follows the channel. `400 {"error": "bad_channel"}` for a channel the build doesn't offer, `409 {"error": "busy"}` while an update runs |
 | `POST` | `/api/firmware/check` | `{"latest", "available": bool, "notes": [...]}`. `502 {"error": "check_failed"}` |
 | `POST` | `/api/firmware/install` | Download and install the latest release (`202`). `409 {"error": "busy"}` while an install or upload runs, `502 {"error": "check_failed"}` when no release for this build can be found |

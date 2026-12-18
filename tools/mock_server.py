@@ -1634,7 +1634,7 @@ class Handler(BaseHTTPRequestHandler):
         chs = self.channels()
         return {"version": b.version, "slot": b.slot, "previous": b.previous,
                 "source": "kazebridge32.ctsite.cc/firmware", "channel": b.channel if b.channel in chs else "stable",
-                "channels": chs, "chip": "ESP32", "ota": b.ota}
+                "channels": chs, "chip": "ESP32", "build": "esp32", "ota": b.ota}
 
     def channels(self):
         return ["stable", "beta"] if self.b.sc["channels"] == "both" else ["stable"]

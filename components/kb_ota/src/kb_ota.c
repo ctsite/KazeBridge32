@@ -285,6 +285,9 @@ cJSON *kb_ota_firmware_json(void)
         cJSON_AddItemToArray(chs, cJSON_CreateString("beta"));
     }
     cJSON_AddStringToObject(o, "chip", kb_ota_chip_name());
+    // The build's part of a release file's name, so the page can say which
+    // file to upload.
+    cJSON_AddStringToObject(o, "build", kb_ota_build_name());
     cJSON_AddItemToObject(o, "ota", kb_ota_progress_json());
     return o;
 }

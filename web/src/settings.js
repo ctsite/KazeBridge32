@@ -945,7 +945,8 @@ V.fw = function () {
         btn(t('fwInstall', {v: chk.latest}), 'fwInstall', {cls: 'sm mt'}) + '</div>';
     }
     h += '<div class="ac">' + btn(S.busy.chk ? t('fwChecking') : t('fwCheck'), 'fwCheck', {off: S.busy.chk, cls: chk && chk.available ? 'b2 sm' : 'sm'}) +
-      btn(t('fwUpload'), 'fwPick', {cls: 'b2 sm'}) + '</div>';
+      '<div class="upl">' + btn(t('fwUpload'), 'fwPick', {cls: 'b2 sm'}) +
+      '<button type="button" class="ib" data-a="fwHelp" aria-label="' + T('fwHelpTitle') + '">' + ic('info', 24) + '</button></div></div>';
     if (chk && !chk.available) h += '<p class="note">' + (chk.err ? esc(chk.err) : T('fwLatest')) + '</p>';
   }
   h += '<p class="note">' + T('fwSigned') + '</p>';
@@ -955,6 +956,21 @@ V.fw = function () {
   if (S.rsrBad) h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' + T('rsrBad') + '</span></div>';
   return h + card(link(t('erBtn'), 'erAsk', null, 'bd'));
 };
+// Which file to upload: the one of this bridge's build, named as every
+// release names it, with where to get it and what else is safe to know.
+var RELEASES = 'https://github.com/ctsite/KazeBridge32/releases';
+A.fwHelp = function () { S.sheet = {k: 'fwHelp'}; };
+SHEETS.fwHelp = function () {
+  var f = S.fw || {}, h = sheetHead(t('fwHelpTitle'), t('fwHelpLead'));
+  if (f.build) {
+    h += card('<div class="r"><span class="tx mono" style="overflow-wrap:anywhere">kazebridge32-' + esc(f.version) + '-' + esc(f.build) + '.bin</span></div>', 't0') +
+      '<p class="note">' + T('fwHelpVer', {v: f.version}) + '</p>';
+  }
+  h += '<div class="tips" style="padding:8px 0 0"><div>' + T('fwHelpNot') + '</div><div>' + T('fwHelpSafe') + '</div><div>' + T('fwHelpOld') + '</div></div>';
+  return h + '<div class="row2" style="margin-top:22px">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) +
+    '<a class="b" href="' + RELEASES + '" target="_blank" rel="noopener">' + T('fwHelpGo') + '</a></div>';
+};
+
 // Another channel: the bridge answers with its source, and the last check
 // (the other channel's) no longer applies.
 I.fwCh = function (v) {

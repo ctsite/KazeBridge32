@@ -29,7 +29,8 @@ var ICONS = {
   fw: [24, 2, '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>'],
   eye: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/>'],
   eyeOff: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/><path d="M3 19 19 3"/>'],
-  restart: [24, 2, '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/>']
+  restart: [24, 2, '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/>'],
+  info: [24, 2, '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>']
 };
 
 // An icon. With a label it is announced; without, hidden from readers.
