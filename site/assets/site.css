@@ -202,6 +202,7 @@ section.band { padding-top: 72px; }
 /* Supported devices */
 .brand { margin-top: 44px; }
 .brand-p { margin-top: 6px; color: var(--muted); }
+.dev-note { max-width: 42em; color: var(--muted); }
 .devs { margin: 18px 0 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; }
 .devs div { padding: 18px 24px; }
 .devs div + div { border-top: 1px solid var(--rule); }

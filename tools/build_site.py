@@ -472,7 +472,11 @@ def home_page(t, lang, release):
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">
       <h2 id="h-dev">{dev_h2}</h2>
-      <p>{dev_p}</p>
+    </div>
+    <div class="brand" id="apps">
+      <h3>{apps_h3}</h3>
+      <p class="brand-p">{apps_p}</p>
+      <div class="app-brands">{apps}</div>
     </div>
     <div class="brand">
       <h3>{daikin_h3}</h3>
@@ -483,11 +487,7 @@ def home_page(t, lang, release):
       <h3>{next_h3}</h3>
       <ul class="brands">{brands}</ul>
     </div>
-    <div class="brand" id="apps">
-      <h3>{apps_h3}</h3>
-      <p class="brand-p">{apps_p}</p>
-      <div class="app-brands">{apps}</div>
-    </div>
+    <p class="brand dev-note">{dev_p}</p>
   </section>
 
   <section class="band" aria-labelledby="h-plat">

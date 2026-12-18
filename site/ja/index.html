@@ -30,7 +30,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/site.css?v=976e2de97c">
+<link rel="stylesheet" href="../assets/site.css?v=57590edb14">
 </head>
 <body>
 <a class="skip" href="#main">本文へスキップ</a>
@@ -67,7 +67,7 @@
         <div class="tile-name"><strong>リビング</strong><span>冷房 26°</span></div>
         <span class="tile-now">室温 28°</span>
       </div>
-      <p class="hint">KazeBridge32 経由、自宅のネットワークだけで</p>
+      <p class="hint">KazeBridge32 経由、ローカルネットワーク優先</p>
     </div>
   </section>
 
@@ -91,22 +91,22 @@
   <section class="band" id="devices" aria-labelledby="h-dev">
     <div class="intro">
       <h2 id="h-dev">対応する機器</h2>
-      <p>1 台のブリッジで複数のメーカーを同時に扱えるため、インストール時にメーカーを選ぶ必要はありません。ただし PSRAM のあるボードが必要です。PSRAM のないボードや 4 MB のボードでは、ファームウェア 2.8.0 以降（DSIOT）のダイキンアダプターだけに対応します。パナソニックと日立には暗号化した通信が必要で、こうしたボードではそのためのメモリーが足りないためです。<a href="install/#boards">どのボードを買えばいい？</a></p>
-    </div>
-    <div class="brand">
-      <h3>ダイキン</h3>
-      <p class="brand-p">ローカルネットワーク上のダイキン Wi-Fi アダプター（通信方式別）：</p>
-      <dl class="devs"><div><dt>ファームウェア 2.8.0 以降のアダプター（DSIOT）</dt><dd>ダイキン Wi-Fi アダプターの現行のローカル通信方式です。</dd></div><div><dt>BRP069 世代のアダプター</dt><dd>従来のローカル HTTP インターフェースを持つ旧型のアダプターです。</dd></div><div><dt>暗号化対応の BRP072C アダプター</dt><dd>アダプターのラベルにある 13 桁のキーが必要です。暗号化の方式が ESP32 の TLS ライブラリで使えない可能性があります。</dd></div><div><dt>AirBase と SkyFi（ダクト式）</dt><dd>SkyFi は IP アドレスで追加し、パスワードがあれば入力します。</dd></div><div><dt>クラウド専用アダプター <span class="chip chip-no">対応不可</span></dt><dd>設定時に認識して理由を説明しますが、追加はできません。ローカルのインターフェースがないためです。</dd></div></dl>
-    </div>
-    <div class="brand">
-      <h3>パナソニックと日立（台湾）</h3>
-      <ul class="brands"><li><h4>パナソニック</h4><p>CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。状態の取得と操作はネットワーク上のモジュールに直接送ります。機器の一覧と名前はパナソニックのアカウントから取得し、ローカル通信に失敗したときはクラウドが代わります。アカウントにある洗濯機や衣類乾燥機など、その他の家電も一覧に表示されますが、追加はできません。</p></li><li><h4>日立</h4><p>エアコン。ローカルのインターフェースが知られていないため、アカウントを使って日立のクラウド経由で接続し、ブリッジはクラウド経由であることを表示します。ローカルで操作する方法が見つかれば、そちらを優先します。AirCloud Go アプリの機種には対応しません。</p></li></ul>
     </div>
     <div class="brand" id="apps">
       <h3>いま使っているアプリは？</h3>
       <p class="brand-p">機器の設定に使ったアプリで、ブリッジがどう接続できるかがおおよそわかります。お使いのアプリを下から探してください。どのアプリでも、セットアップではネットワークを検索して見つかった機器をすべて表示し、追加できないものには理由を添えます。</p>
       <div class="app-brands"><section class="app-brand"><h4>ダイキン</h4><ul class="apps"><li><p class="app-name"><strong>Daikin Mobile Controller</strong> <span class="chip chip-yes">ネットワーク内で直接</span></p><p class="app-where">台湾ほか多くの地域</p><p>Wi-Fi 内蔵機とダイキンの Wi-Fi アダプターは、ネットワーク内で直接応答します。セキュアな BRP072C アダプターには、ラベルにある 13 桁のキーが必要です。</p></li><li><p class="app-name"><strong>Daikin Online Controller、または BRP069A/B アダプターの Onecta</strong> <span class="chip chip-yes">ネットワーク内で直接</span></p><p class="app-where">ヨーロッパ</p><p>これら以前のアダプターは、どのアプリで設定してもローカルのインターフェースを保っています。</p></li><li><p class="app-name"><strong>BRP069C アダプターの Onecta</strong> <span class="chip chip-partial">ファームウェア 2.8.0 以降</span></p><p class="app-where">ヨーロッパ</p><p>このアダプターはファームウェア 2.8.0 より前はダイキンのクラウド経由でしか操作できず、2.8.0 でローカルのインターフェースが加わりました。セットアップで両者を見分けます。</p></li><li><p class="app-name"><strong>Daikin Comfort Control</strong> <span class="chip chip-partial">一部の機種</span></p><p class="app-where">アメリカ</p><p>BRP072C42 アダプターは、ラベルにある 13 桁のキーで使えます。このアプリで設定した Wi-Fi 内蔵機（ATMOSPHERA など）はダイキンのクラウド経由でしか操作できず、ブリッジはそのクラウドを使いません。</p></li><li><p class="app-name"><strong>Daikin Airbase、Daikin SkyFi</strong> <span class="chip chip-yes">ネットワーク内で直接</span></p><p class="app-where">オーストラリア</p><p>AirBase（BRP15B61）または SkyFi アダプターのダクト式システム。SkyFi はアドレスとパスワードで追加します。</p></li></ul></section><section class="app-brand"><h4>パナソニック</h4><ul class="apps"><li><p class="app-name"><strong>Panasonic IoT TW（Panasonic Smart App）</strong> <span class="chip chip-account">アカウント＋ネットワーク</span></p><p class="app-where">台湾</p><p>CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。このアプリのアカウントでブリッジにサインインすると、ブリッジはネットワーク内で直接操作し、うまくいかないときだけクラウドを使います。ヒント：メインのアカウントから機器を共有した別のアカウントでブリッジにサインインすれば、スマートフォンのアプリはサインアウトされません。</p><a class="store" href="https://apps.apple.com/tw/app/id904484053" rel="noopener">App Store で見る</a></li><li><p class="app-name"><strong>Panasonic Comfort Cloud とその他の地域のアプリ</strong> <span class="chip chip-no">非対応</span></p><p class="app-where">台湾以外</p><p>別のクラウドサービスとモジュールを使っており、ブリッジは対応していません。</p></li></ul></section><section class="app-brand"><h4>日立</h4><ul class="apps"><li><p class="app-name"><strong>雲端智慧控（airCloud Home）</strong> <span class="chip chip-cloud">クラウドのアカウント</span></p><p class="app-where">台湾</p><p>Wi-Fi 内蔵機、または RC-W02XE、RC-W02XE1、RC-W04XE、RC-W05XE クラウドモジュール搭載のエアコン。ローカルのインターフェースが知られていないため、ブリッジはこのアプリのアカウントで日立のクラウドにサインインし、クラウド経由であることを表示します。</p><a class="store" href="https://apps.apple.com/tw/app/id1359037577" rel="noopener">App Store で見る</a></li><li><p class="app-name"><strong>airCloud Go、airCloud Pro</strong> <span class="chip chip-no">非対応</span></p><p class="app-where">その他の地域と業務用</p><p>別のクラウドサービスで、ブリッジは使いません。</p></li></ul></section></div>
     </div>
+    <div class="brand">
+      <h3>ダイキンの Wi-Fi アダプター</h3>
+      <p class="brand-p">ローカルネットワークでの通信方式別：</p>
+      <dl class="devs"><div><dt>ファームウェア 2.8.0 以降のアダプター（DSIOT）</dt><dd>ダイキン Wi-Fi アダプターの現行のローカル通信方式です。</dd></div><div><dt>BRP069 世代のアダプター</dt><dd>従来のローカル HTTP インターフェースを持つ旧型のアダプターです。</dd></div><div><dt>暗号化対応の BRP072C アダプター</dt><dd>アダプターのラベルにある 13 桁のキーが必要です。暗号化の方式が ESP32 の TLS ライブラリで使えない可能性があります。</dd></div><div><dt>AirBase と SkyFi（ダクト式）</dt><dd>SkyFi は IP アドレスで追加し、パスワードがあれば入力します。</dd></div><div><dt>クラウド専用アダプター <span class="chip chip-no">対応不可</span></dt><dd>設定時に認識して理由を説明しますが、追加はできません。ローカルのインターフェースがないためです。</dd></div></dl>
+    </div>
+    <div class="brand">
+      <h3>パナソニックと日立（台湾）</h3>
+      <ul class="brands"><li><h4>パナソニック</h4><p>CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。状態の取得と操作はネットワーク上のモジュールに直接送ります。機器の一覧と名前はパナソニックのアカウントから取得し、ローカル通信に失敗したときはクラウドが代わります。アカウントにある洗濯機や衣類乾燥機など、その他の家電も一覧に表示されますが、追加はできません。</p></li><li><h4>日立</h4><p>エアコン。ローカルのインターフェースが知られていないため、アカウントを使って日立のクラウド経由で接続し、ブリッジはクラウド経由であることを表示します。ローカルで操作する方法が見つかれば、そちらを優先します。airCloud Go アプリの機種には対応しません。</p></li></ul>
+    </div>
+    <p class="brand dev-note">1 台のブリッジで複数のメーカーを同時に扱えるため、インストール時にメーカーを選ぶ必要はありません。ただし PSRAM のあるボードが必要です。PSRAM のないボードや 4 MB のボードでは、ファームウェア 2.8.0 以降（DSIOT）のダイキンアダプターだけに対応します。パナソニックと日立には暗号化した通信が必要で、こうしたボードではそのためのメモリーが足りないためです。<a href="install/#boards">どのボードを買えばいい？</a></p>
   </section>
 
   <section class="band" aria-labelledby="h-plat">
@@ -155,7 +155,7 @@
       <li class="link" aria-hidden="true"><span>ローカルネットワーク</span></li>
       <li class="node"><span class="node-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="8" rx="2.5"/><path d="M6 10.5h12M8 16.5l-1 3M12 16.5v3M16 16.5l1 3"/></svg></span><strong>エアコン</strong><small>その Wi-Fi アダプター</small></li>
     </ol>
-    <ul class="privacy"><li><h3>クラウドは必要なときだけ</h3><p>メーカーのクラウドを使うのは、ローカルで操作する方法がない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。</p></li><li><h3>パスワードは家の中に</h3><p>Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニックや日立のアカウントのパスワードは、ログインのためにそのメーカーのクラウドにだけ送信されます。</p></li><li><h3>署名付きアップデート</h3><p>ブリッジはプロジェクトが署名したリリースだけをインストールし、問題のあるアップデートは自動で元に戻ります。</p></li><li><h3>トラッキングなし</h3><p>ブリッジもこのサイトも、アクセス解析、Cookie、外部フォントを使いません。</p></li></ul>
+    <ul class="privacy"><li><h3>クラウドは必要なときだけ</h3><p>メーカーのクラウドを使うのは、ローカルで操作する方法がない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。</p></li><li><h3>パスワードは家の中に</h3><p>Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニックや日立のアカウントのパスワードは、ログインのためにそのメーカーのクラウドにだけ送信されます。</p></li><li><h3>署名付きアップデート</h3><p>ブリッジはプロジェクトが署名したリリースだけをインストールし、問題のあるアップデートは自動で元に戻ります。</p></li><li><h3>トラッキングなし</h3><p>ブリッジもこのサイトも、アクセス解析や外部フォントを使いません。</p></li></ul>
   </section>
 
   <section class="band" aria-labelledby="h-feat">
