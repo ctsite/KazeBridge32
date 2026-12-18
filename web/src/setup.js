@@ -278,7 +278,11 @@ function section(g, list, run, m) {
   }
   rows += sorted(list).map(candRow).join('');
   if (!list.length && (!a || st === 'connected')) {
-    rows += run ? skel(t(m ? 'findingTextAny' : 'findingText')) :
+    // "No devices on this account" only for a list that was read and came back empty.
+    var failed = a && S.disc && (S.disc.failed || []).indexOf(g.id) >= 0;
+    rows += run ? skel(t(m ? 'findingTextAny' : 'findingText')) : failed ?
+      '<div class="r"><span class="tx bad" style="margin:0">' + T('acctListFail', {brand: g.brand}) + '</span>' +
+        '<button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>' :
       '<div class="r"><span class="tx t2" style="margin:0">' + T(a ? 'acctNone' : 'noneHere') + '</span></div>';
   }
   if (g.probe) rows += link(t('probeOpen'), 'probe', g.id, '', ic('plus', 22));

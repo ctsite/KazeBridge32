@@ -121,6 +121,7 @@
  "srcAcct": "Through your account",
  "noneHere": "None found on this network.",
  "acctNone": "No devices on this account.",
+ "acctListFail": "Couldn’t get the device list from {brand}.",
  "add1": "Add 1 Air Conditioner",
  "addN": "Add {n} Air Conditioners",
  "addAny1": "Add 1 Device",

@@ -1658,6 +1658,8 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     }
     if (res == ESP_OK) {
         ESP_LOGI("cloud", "%s account: signed in", in->brand);
+        // The account's devices, so the page lists them after the sign-in.
+        kb_core_discover_integration(in->id);
     } else {
         ESP_LOGW("cloud", "%s account: sign-in failed: %s", in->brand, job->err[0] ? job->err : esp_err_to_name(res));
     }

@@ -58,6 +58,7 @@ SCENARIOS = {
     "wifi": (["ok", "wrong_password", "not_found", "no_ip"], "outcome of joining Wi-Fi"),
     "credential": (["ok", "rejected", "unreachable"], "adapter key check (13 equal digits are always rejected)"),
     "account": (["ok", "rejected", "unreachable", "no_memory"], "cloud account sign-in"),
+    "devlist": (["ok", "empty", "failed"], "an account's device list, read after sign-in and at each search: devices, none, or unreadable"),
     "probe": (["found", "not_found"], "Add by IP Address"),
     "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
@@ -183,6 +184,7 @@ class Bridge:
             self.net_ssid = "Home Network"
             self.joined_at = now() - (3600 if normal else 60)
         self.disc_running = False
+        self.disc_failed = set()  # integrations whose last device list couldn't be read
         self.probe = None
         self.candidates = []
         self.accounts = {}
@@ -944,11 +946,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(409, "busy")
         b.disc_running = True
         b.probe = None
+        b.disc_failed = set()
         b.log("I", "poll", "discovery started")
         found = []
         for g in b.integrations:
-            if g["account"] and b.accounts[g["id"]]["state"] != "connected":
-                continue
+            if g["account"]:
+                if b.accounts[g["id"]]["state"] != "connected":
+                    continue
+                if b.sc["devlist"] != "ok":
+                    if b.sc["devlist"] == "failed":
+                        b.disc_failed.add(g["id"])
+                        b.log("W", "cloud", "%s: device list failed: HTTP 500" % g["brand"])
+                    continue
             found += b.all_candidates(g["id"])
         known = {c["id"]: c for c in b.candidates}
         b.candidates = [c for c in b.candidates if c["id"] not in {f["id"] for f in found}]
@@ -973,7 +982,8 @@ class Handler(BaseHTTPRequestHandler):
             b = self.b
             for c in b.candidates:
                 c["added"] = b.unit(c["id"]) is not None
-            self.send(200, {"running": b.disc_running, "candidates": b.candidates, "probe": b.probe})
+            self.send(200, {"running": b.disc_running, "candidates": b.candidates,
+                            "failed": sorted(b.disc_failed), "probe": b.probe})
 
     def post_api_units_probe(self):
         if not self.need("setup_or_admin"):
@@ -1077,13 +1087,28 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(504, "unreachable")
         a.update(state="connected", user=d.get("user") or "user@example.com")
         b.log("I", "http", "%s account signed in" % gid)
+
+        # As the bridge does: that brand alone looks for the account's
+        # devices, which arrive a moment after the sign-in answered.
+        def listed(ours):
+            with b.lock:
+                if b.sc["devlist"] == "failed":
+                    b.disc_failed.add(gid)
+                if b.sc["devlist"] == "ok":
+                    for c in b.all_candidates(gid):
+                        c["added"] = b.unit(c["id"]) is not None
+                        b.candidates.append(c)
+                if ours:
+                    b.disc_running = False
+            b.emit({"type": "discovery", "running": b.disc_running})
         with b.lock:
-            for c in b.all_candidates(gid):
-                if not any(x["id"] == c["id"] for x in b.candidates):
-                    c["added"] = b.unit(c["id"]) is not None
-                    b.candidates.append(c)
+            ours = not b.disc_running
+            b.disc_running = True
+            b.candidates = [c for c in b.candidates if c["integration"] != gid]
+            b.disc_failed.discard(gid)
+        later(2.0, lambda: listed(ours))
         b.emit({"type": "account", "integration": gid, "state": "connected"})
-        b.emit({"type": "discovery", "running": b.disc_running})
+        b.emit({"type": "discovery", "running": True})
         self.send(200, {})
 
     # ---- platform and pairing ------------------------------------------------

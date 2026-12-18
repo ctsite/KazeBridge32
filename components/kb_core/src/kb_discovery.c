@@ -2,7 +2,9 @@
 //
 // Discovery: every integration scans at once, each in its own short-lived
 // task, and reports candidates. Candidates become units when added. Also
-// credentials for candidates and probing one address.
+// credentials for candidates and probing one address. After an account
+// sign-in, that integration alone looks again, so its devices join the
+// list without the others' being searched (and their keys checked) again.
 
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +29,9 @@ static struct {
     esp_timer_handle_t forget;      // frees the list a while after discovery
     bool running;
     int tasks;
+    // By integration index: a discover task runs, it is wanted again once
+    // that one ends, and the last one failed.
+    uint32_t busy, again, failed;
     bool has_probe;
     char probe_integ[16];
     char probe_address[64];
@@ -133,9 +138,24 @@ static void on_found(kb_candidate_t *c, void *ctx)
 static void discover_task(void *arg)
 {
     const kb_integration_t *in = arg;
-    esp_err_t err = in->discover(DISCOVER_TIMEOUT_MS, on_found, (void *)in);
-    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
-        ESP_LOGW(TAG, "%s discovery failed: %s", in->brand, esp_err_to_name(err));
+    uint32_t bit = 1u << core_integ_index(in->id);
+    for (;;) {
+        esp_err_t err = in->discover(DISCOVER_TIMEOUT_MS, on_found, (void *)in);
+        bool failed = err != ESP_OK && err != ESP_ERR_NOT_FOUND;
+        if (failed) {
+            ESP_LOGW(TAG, "%s discovery failed: %s", in->brand, esp_err_to_name(err));
+        }
+        core_lock();
+        d.failed = failed ? d.failed | bit : d.failed & ~bit;
+        bool more = d.again & bit;
+        d.again &= ~bit;
+        if (!more) {
+            d.busy &= ~bit;
+        }
+        core_unlock();
+        if (!more) {
+            break;
+        }
     }
     core_lock();
     d.tasks--;
@@ -163,6 +183,7 @@ esp_err_t kb_core_discover_start(void)
     d.has_probe = false;
     d.running = true;
     d.tasks = 1; // held until every task is started
+    d.failed = 0;
     core_unlock();
     ESP_LOGI(TAG, "Discovery started");
     for (int i = 0; i < g_core.n_integ; i++) {
@@ -172,6 +193,7 @@ esp_err_t kb_core_discover_start(void)
         }
         core_lock();
         d.tasks++;
+        d.busy |= 1u << i;
         core_unlock();
         char name[16];
         snprintf(name, sizeof(name), "disc_%s", in->id);
@@ -179,6 +201,8 @@ esp_err_t kb_core_discover_start(void)
             ESP_LOGE(TAG, "%s discovery: no memory", in->brand);
             core_lock();
             d.tasks--;
+            d.busy &= ~(1u << i);
+            d.failed |= 1u << i;
             core_unlock();
         }
     }
@@ -189,6 +213,56 @@ esp_err_t kb_core_discover_start(void)
         d.running = false;
     }
     core_unlock();
+    core_emit(KB_EV_DISCOVERY, NULL);
+    return ESP_OK;
+}
+
+esp_err_t kb_core_discover_integration(const char *integration)
+{
+    int i = core_integ_index(integration);
+    const kb_integration_t *in = i >= 0 ? g_core.integ[i] : NULL;
+    if (!in || !in->discover) {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    uint32_t bit = 1u << i;
+    core_lock();
+    if (d.busy & bit) {
+        // Its search may have begun before the sign-in: once more after it.
+        d.again |= bit;
+        core_unlock();
+        return ESP_OK;
+    }
+    // What another account of this brand listed goes.
+    int w = 0;
+    size_t n = strlen(in->id);
+    for (int r = 0; r < d.n; r++) {
+        kb_candidate_t *c = &d.items[r];
+        if (strncmp(c->id, in->id, n) == 0 && c->id[n] == ':') {
+            cJSON_Delete(c->cfg);
+        } else {
+            d.items[w++] = *c;
+        }
+    }
+    d.n = w;
+    d.busy |= bit;
+    d.failed &= ~bit;
+    d.tasks++;
+    d.running = true;
+    core_unlock();
+    ESP_LOGI(TAG, "%s: looking for the account's devices", in->brand);
+    char name[16];
+    snprintf(name, sizeof(name), "disc_%s", in->id);
+    if (xTaskCreate(discover_task, name, DISCOVER_STACK, (void *)in, 4, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "%s discovery: no memory", in->brand);
+        core_lock();
+        d.busy &= ~bit;
+        d.failed |= bit;
+        d.tasks--;
+        d.running = d.tasks > 0;
+        core_unlock();
+        core_emit(KB_EV_DISCOVERY, NULL);
+        return ESP_ERR_NO_MEM;
+    }
     core_emit(KB_EV_DISCOVERY, NULL);
     return ESP_OK;
 }
@@ -210,8 +284,11 @@ static void probe_task(void *arg)
     core_lock();
     bool found = err == ESP_OK;
     strlcpy(d.probe_result, found ? "found" : "not_found", sizeof(d.probe_result));
-    d.running = false;
-    forget_later();
+    d.tasks--;
+    d.running = d.tasks > 0;
+    if (!d.running) {
+        forget_later();
+    }
     core_unlock();
     ESP_LOGI(TAG, "%s at %s: %s", job->integ->brand, job->address, found ? "found" : "nothing answered");
     core_emit(KB_EV_DISCOVERY, NULL);
@@ -238,6 +315,7 @@ esp_err_t kb_core_probe_start(const char *integration, const char *address)
     job->integ = in;
     strlcpy(job->address, address, sizeof(job->address));
     d.running = true;
+    d.tasks++;
     d.has_probe = true;
     strlcpy(d.probe_integ, in->id, sizeof(d.probe_integ));
     strlcpy(d.probe_address, address, sizeof(d.probe_address));
@@ -245,7 +323,8 @@ esp_err_t kb_core_probe_start(const char *integration, const char *address)
     core_unlock();
     if (xTaskCreate(probe_task, "kb_probe", DISCOVER_STACK, job, 4, NULL) != pdPASS) {
         core_lock();
-        d.running = false;
+        d.tasks--;
+        d.running = d.tasks > 0;
         strlcpy(d.probe_result, "not_found", sizeof(d.probe_result));
         core_unlock();
         free(job);
@@ -319,6 +398,12 @@ cJSON *kb_core_candidates_json(void)
         cJSON_AddBoolToObject(o, "cloud", c->cloud);
         cJSON_AddBoolToObject(o, "added", core_find_unit(c->id) != NULL);
         cJSON_AddItemToArray(arr, o);
+    }
+    cJSON *failed = cJSON_AddArrayToObject(root, "failed");
+    for (int i = 0; i < g_core.n_integ; i++) {
+        if (d.failed & (1u << i)) {
+            cJSON_AddItemToArray(failed, cJSON_CreateString(g_core.integ[i]->id));
+        }
     }
     if (d.has_probe) {
         cJSON *p = cJSON_AddObjectToObject(root, "probe");

@@ -152,6 +152,10 @@ esp_err_t kb_core_subscribe(kb_event_cb cb, void *ctx);
 // Start discovery in every integration at once. ESP_ERR_INVALID_STATE
 // when one is running already.
 esp_err_t kb_core_discover_start(void);
+// One integration looks again and its candidates join the list; the others'
+// stay. Started by a sign-in. While that integration is still searching, it
+// searches once more afterwards.
+esp_err_t kb_core_discover_integration(const char *integration);
 bool kb_core_discover_running(void);
 
 // Look for a unit of one integration at one address (another subnet, a
@@ -160,7 +164,7 @@ bool kb_core_discover_running(void);
 esp_err_t kb_core_probe_start(const char *integration, const char *address);
 
 // The API's /api/units/discovered object: {"running", "candidates": [...],
-// "probe": {...} | null} (http-api.md).
+// "failed": [...], "probe": {...} | null} (http-api.md).
 cJSON *kb_core_candidates_json(void);
 
 // Check a credential for a candidate. ESP_ERR_INVALID_ARG = rejected,

@@ -1221,6 +1221,7 @@ esp_err_t hi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
     // Read the list again unless the session just did; only HTTPS, no MQTT.
     int64_t start = now_ms();
     int64_t budget = timeout_ms > 2000 ? timeout_ms - 1000 : timeout_ms;
+    bool unread = false;
     if (!list_ms || start - list_ms > 30000) {
         char err[KB_ERR_LEN] = "";
         esp_err_t e = ESP_ERR_TIMEOUT;
@@ -1228,10 +1229,17 @@ esp_err_t hi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
             char *id_token = NULL;
             int64_t left = budget - (now_ms() - start);
             if (left > 1000) {
+                // Right after a sign-in the session task signs in too; this
+                // waits for it and then takes its tokens.
                 e = auth_tokens((uint32_t)left, (int)left, &id_token, NULL, err, sizeof(err));
             }
+            lock();
+            bool fresh = s_list_ms > start;
+            unlock();
             left = budget - (now_ms() - start);
-            if (e == ESP_OK) {
+            if (fresh) {
+                e = ESP_OK; // the session read it meanwhile
+            } else if (e == ESP_OK) {
                 e = left > 1000 ? fetch_devices(id_token, (int)left, err, sizeof(err)) : ESP_ERR_TIMEOUT;
             }
             wipe_free(id_token);
@@ -1241,6 +1249,7 @@ esp_err_t hi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
         }
         if (e != ESP_OK) {
             ESP_LOGW(TAG, "Hitachi: device list not refreshed: %s", err[0] ? err : esp_err_to_name(e));
+            unread = true;
         }
     }
 
@@ -1291,7 +1300,8 @@ esp_err_t hi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
         found(&c, ctx);
     }
     free(snap);
-    return ESP_OK;
+    // An empty list that couldn't be read is not an account without devices.
+    return unread && !n ? ESP_FAIL : ESP_OK;
 }
 
 // ---- Units ---------------------------------------------------------------------

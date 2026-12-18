@@ -452,7 +452,7 @@
       case 'POST /api/units/discover': return discover();
       case 'GET /api/units/discovered':
         B.cands.forEach(function (c) { c.added = !!unit(c.id); });
-        return ok({running: B.disc, candidates: B.cands, probe: B.probe});
+        return ok({running: B.disc, candidates: B.cands, failed: [], probe: B.probe});
       case 'POST /api/units/probe':
         if (!body || !body.address) return err(400, 'bad_request');
         B.disc = true;
