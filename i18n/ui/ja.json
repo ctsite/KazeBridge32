@@ -485,7 +485,7 @@
  "mqPwClear": "保存済みのパスワードを削除",
  "mqBadPrefix": "接頭辞には英数字、-、_ だけを使ってください。",
  "mqNeedHost": "ブローカーのアドレスを入力してください。",
- "mqHostAuto": "Home Assistant の標準のアドレスを入れました。ブローカーが別の機器にあるときは、そのアドレスに変えてください。",
+ "mqNotSaved": "保存していません。{why}",
  "mqBadPort": "ポートは 1〜65535 で入力してください。",
  "mqPreview": "{name}のトピック",
  "mqPreviewBridge": "トピック",

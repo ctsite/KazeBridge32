@@ -485,7 +485,7 @@
  "mqPwClear": "移除已儲存的密碼",
  "mqBadPrefix": "前綴只能用英文字母、數字、- 和 _。",
  "mqNeedHost": "請輸入 Broker 的位址。",
- "mqHostAuto": "已填入 Home Assistant 的預設位址；broker 在別台機器上的話，請改成它的位址。",
+ "mqNotSaved": "沒有儲存。{why}",
  "mqBadPort": "連接埠請輸入 1 到 65535。",
  "mqPreview": "「{name}」的主題",
  "mqPreviewBridge": "主題",

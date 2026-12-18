@@ -499,7 +499,7 @@
  "mqPwClear": "Remove Saved Password",
  "mqBadPrefix": "Use only letters, digits, - and _ in the prefix.",
  "mqNeedHost": "Enter the broker’s address.",
- "mqHostAuto": "Filled in with Home Assistant’s usual address. Change it if your broker runs elsewhere.",
+ "mqNotSaved": "Not saved. {why}",
  "mqBadPort": "Enter a port from 1 to 65535.",
  "mqPreview": "Topics for {name}",
  "mqPreviewBridge": "Topics",

@@ -135,7 +135,7 @@ A status line above the form: "Connected to host:port", "Connecting to host:port
 | Field | Type | Default |
 |---|---|---|
 | Enable MQTT | switch | off |
-| Broker | text | empty, with `homeassistant.local` as its placeholder. Turning MQTT on while it is empty fills in `homeassistant.local`, Home Assistant's usual address, where its Mosquitto add-on runs, and an empty port with 1883 (8883 with TLS); a note under the field says so until the address is changed (user's request, 2026-12-18). The bridge resolves `.local` names over mDNS |
+| Broker | text | empty. Saving with MQTT on and no broker fails: the field turns red, "Enter the broker’s address." shows under the form, a toast says "Not saved." with the same reason, and the cursor moves to the field; nothing is filled in for the person (user's decision, 2026-12-18, replacing the same day's `homeassistant.local` default). The bridge refuses it too (`bad_host`) |
 | Port | digits | 1883 |
 | Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone. Not offered on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
 | Username | text | |
