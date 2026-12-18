@@ -531,8 +531,12 @@ static esp_err_t fetch_devices(const char *id_token, int timeout_ms, char *err, 
         return ESP_FAIL;
     }
     hi_thing_info_t *list = calloc(MAX_THINGS, sizeof(*list));
-    int cnt = list ? hi_parse_devices(resp, list, MAX_THINGS) : -1;
+    int skipped = 0;
+    int cnt = list ? hi_parse_devices(resp, list, MAX_THINGS, &skipped) : -1;
     free(resp);
+    if (skipped) {
+        ESP_LOGW(TAG, "Hitachi: %d device(s) left out: their names can't be used in MQTT topics", skipped);
+    }
     if (cnt < 0) {
         free(list);
         snprintf(err, len, list ? "malformed device list" : "out of memory");

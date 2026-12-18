@@ -60,8 +60,9 @@ Errors come back as HTTP 400 with `{"__type": ..., "message": ...}`:
 - `DeviceType` arrives as a **string** here and as a number elsewhere; parse both.
 - Types: `1` air conditioner, `2` dehumidifier, `3` air purifier. Only air conditioners are supported: the reference recognises the other two but has no payload mapping for them, so discovery lists them as unsupported rows that can't be added, like every device on the account (owner's decision, 2026-12-15).
 - `CustomDeviceName` is the name from the vendor app (UTF-8, may be missing).
-- At most `CONFIG_KB_INT_HITACHI_MAX_THINGS` devices (16 by default) are read from one account; the rest of the list is dropped. A ThingName that can't be used in a topic (empty, 64 bytes or longer, or containing `/`, `+` or `#`) is skipped. A unit opened beyond the limit fails with "Too many Hitachi devices".
-- Unit IDs are `hitachi:<ThingName>`, with `A`–`Z` lowercased. A ThingName longer than 39 characters, or with characters other than letters, digits, `.`, `_`, `:` and `-`, gets a hashed ID instead (`x` plus 16 hex digits of a 64-bit FNV-1a of the ThingName), which is just as stable. Because of the lowercasing, two ThingNames that differ only in case would get the same unit ID.
+- At most `CONFIG_KB_INT_HITACHI_MAX_THINGS` devices (16 by default) are read from one account; the rest of the list is dropped. A ThingName that can't be used in a topic (empty, longer than AWS IoT's 128 characters, or containing `/`, `+` or `#`) is skipped, with a warning in the log. A unit opened beyond the limit fails with "Too many Hitachi devices".
+- ThingNames have the form `<region>:<identity UUID>_<number>`, about 66 characters. 0.3.0 and earlier skipped any ThingName of 64 characters or more, so such an account showed no devices.
+- Unit IDs are `hitachi:<ThingName>`, with `A`–`Z` lowercased. A ThingName longer than 39 characters (so every ThingName of the form above), or with characters other than letters, digits, `.`, `_`, `:` and `-`, gets a hashed ID instead (`x` plus 16 hex digits of a 64-bit FNV-1a of the ThingName), which is just as stable. Because of the lowercasing, two ThingNames that differ only in case would get the same unit ID.
 - HTTP 401 or 403 means the ID token is no longer accepted; the next call refreshes it.
 
 ## MQTT over WebSocket

@@ -321,8 +321,11 @@ bool hi_parse_credentials(const char *body, hi_aws_creds_t *out)
 
 // ---- Device list ------------------------------------------------------------
 
-int hi_parse_devices(const char *body, hi_thing_info_t *out, int max)
+int hi_parse_devices(const char *body, hi_thing_info_t *out, int max, int *skipped)
 {
+    if (skipped) {
+        *skipped = 0;
+    }
     cJSON *root = body ? cJSON_Parse(body) : NULL;
     if (!root) {
         return -1;
@@ -342,7 +345,10 @@ int hi_parse_devices(const char *body, hi_thing_info_t *out, int max)
         const char *thing = json_str(t, "ThingName");
         if (!thing || !thing[0] || strlen(thing) >= HI_THING_LEN || strchr(thing, '/') || strchr(thing, '+') ||
             strchr(thing, '#')) {
-            continue; // can't be addressed in a topic
+            if (skipped) {
+                (*skipped)++; // can't be addressed in a topic
+            }
+            continue;
         }
         hi_thing_info_t *o = &out[n++];
         memset(o, 0, sizeof(*o));

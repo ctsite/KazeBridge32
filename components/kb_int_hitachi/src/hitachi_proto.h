@@ -46,7 +46,9 @@ extern "C" {
 #define HI_TYPE_DEHUMIDIFIER 2
 #define HI_TYPE_AIR_PURIFIER 3
 
-#define HI_THING_LEN 64
+// AWS IoT allows ThingNames of up to 128 characters. The cloud's own are
+// "<region>:<identity UUID>_<number>", about 66.
+#define HI_THING_LEN 129
 #define HI_IDENTITY_LEN 64
 #define HI_LOCAL_ID_MAX 39 // KB_ID_LEN - 1 - strlen("hitachi:")
 
@@ -116,9 +118,10 @@ typedef struct {
 } hi_thing_info_t;
 
 // Parse a GetAllDevice reply into `out`. Returns the number of things, or -1
-// when the reply is not a device list. Things whose ThingName doesn't fit are
-// skipped.
-int hi_parse_devices(const char *body, hi_thing_info_t *out, int max);
+// when the reply is not a device list. Things whose ThingName can't be used
+// in a topic (missing, too long, or with '/', '+' or '#') are skipped and
+// counted in `*skipped` when it is given.
+int hi_parse_devices(const char *body, hi_thing_info_t *out, int max, int *skipped);
 
 kb_kind_t hi_kind_for_type(int type);
 bool hi_type_supported(int type);   // what this firmware can control: air conditioners

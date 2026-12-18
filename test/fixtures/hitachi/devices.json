@@ -4,5 +4,6 @@
  {"ThingName":"AC-Example-Thing-With-A-Rather-Long-Name-0003","CustomDeviceName":"Study","DeviceType":"1"},
  {"ThingName":"bad/topic","CustomDeviceName":"Unaddressable","DeviceType":"1"},
  {"CustomDeviceName":"No thing name","DeviceType":"1"},
- {"ThingName":"AP_EXAMPLE_0004","CustomDeviceName":null,"DeviceType":"3"}
+ {"ThingName":"AP_EXAMPLE_0004","CustomDeviceName":null,"DeviceType":"3"},
+ {"ThingName":"ap-northeast-1:00000000-0000-4000-8000-0000000000a5_00000000000005","CustomDeviceName":"Dining room","DeviceType":"1"}
 ]}}

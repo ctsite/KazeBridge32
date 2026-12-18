@@ -264,8 +264,10 @@ static void test_devices(void)
 {
     hi_thing_info_t things[8];
     char *s = fixture("devices.json");
-    int n = hi_parse_devices(s, things, 8);
-    CHECK_INT(n, 4);
+    int skipped = -1;
+    int n = hi_parse_devices(s, things, 8, &skipped);
+    CHECK_INT(n, 5);
+    CHECK_INT(skipped, 2); // "bad/topic" and the one with no ThingName
     CHECK_STR(things[0].thing, "AC_EXAMPLE_0001");
     CHECK_STR(things[0].name, "客廳冷氣");
     CHECK_INT(things[0].type, HI_TYPE_CLIMATE); // sent as a string
@@ -274,13 +276,27 @@ static void test_devices(void)
     CHECK_STR(things[3].thing, "AP_EXAMPLE_0004");
     CHECK_STR(things[3].name, "");
     CHECK_INT(hi_kind_for_type(things[3].type), KB_KIND_AIR_PURIFIER);
+    // The shape the cloud gives its ThingNames, longer than 64 characters.
+    CHECK_STR(things[4].thing, "ap-northeast-1:00000000-0000-4000-8000-0000000000a5_00000000000005");
+    CHECK_STR(things[4].name, "Dining room");
     CHECK(hi_type_supported(things[0].type));
     CHECK(!hi_type_supported(things[1].type));
     CHECK(!hi_type_supported(things[3].type));
-    CHECK_INT(hi_parse_devices(s, things, 1), 1);
+    CHECK_INT(hi_parse_devices(s, things, 1, NULL), 1);
     free(s);
-    CHECK_INT(hi_parse_devices("{\"results\":{}}", things, 8), -1);
-    CHECK_INT(hi_parse_devices("[]", things, 8), -1);
+    CHECK_INT(hi_parse_devices("{\"results\":{}}", things, 8, NULL), -1);
+    CHECK_INT(hi_parse_devices("[]", things, 8, NULL), -1);
+    // AWS IoT's limit is 128 characters: that fits, one more doesn't.
+    char body[400], name[HI_THING_LEN + 1];
+    memset(name, 'T', HI_THING_LEN - 1);
+    name[HI_THING_LEN - 1] = '\0';
+    snprintf(body, sizeof(body), "{\"results\":{\"Things\":[{\"ThingName\":\"%s\"}]}}", name);
+    CHECK_INT(hi_parse_devices(body, things, 8, &skipped), 1);
+    CHECK_INT(strlen(things[0].thing), 128);
+    strcat(name, "T");
+    snprintf(body, sizeof(body), "{\"results\":{\"Things\":[{\"ThingName\":\"%s\"}]}}", name);
+    CHECK_INT(hi_parse_devices(body, things, 8, &skipped), 0);
+    CHECK_INT(skipped, 1);
 
     char id[HI_LOCAL_ID_MAX + 1];
     hi_local_id("AC_EXAMPLE_0001", id);
@@ -295,6 +311,9 @@ static void test_devices(void)
     hi_local_id("AC-Example-Thing-With-A-Rather-Long-Name-0004", again);
     CHECK(strcmp(id, again) != 0);
     hi_local_id("has space", id);
+    CHECK(id[0] == 'x' && strlen(id) == 17);
+    // The cloud's own ThingNames are too long for a unit ID, so all hash.
+    hi_local_id("ap-northeast-1:00000000-0000-4000-8000-0000000000a5_00000000000005", id);
     CHECK(id[0] == 'x' && strlen(id) == 17);
     // Exactly as long as fits.
     hi_local_id("abcdefghij0123456789abcdefghij012345678", id);
