@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// MQTT with Tasmota's topic layout (docs/mqtt.md). Each unit has a device
-// topic <prefix>_<slug>; the bridge has <prefix>_<bridge ID>.
+// MQTT with Tasmota's topic layout (docs/mqtt.md). The bridge has a device
+// topic, <topic> (kaze_<bridge ID> unless set), and each unit is a level
+// below it: <dt> is <topic>/<slug>.
 //
 //   cmnd/<dt>/<Command>   commands: Power, SetTemp, Mode, HAMode, FanSpeed,
 //                         SwingV, SwingH, TargetHumidity, ModeName and one
@@ -10,7 +11,10 @@
 //   stat/<dt>/RESULT      {"<Command>": value} or {"Command": "Error", ...}
 //   tele/<dt>/STATE       state JSON, after every change and every interval
 //   tele/<dt>/LWT         Online / Offline: whether the unit answers
-//   tele/<bridge>/LWT     Online / Offline: the bridge (MQTT last will)
+//   tele/<topic>/LWT      Online / Offline: the bridge (MQTT last will)
+//
+// 0.2 versions put units beside the bridge, <prefix>_<slug>; each new
+// session clears those retained topics (clear_legacy).
 //
 // Home Assistant discovery (optional) publishes a climate, humidifier or
 // fan entity per unit (fan for air purifiers, ventilators and fans), and sensors
@@ -36,6 +40,7 @@
 #include "kb_config_gen.h"
 #include "kb_core.h"
 #include "kb_net.h"
+#include "kb_mqtt_rules.h"
 #include "kb_settings.h"
 #include "mqtt_client.h"
 
@@ -50,7 +55,8 @@ typedef struct {
     bool tls;
     char user[64];
     char pass[64];
-    char prefix[17];
+    char topic[MQR_TOPIC_MAX + 1];
+    char prefix[MQR_PREFIX_MAX + 1]; // what 0.2 versions used, for clear_legacy
     int tele_s;
     bool ha;
 } cfg_t;
@@ -69,11 +75,11 @@ typedef struct {
 
 typedef struct {
     char id[KB_ID_LEN];
-    char dt[64];
+    char dt[72];  // <topic>/<slug>: up to 32 + 1 + 32 characters
     char kind[16];
     bool online;
     bool lwt_sent;
-    bool subscribed;  // to cmnd/<dt>/+ in the current session
+    bool disc_sent;  // discovery config published in the current session
 } tracked_t;
 
 static struct {
@@ -86,10 +92,11 @@ static struct {
     TaskHandle_t task;
     kb_mqtt_listener_t listener;
     void *listener_ctx;
-    char bridge_dt[32];
+    char bridge_dt[MQR_TOPIC_MAX + 1];
     tracked_t units[MAX_TRACKED];
     int n_units;
     int64_t next_tele_ms;
+    int64_t disc_ms;   // when to publish discovery in a new session; 0: done
     int64_t retry_ms;  // when to try again after no TLS session was free; 0: never
 } s;
 
@@ -105,16 +112,22 @@ static void load_cfg(cfg_t *c)
     c->port = (int)kb_json_num(d, "port", c->tls ? 8883 : 1883);
     strlcpy(c->user, kb_json_str(d, "user", ""), sizeof(c->user));
     strlcpy(c->pass, kb_json_str(d, "pass", ""), sizeof(c->pass));
-    strlcpy(c->prefix, kb_json_str(d, "prefix", "kaze"), sizeof(c->prefix));
+    strlcpy(c->prefix, mqr_prefix(kb_json_str(d, "prefix", "")), sizeof(c->prefix));
+    mqr_topic(kb_json_str(d, "topic", ""), c->prefix, kb_net_bridge_id(), c->topic, sizeof(c->topic));
     c->tele_s = (int)kb_json_num(d, "tele", 60);
     c->ha = kb_json_bool(d, "ha", true);
     cJSON_Delete(d);
-    if (!c->prefix[0]) {
-        strlcpy(c->prefix, "kaze", sizeof(c->prefix));
-    }
     if (c->tele_s < 10) {
         c->tele_s = 10;
     }
+}
+
+void kb_mqtt_topic(char *out, size_t len)
+{
+    char topic[MQR_TOPIC_MAX + 1] = "", prefix[MQR_PREFIX_MAX + 1] = "";
+    kb_settings_get_str("mqtt", "topic", topic, sizeof(topic));
+    kb_settings_get_str("mqtt", "prefix", prefix, sizeof(prefix));
+    mqr_topic(topic, prefix, kb_net_bridge_id(), out, len);
 }
 
 const char *kb_mqtt_state_name(kb_mqtt_state_t st)
@@ -169,7 +182,10 @@ cJSON *kb_mqtt_config_json(void)
     cJSON_AddStringToObject(o, "user", c.user);
     cJSON *pw = cJSON_AddObjectToObject(o, "password");
     cJSON_AddBoolToObject(pw, "set", c.pass[0] != '\0');
-    cJSON_AddStringToObject(o, "prefix", c.prefix);
+    cJSON_AddStringToObject(o, "topic", c.topic);
+    char def[MQR_TOPIC_MAX + 1];
+    mqr_topic(NULL, c.prefix, kb_net_bridge_id(), def, sizeof(def));
+    cJSON_AddStringToObject(o, "topic_default", def);
     cJSON_AddNumberToObject(o, "telemetry_s", c.tele_s);
     cJSON_AddBoolToObject(o, "ha_discovery", c.ha);
     cJSON_AddStringToObject(o, "state", kb_mqtt_state_name(s.state));
@@ -178,25 +194,8 @@ cJSON *kb_mqtt_config_json(void)
     } else {
         cJSON_AddNullToObject(o, "error");
     }
-    char topic[32];
-    snprintf(topic, sizeof(topic), "%s_%s", c.prefix, kb_net_bridge_id());
-    cJSON_AddStringToObject(o, "bridge_topic", topic);
     memset(&c, 0, sizeof(c));
     return o;
-}
-
-static bool prefix_ok(const char *p)
-{
-    size_t n = strlen(p);
-    if (n == 0 || n > 16) {
-        return false;
-    }
-    for (size_t i = 0; i < n; i++) {
-        if (!isalnum((unsigned char)p[i]) && p[i] != '_' && p[i] != '-') {
-            return false;
-        }
-    }
-    return true;
 }
 
 static esp_err_t start_task(void);
@@ -260,11 +259,19 @@ esp_err_t kb_mqtt_config_put(const cJSON *b, char *err, size_t err_len)
             FAIL("bad_request");
         }
     }
-    if ((v = cJSON_GetObjectItemCaseSensitive(b, "prefix"))) {
-        if (!cJSON_IsString(v) || !prefix_ok(v->valuestring)) {
-            FAIL("bad_prefix");
+    if ((v = cJSON_GetObjectItemCaseSensitive(b, "topic"))) {
+        // Null, empty or the default itself: follow the default, so a
+        // backup restored on another bridge takes that bridge's ID. A
+        // stored "prefix" from 0.2 is kept for going back.
+        char def[MQR_TOPIC_MAX + 1];
+        mqr_topic(NULL, mqr_prefix(kb_json_str(d, "prefix", "")), kb_net_bridge_id(), def, sizeof(def));
+        if (cJSON_IsNull(v) || (cJSON_IsString(v) && (!v->valuestring[0] || strcmp(v->valuestring, def) == 0))) {
+            kb_json_set_str(d, "topic", NULL);
+        } else if (cJSON_IsString(v) && mqr_name_ok(v->valuestring, MQR_TOPIC_MAX)) {
+            kb_json_set_str(d, "topic", v->valuestring);
+        } else {
+            FAIL("bad_topic");
         }
-        kb_json_set_str(d, "prefix", v->valuestring);
     }
     if ((v = cJSON_GetObjectItemCaseSensitive(b, "telemetry_s"))) {
         if (!cJSON_IsNumber(v) || v->valueint < 10 || v->valueint > 3600) {
@@ -347,7 +354,26 @@ static void pub_json(const char *topic, cJSON *o, bool retain)
 
 static void unit_dt(const kb_unit_info_t *u, char *out, size_t len)
 {
-    snprintf(out, len, "%s_%s", s.cfg.prefix, u->mqtt);
+    snprintf(out, len, "%s/%s", s.cfg.topic, u->mqtt);
+}
+
+// Clears what a unit leaves retained under dt: its LWT and its discovery
+// configs (the main entity and the three sensors).
+static void clear_unit_topics(const char *dt, const char *component, int qos)
+{
+    static const char *const sensors[] = {"_temp", "_outdoor", "_pm25"};
+    if (!s.client || s.state != KB_MQTT_CONNECTED) {
+        return;
+    }
+    char topic[176];
+    snprintf(topic, sizeof(topic), "tele/%s/LWT", dt);
+    esp_mqtt_client_publish(s.client, topic, "", 0, qos, 1);
+    snprintf(topic, sizeof(topic), "homeassistant/%s/%s/config", component, dt);
+    esp_mqtt_client_publish(s.client, topic, "", 0, qos, 1);
+    for (size_t i = 0; i < sizeof(sensors) / sizeof(sensors[0]); i++) {
+        snprintf(topic, sizeof(topic), "homeassistant/sensor/%s%s/config", dt, sensors[i]);
+        esp_mqtt_client_publish(s.client, topic, "", 0, qos, 1);
+    }
 }
 
 static const char *on_off(bool v)
@@ -448,7 +474,7 @@ static void publish_state(const kb_unit_info_t *u)
     if (!u->supported || !u->state_valid) {
         return;
     }
-    char dt[64], topic[144];
+    char dt[72], topic[144];
     unit_dt(u, dt, sizeof(dt));
     snprintf(topic, sizeof(topic), "tele/%s/STATE", dt);
     pub_json(topic, state_json(u), false);
@@ -472,19 +498,13 @@ static tracked_t *track(const kb_unit_info_t *u)
     return t;
 }
 
-// Commands are taken per unit: cmnd/<dt>/+. (A filter like cmnd/kaze_+/+
-// would be invalid, as + must fill a whole topic level, and cmnd/+/+ would
-// bring every other device's commands on the broker.)
-static void subscribe(tracked_t *t)
+// Commands for every unit come through one filter, cmnd/<topic>/+/+;
+// the bridge's own topic takes none.
+static void subscribe(void)
 {
-    if (!t || t->subscribed || s.state != KB_MQTT_CONNECTED) {
-        return;
-    }
-    char topic[144];
-    snprintf(topic, sizeof(topic), "cmnd/%s/+", t->dt);
-    if (esp_mqtt_client_subscribe(s.client, topic, 0) >= 0) {
-        t->subscribed = true;
-    }
+    char topic[MQR_TOPIC_MAX + 16];
+    snprintf(topic, sizeof(topic), "cmnd/%s/+/+", s.bridge_dt);
+    esp_mqtt_client_subscribe(s.client, topic, 0);
 }
 
 static void publish_lwt(const kb_unit_info_t *u, bool force)
@@ -493,7 +513,6 @@ static void publish_lwt(const kb_unit_info_t *u, bool force)
     if (!t) {
         return;
     }
-    subscribe(t);
     bool online = u->health.state == KB_HEALTH_ONLINE || u->health.state == KB_HEALTH_ERRORS;
     if (force || !t->lwt_sent || online != t->online) {
         char topic[144];
@@ -720,20 +739,24 @@ static const char *ha_component(kb_kind_t k)
 
 static void publish_discovery(const kb_unit_info_t *u, bool remove)
 {
-    char dt[64], uid[64], topic[176];
+    char dt[72], uid[64], topic[176];
     unit_dt(u, dt, sizeof(dt));
     snprintf(uid, sizeof(uid), "kazebridge32_%s_%s", kb_net_bridge_id(), u->mqtt);
     snprintf(topic, sizeof(topic), "homeassistant/%s/%s/config", ha_component(u->kind), dt);
     bool present = !remove && s.cfg.ha && u->supported;
+    if (present && !u->state_valid) {
+        return; // capabilities come with the first answer
+    }
+    tracked_t *t = track(u);
+    if (t) {
+        t->disc_sent = true;
+    }
     if (!present) {
         pub(topic, "", true);
         ha_sensor(u, dt, uid, "_temp", NULL, NULL, NULL, NULL, false);
         ha_sensor(u, dt, uid, "_outdoor", NULL, NULL, NULL, NULL, false);
         ha_sensor(u, dt, uid, "_pm25", NULL, NULL, NULL, NULL, false);
         return;
-    }
-    if (!u->state_valid) {
-        return; // capabilities come with the first answer
     }
     cJSON *o = cJSON_CreateObject();
     cJSON_AddNullToObject(o, "name");
@@ -768,7 +791,7 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
 static void result(const char *dt, const char *cmd, const char *value, const char *error)
 {
     char topic[144];
-    snprintf(topic, sizeof(topic), "stat/%.64s/RESULT", dt);
+    snprintf(topic, sizeof(topic), "stat/%.72s/RESULT", dt);
     cJSON *o = cJSON_CreateObject();
     if (error) {
         cJSON_AddStringToObject(o, "Command", "Error");
@@ -955,7 +978,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     case MQTT_EVENT_CONNECTED: {
         ESP_LOGI(TAG, "Connected to %s:%d", s.cfg.host, s.cfg.port);
         set_state(KB_MQTT_CONNECTED, NULL);
-        char topic[128];
+        char topic[MQR_TOPIC_MAX + 16];
         snprintf(topic, sizeof(topic), "tele/%s/LWT", s.bridge_dt);
         esp_mqtt_client_publish(s.client, topic, "Online", 0, 1, 1);
         q_item_t it = {.type = Q_CONNECTED};
@@ -991,22 +1014,21 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         break;
     }
     case MQTT_EVENT_DATA: {
-        // cmnd/<dt>/<Command>
+        // cmnd/<topic>/<slug>/<Command>
         if (ev->topic_len < 6 || ev->topic_len > 120 || ev->data_len > 64 || ev->current_data_offset) {
             break;
         }
-        char topic[176], val[72];
+        char topic[128], val[72], slug[sizeof(((kb_unit_info_t *)0)->mqtt)], dt[72];
+        const char *cmd;
         memcpy(topic, ev->topic, ev->topic_len);
         topic[ev->topic_len] = '\0';
         memcpy(val, ev->data, ev->data_len);
         val[ev->data_len] = '\0';
-        char *dt = topic + 5;
-        char *slash = strchr(dt, '/');
-        if (strncmp(topic, "cmnd/", 5) != 0 || !slash) {
+        if (!mqr_split_cmnd(topic, s.bridge_dt, slug, sizeof(slug), &cmd)) {
             break;
         }
-        *slash = '\0';
-        handle_command(dt, slash + 1, val);
+        snprintf(dt, sizeof(dt), "%s/%s", s.bridge_dt, slug);
+        handle_command(dt, cmd, val);
         break;
     }
     default:
@@ -1017,10 +1039,18 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 static void stop_client(void)
 {
     if (s.client) {
-        char topic[128];
+        char topic[MQR_TOPIC_MAX + 16];
         snprintf(topic, sizeof(topic), "tele/%s/LWT", s.bridge_dt);
         if (s.state == KB_MQTT_CONNECTED) {
-            esp_mqtt_client_publish(s.client, topic, "Offline", 0, 1, 1);
+            if (s.bridge_dt[0]) {
+                esp_mqtt_client_publish(s.client, topic, "Offline", 0, 1, 1);
+            }
+            // Wait, up to 3 s, for the broker to acknowledge what was sent.
+            // Closing with its replies unread resets the connection: what
+            // is still unsent is lost and the broker fires the last will.
+            for (int i = 0; i < 60 && esp_mqtt_client_get_outbox_size(s.client) > 0; i++) {
+                vTaskDelay(pdMS_TO_TICKS(50));
+            }
         }
         esp_mqtt_client_stop(s.client);
         esp_mqtt_client_destroy(s.client);
@@ -1032,13 +1062,14 @@ static void stop_client(void)
     }
     s.n_units = 0;
     s.retry_ms = 0;
+    s.disc_ms = 0;
     set_state(KB_MQTT_OFF, NULL);
 }
 
 static void start_client(void)
 {
     load_cfg(&s.cfg);
-    snprintf(s.bridge_dt, sizeof(s.bridge_dt), "%s_%s", s.cfg.prefix, kb_net_bridge_id());
+    strlcpy(s.bridge_dt, s.cfg.topic, sizeof(s.bridge_dt));
     if (!s.cfg.enabled || !s.cfg.host[0]) {
         return;
     }
@@ -1063,7 +1094,7 @@ static void start_client(void)
             return;
         }
     }
-    char lwt[64];
+    char lwt[MQR_TOPIC_MAX + 16];
     snprintf(lwt, sizeof(lwt), "tele/%s/LWT", s.bridge_dt);
     esp_mqtt_client_config_t cfg = {
         .broker.address.hostname = s.cfg.host,
@@ -1113,22 +1144,7 @@ static void sync_all(bool discovery)
     // Units that went away: clear their retained topics.
     for (int i = 0; i < s.n_units;) {
         if (!kb_core_unit_find(s.units[i].id, u)) {
-            char topic[176];
-            snprintf(topic, sizeof(topic), "tele/%s/LWT", s.units[i].dt);
-            pub(topic, "", true);
-            snprintf(topic, sizeof(topic), "homeassistant/%s/%s/config",
-                     ha_component(kb_kind_from_name(s.units[i].kind)), s.units[i].dt);
-            pub(topic, "", true);
-            snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_temp/config", s.units[i].dt);
-            pub(topic, "", true);
-            snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_outdoor/config", s.units[i].dt);
-            pub(topic, "", true);
-            snprintf(topic, sizeof(topic), "homeassistant/sensor/%s_pm25/config", s.units[i].dt);
-            pub(topic, "", true);
-            if (s.units[i].subscribed) {
-                snprintf(topic, sizeof(topic), "cmnd/%s/+", s.units[i].dt);
-                esp_mqtt_client_unsubscribe(s.client, topic);
-            }
+            clear_unit_topics(s.units[i].dt, ha_component(kb_kind_from_name(s.units[i].kind)), 1);
             s.units[i] = s.units[--s.n_units];
         } else {
             i++;
@@ -1147,9 +1163,62 @@ static void sync_all(bool discovery)
     free(u);
 }
 
+// 0.2 versions published each unit beside the bridge, <prefix>_<slug>.
+// Their retained LWT and discovery configs would leave Home Assistant
+// with a second entity under the same unique ID, which it refuses, so
+// every session clears them (QoS 0: nothing waits in the outbox), and
+// discovery waits two seconds so they are gone first. The same goes for
+// a bridge downgraded to 0.2 and upgraded again.
+static void clear_legacy(void)
+{
+    kb_unit_info_t *u = malloc(sizeof(*u));
+    if (!u) {
+        return;
+    }
+    char dt[72];
+    for (int i = 0; i < kb_core_unit_count(); i++) {
+        if (kb_core_unit_get(i, u)) {
+            snprintf(dt, sizeof(dt), "%s_%s", s.cfg.prefix, u->mqtt);
+            // Never the bridge's own LWT, should a topic set by hand equal it.
+            if (strcmp(dt, s.bridge_dt) != 0) {
+                clear_unit_topics(dt, ha_component(u->kind), 0);
+            }
+        }
+    }
+    free(u);
+}
+
+// The retained topics under the old name, when the device topic changes
+// while connected: the units' and the bridge's LWT and the discovery
+// configs. Changed while disconnected, they stay on the broker.
+static void clear_renamed(void)
+{
+    for (int i = 0; i < s.n_units; i++) {
+        clear_unit_topics(s.units[i].dt, ha_component(kb_kind_from_name(s.units[i].kind)), 1);
+    }
+    char topic[MQR_TOPIC_MAX + 16];
+    snprintf(topic, sizeof(topic), "tele/%s/LWT", s.bridge_dt);
+    esp_mqtt_client_publish(s.client, topic, "", 0, 1, 1);
+    s.bridge_dt[0] = '\0'; // no "Offline" under the old name
+}
+
+static void publish_discovery_all(void)
+{
+    kb_unit_info_t *u = malloc(sizeof(*u));
+    if (!u) {
+        return;
+    }
+    for (int i = 0; i < kb_core_unit_count(); i++) {
+        if (kb_core_unit_get(i, u)) {
+            publish_discovery(u, false);
+        }
+    }
+    free(u);
+}
+
 static void publish_bridge_tele(void)
 {
-    char topic[128];
+    char topic[MQR_TOPIC_MAX + 16];
     snprintf(topic, sizeof(topic), "tele/%s/STATE", s.bridge_dt);
     cJSON *o = cJSON_CreateObject();
     cJSON_AddNumberToObject(o, "UptimeSec", (double)(esp_timer_get_time() / 1000000));
@@ -1171,25 +1240,38 @@ static void mqtt_task(void *arg)
         if (s.retry_ms && s.retry_ms - now < wait) {
             wait = s.retry_ms > now ? s.retry_ms - now : 0;
         }
+        if (s.disc_ms && s.disc_ms - now < wait) {
+            wait = s.disc_ms > now ? s.disc_ms - now : 0;
+        }
         if (xQueueReceive(s.q, &it, pdMS_TO_TICKS(wait > 60000 ? 60000 : wait)) == pdTRUE) {
             switch (it.type) {
-            case Q_RECONFIG:
+            case Q_RECONFIG: {
+                char next[MQR_TOPIC_MAX + 1];
+                kb_mqtt_topic(next, sizeof(next));
+                if (s.state == KB_MQTT_CONNECTED && strcmp(next, s.bridge_dt) != 0) {
+                    clear_renamed();
+                }
                 stop_client();
                 discovered = false;
                 start_client();
                 break;
+            }
             case Q_CONNECTED:
-                // A new session starts without subscriptions.
+                // A new session starts without subscriptions, and publishes
+                // discovery again once the old layout is cleared.
                 for (int i = 0; i < s.n_units; i++) {
-                    s.units[i].subscribed = false;
+                    s.units[i].disc_sent = false;
                 }
-                sync_all(true);
-                discovered = true;
+                subscribe();
+                clear_legacy();
+                sync_all(false);
+                discovered = false;
+                s.disc_ms = esp_timer_get_time() / 1000 + 2000;
                 s.next_tele_ms = esp_timer_get_time() / 1000 + (int64_t)s.cfg.tele_s * 1000;
                 break;
             case Q_UNITS:
                 if (s.state == KB_MQTT_CONNECTED) {
-                    sync_all(true);
+                    sync_all(discovered);
                 }
                 break;
             case Q_UNIT:
@@ -1197,9 +1279,10 @@ static void mqtt_task(void *arg)
                     kb_unit_info_t *u = malloc(sizeof(*u));
                     if (u && kb_core_unit_find(it.id, u)) {
                         tracked_t *t = track(u);
-                        bool first = t && !t->lwt_sent;
                         publish_lwt(u, false);
-                        if (first || !discovered) {
+                        // A unit that first answers after the session
+                        // started gets its config now.
+                        if (discovered && t && !t->disc_sent) {
                             publish_discovery(u, false);
                         }
                         publish_state(u);
@@ -1210,6 +1293,13 @@ static void mqtt_task(void *arg)
             }
         }
         now = esp_timer_get_time() / 1000;
+        if (s.disc_ms && now >= s.disc_ms) {
+            s.disc_ms = 0;
+            if (s.state == KB_MQTT_CONNECTED) {
+                publish_discovery_all();
+                discovered = true;
+            }
+        }
         if (s.retry_ms && now >= s.retry_ms) {
             s.retry_ms = 0;
             start_client();

@@ -34,6 +34,9 @@ cJSON *kb_mqtt_config_json(void);
 esp_err_t kb_mqtt_config_put(const cJSON *body, char *err, size_t err_len);
 // services.mqtt in /api/bridge.
 cJSON *kb_mqtt_info_json(void);
+// The device topic every topic starts from: the one set on the MQTT tab,
+// or the default (docs/mqtt.md#topic-names).
+void kb_mqtt_topic(char *out, size_t len);
 
 typedef void (*kb_mqtt_listener_t)(void *ctx);
 void kb_mqtt_set_listener(kb_mqtt_listener_t cb, void *ctx);

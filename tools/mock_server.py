@@ -198,7 +198,7 @@ class Bridge:
             for g in self.integrations[1:]:
                 self.accounts[g["id"]] = {"state": start[0], "user": start[1]}
         self.mqtt = {"enabled": normal, "host": "192.0.2.10", "port": 1883, "tls": False, "user": "mock",
-                     "password_set": True, "prefix": "kaze", "telemetry_s": 60, "ha_discovery": True,
+                     "password_set": True, "topic": None, "telemetry_s": 60, "ha_discovery": True,
                      "state": "connected" if normal else "off", "error": None}
         self.units = []
         if normal:
@@ -236,6 +236,10 @@ class Bridge:
 
     def home_ip(self):
         return "127.0.0.1:%d" % self.port
+
+    def mqtt_topic(self):
+        # The device topic: the one set on the MQTT tab, or kaze_<bridge ID>.
+        return self.mqtt["topic"] or "kaze_" + BRIDGE_ID
 
     def reduced(self):
         return self.sc["edition"] != "full"
@@ -320,14 +324,14 @@ class Bridge:
                     "kind": kind, "protocol": c["protocol"], "cloud": c["cloud"], "supported": False,
                     "reason": "needs_full", "health": "unknown", "last_ok": None, "errors_today": 0, "state": None,
                     "ip": c["ip"], "mac": None, "firmware": None, "last_error": None,
-                    "mqtt_topic": "%s_%s" % (self.mqtt["prefix"], slug)}
+                    "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug)}
         return {
             "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
             "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "reason": None, "health": "online",
             "last_ok": now() - 5 - n * 3, "errors_today": 0, "state": state,
             "ip": c["ip"], "mac": "02:00:00:a1:00:%02x" % (n + 1), "firmware": ["3.12.3", "1.14.48", "3.3.6"][n % 3],
             "resp_ms": 150 + n * 60, "last_error": None, "last_error_at": None,
-            "mqtt_topic": "%s_%s" % (self.mqtt["prefix"], slug),
+            "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug),
         }
 
     def summary(self, u):
@@ -1323,7 +1327,7 @@ class Handler(BaseHTTPRequestHandler):
                             bssid="02:00:00:00:00:01", hostname=b.hostname + ".local", hotspot=b.mode == "setup"),
             "services": {"platform": b.platform, "controllers": s["controllers"],
                          "mqtt": {"state": s["mqtt"], "broker": "%s:%d" % (b.mqtt["host"], b.mqtt["port"]) if on else None,
-                                  "tls": on and b.mqtt["tls"], "client_id": "%s_%s" % (b.mqtt["prefix"], BRIDGE_ID) if on else None},
+                                  "tls": on and b.mqtt["tls"], "client_id": b.mqtt_topic() if on else None},
                          "integrations": ints},
         })
 
@@ -1469,9 +1473,9 @@ class Handler(BaseHTTPRequestHandler):
     def mqtt_view(self):
         m = self.b.mqtt
         return {"enabled": m["enabled"], "host": m["host"], "port": m["port"], "tls": m["tls"], "user": m["user"],
-                "password": {"set": m["password_set"]}, "prefix": m["prefix"], "telemetry_s": m["telemetry_s"],
-                "ha_discovery": m["ha_discovery"], "state": m["state"] if m["enabled"] else "off",
-                "error": m["error"], "bridge_topic": "%s_%s" % (m["prefix"], BRIDGE_ID)}
+                "password": {"set": m["password_set"]}, "topic": self.b.mqtt_topic(),
+                "topic_default": "kaze_" + BRIDGE_ID, "telemetry_s": m["telemetry_s"],
+                "ha_discovery": m["ha_discovery"], "state": m["state"] if m["enabled"] else "off", "error": m["error"]}
 
     def get_api_mqtt(self):
         if self.need("admin"):
@@ -1494,10 +1498,13 @@ class Handler(BaseHTTPRequestHandler):
         for k in ("user", "password"):
             if d.get(k) is not None and (not isinstance(d[k], str) or len(d[k].encode()) >= 64):
                 return self.err(400, "bad_request")
-        prefix = d.get("prefix", b.mqtt["prefix"])
-        if (not isinstance(prefix, str) or not 1 <= len(prefix) <= 16
-                or any(not (ch.isascii() and (ch.isalnum() or ch in "-_")) for ch in prefix)):
-            return self.err(400, "bad_prefix")
+        # Null, empty or the default: follow the default.
+        topic = d.get("topic", b.mqtt["topic"])
+        if topic in ("", "kaze_" + BRIDGE_ID):
+            topic = None
+        if topic is not None and (not isinstance(topic, str) or not 1 <= len(topic) <= 32
+                                  or any(not (ch.isascii() and (ch.isalnum() or ch in "-_")) for ch in topic)):
+            return self.err(400, "bad_topic")
         tele = d.get("telemetry_s", b.mqtt["telemetry_s"])
         if not isinstance(tele, int) or not 10 <= tele <= 3600:
             return self.err(400, "bad_request")
@@ -1506,15 +1513,16 @@ class Handler(BaseHTTPRequestHandler):
         if d.get("tls") is True and b.reduced():
             return self.err(409, "needs_full")
         m = b.mqtt
-        old_prefix = m["prefix"]
-        for k in ("enabled", "host", "port", "tls", "user", "prefix", "telemetry_s", "ha_discovery"):
+        for k in ("enabled", "host", "port", "tls", "user", "telemetry_s", "ha_discovery"):
             if k in d:
                 m[k] = d[k]
+        if "topic" in d:
+            m["topic"] = topic
         if "password" in d:
             m["password_set"] = d["password"] is not None
         for u in b.units:
-            if u.get("mqtt_topic", "").startswith(old_prefix + "_"):
-                u["mqtt_topic"] = m["prefix"] + u["mqtt_topic"][len(old_prefix):]
+            if "mqtt_topic" in u:
+                u["mqtt_topic"] = b.mqtt_topic() + u["mqtt_topic"][u["mqtt_topic"].rfind("/"):]
         if not m["enabled"]:
             m.update(state="off", error=None)
             b.emit({"type": "mqtt", "state": "off", "error": None})

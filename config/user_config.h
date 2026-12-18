@@ -129,7 +129,7 @@
 #define KB_MQTT_TLS 0
 #define KB_MQTT_USER ""
 #define KB_MQTT_PASSWORD ""
-#define KB_MQTT_PREFIX ""        // "" means kaze
+#define KB_MQTT_PREFIX ""        // device topic <prefix>_<bridge ID>; "" means kaze
 
 // ---- Setup hotspot ------------------------------------------------------------
 // "" leaves the KazeBridge32-XXXX hotspot open. 8 to 63 characters protect

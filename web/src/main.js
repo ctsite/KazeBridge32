@@ -140,7 +140,7 @@ A.lang = function (code) {
 };
 
 // Generic text input: the value lives in S.v[id]. data-flt="d13" keeps
-// up to 13 digits, "pfx" keeps MQTT prefix characters, "host" lowercases.
+// up to 13 digits, "pfx" keeps the characters of an MQTT topic level, "host" lowercases.
 I.v = function (v, el) {
   var f = el.getAttribute('data-flt'), x = v;
   if (f && f.charAt(0) === 'd') x = v.replace(/\D/g, '').slice(0, +f.slice(1) || 99);

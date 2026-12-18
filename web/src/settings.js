@@ -751,7 +751,7 @@ function mqForm(d) {
   S.v['mq-port'] = String(d.port || (d.tls ? 8883 : 1883));
   S.v['mq-user'] = d.user || '';
   S.v['mq-pass'] = '';
-  S.v['mq-prefix'] = d.prefix || 'kaze';
+  S.v['mq-topic'] = d.topic || '';
   S.v['mq-tele'] = String(d.telemetry_s || 60);
   S.mqOn = {en: !!d.enabled, tls: !!d.tls, ha: d.ha_discovery !== false};
   S.mqClear = false;
@@ -779,11 +779,6 @@ POLL.mqtt = [function () { return S.mqSaving ? 2000 : 0; }, function () { return
   });
 }];
 
-// The topic with the prefix as typed, before it is saved.
-function withPrefix(topic, prefix) {
-  var old = S.mq.prefix || '';
-  return topic && old && topic.indexOf(old + '_') === 0 ? prefix + topic.slice(old.length) : topic;
-}
 function mqField(id, label, o) {
   // A field to fix shows it in its label too: an empty input has no text to colour.
   return '<div class="f' + (o && o.bad ? ' bad' : '') + '"><label for="' + id + '">' + esc(label) + '</label>' + inp(id, o || {}) + '</div>';
@@ -799,22 +794,24 @@ V.mqtt = function () {
   var st = m.state || 'off', hp = {h: m.host || '', p: m.port || ''};
   var cls = st === 'connected' ? 'ok' : st === 'connecting' ? 'warn' : st === 'error' ? 'bad' : '';
   h += '<div class="st ' + cls + '" role="status"><span class="dot"></span><span>' + esc(te('ms.', st, hp)) + (st === 'error' && m.error ? ' · ' + esc(te('mqErr.', m.error)) : '') + '</span></div>';
-  var pfx = S.v['mq-prefix'] || '', badPfx = !/^[A-Za-z0-9_-]+$/.test(pfx), e = S.mqErr;
+  // An empty device name means the default (docs/mqtt.md#topic-names).
+  var tp = S.v['mq-topic'] || '', badTp = !/^[A-Za-z0-9_-]{0,32}$/.test(tp), e = S.mqErr;
   var pwSet = m.password && m.password.set && !S.mqClear;
   h += '<div class="card" style="margin-top:10px">' + mqSw('en', t('mf.en')) +
     mqField('mq-host', t('mf.host'), {bad: e === 'host', max: 63}) + mqField('mq-port', t('mf.port'), {mode: 'numeric', flt: 'd5', bad: e === 'port'}) +
     // A reduced bridge offers no TLS; the switch stays only to turn a restored one off.
     (S.info.edition !== 'reduced' || S.mqOn.tls ? mqSw('tls', t('mf.tls')) : '') + mqField('mq-user', t('mf.user'), {ac: 'off', max: 63}) +
     mqField('mq-pass', t('mf.pass'), {pw: 1, ac: 'new-password', max: 63, ph: pwSet ? t('mqPwSaved') : S.mqClear ? t('mqPwCleared') : ''}) +
-    mqField('mq-prefix', t('mf.prefix'), {flt: 'pfx', max: 16, bad: badPfx || e === 'prefix'}) +
+    mqField('mq-topic', t('mf.topic'), {flt: 'pfx', max: 32, ac: 'off', ph: m.topic_default || '', bad: badTp || e === 'topic'}) +
     mqField('mq-tele', t('mf.tele'), {mode: 'numeric', flt: 'd4'}) + mqSw('ha', t('mf.ha')) + '</div>';
-  var bad = badPfx ? 'prefix' : e;
+  var bad = badTp ? 'topic' : e;
   if (bad) h += errLine(t(mqWhy(bad)));
   if (pwSet) h += '<button type="button" class="tl" data-a="mqClear" style="align-self:flex-start">' + T('mqPwClear') + '</button>';
-  // Topics preview, with the prefix as typed.
-  var u = S.mqUnit, bt = withPrefix(m.bridge_topic, pfx), lines = [];
-  if (u && u.topic) {
-    var ut = withPrefix(u.topic, pfx);
+  // Topics preview, with the device name as typed: each unit is a level
+  // below it.
+  var u = S.mqUnit, bt = tp || m.topic_default || m.topic || '', lines = [];
+  if (u && u.topic && bt) {
+    var ut = bt + '/' + u.topic.slice(u.topic.lastIndexOf('/') + 1);
     // The second command and the discovery component follow the unit's
     // kind (docs/mqtt.md).
     var ac = u.kind === 'climate', dh = u.kind === 'dehumidifier';
@@ -826,10 +823,11 @@ V.mqtt = function () {
   if (bt) lines.push(['tele/' + bt + '/LWT', 'Online | Offline']);
   if (lines.length) {
     h += hd(u ? t('mqPreview', {name: u.name}) : t('mqPreviewBridge')) + '<div class="topics" lang="en" translate="no">' + lines.map(function (l) {
-      return '<div><span class="el">' + esc(l[0]) + '</span><span>' + esc(l[1]) + '</span></div>';
+      // Long topics wrap after a "/", never inside a level.
+      return '<div><span class="el tp">' + esc(l[0]).replace(/\//g, '/<wbr>') + '</span><span>' + esc(l[1]) + '</span></div>';
     }).join('') + '</div>';
   }
-  return h + btn(S.mqSaving ? t('saving') : t('save'), 'mqSave', {off: S.mqSaving || badPfx, cls: 'mt'});
+  return h + btn(S.mqSaving ? t('saving') : t('save'), 'mqSave', {off: S.mqSaving || badTp, cls: 'mt'});
 };
 A.mqSw = function (k) {
   var o = S.mqOn, p = S.v['mq-port'];
@@ -839,7 +837,7 @@ A.mqSw = function (k) {
     else if (!o.tls && p === '8883') S.v['mq-port'] = '1883';
   }
 };
-function mqWhy(e) { return e === 'prefix' ? 'mqBadPrefix' : e === 'host' ? 'mqNeedHost' : 'mqBadPort'; }
+function mqWhy(e) { return e === 'topic' ? 'mqBadTopic' : e === 'host' ? 'mqNeedHost' : 'mqBadPort'; }
 // A save that fails says so where it is seen, whatever the scroll, and
 // puts the cursor in the field to fix; the line under the form stays.
 function mqFail() {
@@ -854,7 +852,7 @@ A.mqSave = function () {
   // The bridge takes 10 to 3600 s.
   var tele = Math.min(3600, Math.max(10, +v['mq-tele'] || 60));
   v['mq-tele'] = String(tele);
-  var body = {enabled: o.en, host: v['mq-host'].trim(), port: port, tls: o.tls, user: v['mq-user'], prefix: v['mq-prefix'],
+  var body = {enabled: o.en, host: v['mq-host'].trim(), port: port, tls: o.tls, user: v['mq-user'], topic: v['mq-topic'] || null,
     telemetry_s: tele, ha_discovery: o.ha};
   if (v['mq-pass']) body.password = v['mq-pass']; else if (S.mqClear) body.password = null;
   S.mqSaving = true;
@@ -866,10 +864,11 @@ A.mqSave = function () {
       S.mq.state = o.en ? 'connecting' : 'off';
       if (!o.en) S.mqSaving = false;
       v['mq-pass'] = '';
+      v['mq-topic'] = S.mq.topic = body.topic || S.mq.topic_default;
       S.mqClear = false;
     } else {
       S.mqSaving = false;
-      S.mqErr = {bad_prefix: 'prefix', bad_host: 'host', bad_port: 'port'}[r.error] || null;
+      S.mqErr = {bad_topic: 'topic', bad_host: 'host', bad_port: 'port'}[r.error] || null;
       if (S.mqErr) mqFail(); else fail(r);
     }
     R();

@@ -78,7 +78,7 @@
       started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null}},
-      mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, prefix: 'kaze',
+      mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null}
     };
     for (var i = 0; i < 6; i++) B.units.push(unitFrom(i));
@@ -96,7 +96,7 @@
       supported: true, reason: null, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
       ip: d[4] ? null : '192.0.2.' + (41 + i), mac: d[4] ? null : '02:00:00:a1:00:' + pad(i + 1),
       firmware: ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
-      mqtt_topic: B.mqtt.prefix + '_' + slug(name, d[0])
+      mqtt_topic: mqttTopic() + '/' + slug(name, d[0])
     };
   }
   function candFrom(i) {
@@ -151,7 +151,7 @@
     for (var i = 0; i < B.units.length; i++) pollLog(B.units[i]);
   }
   function pollLog(u) {
-    log('I', 'poll', (u.mqtt_topic.slice(B.mqtt.prefix.length + 1) + '        ').slice(0, 8) + ' ' + (u.protocol || '-') + ' ok ' + u.resp_ms + ' ms');
+    log('I', 'poll', (u.mqtt_topic.slice(u.mqtt_topic.lastIndexOf('/') + 1) + '        ').slice(0, 8) + ' ' + (u.protocol || '-') + ' ok ' + u.resp_ms + ' ms');
   }
 
   function info() {
@@ -181,15 +181,17 @@
       network: {ssid: L.ssid, rssi: rssi(), rssi_level: 'good', channel: 6, bssid: '02:00:00:00:00:01', hostname: HOST,
         ip: IP, netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1', hotspot: false},
       services: {platform: B.platform, controllers: 2,
-        mqtt: {state: mqttState(), broker: B.mqtt.host + ':' + B.mqtt.port, tls: B.mqtt.tls, client_id: B.mqtt.prefix + '_' + ID},
+        mqtt: {state: mqttState(), broker: B.mqtt.host + ':' + B.mqtt.port, tls: B.mqtt.tls, client_id: mqttTopic()},
         integrations: info().integrations}
     };
   }
+  // The device topic: the one set on the MQTT tab, or kaze_<bridge ID>.
+  function mqttTopic() { return B.mqtt.topic || 'kaze_' + ID; }
   function mqttView() {
     var q = B.mqtt;
     return {enabled: q.enabled, host: q.host, port: q.port, tls: q.tls, user: q.user, password: {set: q.password_set},
-      prefix: q.prefix, telemetry_s: q.telemetry_s, ha_discovery: q.ha_discovery, state: mqttState(), error: q.error,
-      bridge_topic: q.prefix + '_' + ID};
+      topic: mqttTopic(), topic_default: 'kaze_' + ID, telemetry_s: q.telemetry_s, ha_discovery: q.ha_discovery,
+      state: mqttState(), error: q.error};
   }
 
   // A QR-looking module matrix (finder patterns, timing lines, noise). It
@@ -254,7 +256,7 @@
       else if (cl) s.activity = ACTIVITY[s.mode] || s.activity;
       else s.activity = u.kind === 'dehumidifier' ? 'drying' : 'fan';
       u.last_ok = now();
-      log('I', 'poll', (u.mqtt_topic.slice(B.mqtt.prefix.length + 1) + '        ').slice(0, 8) + ' ' + what.join(' '));
+      log('I', 'poll', (u.mqtt_topic.slice(u.mqtt_topic.lastIndexOf('/') + 1) + '        ').slice(0, 8) + ' ' + what.join(' '));
       emit({type: 'unit', unit: summary(u)});
     });
     return ok({}, 202);
@@ -311,16 +313,17 @@
 
   function mqttPut(d) {
     var q = B.mqtt, host = 'host' in d ? d.host : q.host, port = 'port' in d ? d.port : q.port;
-    var prefix = 'prefix' in d ? d.prefix : q.prefix, tele = 'telemetry_s' in d ? d.telemetry_s : q.telemetry_s;
+    var topic = 'topic' in d ? d.topic : q.topic, tele = 'telemetry_s' in d ? d.telemetry_s : q.telemetry_s;
+    if (topic === '' || topic === 'kaze_' + ID) topic = null;
     if (typeof host !== 'string' || host.length >= 64 || host.indexOf('/') >= 0) return err(400, 'bad_host');
     if (typeof port !== 'number' || port < 1 || port > 65535 || port % 1) return err(400, 'bad_port');
-    if (typeof prefix !== 'string' || !/^[A-Za-z0-9_-]{1,16}$/.test(prefix)) return err(400, 'bad_prefix');
+    if (topic !== null && (typeof topic !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(topic))) return err(400, 'bad_topic');
     if (typeof tele !== 'number' || tele < 10 || tele > 3600) return err(400, 'bad_request');
     if (('enabled' in d ? d.enabled : q.enabled) && !host) return err(400, 'bad_host');
-    var old = q.prefix;
-    ['enabled', 'host', 'port', 'tls', 'user', 'prefix', 'telemetry_s', 'ha_discovery'].forEach(function (k) { if (k in d) q[k] = d[k]; });
+    ['enabled', 'host', 'port', 'tls', 'user', 'telemetry_s', 'ha_discovery'].forEach(function (k) { if (k in d) q[k] = d[k]; });
+    q.topic = topic;
     if ('password' in d) q.password_set = d.password !== null;
-    B.units.forEach(function (u) { if (u.mqtt_topic.indexOf(old + '_') === 0) u.mqtt_topic = q.prefix + u.mqtt_topic.slice(old.length); });
+    B.units.forEach(function (u) { u.mqtt_topic = mqttTopic() + u.mqtt_topic.slice(u.mqtt_topic.lastIndexOf('/')); });
     if (!q.enabled) {
       q.state = 'off'; q.error = null;
       emit({type: 'mqtt', state: 'off', error: null});
