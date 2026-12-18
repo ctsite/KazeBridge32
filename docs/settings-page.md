@@ -80,7 +80,7 @@ Cards at the top, each with its own "Save" button right under it where it has on
 
 | Group | Rows |
 |---|---|
-| Firmware | Version and running slot (`0.4.1`, slot `ota_0`). Build date and time. ESP-IDF version. `esp-matter` and `esp-homekit-sdk` versions. Image size against the app slot size, so the room left for future versions shows |
+| Firmware | Version and running slot (`0.4.1`, slot `ota_0`). Build date and time. ESP-IDF version. `esp-matter` and `esp-homekit-sdk` versions. Image size against the app slot size, so the room left for future versions shows. Last, a link to the project site ([Firmware](#firmware)) |
 | Running | Uptime (2 d 4 h 13 min). Started: date and time of the last start, or "clock not synced" before SNTP has synced. Last restart reason. Boot count. Clock: synced or not |
 | Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. Edition: "Full", or "Reduced (no PSRAM)" or "Reduced (4 MB flash)", with a line on what a reduced bridge controls ([architecture.md](architecture.md#full-and-reduced-bridges)). MAC address (the base MAC), with the bridge ID taken from it |
 | Memory | Free heap, lowest since start, largest free block. Free PSRAM, when there is PSRAM |
@@ -122,8 +122,8 @@ Buttons:
 
 - A live list, newest first. Each line is `HH:MM:SS L tag message`, where `L` is `I` (info), `W` (warning) or `E` (error), each in its own colour.
 - Filters: All, Warnings (warnings and errors), Errors.
-- Pause / Resume freezes the list without losing lines.
-- Log lines are always in English, whatever language the page uses, so they are easy to search and paste into an issue. The bridge keeps the last 64 KB in memory.
+- Pause View / Resume View freezes the list without losing lines. The bridge always keeps its log, and nothing on the page turns logging off, so a problem can always be looked into later (user's request, 2026-12-18); the button's name and the note under the list say that Pause only stops the view.
+- Log lines are always in English, whatever language the page uses, so they are easy to search and paste into an issue. The bridge keeps the latest lines in memory until it restarts: 64 KB with PSRAM, 16 KB without.
 - Tags in use: `boot`, `wifi`, `poll`, `cloud`, `http`, `mqtt`, `hap`, `matter`, `ota`. `cloud` covers account sign-in and cloud connections. Add new tags to this list.
 
 ## MQTT
@@ -149,6 +149,8 @@ Below the form, a preview lists the topics of the first unit with the current pr
 ## Firmware
 
 Rows: **Running** (`0.4.1 (slot ota_0)`), **Previous** (the version in the other slot), **Update source** (the channel's host and folder, `kazebridge32.ctsite.cc/firmware`; `github.com/<owner>/<repo>` for a GitHub address) and **Channel**, a drop-down list of the channels the build offers: Stable, and Beta when the build has a beta address (user's request, 2026-12-18). Official images offer Stable only until a beta release exists. Choosing another channel takes effect at once, clears a check result shown for the other channel, and is refused while an update runs; Check for Updates then asks that channel ([firmware-update.md](firmware-update.md#channels)).
+
+The card ends with a link to the project site, "News and guides on the website" over `kazebridge32.ctsite.cc`, which opens the site's page in the page's language in a new tab (user's request, 2026-12-18). Bridge information's Firmware group ends with the same link. The language's folder comes from `i18n/languages.json`, so a new language needs no code change.
 
 Actions while idle:
 

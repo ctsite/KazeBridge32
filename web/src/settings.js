@@ -612,7 +612,7 @@ V.info = function () {
   var grp = function (title, rows) { return hd(title) + card(rows, 't0'); };
   h += grp(t('ig.fw'), row(t('bi.ver'), t('fwRun', {v: f.version, s: f.slot})) + row(t('bi.built'), f.built) + row('ESP-IDF', f.idf) +
     row('esp-matter', f.matter) + row('esp-homekit-sdk', f.homekit) +
-    row(t('bi.img'), f.image_size && f.slot_size ? t('imgV', {a: kb(f.image_size), b: kb(f.slot_size), p: Math.round(f.image_size * 100 / f.slot_size)}) : null));
+    row(t('bi.img'), f.image_size && f.slot_size ? t('imgV', {a: kb(f.image_size), b: kb(f.slot_size), p: Math.round(f.image_size * 100 / f.slot_size)}) : null) + siteLink());
   h += grp(t('ig.run'), row(t('bk.up'), dur(ru.uptime_s + since(b.rx))) + row(t('bi.started'), ru.clock_synced === false ? t('notSynced') : when(ru.started_at)) +
     row(t('bi.reason'), te('rr.', ru.restart_reason || 'unknown')) + row(t('bi.boots'), ru.boot_count) +
     row(t('bi.clock'), t(ru.clock_synced ? 'synced' : 'unsynced')));
@@ -917,7 +917,7 @@ V.fw = function () {
     (busy || S.busy.ch ? ' disabled' : '') + '>' + chs.map(function (c) {
       return '<option value="' + esc(c) + '"' + (c === f.channel ? ' selected' : '') + '>' + esc(te('ch.', c)) + '</option>';
     }).join('') + '</select></div>' : '';
-  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || t('fwSrcDefault')) + ch, 'm16');
+  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || t('fwSrcDefault')) + ch + siteLink(), 'm16');
   if (busy) {
     // A download from a server that names no size has no percentage: the
     // bar then moves without one.

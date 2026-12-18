@@ -197,7 +197,7 @@ def font_css(reg):
 def page_languages(reg):
     """What the web page needs to know about each language, in menu order."""
     return {lang["code"]: {"label": lang["label"], "name": lang["name"], "html": lang["html"],
-                           "han": lang["han_text"]}
+                           "han": lang["han_text"], "site": (lang.get("site") or {}).get("dir", "")}
             for lang in reg["languages"]}
 
 

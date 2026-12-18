@@ -3,8 +3,8 @@
 // Core of the bridge's web UI: strings, the HTTP API, the state-to-DOM
 // renderer and live updates. The build wraps all files in one function
 // scope and, before this file, defines from i18n/: LANG_DEFAULT, LANGS (each
-// language's label, name, html tag and the language of Han-only text, in
-// menu order), DETECT ([prefix, code] rules, longest first), TEXT_SCRIPTS
+// language's label, name, html tag, the language of Han-only text and its
+// folder on the project site, in menu order), DETECT ([prefix, code] rules, longest first), TEXT_SCRIPTS
 // ([characters, language] for user text) and I18N (one string table per
 // language). No language is named in the code.
 

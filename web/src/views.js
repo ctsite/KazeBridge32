@@ -78,6 +78,14 @@ function row(k, v, cls) {
   return '<div class="r"><span class="k">' + esc(k) + '</span><span class="v' + (cls ? ' ' + cls : '') + '">' + esc(v == null || v === '' ? '—' : v) + '</span></div>';
 }
 // A tappable row that opens something.
+// The project site, for news and guides; its folder follows the page's
+// language (i18n/languages.json "site").
+var SITE = 'https://kazebridge32.ctsite.cc/';
+function siteLink() {
+  var u = SITE + ((LANGS[S.lang] || {}).site || '');
+  return '<a class="r lnk" href="' + esc(u) + '" target="_blank" rel="noopener"><span class="tx">' + T('siteLink') +
+    '<span class="t2">' + esc(SITE.replace(/^https:\/\/|\/$/g, '')) + '</span></span></a>';
+}
 function link(label, act, v, cls, icon) {
   return '<button' + attrs({type: 'button', 'class': 'r lnk' + (cls ? ' ' + cls : ''), 'data-a': act, 'data-v': v}) + '>' +
     (icon || '') + '<span class="tx">' + esc(label) + '</span></button>';
