@@ -899,7 +899,12 @@ V.fw = function () {
   var f = S.fw, h = head(t('fwTitle'));
   if (!f) return h + wait(t('loading'));
   var ph = fwPhase(), busy = fwBusy(), o = f.ota || {}, chk = S.fwChk;
-  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || t('fwSrcDefault')), 'm16');
+  // The channels are the bridge's ids; their names come from the tables.
+  var chs = f.channels || [], ch = chs.length ? '<div class="r"><label class="k" for="fwch">' + T('fk.ch') + '</label><select id="fwch" class="v" data-i="fwCh"' +
+    (busy || S.busy.ch ? ' disabled' : '') + '>' + chs.map(function (c) {
+      return '<option value="' + esc(c) + '"' + (c === f.channel ? ' selected' : '') + '>' + esc(te('ch.', c)) + '</option>';
+    }).join('') + '</select></div>' : '';
+  h += card(row(t('fk.run'), t('fwRun', {v: f.version, s: f.slot})) + row(t('fk.prev'), f.previous || t('none')) + row(t('fk.src'), f.source || t('fwSrcDefault')) + ch, 'm16');
   if (busy) {
     // A download from a server that names no size has no percentage: the
     // bar then moves without one.
@@ -936,6 +941,18 @@ V.fw = function () {
   h += hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
   if (S.rsrBad) h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' + T('rsrBad') + '</span></div>';
   return h + card(link(t('erBtn'), 'erAsk', null, 'bd'));
+};
+// Another channel: the bridge answers with its source, and the last check
+// (the other channel's) no longer applies.
+I.fwCh = function (v) {
+  if (!S.fw || v === S.fw.channel) return;
+  S.busy.ch = true;
+  S.fwChk = null;
+  api('PUT', '/api/firmware/channel', {channel: v}).then(function (r) {
+    S.busy.ch = false;
+    if (r.ok) S.fw = r.data; else fail(r);
+    R();
+  });
 };
 A.fwCheck = function () {
   S.busy.chk = true;

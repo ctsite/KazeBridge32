@@ -30,6 +30,8 @@
 //
 // #undef  KB_OTA_URL
 // #define KB_OTA_URL "https://updates.example.net/kazebridge32/latest.json"
+// #undef  KB_OTA_BETA_URL
+// #define KB_OTA_BETA_URL "https://updates.example.net/kazebridge32/beta.json"
 // #undef  KB_OTA_CA_FILE
 // #define KB_OTA_CA_FILE "my_ca.pem"
 

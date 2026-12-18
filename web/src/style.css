@@ -78,6 +78,8 @@ h2 { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; over
 .r .k { color: var(--sub); flex: none; max-width: 50%; }
 .r .v { flex: 1; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .r .tx { flex: 1; min-width: 0; }
+.r select.v { height: 32px; border: 0; background: transparent; font-size: 15px; color: var(--accent); text-align-last: right; cursor: pointer; }
+.r select.v:disabled { color: var(--sub); cursor: default; }
 .r .t1 { font-size: 17px; font-weight: 600; }
 .r .t1.el { display: block; }
 .r .nm { display: flex; align-items: baseline; gap: 8px; min-width: 0; }

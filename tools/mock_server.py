@@ -62,6 +62,7 @@ SCENARIOS = {
     "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
+    "channels": (["stable", "both"], "update channels offered: Stable only, as official builds now, or Stable and Beta (KB_OTA_BETA_URL)"),
     "size": (["known", "unknown"], "Install: download size known, or not (pct null, as from a server sending chunks)"),
     "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build), chosen from the start"),
     "platform": (["ok", "failed"], "starting the platform at the pairing screen"),
@@ -167,6 +168,7 @@ class Bridge:
         self.version, self.previous = VERSION, PREVIOUS
         self.slot = "ota_0"
         self.ota = {"phase": "idle", "pct": None, "error": None, "version": None}
+        self.channel = "stable"
         self.scan = {"scanning": False, "networks": []}
         self.hostname = HOSTNAME
         self.ipv4 = {"mode": "dhcp", "ip": "", "netmask": "", "gateway": "", "dns": ""}
@@ -1535,8 +1537,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def firmware_view(self):
         b = self.b
+        chs = self.channels()
         return {"version": b.version, "slot": b.slot, "previous": b.previous, "can_rollback": bool(b.previous),
-                "source": "github.com/ctsite/KazeBridge32", "chip": "ESP32", "ota": b.ota}
+                "source": "kazebridge32.ctsite.cc/firmware", "channel": b.channel if b.channel in chs else "stable",
+                "channels": chs, "chip": "ESP32", "ota": b.ota}
+
+    def channels(self):
+        return ["stable", "beta"] if self.b.sc["channels"] == "both" else ["stable"]
+
+    def put_api_firmware_channel(self):
+        if not self.need("admin"):
+            return
+        d = self.json_body() or {}
+        if d.get("channel") not in self.channels():
+            return self.err(400, "bad_channel")
+        if self.b.ota["phase"] in ("download", "upload", "verify", "restart", "confirm"):
+            return self.err(409, "busy")
+        # Kept even when a later scenario offers fewer channels, as the bridge does.
+        self.b.channel = d["channel"]
+        self.send(200, self.firmware_view())
 
     def get_api_firmware(self):
         if self.need("admin"):

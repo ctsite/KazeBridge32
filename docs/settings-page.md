@@ -148,7 +148,7 @@ Below the form, a preview lists the topics of the first unit with the current pr
 
 ## Firmware
 
-Rows: **Running** (`0.4.1 (slot ota_0)`), **Previous** (the version in the other slot), **Update source** (GitHub Releases).
+Rows: **Running** (`0.4.1 (slot ota_0)`), **Previous** (the version in the other slot), **Update source** (the channel's host and folder, `kazebridge32.ctsite.cc/firmware`; `github.com/<owner>/<repo>` for a GitHub address) and **Channel**, a drop-down list of the channels the build offers: Stable, and Beta when the build has a beta address (user's request, 2026-12-18). Official images offer Stable only until a beta release exists. Choosing another channel takes effect at once, clears a check result shown for the other channel, and is refused while an update runs; Check for Updates then asks that channel ([firmware-update.md](firmware-update.md#channels)).
 
 Actions while idle:
 

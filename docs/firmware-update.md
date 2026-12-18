@@ -56,6 +56,15 @@ The phases shown on the Firmware tab map to: Downloading/Uploading (writing the 
   `tools/make_manifest.py assets` stages these from a build directory.
 - Versions use semantic versioning (`0.4.1`). A release is a tagged commit named after the version. The tag is annotated, and its message holds the release notes, one `- ` bullet per line. Pushing it runs `.github/workflows/release.yml`, which checks that the tag equals `version.txt`, builds and signs every build, and publishes the release with the tag's message as its body.
 
+
+### Channels
+
+- The Firmware tab offers a **Stable** channel, which reads `release.json`, and a **Beta** channel, which reads `beta.json` in the same folder of the site (user's request, 2026-12-18). Beta is offered only when the build sets `KB_OTA_BETA_URL`; official images leave it empty until a beta release exists, so they offer Stable alone.
+- The choice is stored as `channel` in the `ota` settings document. A stored channel the running build doesn't offer reads Stable and stays stored, so a downgrade and a later upgrade keep it.
+- Choosing a channel clears the last check result, so Install never takes the other channel's image. It is refused while an update runs.
+- Both channels follow the same rules: signed with the same key, and newer than the running version. Going back from Beta to Stable therefore offers nothing until a stable release passes the installed beta; uploading a file still installs any version.
+- Still open: how a beta release is tagged and published to `beta.json` ([roadmap.md](roadmap.md)).
+
 ## Signing keys
 
 - The private signing key never enters the repository. `/keys/` is git-ignored for local builds.

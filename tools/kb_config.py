@@ -69,6 +69,7 @@ OPTIONS = {
     "KB_UI_DEFAULT_LANGUAGE": ("str", None, None),
     # Firmware updates
     "KB_OTA_URL": ("str", None, None),
+    "KB_OTA_BETA_URL": ("str", None, None),
     "KB_OTA_CA_FILE": ("str", None, None),
     "KB_OTA_BUILD": ("str", "CONFIG_KB_OTA_BUILD", ""),
     "KB_FIRMWARE_NAME": ("str", "CONFIG_KB_FIRMWARE_NAME", ""),
@@ -241,6 +242,9 @@ def check_values(v, langs_path=LANGUAGES):
     url = v["KB_OTA_URL"]
     if not re.match(r"^https?://[^\s/]+(/\S*)?$", url) or len(url) > 200:
         raise ConfigError("KB_OTA_URL must be an http:// or https:// address of at most 200 characters")
+    beta = v["KB_OTA_BETA_URL"]
+    if beta and (not re.match(r"^https?://[^\s/]+(/\S*)?$", beta) or len(beta) > 200):
+        raise ConfigError("KB_OTA_BETA_URL must be \"\" or an http:// or https:// address of at most 200 characters")
     if v["KB_OTA_CA_FILE"] and not url.startswith("https://"):
         raise ConfigError("KB_OTA_CA_FILE is for an https:// KB_OTA_URL")
     if v["KB_OTA_BUILD"] and not re.match(r"^[a-z0-9][a-z0-9-]{0,23}$", v["KB_OTA_BUILD"]):
@@ -362,10 +366,10 @@ def c_string(s):
 
 def kconfig_lines(v):
     """{symbol: sdkconfig line, or None to leave the symbol to its defaults}."""
-    # esp_https_ota refuses http unless this is set; only a release URL that
-    # is itself http:// turns it on.
-    lines = {"CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP":
-             "CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y" if v["KB_OTA_URL"].startswith("http://") else None}
+    # esp_https_ota refuses http unless this is set; only a release URL
+    # (Stable's or Beta's) that is itself http:// turns it on.
+    http = any(v[k].startswith("http://") for k in ("KB_OTA_URL", "KB_OTA_BETA_URL"))
+    lines = {"CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP": "CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y" if http else None}
     for key, (kind, sym, auto) in OPTIONS.items():
         if not sym:
             continue
@@ -508,6 +512,9 @@ def selftest():
         expect('#undef KB_OTA_URL\n#define KB_OTA_URL "https://ota.example/" \\\n  "kb/latest.json" // c\n', True,
                lambda g: g["KB_OTA_URL"] == "https://ota.example/kb/latest.json")
         expect('#undef KB_OTA_URL\n#define KB_OTA_URL "ftp://x"\n', False)
+        expect('#undef KB_OTA_BETA_URL\n#define KB_OTA_BETA_URL "https://ota.example/kb/beta.json"\n', True,
+               lambda g: g["KB_OTA_BETA_URL"] == "https://ota.example/kb/beta.json")
+        expect('#undef KB_OTA_BETA_URL\n#define KB_OTA_BETA_URL "beta.json"\n', False)
         expect('/* #undef KB_INT_DAIKIN\n#define KB_INT_DAIKIN 0 */\n', True, lambda g: g["KB_INT_DAIKIN"] == 1)
         expect("#undef KB_INT_DAIKIN\n#define KB_INT_DAIKIN 0\n#undef KB_INT_PANASONIC\n#define KB_INT_PANASONIC 0\n"
                "#undef KB_INT_HITACHI\n#define KB_INT_HITACHI 0\n", False)  # no brand left

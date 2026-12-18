@@ -368,7 +368,8 @@ A unit summary (in `/api/status` and the `unit` event):
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "can_rollback": bool, "source": "github.com/ctsite/KazeBridge32", "chip": "ESP32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info` |
+| `GET` | `/api/firmware` | `{"version", "slot", "previous": "0.0.9" \| null, "can_rollback": bool, "source": "kazebridge32.ctsite.cc/firmware", "channel": "stable", "channels": ["stable"], "chip": "ESP32", "ota": {"phase", "pct", "error", "version"}}`. `chip` is named as in `/api/info` |
+| `PUT` | `/api/firmware/channel` | `{"channel": "stable" \| "beta"}`, one of `channels`. Answers like `GET /api/firmware`, whose `source` follows the channel. `400 {"error": "bad_channel"}` for a channel the build doesn't offer, `409 {"error": "busy"}` while an update runs |
 | `POST` | `/api/firmware/check` | `{"latest", "available": bool, "notes": [...]}`. `502 {"error": "check_failed"}` |
 | `POST` | `/api/firmware/install` | Download and install the latest release (`202`). `409 {"error": "busy"}` while an install or upload runs, `502 {"error": "check_failed"}` when no release for this build can be found |
 | `POST` | `/api/firmware/upload` | Raw `.bin` body (`Content-Type: application/octet-stream`), streamed into the OTA slot. `200` then the bridge restarts. Errors are `400`: `wrong_chip` (with `"image_chip"` and `"chip"`, both chip names such as `"ESP32-S3"`), `wrong_build` (with `"image_flash"` and `"flash"`, flash sizes such as `"4MB"`: an image for another build of the same chip), `unsigned`, `bad_signature`, `not_firmware`, and `upload_failed` when the upload broke off; `409` for `busy`, `503` for `no_memory` |

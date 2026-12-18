@@ -229,6 +229,10 @@
   // ---- The API --------------------------------------------------------------
 
   function ok(data, status) { return {status: status || 200, data: data || {}}; }
+  function firmware() {
+    return {version: VERSION, slot: 'ota_0', previous: null, can_rollback: false, source: 'kazebridge32.ctsite.cc/firmware',
+      channel: 'stable', channels: ['stable'], chip: 'ESP32', ota: {phase: 'idle', pct: null, error: null, version: null}};
+  }
   function err(status, e) { return {status: status, data: {error: e}}; }
 
   function command(u, d) {
@@ -405,8 +409,10 @@
       case 'GET /api/mqtt': return ok(mqttView());
       case 'PUT /api/mqtt': return body ? mqttPut(body) : err(400, 'bad_request');
       case 'GET /api/firmware':
-        return ok({version: VERSION, slot: 'ota_0', previous: null, can_rollback: false, source: 'github.com/ctsite/KazeBridge32',
-          chip: 'ESP32', ota: {phase: 'idle', pct: null, error: null, version: null}});
+        return ok(firmware());
+      case 'PUT /api/firmware/channel':
+        // Official images offer the Stable channel only, for now.
+        return body && body.channel === 'stable' ? ok(firmware()) : err(400, 'bad_channel');
       case 'POST /api/firmware/check':
         return new Promise(function (done) { later(900, function () { done(ok({latest: VERSION, available: false, notes: []})); }); });
       case 'POST /api/firmware/install':

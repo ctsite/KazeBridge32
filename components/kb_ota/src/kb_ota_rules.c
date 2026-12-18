@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "kb_ota_rules.h"
+
+#include <stdio.h>
+#include <string.h>
+
+const char *otar_channel(const char *stored, bool beta_offered)
+{
+    return stored && strcmp(stored, "beta") == 0 && beta_offered ? "beta" : "stable";
+}
+
+bool otar_channel_offered(const char *id, bool beta_offered)
+{
+    return id && (strcmp(id, "stable") == 0 || (beta_offered && strcmp(id, "beta") == 0));
+}
+
+void otar_source_name(const char *url, char *out, size_t len)
+{
+    if (!len) {
+        return;
+    }
+    out[0] = '\0';
+    if (!url) {
+        return;
+    }
+    const char *u = strstr(url, "://");
+    u = u ? u + 3 : url;
+    size_t n = strcspn(u, "?#");
+
+    static const char api[] = "api.github.com/repos/", web[] = "github.com/";
+    const char *slug = strncmp(u, api, sizeof(api) - 1) == 0   ? u + sizeof(api) - 1
+                       : strncmp(u, web, sizeof(web) - 1) == 0 ? u + sizeof(web) - 1
+                                                               : NULL;
+    const char *end = slug ? strstr(slug, "/releases") : NULL;
+    if (end && end < u + n) {
+        snprintf(out, len, "github.com/%.*s", (int)(end - slug), slug);
+        return;
+    }
+    // Drop the file name: the last part of the path, when it has a dot.
+    const char *path = memchr(u, '/', n);
+    if (path) {
+        const char *last = path;
+        for (const char *p = path; p < u + n; p++) {
+            if (*p == '/') {
+                last = p;
+            }
+        }
+        if (memchr(last, '.', (size_t)(u + n - last))) {
+            n = (size_t)(last - u);
+        }
+    }
+    while (n && u[n - 1] == '/') {
+        n--;
+    }
+    snprintf(out, len, "%.*s", (int)n, u);
+}

@@ -42,7 +42,8 @@ cJSON *kb_ota_firmware_json(void);    // GET /api/firmware
 cJSON *kb_ota_progress_json(void);    // "ota" in /api/firmware and the event
 cJSON *kb_ota_bridge_json(void);      // "firmware" in /api/bridge
 
-// Asks GitHub for the latest release. Blocking (a few seconds).
+// Asks the channel's release source for the latest release. Blocking
+// (a few seconds).
 esp_err_t kb_ota_check(cJSON **result);
 // Downloads and installs the latest release in the background.
 esp_err_t kb_ota_install_latest(void);
@@ -55,6 +56,9 @@ void kb_ota_upload_abort(void);
 
 esp_err_t kb_ota_rollback(void);
 bool kb_ota_busy(void);
+// Stores the update channel ("stable", or "beta" when the build offers it).
+// ESP_ERR_NOT_SUPPORTED for one it doesn't, ESP_ERR_INVALID_STATE while busy.
+esp_err_t kb_ota_set_channel(const char *id);
 
 typedef void (*kb_ota_listener_t)(void *ctx);
 void kb_ota_set_listener(kb_ota_listener_t cb, void *ctx);

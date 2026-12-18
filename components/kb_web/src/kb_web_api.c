@@ -951,6 +951,26 @@ static esp_err_t get_firmware(web_ctx_t *ctx)
     return web_json(ctx->req, 200, kb_ota_firmware_json());
 }
 
+// The update channel; answers with the firmware state, whose source
+// follows the channel.
+static esp_err_t put_firmware_channel(web_ctx_t *ctx)
+{
+    cJSON *b = web_read_json(ctx->req);
+    const cJSON *c = cJSON_GetObjectItemCaseSensitive(b, "channel");
+    esp_err_t err = kb_ota_set_channel(cJSON_IsString(c) ? c->valuestring : NULL);
+    cJSON_Delete(b);
+    if (err == ESP_ERR_NOT_SUPPORTED) {
+        return web_error(ctx->req, 400, "bad_channel");
+    }
+    if (err == ESP_ERR_INVALID_STATE) {
+        return web_error(ctx->req, 409, "busy");
+    }
+    if (err != ESP_OK) {
+        return web_error(ctx->req, 500, "storage");
+    }
+    return web_json(ctx->req, 200, kb_ota_firmware_json());
+}
+
 static esp_err_t post_firmware_check(web_ctx_t *ctx)
 {
     cJSON *result = NULL;
@@ -1309,6 +1329,7 @@ static const route_t ROUTES[] = {
     {HTTP_GET, "mqtt", ACC_SESSION, get_mqtt},
     {HTTP_PUT, "mqtt", ACC_SESSION, put_mqtt},
     {HTTP_GET, "firmware", ACC_SESSION, get_firmware},
+    {HTTP_PUT, "firmware/channel", ACC_SESSION, put_firmware_channel},
     {HTTP_POST, "firmware/check", ACC_SESSION, post_firmware_check},
     {HTTP_POST, "firmware/install", ACC_SESSION, post_firmware_install},
     {HTTP_POST, "firmware/upload", ACC_SESSION, post_firmware_upload},

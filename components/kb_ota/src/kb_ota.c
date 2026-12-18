@@ -27,6 +27,7 @@
 #include "kb_config_gen.h"
 #include "kb_core.h"
 #include "kb_net.h"
+#include "kb_ota_rules.h"
 #include "kb_settings.h"
 #include "sdkconfig.h"
 
@@ -88,12 +89,29 @@ const char *kb_ota_build_name(void)
 
 // ---- Release source ----------------------------------------------------------------
 //
-// The release check asks KB_CFG_OTA_URL (config/user_config.h) for a
-// release in the shape of GitHub's API. A custom server may use its own CA
-// (KB_CFG_OTA_CA_PEM) for itself; anything on another host, such as
-// GitHub's download servers, is checked against the public CAs. Images are
-// verified against the signing key whatever the server, so plain http is
-// allowed too.
+// The release check asks the chosen channel's address (config/user_config.h)
+// for a release in the shape of GitHub's API: Stable reads KB_CFG_OTA_URL,
+// Beta KB_CFG_OTA_BETA_URL, offered only when a build sets it. A custom
+// server may use its own CA (KB_CFG_OTA_CA_PEM) for itself; anything on
+// another host, such as GitHub's download servers, is checked against the
+// public CAs. Images are verified against the signing key whatever the
+// server, so plain http is allowed too.
+
+#define BETA_OFFERED (KB_CFG_OTA_BETA_URL[0] != '\0')
+
+// The chosen channel, kept in the "ota" settings document. One this build
+// doesn't offer reads Stable and stays stored.
+static const char *channel(void)
+{
+    char v[16] = "";
+    kb_settings_get_str("ota", "channel", v, sizeof(v));
+    return otar_channel(v, BETA_OFFERED);
+}
+
+static const char *release_url(void)
+{
+    return strcmp(channel(), "beta") == 0 ? KB_CFG_OTA_BETA_URL : KB_CFG_OTA_URL;
+}
 
 static bool same_host(const char *a, const char *b)
 {
@@ -109,7 +127,7 @@ static bool same_host(const char *a, const char *b)
 
 static void set_tls(esp_http_client_config_t *c, const char *url)
 {
-    if (KB_CFG_OTA_CA_PEM && same_host(url, KB_CFG_OTA_URL)) {
+    if (KB_CFG_OTA_CA_PEM && (same_host(url, KB_CFG_OTA_URL) || (BETA_OFFERED && same_host(url, KB_CFG_OTA_BETA_URL)))) {
         c->cert_pem = KB_CFG_OTA_CA_PEM;
     } else {
         c->crt_bundle_attach = esp_crt_bundle_attach;
@@ -119,30 +137,6 @@ static void set_tls(esp_http_client_config_t *c, const char *url)
 static bool is_https(const char *url)
 {
     return strncasecmp(url, "https://", 8) == 0;
-}
-
-// "github.com/<owner>/<repo>" for a GitHub release URL (the API's or a
-// release asset's), else the URL's host and path, for the Firmware page's
-// "Update source" row.
-static const char *source_name(void)
-{
-    static char name[96];
-    if (name[0]) {
-        return name;
-    }
-    const char *u = strstr(KB_CFG_OTA_URL, "://");
-    u = u ? u + 3 : KB_CFG_OTA_URL;
-    static const char api[] = "api.github.com/repos/", web[] = "github.com/";
-    const char *slug = strncmp(u, api, sizeof(api) - 1) == 0   ? u + sizeof(api) - 1
-                       : strncmp(u, web, sizeof(web) - 1) == 0 ? u + sizeof(web) - 1
-                                                               : NULL;
-    const char *end = slug ? strstr(slug, "/releases") : NULL;
-    if (end) {
-        snprintf(name, sizeof(name), "github.com/%.*s", (int)(end - slug), slug);
-    } else {
-        strlcpy(name, u, sizeof(name));
-    }
-    return name;
 }
 
 const char *kb_ota_chip_name(void)
@@ -229,6 +223,22 @@ bool kb_ota_busy(void)
     return s.busy;
 }
 
+esp_err_t kb_ota_set_channel(const char *id)
+{
+    if (!otar_channel_offered(id, BETA_OFFERED)) {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    if (s.busy) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    // The last check was another channel's: Install must not use it.
+    s.latest[0] = '\0';
+    s.asset_url[0] = '\0';
+    s.asset_size = 0;
+    // A storage failure must not read as "busy".
+    return kb_settings_set_str("ota", "channel", id) == ESP_OK ? ESP_OK : ESP_FAIL;
+}
+
 // ---- JSON ------------------------------------------------------------------------
 
 cJSON *kb_ota_progress_json(void)
@@ -265,7 +275,16 @@ cJSON *kb_ota_firmware_json(void)
         cJSON_AddNullToObject(o, "previous");
     }
     cJSON_AddBoolToObject(o, "can_rollback", s.previous[0] && !s.trial && esp_ota_check_rollback_is_possible());
-    cJSON_AddStringToObject(o, "source", source_name());
+    char source[96];
+    const char *ch = channel();
+    otar_source_name(strcmp(ch, "beta") == 0 ? KB_CFG_OTA_BETA_URL : KB_CFG_OTA_URL, source, sizeof(source));
+    cJSON_AddStringToObject(o, "source", source);
+    cJSON_AddStringToObject(o, "channel", ch);
+    cJSON *chs = cJSON_AddArrayToObject(o, "channels");
+    cJSON_AddItemToArray(chs, cJSON_CreateString("stable"));
+    if (BETA_OFFERED) {
+        cJSON_AddItemToArray(chs, cJSON_CreateString("beta"));
+    }
     cJSON_AddStringToObject(o, "chip", kb_ota_chip_name());
     cJSON_AddItemToObject(o, "ota", kb_ota_progress_json());
     return o;
@@ -641,10 +660,11 @@ esp_err_t kb_ota_check(cJSON **result)
         return ESP_ERR_INVALID_STATE;
     }
     body_t b = {0};
+    const char *url = release_url();
     // GitHub's latest-download URL redirects twice, the second time to a
     // signed URL of about 900 bytes.
     esp_http_client_config_t cfg = {
-        .url = KB_CFG_OTA_URL,
+        .url = url,
         .event_handler = on_http,
         .user_data = &b,
         .timeout_ms = 10000,
@@ -652,8 +672,8 @@ esp_err_t kb_ota_check(cJSON **result)
         .max_redirection_count = 4,
         .user_agent = "KazeBridge32",
     };
-    set_tls(&cfg, KB_CFG_OTA_URL);
-    bool tls = is_https(KB_CFG_OTA_URL);
+    set_tls(&cfg, url);
+    bool tls = is_https(url);
     if (tls && !kb_core_tls_acquire(15000)) {
         free(b.buf);
         return ESP_ERR_TIMEOUT;
@@ -691,12 +711,12 @@ esp_err_t kb_ota_check(cJSON **result)
     const cJSON *a;
     cJSON_ArrayForEach(a, cJSON_GetObjectItemCaseSensitive(rel, "assets"))
     {
-        const char *url = kb_json_str(a, "browser_download_url", "");
+        const char *img = kb_json_str(a, "browser_download_url", "");
         // An image comes over https, or over http only when the release
         // URL itself is http (a custom build's choice).
-        bool scheme_ok = is_https(url) || (!is_https(KB_CFG_OTA_URL) && strncasecmp(url, "http://", 7) == 0);
+        bool scheme_ok = is_https(img) || (!is_https(url) && strncasecmp(img, "http://", 7) == 0);
         if (strcmp(kb_json_str(a, "name", ""), want) == 0 && scheme_ok) {
-            strlcpy(s.asset_url, url, sizeof(s.asset_url));
+            strlcpy(s.asset_url, img, sizeof(s.asset_url));
             double size = kb_json_num(a, "size", 0);
             s.asset_size = size > 0 && size < 64 * 1024 * 1024 ? (size_t)size : 0;
         }

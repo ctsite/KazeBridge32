@@ -70,11 +70,19 @@
 
 #define KB_OTA_URL "https://kazebridge32.ctsite.cc/firmware/release.json"
 
+// The Beta channel: a second address of the same shape. When set, the
+// Firmware page offers a choice between Stable (KB_OTA_URL) and Beta;
+// "" offers Stable only. Beta releases must still be newer than the
+// running version, so going back to Stable offers nothing until Stable
+// passes the installed beta.
+#define KB_OTA_BETA_URL ""
+
 // A server with a self-signed certificate: the CA certificate (PEM) that
 // signed it, or the server's own self-signed certificate, as a file name
-// in config/ (or an absolute path). It is used only for the host of
-// KB_OTA_URL; other hosts, such as a redirect elsewhere, are checked
-// against the usual public certificate authorities, as with "".
+// in config/ (or an absolute path). It is used only for the hosts of
+// KB_OTA_URL and KB_OTA_BETA_URL; other hosts, such as a redirect
+// elsewhere, are checked against the usual public certificate
+// authorities, as with "".
 #define KB_OTA_CA_FILE ""
 
 // The <build> part of the asset name; "" means the chip (esp32, esp32s3,
