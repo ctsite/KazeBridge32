@@ -1,10 +1,11 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The site's link preview image, site/assets/og.png (1200 x 630). It carries no
-     translated words, so every language's pages share it. Render it with Chrome:
-     "<chrome>" --headless --hide-scrollbars --force-device-scale-factor=1 \
-       --window-size=1200,630 --screenshot=site/assets/og.png tools/og_image.html -->
-<html lang="en">
+<!-- The site's link preview images (1200 x 630): site/assets/og-<language>.png,
+     with that language's headline, and site/assets/og.png without one, for
+     languages that have no image of their own. tools/og_image.py fills in the
+     {{…}} fields and renders them with headless Chrome. The words come from
+     i18n/site.json; this template carries none. -->
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <style>
@@ -12,13 +13,15 @@
   body {
     display: grid; justify-items: center; align-content: center; gap: 0;
     background: #f4f7f8; color: #142026;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    font-family: {{font}};
   }
   .room {
     display: grid; place-items: center; width: 620px; height: 268px; border-radius: 44px;
     background: linear-gradient(180deg, #d9ebf5, #e6eef0 60%);
   }
+  .with-text .room { width: 540px; height: 212px; border-radius: 38px; }
   .unit { width: 500px; height: auto; overflow: visible; }
+  .with-text .unit { width: 420px; }
   .unit-body { fill: #ffffff; stroke: #dbe4e7; stroke-width: 1.5; }
   .unit-vent { fill: #142026; opacity: .16; }
   .unit-led { fill: #1c8fd6; }
@@ -27,17 +30,26 @@
   .air path:nth-child(2) { opacity: .6; }
   .air path:nth-child(3) { opacity: .35; }
   .name { display: flex; align-items: center; gap: 22px; margin-top: 50px; }
+  .with-text .name { margin-top: 40px; gap: 18px; }
   .name img { width: 84px; height: 84px; }
-  .name span { font-size: 82px; font-weight: 760; letter-spacing: -0.035em; line-height: 1; }
+  .with-text .name img { width: 68px; height: 68px; }
+  .name span { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    font-size: 82px; font-weight: 760; letter-spacing: -0.035em; line-height: 1; }
+  .with-text .name span { font-size: 66px; }
+  .text { margin-top: 30px; max-width: 1060px; font-size: 46px; font-weight: 700; line-height: 1.25;
+    letter-spacing: -0.01em; text-align: center; text-wrap: balance; }
+  .text:empty { display: none; }
   .tags { margin-top: 26px; font-size: 30px; font-weight: 500; color: #55646b; letter-spacing: .01em; }
+  .with-text .tags { margin-top: 20px; font-size: 26px; }
   .tags b { color: #0b7f93; font-weight: 600; padding: 0 .45em; }
 </style>
 </head>
-<body>
+<body class="{{class}}">
   <div class="room">
     <svg class="unit" viewBox="0 0 480 210"><rect class="unit-body" x="40" y="14" width="400" height="96" rx="28"/><rect class="unit-vent" x="84" y="82" width="312" height="11" rx="5.5"/><circle class="unit-led" cx="398" cy="42" r="5"/><g class="air"><path d="M120 134q120 40 240 0"/><path d="M152 168q88 30 176 0"/><path d="M186 196q54 18 108 0"/></g></svg>
   </div>
-  <div class="name"><img src="../site/assets/icon.svg" alt=""><span>KazeBridge32</span></div>
+  <div class="name"><img src="{{icon}}" alt=""><span>KazeBridge32</span></div>
+  <div class="text">{{text}}</div>
   <div class="tags">ESP32<b>·</b>HomeKit<b>·</b>Matter<b>·</b>MQTT</div>
 </body>
 </html>
