@@ -400,11 +400,11 @@ def home_page(t, lang, release):
         return "".join("<li><h3>%s</h3><p>%s</p></li>" % (esc(h), rich(p)) for h, p in items)
 
     # A row is "written, untested" until it has run on real hardware. DSIOT
-    # adapters have, on a classic ESP32 (0.2.0).
+    # adapters have, on a classic ESP32 (0.2.0), and so have both brands.
     kinds = ("yes", "untested", "untested", "untested", "no")
     daikin = "".join('<div><dt>%s %s</dt><dd>%s</dd></div>' % (esc(n), chip(s, kinds[i]), rich(p))
                      for i, (n, s, p) in enumerate(t["daikin"]))
-    brands = "".join('<li><h4>%s %s</h4><p>%s</p></li>' % (esc(n), chip(s, "untested"), rich(p))
+    brands = "".join('<li><h4>%s %s</h4><p>%s</p></li>' % (esc(n), chip(s, "yes"), rich(p))
                      for n, s, p in t["brands"])
     plats = "".join(
         '<li class="plat"><h3>%s</h3><p class="plat-sub">%s</p><ul>%s</ul></li>'
