@@ -843,7 +843,7 @@ static void add_unit(const kb_unit_info_t *u)
 // queue of characteristic pointers, so an accessory taken off the bridge
 // is deleted only once that has surely happened. HomeKit task only.
 #define DEAD_HOLD_MS 10000
-#define DEAD_MAX 8
+#define DEAD_MAX CONFIG_KB_MAX_UNITS // a sign-out can remove every unit at once
 static struct {
     hap_acc_t *acc;
     int64_t at_ms;
