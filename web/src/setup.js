@@ -414,6 +414,9 @@ A.acct = function (id) {
   S.sheet = {k: 'acct', id: id};
   var g = integration(id);
   if (!g.account || g.account.state !== 'connected') S.focusId = 'acu';
+  // The count of devices a sign-out removes comes with /api/info, which
+  // adding or removing units doesn't refresh.
+  else refreshInfo();
 };
 SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;

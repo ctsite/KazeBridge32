@@ -42,6 +42,6 @@ Some makers run their app on Exosite's platform. On the bridge they share one br
 
 | App | Where | Works | Notes |
 |---|---|---|---|
-| [和泰智慧家](https://apps.apple.com/tw/app/id1563142024) (HOTAI Smart Home) | Taiwan | Cloud account | HOTAI dehumidifiers connected to the app (models HT016A, HT046A, HT046SCT and HT070SCT) |
+| [和泰智慧家](https://apps.apple.com/tw/app/id1563142024) (HOTAI Smart Home) | Taiwan | Cloud account | HOTAI dehumidifiers set up in the app, such as the HT016A; in Apple Home (HomeKit) and over MQTT, not over Matter, which has no dehumidifier type |
 
 No local interface is known for these units, so the bridge signs in to the app's cloud and marks the units as reached through the cloud. Only email accounts work: an account opened with Google, Apple or Facebook sign-in can't be used, but its owner can share the devices with an email account. Air conditioners and other appliances on the account are listed, but can't be added yet. Dehumidifiers appear in Apple Home through HomeKit, and over MQTT. Matter has no dehumidifier device type, so with Matter they stay on the bridge's pages and MQTT, and the pages say so ([homekit-matter.md](../homekit-matter.md#matter)).

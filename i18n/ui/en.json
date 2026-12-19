@@ -155,6 +155,7 @@
  "acctLead": "The bridge uses this account to find your {brand} devices, and to reach them when they can’t be reached on your network.",
  "acctPriv": "Your password is kept on this bridge and sent only to {brand}’s servers.",
  "acctTip.panasonic": "The app on your phone may be signed out while the bridge uses the same account. A second account that yours shares its devices with avoids that.",
+ "acctTip.exosite": "Use the email and password of the HOTAI Smart Home app (和泰智慧家). Signing in with Google, Apple or Facebook isn’t supported, but such an account can share its devices with an email account.",
  "acctEmail": "Email",
  "acctPhone": "Phone number",
  "acctUser": "Username",

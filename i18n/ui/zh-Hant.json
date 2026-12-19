@@ -150,6 +150,7 @@
  "acctLead": "橋接器會用這個帳號找出你的 {brand} 裝置，在區網連不到時也透過它控制。",
  "acctPriv": "密碼只存在這台橋接器裡，也只會傳給 {brand} 的伺服器。",
  "acctTip.panasonic": "橋接器和手機用同一個帳號時，手機上的 App 可能會被登出。改用另一個由你的帳號分享裝置的帳號，就不會這樣。",
+ "acctTip.exosite": "請用和泰智慧家（HOTAI Smart Home）App 的電子郵件和密碼。不支援用 Google、Apple、Facebook 登入，但這類帳號可以把裝置分享給一個電子郵件帳號。",
  "acctEmail": "電子郵件",
  "acctPhone": "手機號碼",
  "acctUser": "帳號",
