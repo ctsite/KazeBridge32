@@ -839,13 +839,60 @@ static void add_unit(const kb_unit_info_t *u)
     xSemaphoreGive(s_lock);
 }
 
+// HAP sends a changed value from its own task a moment later, through a
+// queue of characteristic pointers, so an accessory taken off the bridge
+// is deleted only once that has surely happened. HomeKit task only.
+#define DEAD_HOLD_MS 10000
+#define DEAD_MAX 8
+static struct {
+    hap_acc_t *acc;
+    int64_t at_ms;
+} s_dead[DEAD_MAX];
+static int s_n_dead;
+
+static void reap(void)
+{
+    int64_t now = esp_timer_get_time() / 1000;
+    for (int i = 0; i < DEAD_MAX; i++) {
+        if (s_dead[i].acc && now - s_dead[i].at_ms >= DEAD_HOLD_MS) {
+            hap_acc_delete(s_dead[i].acc);
+            s_dead[i].acc = NULL;
+            s_n_dead--;
+        }
+    }
+}
+
+static void delete_later(hap_acc_t *acc)
+{
+    if (!acc) {
+        return;
+    }
+    int slot = 0;
+    for (int i = 0; i < DEAD_MAX; i++) {
+        if (!s_dead[i].acc) {
+            slot = i;
+            break;
+        }
+        if (s_dead[i].at_ms < s_dead[slot].at_ms) {
+            slot = i; // all held: the one held longest goes now
+        }
+    }
+    if (s_dead[slot].acc) {
+        hap_acc_delete(s_dead[slot].acc);
+        s_n_dead--;
+    }
+    s_dead[slot].acc = acc;
+    s_dead[slot].at_ms = esp_timer_get_time() / 1000;
+    s_n_dead++;
+}
+
 static void remove_at(int i)
 {
     hk_unit_t *h = s_units[i];
     xSemaphoreTake(s_lock, portMAX_DELAY);
     s_units[i] = s_units[--s_n];
     hap_remove_bridged_accessory(h->acc);
-    hap_acc_delete(h->acc);
+    delete_later(h->acc);
     free(h);
     xSemaphoreGive(s_lock);
 }
@@ -854,7 +901,8 @@ static void rebuild(hk_unit_t *h, const kb_unit_info_t *u)
 {
     ESP_LOGI(TAG, "%s: capabilities known, accessory updated", u->name);
     hap_remove_bridged_accessory(h->acc);
-    hap_acc_delete(h->acc);
+    delete_later(h->acc);
+    h->acc = NULL;
     xSemaphoreTake(s_lock, portMAX_DELAY);
     bool ok = build(h, u);
     xSemaphoreGive(s_lock);
@@ -956,7 +1004,12 @@ static void hap_task(void *arg)
 {
     (void)arg;
     q_item_t it;
-    while (xQueueReceive(s_q, &it, portMAX_DELAY) == pdTRUE) {
+    for (;;) {
+        bool got = xQueueReceive(s_q, &it, s_n_dead ? pdMS_TO_TICKS(1000) : portMAX_DELAY) == pdTRUE;
+        reap();
+        if (!got) {
+            continue;
+        }
         if (it.type == Q_UNITS) {
             sync_units();
             continue;
