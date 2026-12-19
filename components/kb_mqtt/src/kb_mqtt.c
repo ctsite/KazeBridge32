@@ -80,6 +80,8 @@ typedef struct {
     bool online;
     bool lwt_sent;
     bool disc_sent;  // discovery config published in the current session
+    bool state_sent; // state_hash holds the last STATE published
+    uint32_t state_hash;
 } tracked_t;
 
 static struct {
@@ -99,6 +101,10 @@ static struct {
     int64_t disc_ms;   // when to publish discovery in a new session; 0: done
     int64_t retry_ms;  // when to try again after no TLS session was free; 0: never
 } s;
+
+// Guards s.units against the client's task, which looks up the unit of a
+// command in it while the MQTT task changes it.
+static portMUX_TYPE s_units_mux = portMUX_INITIALIZER_UNLOCKED;
 
 // ---- Settings ------------------------------------------------------------------
 
@@ -124,10 +130,9 @@ static void load_cfg(cfg_t *c)
 
 void kb_mqtt_topic(char *out, size_t len)
 {
-    char topic[MQR_TOPIC_MAX + 1] = "", prefix[MQR_PREFIX_MAX + 1] = "";
-    kb_settings_get_str("mqtt", "topic", topic, sizeof(topic));
-    kb_settings_get_str("mqtt", "prefix", prefix, sizeof(prefix));
-    mqr_topic(topic, prefix, kb_net_bridge_id(), out, len);
+    cJSON *d = kb_settings_load("mqtt"); // one read for both fields
+    mqr_topic(kb_json_str(d, "topic", ""), kb_json_str(d, "prefix", ""), kb_net_bridge_id(), out, len);
+    cJSON_Delete(d);
 }
 
 const char *kb_mqtt_state_name(kb_mqtt_state_t st)
@@ -477,15 +482,44 @@ static cJSON *state_json(const kb_unit_info_t *u)
     return o;
 }
 
-static void publish_state(const kb_unit_info_t *u)
+static tracked_t *track(const kb_unit_info_t *u);
+
+// FNV-1a, to tell a STATE from the one published before it.
+static uint32_t text_hash(const char *t)
 {
-    if (!u->supported || !u->state_valid) {
+    uint32_t h = 2166136261u;
+    for (; *t; t++) {
+        h = (h ^ (uint8_t)*t) * 16777619u;
+    }
+    return h;
+}
+
+// A poll that changed nothing publishes nothing: STATE goes out when it
+// differs from the last one, and every telemetry interval (force).
+static void publish_state(const kb_unit_info_t *u, bool force)
+{
+    if (!u->supported || !u->state_valid || !s.client || s.state != KB_MQTT_CONNECTED) {
         return;
     }
-    char dt[72], topic[144];
-    unit_dt(u, dt, sizeof(dt));
-    snprintf(topic, sizeof(topic), "tele/%s/STATE", dt);
-    pub_json(topic, state_json(u), false);
+    cJSON *o = state_json(u);
+    char *text = o ? cJSON_PrintUnformatted(o) : NULL;
+    cJSON_Delete(o);
+    if (!text) {
+        return;
+    }
+    uint32_t h = text_hash(text);
+    tracked_t *t = track(u);
+    if (force || !t || !t->state_sent || t->state_hash != h) {
+        char dt[72], topic[144];
+        unit_dt(u, dt, sizeof(dt));
+        snprintf(topic, sizeof(topic), "tele/%s/STATE", dt);
+        pub(topic, text, false);
+        if (t) {
+            t->state_sent = true;
+            t->state_hash = h;
+        }
+    }
+    free(text);
 }
 
 static tracked_t *track(const kb_unit_info_t *u)
@@ -498,11 +532,15 @@ static tracked_t *track(const kb_unit_info_t *u)
     if (s.n_units >= MAX_TRACKED) {
         return NULL;
     }
-    tracked_t *t = &s.units[s.n_units++];
-    memset(t, 0, sizeof(*t));
-    strlcpy(t->id, u->id, sizeof(t->id));
-    unit_dt(u, t->dt, sizeof(t->dt));
-    strlcpy(t->kind, kb_kind_name(u->kind), sizeof(t->kind));
+    tracked_t n = {0};
+    strlcpy(n.id, u->id, sizeof(n.id));
+    unit_dt(u, n.dt, sizeof(n.dt));
+    strlcpy(n.kind, kb_kind_name(u->kind), sizeof(n.kind));
+    taskENTER_CRITICAL(&s_units_mux);
+    tracked_t *t = &s.units[s.n_units];
+    *t = n;
+    s.n_units++;
+    taskEXIT_CRITICAL(&s_units_mux);
     return t;
 }
 
@@ -825,24 +863,32 @@ static int parse_on_off(const char *v, bool current)
     return -1;
 }
 
+// Runs in the client's task, while the MQTT task may change the list.
 static void handle_command(const char *dt, const char *cmd, const char *val)
 {
-    tracked_t *t = NULL;
+    char id[KB_ID_LEN] = "";
+    taskENTER_CRITICAL(&s_units_mux);
     for (int i = 0; i < s.n_units; i++) {
         if (strcmp(s.units[i].dt, dt) == 0) {
-            t = &s.units[i];
+            strlcpy(id, s.units[i].id, sizeof(id));
         }
     }
-    if (!t) {
+    taskEXIT_CRITICAL(&s_units_mux);
+    if (!id[0]) {
         return;
     }
     kb_unit_info_t *u = malloc(sizeof(*u));
-    if (!u || !kb_core_unit_find(t->id, u)) {
+    if (!u || !kb_core_unit_find(id, u)) {
         free(u);
         return;
     }
     if (!val[0]) {
-        publish_state(u);
+        // Asked for: the client's task, so no state_hash bookkeeping.
+        if (u->supported && u->state_valid) {
+            char topic[144];
+            snprintf(topic, sizeof(topic), "tele/%s/STATE", dt);
+            pub_json(topic, state_json(u), false);
+        }
         free(u);
         return;
     }
@@ -1068,7 +1114,9 @@ static void stop_client(void)
         kb_core_tls_release();
         s.tls_slot = false;
     }
+    taskENTER_CRITICAL(&s_units_mux);
     s.n_units = 0;
+    taskEXIT_CRITICAL(&s_units_mux);
     s.retry_ms = 0;
     s.disc_ms = 0;
     set_state(KB_MQTT_OFF, NULL);
@@ -1148,7 +1196,9 @@ static void start_client(void)
 
 // ---- The task ---------------------------------------------------------------------------
 
-static void sync_all(bool discovery)
+// lwt: publish every unit's LWT again, as a new session does; otherwise
+// only those that changed or were never sent.
+static void sync_all(bool discovery, bool lwt)
 {
     kb_unit_info_t *u = malloc(sizeof(*u));
     if (!u) {
@@ -1158,7 +1208,9 @@ static void sync_all(bool discovery)
     for (int i = 0; i < s.n_units;) {
         if (!kb_core_unit_find(s.units[i].id, u)) {
             clear_unit_topics(s.units[i].dt, ha_component(kb_kind_from_name(s.units[i].kind)), 1);
+            taskENTER_CRITICAL(&s_units_mux);
             s.units[i] = s.units[--s.n_units];
+            taskEXIT_CRITICAL(&s_units_mux);
         } else {
             i++;
         }
@@ -1167,11 +1219,11 @@ static void sync_all(bool discovery)
         if (!kb_core_unit_get(i, u)) {
             continue;
         }
-        publish_lwt(u, true);
+        publish_lwt(u, lwt);
         if (discovery) {
             publish_discovery(u, false);
         }
-        publish_state(u);
+        publish_state(u, true);
     }
     free(u);
 }
@@ -1249,7 +1301,8 @@ static void mqtt_task(void *arg)
     while (true) {
         q_item_t it;
         int64_t now = esp_timer_get_time() / 1000;
-        int64_t wait = s.next_tele_ms > now ? s.next_tele_ms - now : 1000;
+        // Disconnected or off, only the queue and the timers below wake it.
+        int64_t wait = s.state != KB_MQTT_CONNECTED ? 60000 : s.next_tele_ms > now ? s.next_tele_ms - now : 0;
         if (s.retry_ms && s.retry_ms - now < wait) {
             wait = s.retry_ms > now ? s.retry_ms - now : 0;
         }
@@ -1277,14 +1330,14 @@ static void mqtt_task(void *arg)
                 }
                 subscribe();
                 clear_legacy();
-                sync_all(false);
+                sync_all(false, true);
                 discovered = false;
                 s.disc_ms = esp_timer_get_time() / 1000 + 2000;
                 s.next_tele_ms = esp_timer_get_time() / 1000 + (int64_t)s.cfg.tele_s * 1000;
                 break;
             case Q_UNITS:
                 if (s.state == KB_MQTT_CONNECTED) {
-                    sync_all(discovered);
+                    sync_all(discovered, false);
                 }
                 break;
             case Q_UNIT:
@@ -1298,7 +1351,7 @@ static void mqtt_task(void *arg)
                         if (discovered && t && !t->disc_sent) {
                             publish_discovery(u, false);
                         }
-                        publish_state(u);
+                        publish_state(u, false);
                     }
                     free(u);
                 }
@@ -1320,7 +1373,7 @@ static void mqtt_task(void *arg)
         if (s.state == KB_MQTT_CONNECTED && now >= s.next_tele_ms) {
             s.next_tele_ms = now + (int64_t)s.cfg.tele_s * 1000;
             publish_bridge_tele();
-            sync_all(false);
+            sync_all(false, false);
         }
     }
 }

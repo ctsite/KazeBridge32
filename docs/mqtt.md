@@ -17,7 +17,7 @@ The bridge has a device topic, `<topic>`, and each unit is a level below it, `<t
 | `homeassistant/<component>/<topic>/<unit>…/config` | from bridge, retained | [Home Assistant discovery](#home-assistant-discovery-proposed), when enabled: `<topic>` is the node ID |
 
 - **Subscriptions.** The bridge subscribes to `cmnd/<topic>/+/+`, one filter for every unit, so it never receives the commands of other devices on the broker. The bridge's own topic takes no commands. A new connection subscribes again.
-- **Unit LWT.** `Online` while the unit answers, also when it had errors in the last hour; `Offline` when it isn't responding or hasn't been polled yet. It is published when the bridge connects and again every telemetry interval, and at once when it changes.
+- **Unit LWT.** `Online` while the unit answers, also when it had errors in the last hour; `Offline` when it isn't responding or hasn't been polled yet. It is published when the bridge connects and at once when it changes. It is retained, so it isn't repeated every telemetry interval.
 - Retained topics are published with QoS 1, the others with QoS 0.
 
 ## Unit topic part
