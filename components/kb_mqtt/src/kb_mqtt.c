@@ -1132,6 +1132,11 @@ static void start_client(void)
     }
     s.client = esp_mqtt_client_init(&cfg);
     if (!s.client) {
+        if (s.tls_slot) {
+            // No client holds it, and nothing would give it back.
+            kb_core_tls_release();
+            s.tls_slot = false;
+        }
         set_state(KB_MQTT_ERROR, "no_memory");
         return;
     }

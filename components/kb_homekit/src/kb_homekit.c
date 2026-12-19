@@ -735,11 +735,13 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
         .cid = cid_for(u->kind),
         .identify_routine = identify,
     };
+    // Cleared first: on a rebuild they point into the accessory just
+    // deleted, and a failed create must not leave them for push_state.
+    h->main = h->fan = h->outdoor = h->indoor = h->aq = NULL;
     h->acc = hap_acc_create(&cfg);
     if (!h->acc) {
         return false;
     }
-    h->main = h->fan = h->outdoor = h->indoor = h->aq = NULL;
     h->kind = u->kind;
     switch (u->kind) {
     case KB_KIND_DEHUMIDIFIER:

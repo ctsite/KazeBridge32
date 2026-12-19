@@ -478,8 +478,9 @@ esp_err_t kb_core_candidate_credential(const char *id, const char *secret, char 
         return ESP_ERR_NOT_SUPPORTED;
     }
 
-    esp_err_t res = core_run_in_worker(cred_work, cred_drop, job, 10240, 30000);
-    if (res == ESP_ERR_TIMEOUT) {
+    bool abandoned;
+    esp_err_t res = core_run_in_worker(cred_work, cred_drop, job, 10240, 30000, &abandoned);
+    if (abandoned) {
         if (err_len) {
             strlcpy(err, "Timeout", err_len);
         }

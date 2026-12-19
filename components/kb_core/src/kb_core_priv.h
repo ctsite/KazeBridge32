@@ -107,11 +107,12 @@ kb_unit_t *core_unit_from_doc(const char *key, cJSON *doc);
 bool core_unit_exists(const char *id);
 
 // Run `fn(arg)` in a temporary task with a large stack and wait for it.
-// Run fn(arg) in a task of its own, waiting at most timeout_ms. On
-// ESP_ERR_TIMEOUT the worker owns arg and hands it to drop() when it ends,
-// which must free it (and wipe any secret in it).
+// Run fn(arg) in a task of its own, waiting at most timeout_ms. When the
+// wait ends first, *abandoned is set: the worker then owns arg and hands
+// it to drop() when it ends, which must free it (and wipe any secret in
+// it). The result alone doesn't tell: fn may answer ESP_ERR_TIMEOUT itself.
 esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void (*drop)(void *arg), void *arg, uint32_t stack,
-                             uint32_t timeout_ms);
+                             uint32_t timeout_ms, bool *abandoned);
 
 void core_discovery_init(void);
 // Drops what discovery found for an integration (its account signed out).

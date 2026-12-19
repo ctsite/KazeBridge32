@@ -681,6 +681,13 @@ esp_err_t kb_ota_check(cJSON **result)
         return ESP_ERR_TIMEOUT;
     }
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) {
+        if (tls) {
+            kb_core_tls_release();
+        }
+        ESP_LOGW(TAG, "Release check failed: no memory");
+        return ESP_ERR_NO_MEM;
+    }
     esp_http_client_set_header(c, "Accept", "application/json, application/vnd.github+json;q=0.9, */*;q=0.5");
     esp_err_t err = esp_http_client_perform(c);
     int status = esp_http_client_get_status_code(c);

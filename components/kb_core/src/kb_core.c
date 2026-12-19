@@ -186,8 +186,9 @@ static void worker_task(void *p)
 }
 
 esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void (*drop)(void *arg), void *arg, uint32_t stack,
-                             uint32_t timeout_ms)
+                             uint32_t timeout_ms, bool *abandoned)
 {
+    *abandoned = false;
     worker_t *w = calloc(1, sizeof(*w));
     if (!w) {
         return ESP_ERR_NO_MEM;
@@ -226,6 +227,7 @@ esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void (*drop)(void *arg)
         free(w);
         return r;
     }
+    *abandoned = true;
     return ESP_ERR_TIMEOUT;
 }
 
@@ -1644,15 +1646,17 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     bool slot = xSemaphoreTake(g_core.poll_slots, pdMS_TO_TICKS(SIGN_IN_SLOT_WAIT_MS)) == pdTRUE;
     uint32_t fails = s_alloc_failures;
     uint32_t stack = in->account->sign_in_stack ? in->account->sign_in_stack : 10240;
-    esp_err_t res = core_run_in_worker(sign_in_work, sign_in_drop, job, stack, 45000);
+    bool abandoned;
+    esp_err_t res = core_run_in_worker(sign_in_work, sign_in_drop, job, stack, 45000, &abandoned);
     if (slot) {
         xSemaphoreGive(g_core.poll_slots);
     }
     if (res == ESP_ERR_NOT_ALLOWED) {
         res = ESP_FAIL; // that answer means the connection limit
     }
-    if (res == ESP_ERR_TIMEOUT) {
-        // The worker owns the job now.
+    if (abandoned) {
+        // The worker owns the job now. A sign-in that itself answers
+        // ESP_ERR_TIMEOUT has ended, and its job is freed below.
         if (err_len) {
             strlcpy(err, "Timeout", err_len);
         }
