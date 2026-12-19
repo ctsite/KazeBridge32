@@ -48,6 +48,7 @@ static const char *TAG_POLL = "poll";
 #define HTTP_TIMEOUT_MS 10000
 #define MQTT_CONNECT_TIMEOUT_MS 30000
 #define SUBSCRIBE_TIMEOUT_MS 15000
+#define FIRST_CONNECT_WAIT_MS 30000 // a poll waits this long for a session still connecting
 #define STATUS_WAIT_MS 10000      // a poll waits this long for the status reply
 #define ACK_WAIT_MS 5000          // a command waits at most this long for its control reply
 #define STATUS_FRESH_MS 20000     // a status this recent answers a poll without asking
@@ -98,6 +99,7 @@ typedef struct {
     volatile bool stop;       // set under s_lock
     bool running;             // the session task exists (s_lock)
     bool rejected;            // the login was refused: no task until the next sign-in (s_lock)
+    bool failed;              // the last attempt failed; cleared once connected (s_lock)
     esp_mqtt_client_handle_t mqtt; // this session's client (s_mqtt_lock)
     bool connected;           // MQTT up and subscribed (s_lock)
     bool idle_close;          // the connection closed because no unit needs it
@@ -891,6 +893,7 @@ static esp_err_t mqtt_connect(hi_session_t *S, const hi_aws_creds_t *creds, cons
     }
     lock();
     S->connected = true;
+    S->failed = false;
     unlock();
     return ESP_OK;
 }
@@ -1113,6 +1116,9 @@ static void session_task(void *arg)
             }
             snprintf(err, sizeof(err), "connection dropped at once (%.32s)", why);
         }
+        lock();
+        S->failed = true;
+        unlock();
         if (r == ESP_ERR_INVALID_ARG) {
             // Don't retry a rejected password: that only locks the account.
             lock();
@@ -1447,6 +1453,23 @@ static esp_err_t poll_done(hi_unit_t *u, bool info, const hi_registration_t *reg
     return ESP_OK;
 }
 
+// The session connects only once its first unit opens, so that unit's
+// first poll comes while it does. A poll waits for a connection whose
+// attempt hasn't failed yet, rather than count as a failure. s_lock held;
+// returns with it held.
+static void wait_for_connect_locked(void)
+{
+    for (int i = 0; i < FIRST_CONNECT_WAIT_MS / 100; i++) {
+        hi_session_t *S = s_sess;
+        if (!S || !S->running || S->connected || S->failed || S->stop) {
+            return;
+        }
+        unlock();
+        vTaskDelay(pdMS_TO_TICKS(100));
+        lock();
+    }
+}
+
 // With s_lock held.
 static bool session_up(char *why, size_t len)
 {
@@ -1467,6 +1490,7 @@ esp_err_t hi_unit_poll(hi_unit_t *u, kb_state_t *state, kb_caps_t *caps)
     hi_registration_t reg;
     bool info = false;
     lock();
+    wait_for_connect_locked();
     if (!session_up(why, sizeof(why))) {
         unlock();
         kb_unit_set_error(u->unit, "%s", why);

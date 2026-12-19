@@ -47,6 +47,7 @@ static const char *TAG_POLL = "poll";
 #define STATUS_WAIT_MS 10000    // a poll waits this long for its get reply
 #define ACK_WAIT_MS 10000       // a command waits this long for the cloud's reply
 #define STATUS_FRESH_MS 120000  // a status this recent answers a poll without asking
+#define FIRST_CONNECT_WAIT_MS 20000 // a poll waits this long for a session still connecting
 #define LIST_FRESH_MS 30000     // discovery reuses a list this recent
 #define IDLE_CLOSE_MS 60000     // no unit and no list wanted for this long: close
 #define STABLE_MS 60000         // a connection that lasted this long dropped for an ordinary reason
@@ -96,6 +97,7 @@ typedef struct {
     SemaphoreHandle_t done;
     volatile bool stop;       // set under s_lock
     bool running;             // the session task exists (s_lock)
+    bool failed;              // the last attempt failed; cleared once connected (s_lock)
     bool connected;           // logged in on the WebSocket (s_lock)
     bool idle_close;          // the connection closed because nothing needs it
     bool stack_logged;
@@ -989,6 +991,7 @@ static void session_task(void *arg)
                 }
                 lock();
                 S->connected = true;
+                S->failed = false;
                 s_list_wanted = true; // also subscribes to every device's changes
                 unlock();
                 task_state(S, KB_ACCOUNT_CONNECTED, NULL);
@@ -1029,6 +1032,9 @@ static void session_task(void *arg)
             snprintf(err, sizeof(err), "connection dropped at once (%.32s)", why);
         }
         list_given_up();
+        lock();
+        S->failed = true;
+        unlock();
         if (r == ESP_ERR_INVALID_ARG) {
             // Don't retry a rejected password: that only locks the account.
             lock();
@@ -1366,6 +1372,23 @@ void ex_unit_close(ex_unit_t *u)
     free(u);
 }
 
+// The session connects only once its first unit opens, so that unit's
+// first poll comes while it does. A poll waits for a connection whose
+// attempt hasn't failed yet, rather than count as a failure. s_lock held;
+// returns with it held.
+static void wait_for_connect_locked(void)
+{
+    for (int i = 0; i < FIRST_CONNECT_WAIT_MS / 100; i++) {
+        ex_session_t *S = s_sess;
+        if (!S || !S->running || S->connected || S->failed || S->stop) {
+            return;
+        }
+        unlock();
+        vTaskDelay(pdMS_TO_TICKS(100));
+        lock();
+    }
+}
+
 // With s_lock held.
 static bool session_up(char *why, size_t len)
 {
@@ -1413,6 +1436,7 @@ esp_err_t ex_unit_poll(ex_unit_t *u, kb_state_t *state, kb_caps_t *caps)
     ex_info_t info;
     bool take = false, online = true;
     lock();
+    wait_for_connect_locked();
     if (!session_up(why, sizeof(why))) {
         unlock();
         kb_unit_set_error(u->unit, "%s", why);
