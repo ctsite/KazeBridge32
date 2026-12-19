@@ -95,7 +95,10 @@ typedef struct {
     TaskHandle_t task;
     EventGroupHandle_t ev;
     SemaphoreHandle_t done;
-    volatile bool stop;
+    volatile bool stop;       // set under s_lock
+    bool running;             // the session task exists (s_lock)
+    bool rejected;            // the login was refused: no task until the next sign-in (s_lock)
+    esp_mqtt_client_handle_t mqtt; // this session's client (s_mqtt_lock)
     bool connected;           // MQTT up and subscribed (s_lock)
     bool idle_close;          // the connection closed because no unit needs it
     bool stack_logged;
@@ -274,12 +277,34 @@ static void fill_locked(const hi_thing_t *t, kb_state_t *state, kb_caps_t *caps)
     hi_status_to_kb(&t->status, t->reg_valid ? &t->reg : NULL, s_host_account, state, caps);
 }
 
-static int units_open(void)
+// From the session task: a session being stopped no longer speaks for the
+// account, which may already be signed out or signed in again.
+static void task_state(hi_session_t *S, kb_account_state_t state, const char *err)
 {
-    lock();
-    int n = s_units_open;
-    unlock();
-    return n;
+    if (!S->stop) {
+        set_state(state, err);
+    }
+}
+
+static void session_task(void *arg);
+
+// The session task runs only while units are open, so an account without
+// units holds no task, no stack and no connection; it starts here when the
+// first unit opens, which kb_core does once the network is up. s_lock held.
+static void wake_locked(void)
+{
+    hi_session_t *S = s_sess;
+    if (!S) {
+        return;
+    }
+    if (!S->running && !S->stop && !S->rejected && s_units_open > 0) {
+        if (xTaskCreate(session_task, "kb_hitachi", CONFIG_KB_INT_HITACHI_SESSION_STACK, S, 4, &S->task) == pdPASS) {
+            S->running = true;
+        } else {
+            ESP_LOGE(TAG, "Hitachi: no memory for the session task");
+        }
+    }
+    xEventGroupSetBits(S->ev, EV_WAKE);
 }
 
 // ---- Cognito (callers hold a TLS slot) ---------------------------------------
@@ -710,8 +735,13 @@ static void mqtt_teardown(hi_session_t *S)
     S->connected = false;
     unlock();
     xSemaphoreTake(s_mqtt_lock, portMAX_DELAY);
-    esp_mqtt_client_handle_t c = s_mqtt;
-    s_mqtt = NULL;
+    // Its own client only: a session that outlived its stop must not take
+    // down the client of the session that replaced it.
+    esp_mqtt_client_handle_t c = S->mqtt;
+    S->mqtt = NULL;
+    if (s_mqtt == c) {
+        s_mqtt = NULL;
+    }
     xSemaphoreGive(s_mqtt_lock);
     if (c) {
         // Stops the client's task; no event arrives after this.
@@ -799,9 +829,19 @@ static esp_err_t mqtt_connect(hi_session_t *S, const hi_aws_creds_t *creds, cons
     }
     unlock();
     xSemaphoreTake(s_mqtt_lock, portMAX_DELAY);
-    s_mqtt = c;
-    snprintf(s_prefix, sizeof(s_prefix), "%s", id->host_identity_id);
+    S->mqtt = c;
+    bool stopping = S->stop;
+    if (!stopping) {
+        // Published to only while this session is the account's.
+        s_mqtt = c;
+        snprintf(s_prefix, sizeof(s_prefix), "%s", id->host_identity_id);
+    }
     xSemaphoreGive(s_mqtt_lock);
+    if (stopping) {
+        snprintf(err, len, "stopping");
+        mqtt_teardown(S);
+        return ESP_FAIL;
+    }
 
     if (esp_mqtt_client_start(c) != ESP_OK) {
         snprintf(err, len, "MQTT client did not start");
@@ -912,39 +952,45 @@ static esp_err_t session_login(hi_session_t *S, bool with_mqtt, bool *mqtt_up, c
 // answers from the fresh status without asking the cloud.
 static void service_things(hi_session_t *S)
 {
-    // Names to publish to, collected under the lock and sent after it.
-    char(*hello)[HI_THING_LEN] = calloc(MAX_THINGS, HI_THING_LEN);
-    char(*refresh)[HI_THING_LEN] = calloc(MAX_THINGS, HI_THING_LEN);
-    int n_hello = 0, n_refresh = 0;
-    lock();
-    bool connected = S->connected;
-    for (int i = 0; i < s_n_things; i++) {
-        hi_thing_t *t = &s_things[i];
-        // kb_core frees a unit only after close(), which takes s_lock, so
-        // t->unit is valid while the lock is held; request_poll takes no lock.
-        if (t->unit && (t->push_pending || t->info_pending)) {
-            kb_unit_request_poll(t->unit);
+    // Names to publish to, collected under the lock a few at a time and
+    // sent after it: no allocation on every wake.
+    enum { BATCH = 4 };
+    char hello[BATCH][HI_THING_LEN];
+    char refresh[BATCH][HI_THING_LEN];
+    int i = 0;
+    bool more;
+    do {
+        int n_hello = 0, n_refresh = 0;
+        lock();
+        bool connected = S->connected;
+        // A thing adds at most one name to each list.
+        for (; i < s_n_things && n_hello < BATCH && n_refresh < BATCH; i++) {
+            hi_thing_t *t = &s_things[i];
+            // kb_core frees a unit only after close(), which takes s_lock, so
+            // t->unit is valid while the lock is held; request_poll takes no lock.
+            if (t->unit && (t->push_pending || t->info_pending)) {
+                kb_unit_request_poll(t->unit);
+            }
+            t->push_pending = false;
+            if (connected && t->unit && !t->hello_sent) {
+                strcpy(hello[n_hello++], t->thing);
+                t->hello_sent = true;
+            }
+            if (connected && t->unit && t->refresh_wanted) {
+                strcpy(refresh[n_refresh++], t->thing);
+            }
+            t->refresh_wanted = false;
         }
-        t->push_pending = false;
-        if (connected && t->unit && !t->hello_sent && hello) {
-            strcpy(hello[n_hello++], t->thing);
-            t->hello_sent = true;
+        more = i < s_n_things;
+        unlock();
+        for (int k = 0; k < n_hello; k++) {
+            publish_request(hello[k], "registration");
+            publish_request(hello[k], "status");
         }
-        if (connected && t->unit && t->refresh_wanted && refresh) {
-            strcpy(refresh[n_refresh++], t->thing);
+        for (int k = 0; k < n_refresh; k++) {
+            publish_request(refresh[k], "status");
         }
-        t->refresh_wanted = false;
-    }
-    unlock();
-    for (int i = 0; i < n_hello; i++) {
-        publish_request(hello[i], "registration");
-        publish_request(hello[i], "status");
-    }
-    for (int i = 0; i < n_refresh; i++) {
-        publish_request(refresh[i], "status");
-    }
-    free(hello);
-    free(refresh);
+    } while (more);
 }
 
 // While connected. Returns why the connection ended.
@@ -987,28 +1033,39 @@ static void session_task(void *arg)
     hi_session_t *S = arg;
     char err[KB_ERR_LEN] = "";
     uint32_t backoff_s = 0;
-    bool rejected = false;
 
     // Connected only while units need it: an account without units keeps
-    // no connection (user's decision, 2026-12-19). Its login was checked
-    // when it signed in, and discovery reads the device list on its own.
+    // no connection and no task (user's decision, 2026-12-19). Its login was
+    // checked when it signed in, and discovery reads the device list on its own.
     while (!S->stop) {
-        int units = units_open();
+        lock();
+        int units = s_units_open;
+        bool rejected = S->rejected;
+        unlock();
         if (rejected || units == 0) {
             if (!rejected) {
-                set_state(KB_ACCOUNT_CONNECTED, NULL);
+                task_state(S, KB_ACCOUNT_CONNECTED, NULL);
             }
-            xEventGroupWaitBits(S->ev, EV_WAKE | EV_STOP, pdTRUE, pdFALSE, portMAX_DELAY);
+            // Nothing to do: the task ends, and wake_locked() starts another
+            // when there is. Decided under the lock that a stop and a wake
+            // take, so neither is missed.
+            lock();
+            if (!S->stop && (S->rejected || s_units_open == 0)) {
+                S->running = false;
+                unlock();
+                vTaskDelete(NULL); // S stays the account's; nothing here touches it again
+            }
+            unlock();
             continue;
         }
         if (!kb_core_clock_synced()) {
             // SigV4 and the payload timestamps need the wall clock, and SNTP
             // answering also means the network is up.
-            set_state(KB_ACCOUNT_CONNECTING, "Waiting for the clock");
+            task_state(S, KB_ACCOUNT_CONNECTING, "Waiting for the clock");
             xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(2000));
             continue;
         }
-        set_state(KB_ACCOUNT_CONNECTING, NULL);
+        task_state(S, KB_ACCOUNT_CONNECTING, NULL);
         esp_err_t r;
         bool mqtt_up = false;
         int64_t up_at = 0;
@@ -1027,7 +1084,7 @@ static void session_task(void *arg)
                 ESP_LOGI(TAG, "Hitachi: session task stack %u bytes unused", (unsigned)uxTaskGetStackHighWaterMark(NULL));
             }
             if (mqtt_up) {
-                set_state(KB_ACCOUNT_CONNECTED, NULL);
+                task_state(S, KB_ACCOUNT_CONNECTED, NULL);
                 up_at = now_ms();
                 service_things(S);
                 why = run_connected(S);
@@ -1050,7 +1107,7 @@ static void session_task(void *arg)
                 // An ordinary drop (AWS ends SigV4 connections after at most
                 // 24 hours): reconnect at once.
                 backoff_s = 0;
-                set_state(KB_ACCOUNT_CONNECTING, NULL);
+                task_state(S, KB_ACCOUNT_CONNECTING, NULL);
                 xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(2000));
                 continue;
             }
@@ -1058,13 +1115,15 @@ static void session_task(void *arg)
         }
         if (r == ESP_ERR_INVALID_ARG) {
             // Don't retry a rejected password: that only locks the account.
-            rejected = true;
-            set_state(KB_ACCOUNT_ERROR, err);
+            lock();
+            S->rejected = true;
+            unlock();
+            task_state(S, KB_ACCOUNT_ERROR, err);
             ESP_LOGW(TAG, "Hitachi: sign-in rejected (%s); sign in again in the settings", err);
             continue;
         }
         backoff_s = backoff_s ? (backoff_s * 2 > BACKOFF_MAX_S ? BACKOFF_MAX_S : backoff_s * 2) : BACKOFF_FIRST_S;
-        set_state(KB_ACCOUNT_ERROR, err);
+        task_state(S, KB_ACCOUNT_ERROR, err);
         ESP_LOGW(TAG, "Hitachi: %s; retrying in %" PRIu32 " s", err, backoff_s);
         xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff_s * 1000));
     }
@@ -1146,16 +1205,11 @@ esp_err_t hi_session_start(const char *user, const char *password)
     }
     lock();
     s_sess = S;
+    wake_locked(); // units opened before the sign-in was read
+    bool running = S->running;
     unlock();
-    if (xTaskCreate(session_task, "kb_hitachi", CONFIG_KB_INT_HITACHI_SESSION_STACK, S, 4, &S->task) != pdPASS) {
-        lock();
-        s_sess = NULL;
-        unlock();
-        vEventGroupDelete(S->ev);
-        vSemaphoreDelete(S->done);
-        free(S);
-        ESP_LOGE(TAG, "Hitachi: no memory for the session task");
-        return ESP_ERR_NO_MEM;
+    if (!running) {
+        set_state(KB_ACCOUNT_CONNECTED, NULL); // signed in, nothing to connect for
     }
     return ESP_OK;
 }
@@ -1168,18 +1222,26 @@ void hi_session_stop(void)
     lock();
     hi_session_t *S = s_sess;
     s_sess = NULL;
-    unlock();
+    bool running = S && S->running;
     if (S) {
         S->stop = true;
+    }
+    unlock();
+    bool gone = S && !running;
+    if (S && running) {
         xEventGroupSetBits(S->ev, EV_STOP);
         // The task may be in the middle of an HTTPS call (10 s timeouts).
-        if (xSemaphoreTake(S->done, pdMS_TO_TICKS(60000)) == pdTRUE) {
-            vEventGroupDelete(S->ev);
-            vSemaphoreDelete(S->done);
-            free(S);
-        } else {
+        gone = xSemaphoreTake(S->done, pdMS_TO_TICKS(60000)) == pdTRUE;
+        if (!gone) {
+            // Left to the task, which only ends: it speaks for the account
+            // no more and takes down only its own MQTT client.
             ESP_LOGE(TAG, "Hitachi: the session task did not stop");
         }
+    }
+    if (gone) {
+        vEventGroupDelete(S->ev);
+        vSemaphoreDelete(S->done);
+        free(S);
     }
     xSemaphoreTake(s_auth, portMAX_DELAY);
     auth_clear_locked();
@@ -1326,9 +1388,7 @@ esp_err_t hi_unit_open(kb_unit_t *unit, const char *thing, hi_unit_t **out)
         reg_valid = t->reg_valid;
         reg = t->reg;
         s_units_open++;
-        if (s_sess) {
-            xEventGroupSetBits(s_sess->ev, EV_WAKE);
-        }
+        wake_locked();
     }
     unlock();
     if (!t) {

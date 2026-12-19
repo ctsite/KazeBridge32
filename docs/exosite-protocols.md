@@ -83,7 +83,7 @@ Every device on the account is listed in discovery. Dehumidifiers that declare p
 
 ## Session behaviour
 
-- **Idle costs nothing.** Nothing is allocated until an account is signed in. An account without units keeps no connection (user's decision, 2026-12-19): the sign-in checks the login over HTTPS, and the session task connects only when discovery wants the device list or a unit opens, not at boot. The WebSocket stays open while at least one Exosite unit exists or discovery wants the list, and closes a minute after neither does.
+- **Idle costs nothing.** Nothing is allocated until an account is signed in. An account without units keeps no connection (user's decision, 2026-12-19): the sign-in checks the login over HTTPS, and the session task runs and connects only when discovery wants the device list or a unit opens (which kb_core does once the network is up), not at boot. The WebSocket stays open while at least one Exosite unit exists or discovery wants the list, and closes a minute after neither does; the task then ends, and the next unit or search starts a new one.
 - **One task owns the socket.** The session task signs in, connects, reads and writes; unit tasks and discovery leave requests in the device table and wait for the reply, so the TLS context is never used from two tasks. It looks at the table every 200 ms.
 - **TLS slot.** The session holds one `kb_core_tls_acquire` slot per connection attempt: the HTTPS sign-in, when needed, then the WebSocket until it closes. Sign-in from the settings takes a slot of its own.
 - **Discovery** asks the session for the list (connecting if needed), which reads it and then `get`s every device for its model and class. A list read in the last 30 seconds is reused.
@@ -94,7 +94,7 @@ Every device on the account is listed in discovery. Dehumidifiers that declare p
 
 ## Memory
 
-The session task's stack is 8 KB (`CONFIG_KB_INT_EXOSITE_SESSION_STACK`); on an ESP32-S3 about 4 KB of it was left after the first connection. The receive buffer is 8 KB, allocated while an account is signed in; replies seen so far are under 1.1 KB. Unit tasks need 4 KB, because poll and apply only leave requests. Like the other account brands it runs on full bridges only.
+The session task's stack is 8 KB (`CONFIG_KB_INT_EXOSITE_SESSION_STACK`); on an ESP32-S3 about 4 KB of it was left after the first connection. The receive buffer is 8 KB, allocated while the WebSocket is open; replies seen so far are under 1.1 KB. Unit tasks need 4 KB, because poll and apply only leave requests. Like the other account brands it runs on full bridges only.
 
 ## Fixtures
 

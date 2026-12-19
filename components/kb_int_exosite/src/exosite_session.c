@@ -94,7 +94,8 @@ typedef struct {
     TaskHandle_t task;
     EventGroupHandle_t ev;
     SemaphoreHandle_t done;
-    volatile bool stop;
+    volatile bool stop;       // set under s_lock
+    bool running;             // the session task exists (s_lock)
     bool connected;           // logged in on the WebSocket (s_lock)
     bool idle_close;          // the connection closed because nothing needs it
     bool stack_logged;
@@ -108,7 +109,7 @@ typedef struct {
     // Session task only.
     esp_transport_handle_t ssl;
     esp_transport_handle_t ws;
-    char *rx;
+    char *rx;                 // while the WebSocket is open
     int next_id;
     int list_id;              // the lst_device in flight, 0 when none
     int64_t list_sent_ms;
@@ -189,6 +190,44 @@ static void set_state(kb_account_state_t state, const char *err)
     snprintf(s_state_err, sizeof(s_state_err), "%s", err ? err : "");
     unlock();
     kb_core_account_set_state(EX_INTEGRATION_ID, state, err);
+}
+
+static void session_task(void *arg);
+
+// From the session task: a session being stopped no longer speaks for the
+// account, which may already be signed out or signed in again.
+static void task_state(ex_session_t *S, kb_account_state_t state, const char *err)
+{
+    if (!S->stop) {
+        set_state(state, err);
+    }
+}
+
+// Whether the session has work: units to serve or a device list to read.
+// s_lock held.
+static bool needed_locked(void)
+{
+    return s_units_open > 0 || s_list_wanted;
+}
+
+// The session task runs only while there is work, so an account without
+// units holds no task, no stack and no connection; it starts here, once the
+// first unit opens (after the network is up) or discovery wants the list.
+// s_lock held.
+static void wake_locked(void)
+{
+    ex_session_t *S = s_sess;
+    if (!S) {
+        return;
+    }
+    if (!S->running && !S->stop && !s_rejected && needed_locked()) {
+        if (xTaskCreate(session_task, "kb_exosite", CONFIG_KB_INT_EXOSITE_SESSION_STACK, S, 4, &S->task) == pdPASS) {
+            S->running = true;
+        } else {
+            ESP_LOGE(TAG, "Exosite: no memory for the session task");
+        }
+    }
+    xEventGroupSetBits(S->ev, EV_WAKE);
 }
 
 static void wake(void)
@@ -392,10 +431,17 @@ static void ws_close(ex_session_t *S)
     }
     S->ws = NULL;
     S->ssl = NULL;
+    free(S->rx);
+    S->rx = NULL;
 }
 
 static esp_err_t ws_open(ex_session_t *S, char *err, size_t len)
 {
+    S->rx = malloc(RX_MAX + 1);
+    if (!S->rx) {
+        snprintf(err, len, "out of memory");
+        return ESP_ERR_NO_MEM;
+    }
     S->ssl = esp_transport_ssl_init();
     S->ws = S->ssl ? esp_transport_ws_init(S->ssl) : NULL;
     if (!S->ws) {
@@ -527,6 +573,13 @@ static void handle_list(ex_session_t *S, const ex_msg_t *m)
     }
     ex_listed_t *l = calloc(MAX_DEVICES, sizeof(*l));
     if (!l) {
+        // Ends the search as a refusal does; asking again at once would
+        // only repeat the request while memory is short.
+        ESP_LOGW(TAG, "Exosite: no memory to read the device list");
+        lock();
+        s_list_wanted = false;
+        s_list_seq++;
+        unlock();
         return;
     }
     int n = ex_parse_devices(m->data, l, MAX_DEVICES);
@@ -896,17 +949,26 @@ static void session_task(void *arg)
     // was checked when it signed in, and discovery connects to list devices.
     while (!S->stop) {
         lock();
-        bool needed = s_units_open > 0 || s_list_wanted;
+        bool needed = needed_locked();
         bool rejected = s_rejected;
         unlock();
         if (rejected || !needed) {
             if (!rejected) {
-                set_state(KB_ACCOUNT_CONNECTED, NULL);
+                task_state(S, KB_ACCOUNT_CONNECTED, NULL);
             }
-            xEventGroupWaitBits(S->ev, EV_WAKE | EV_STOP, pdTRUE, pdFALSE, portMAX_DELAY);
+            // Nothing to do: the task ends, and wake_locked() starts another
+            // when there is. Decided under the lock that a stop and a wake
+            // take, so neither is missed.
+            lock();
+            if (!S->stop && (s_rejected || !needed_locked())) {
+                S->running = false;
+                unlock();
+                vTaskDelete(NULL); // S stays the account's; nothing here touches it again
+            }
+            unlock();
             continue;
         }
-        set_state(KB_ACCOUNT_CONNECTING, NULL);
+        task_state(S, KB_ACCOUNT_CONNECTING, NULL);
         esp_err_t r;
         int64_t up_at = 0;
         const char *why = "";
@@ -929,7 +991,7 @@ static void session_task(void *arg)
                 S->connected = true;
                 s_list_wanted = true; // also subscribes to every device's changes
                 unlock();
-                set_state(KB_ACCOUNT_CONNECTED, NULL);
+                task_state(S, KB_ACCOUNT_CONNECTED, NULL);
                 ESP_LOGI(TAG, "Exosite: connected to %s", S->host);
                 up_at = now_ms();
                 why = run_connected(S);
@@ -960,7 +1022,7 @@ static void session_task(void *arg)
             if (now_ms() - up_at >= STABLE_MS) {
                 // An ordinary drop: reconnect at once.
                 backoff_s = 0;
-                set_state(KB_ACCOUNT_CONNECTING, NULL);
+                task_state(S, KB_ACCOUNT_CONNECTING, NULL);
                 xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(2000));
                 continue;
             }
@@ -970,14 +1032,16 @@ static void session_task(void *arg)
         if (r == ESP_ERR_INVALID_ARG) {
             // Don't retry a rejected password: that only locks the account.
             lock();
-            s_rejected = true;
+            if (!S->stop) {
+                s_rejected = true; // not for a session already replaced
+            }
             unlock();
-            set_state(KB_ACCOUNT_ERROR, err);
+            task_state(S, KB_ACCOUNT_ERROR, err);
             ESP_LOGW(TAG, "Exosite: sign-in rejected (%s); sign in again in the settings", err);
             continue;
         }
         backoff_s = backoff_s ? (backoff_s * 2 > BACKOFF_MAX_S ? BACKOFF_MAX_S : backoff_s * 2) : BACKOFF_FIRST_S;
-        set_state(KB_ACCOUNT_ERROR, err);
+        task_state(S, KB_ACCOUNT_ERROR, err);
         ESP_LOGW(TAG, "Exosite: %s; retrying in %" PRIu32 " s", err, backoff_s);
         xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff_s * 1000));
     }
@@ -1067,11 +1131,10 @@ esp_err_t ex_session_start(const char *user, const char *password, const char *a
     S->done = xSemaphoreCreateBinary();
     S->user = strdup(user);
     S->pass = strdup(password);
-    S->rx = malloc(RX_MAX + 1);
     snprintf(S->app, sizeof(S->app), "%s", app);
     snprintf(S->host, sizeof(S->host), "%s", host);
     S->next_id = 10;
-    if (!S->ev || !S->done || !S->user || !S->pass || !S->rx) {
+    if (!S->ev || !S->done || !S->user || !S->pass) {
         if (S->ev) {
             vEventGroupDelete(S->ev);
         }
@@ -1080,7 +1143,6 @@ esp_err_t ex_session_start(const char *user, const char *password, const char *a
         }
         wipe_free(S->user);
         wipe_free(S->pass);
-        free(S->rx);
         free(S);
         return ESP_ERR_NO_MEM;
     }
@@ -1098,14 +1160,11 @@ esp_err_t ex_session_start(const char *user, const char *password, const char *a
     lock();
     s_sess = S;
     s_rejected = false;
+    wake_locked(); // units opened before the sign-in was read
+    bool running = S->running;
     unlock();
-    if (xTaskCreate(session_task, "kb_exosite", CONFIG_KB_INT_EXOSITE_SESSION_STACK, S, 4, &S->task) != pdPASS) {
-        lock();
-        s_sess = NULL;
-        unlock();
-        session_free(S);
-        ESP_LOGE(TAG, "Exosite: no memory for the session task");
-        return ESP_ERR_NO_MEM;
+    if (!running) {
+        set_state(KB_ACCOUNT_CONNECTED, NULL); // signed in, nothing to connect for
     }
     return ESP_OK;
 }
@@ -1118,14 +1177,21 @@ void ex_session_stop(void)
     lock();
     ex_session_t *S = s_sess;
     s_sess = NULL;
-    unlock();
+    bool running = S && S->running;
     if (S) {
         S->stop = true;
+    }
+    unlock();
+    if (S && !running) {
+        session_free(S);
+    } else if (S) {
         xEventGroupSetBits(S->ev, EV_STOP);
         // The task may be in the middle of a sign-in or a connect.
         if (xSemaphoreTake(S->done, pdMS_TO_TICKS(60000)) == pdTRUE) {
             session_free(S);
         } else {
+            // Left to the task, which only ends: freeing it now could pull
+            // the session from under a call still running.
             ESP_LOGE(TAG, "Exosite: the session task did not stop");
         }
     }
@@ -1170,7 +1236,7 @@ esp_err_t ex_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
     if (!list_ms || start - list_ms > LIST_FRESH_MS) {
         lock();
         s_list_wanted = true;
-        wake();
+        wake_locked();
         unlock();
         bool done = false;
         while (!done && now_ms() - start < budget) {
@@ -1262,7 +1328,7 @@ esp_err_t ex_unit_open(kb_unit_t *unit, const char *device, ex_unit_t **out)
             d->get_wanted = true;
         }
         s_units_open++;
-        wake();
+        wake_locked();
     }
     unlock();
     if (!d) {
