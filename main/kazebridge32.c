@@ -142,9 +142,22 @@ static void on_button_reset(void)
     kb_net_reset_ipv4();
 }
 
+// cJSON builds settings, device lists and API answers from many small
+// blocks, which malloc puts in internal RAM. With PSRAM they go there
+// first, leaving internal RAM to TLS, task stacks and the network; free()
+// returns a block from either.
+static void *json_alloc(size_t size)
+{
+    return heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
 void app_main(void)
 {
     heap_caps_register_failed_alloc_callback(on_alloc_failed);
+    if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0) {
+        cJSON_Hooks hooks = {.malloc_fn = json_alloc, .free_fn = free};
+        cJSON_InitHooks(&hooks);
+    }
     kb_log_init();
     // Without readable settings the bridge still starts, as a new one, so
     // the web UI and serial flashing stay reachable.

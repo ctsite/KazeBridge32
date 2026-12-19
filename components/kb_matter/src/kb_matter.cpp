@@ -26,6 +26,8 @@
 #include <platform/internal/GenericDeviceInstanceInfoProvider.h>
 #include <setup_payload/OnboardingCodesUtil.h>
 
+#include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "freertos/FreeRTOS.h"
@@ -39,6 +41,23 @@ using namespace esp_matter;
 using namespace chip::app::Clusters;
 
 static const char *TAG = "matter";
+
+// esp-matter allocates its data model, several KB for each bridged unit,
+// from internal RAM only or from PSRAM only, chosen at build time. One
+// image serves boards with PSRAM and without, so the linker sends its
+// allocations here (CMakeLists.txt): PSRAM first, internal RAM when there
+// is no PSRAM or it is full. Internal RAM is what TLS, task stacks and the
+// network run short of.
+extern "C" IRAM_ATTR void *__wrap__Z21esp_matter_mem_callocjj(size_t n, size_t size)
+{
+    return heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
+extern "C" IRAM_ATTR void *__wrap__Z22esp_matter_mem_reallocPvj(void *ptr, size_t size)
+{
+    return heap_caps_realloc_prefer(ptr, size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                    MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
 
 // Every unit gets an endpoint, next to the root and the aggregator, which
 // count among the dynamic endpoints too.
