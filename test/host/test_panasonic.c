@@ -286,6 +286,28 @@ static void test_cloud_json(void)
     const char *refresh = "{\"StateMsg\":\"無效RefreshToken\"}";
     CHECK_INT(pn_cloud_msg(refresh, strlen(refresh)), PN_MSG_TOKEN);
     CHECK_INT(pn_cloud_msg("<html>", 6), PN_MSG_NONE);
+    char msg[16];
+    CHECK_INT((int)pn_cloud_msg_text(other, strlen(other), msg, sizeof(msg)), 14);
+    CHECK_STR(msg, "something else");
+    // Cut short at a character boundary: three 3-byte characters don't fit in 8.
+    const char *cjk = "{\"StateMsg\":\"無效的\"}";
+    CHECK_INT((int)pn_cloud_msg_text(cjk, strlen(cjk), msg, 8), 6);
+    CHECK_STR(msg, "無效");
+    CHECK_INT((int)pn_cloud_msg_text("<html>", 6, msg, sizeof(msg)), 0);
+    CHECK_STR(msg, "");
+    // The device list answers an expired session in plain text, not JSON.
+    s = check_read_file("fixtures/panasonic/error_token_text.txt", &len);
+    if (s) {
+        CHECK_INT((int)len, 22);
+        CHECK_INT(pn_cloud_msg(s, len), PN_MSG_TOKEN);
+    }
+    free(s);
+    CHECK_INT(pn_cloud_msg("\"deviceOffline\"", 15), PN_MSG_OFFLINE);
+    const char *busy = " Busy\r\n";
+    CHECK_INT(pn_cloud_msg(busy, strlen(busy)), PN_MSG_OTHER);
+    CHECK_INT((int)pn_cloud_msg_text(busy, strlen(busy), msg, sizeof(msg)), 4);
+    CHECK_STR(msg, "Busy");
+    CHECK_INT(pn_cloud_msg("", 0), PN_MSG_NONE);
 
     pn_status_t st;
     s = check_read_file("fixtures/panasonic/getinfo_dehumidifier.json", &len);

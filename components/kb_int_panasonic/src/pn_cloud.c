@@ -539,6 +539,10 @@ static esp_err_t device_request(job_t *job)
             break;
         }
         pn_msg_t m = r.status == 417 ? pn_cloud_msg(r.buf, r.len) : PN_MSG_NONE;
+        char state[48] = ""; // fits job->err after "HTTP 417: "
+        if (r.status == 417 && m != PN_MSG_TOKEN && m != PN_MSG_OFFLINE) {
+            pn_cloud_msg_text(r.buf, r.len, state, sizeof(state));
+        }
         free(r.buf);
         int64_t now = esp_timer_get_time();
         if (m == PN_MSG_TOKEN && attempt == 0 && now >= g.relogin_futile_until_us) {
@@ -564,6 +568,10 @@ static esp_err_t device_request(job_t *job)
         } else if (m == PN_MSG_OFFLINE) {
             snprintf(job->err, sizeof(job->err), "the cloud reports the device offline");
             e = ESP_ERR_NOT_FOUND;
+        } else if (state[0]) {
+            // The cloud's own words, so a new kind of refusal can be told apart.
+            snprintf(job->err, sizeof(job->err), "HTTP %d: %s", r.status, state);
+            e = ESP_FAIL;
         } else {
             snprintf(job->err, sizeof(job->err), "HTTP %d", r.status);
             e = ESP_FAIL;

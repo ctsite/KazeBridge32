@@ -346,6 +346,11 @@ typedef enum {
 } pn_msg_t;
 
 pn_msg_t pn_cloud_msg(const char *body, size_t len);
+// Copies an error reply's message (its StateMsg, or the body itself when it
+// is plain text), cut short at a character boundary to fit `cap`, so an
+// unknown refusal can be told apart in the log. Returns its length; 0 when
+// the reply has none.
+size_t pn_cloud_msg_text(const char *body, size_t len, char *out, size_t cap);
 int pn_cloud_info_parse(const char *body, size_t len, pn_status_t *st); // -1 malformed
 size_t pn_cloud_info_body(const uint8_t *codes, int n, char *out, size_t cap);
 char *pn_cloud_login_body(const char *user, const char *password); // malloc'd

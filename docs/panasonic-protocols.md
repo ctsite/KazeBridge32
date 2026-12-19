@@ -50,6 +50,7 @@ The device list is the largest reply: about 3 KB per model for the command lists
 |---|---|
 | HTTP 417 with `StateMsg` `無法依據您的CPToken,auth取得相關資料`, `無效RefreshToken`, `此CPToken已經逾時`, or a message naming `CPToken` or `RefreshToken` | The session expired. Sign in again with the stored account and repeat the request once |
 | HTTP 417 with `deviceOffline` or `deviceNoResponse` | The appliance is offline for the cloud |
+| HTTP 417 whose body is the bare message as plain text rather than JSON (the device list answers an expired session with `此CPToken已經逾時` this way, seen 2026-12-19) | Read like `StateMsg` above. A message the bridge doesn't know is put in the error, as `HTTP 417: <message>` |
 | HTTP 429 | Rate limit. Make no cloud request for 60 s |
 | Any other 4xx from `/userlogin1` | Wrong email or password (`ESP_ERR_INVALID_ARG` from sign-in) |
 | Transport errors, 5xx, 408 or 429 from `/userlogin1` | The cloud is unreachable; the account stays as it is |

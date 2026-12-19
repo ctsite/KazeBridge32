@@ -9,8 +9,9 @@
 //                                    -> {"devices":[{"Info":[{"CommandType","status"}]}]}
 //   GET  /DeviceSetCommand?DeviceID=1&CommandType=0x00&Value=1
 //
-// Errors come as HTTP 417 with a Chinese "StateMsg", and HTTP 429 when the
-// rate limit is reached.
+// Errors come as HTTP 417 with a Chinese "StateMsg" (the device list sends
+// the bare message as plain text instead), and HTTP 429 when the rate limit
+// is reached.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,25 +38,71 @@ bool pn_cloud_tokens(const char *body, size_t len, char *cp, size_t cp_cap, char
     return ok;
 }
 
-pn_msg_t pn_cloud_msg(const char *body, size_t len)
+// Copies n bytes of text, cut short at a character boundary to fit cap.
+static size_t copy_text(const char *text, size_t n, char *out, size_t cap)
 {
-    cJSON *j = cJSON_ParseWithLength(body, len);
-    const cJSON *m = cJSON_GetObjectItemCaseSensitive(j, "StateMsg");
-    pn_msg_t r = PN_MSG_NONE;
-    if (cJSON_IsString(m) && m->valuestring[0]) {
-        const char *s = m->valuestring;
-        // The token messages are worded in Chinese, and each names the
-        // token it is about, so that name is matched rather than the text.
-        if (strstr(s, "CPToken") || strstr(s, "RefreshToken")) {
-            r = PN_MSG_TOKEN;
-        } else if (strcmp(s, "deviceOffline") == 0 || strcmp(s, "deviceNoResponse") == 0) {
-            r = PN_MSG_OFFLINE;
-        } else {
-            r = PN_MSG_OTHER;
+    if (n > cap - 1) {
+        n = cap - 1;
+        // Don't end inside a UTF-8 sequence.
+        while (n > 0 && ((unsigned char)text[n] & 0xC0) == 0x80) {
+            n--;
         }
     }
-    cJSON_Delete(j);
-    return r;
+    memcpy(out, text, n);
+    out[n] = '\0';
+    return n;
+}
+
+size_t pn_cloud_msg_text(const char *body, size_t len, char *out, size_t cap)
+{
+    if (!cap) {
+        return 0;
+    }
+    out[0] = '\0';
+    if (!body || !len) {
+        return 0;
+    }
+    cJSON *j = cJSON_ParseWithLength(body, len);
+    size_t n = 0;
+    if (j) {
+        // {"StateMsg": "..."}, or a bare JSON string.
+        const cJSON *m = cJSON_IsString(j) ? j : cJSON_GetObjectItemCaseSensitive(j, "StateMsg");
+        if (cJSON_IsString(m)) {
+            n = copy_text(m->valuestring, strlen(m->valuestring), out, cap);
+        }
+        cJSON_Delete(j);
+        return n;
+    }
+    // Not JSON: the device list answers an expired session with the bare
+    // message as plain text. An HTML error page carries none.
+    while (len && (*body == ' ' || *body == '\t' || *body == '\r' || *body == '\n')) {
+        body++;
+        len--;
+    }
+    while (len && (body[len - 1] == ' ' || body[len - 1] == '\t' || body[len - 1] == '\r' || body[len - 1] == '\n')) {
+        len--;
+    }
+    if (!len || *body == '<' || memchr(body, '\0', len)) {
+        return 0;
+    }
+    return copy_text(body, len, out, cap);
+}
+
+pn_msg_t pn_cloud_msg(const char *body, size_t len)
+{
+    char s[256];
+    if (!pn_cloud_msg_text(body, len, s, sizeof(s))) {
+        return PN_MSG_NONE;
+    }
+    // The token messages are worded in Chinese, and each names the token
+    // it is about, so that name is matched rather than the text.
+    if (strstr(s, "CPToken") || strstr(s, "RefreshToken")) {
+        return PN_MSG_TOKEN;
+    }
+    if (strcmp(s, "deviceOffline") == 0 || strcmp(s, "deviceNoResponse") == 0) {
+        return PN_MSG_OFFLINE;
+    }
+    return PN_MSG_OTHER;
 }
 
 int pn_cloud_info_parse(const char *body, size_t len, pn_status_t *st)
