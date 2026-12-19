@@ -612,6 +612,10 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
         unique_slug(slug, sizeof(slug));
 
         cJSON *doc = cJSON_CreateObject();
+        if (!doc) {
+            result = ESP_ERR_NO_MEM;
+            break;
+        }
         cJSON_AddStringToObject(doc, "id", id);
         cJSON_AddStringToObject(doc, "integ", integ);
         cJSON_AddStringToObject(doc, "kind", kb_kind_name(c->kind));
@@ -633,6 +637,9 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
         }
         kb_unit_t *u = core_unit_from_doc(key, doc);
         if (!u) {
+            // Not kept either, or it would come back at the next start
+            // as a unit nobody added.
+            kb_settings_erase(key);
             cJSON_Delete(doc);
             result = ESP_ERR_NO_MEM;
             continue;

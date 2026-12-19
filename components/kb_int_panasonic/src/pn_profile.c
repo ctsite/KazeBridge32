@@ -1089,11 +1089,27 @@ static void add_code(cJSON *o, const char *key, uint8_t code)
     }
 }
 
+// Add a new item, freeing it when it isn't taken: the parent is NULL, or
+// its key couldn't be copied (both only when memory runs out).
+static void put(cJSON *parent, const char *key, cJSON *item)
+{
+    if (!cJSON_AddItemToObject(parent, key, item)) {
+        cJSON_Delete(item);
+    }
+}
+
+static void push(cJSON *array, cJSON *item)
+{
+    if (!cJSON_AddItemToArray(array, item)) {
+        cJSON_Delete(item);
+    }
+}
+
 static cJSON *int_array(const int16_t *v, int n)
 {
     cJSON *a = cJSON_CreateArray();
     for (int i = 0; a && i < n; i++) {
-        cJSON_AddItemToArray(a, cJSON_CreateNumber(v[i]));
+        push(a, cJSON_CreateNumber(v[i]));
     }
     return a;
 }
@@ -1124,34 +1140,34 @@ cJSON *pn_profile_to_json(const pn_profile_t *p)
         cJSON *f = cJSON_AddObjectToObject(o, "fan");
         cJSON_AddNumberToObject(f, "c", p->fan.code);
         cJSON_AddNumberToObject(f, "a", p->fan.auto_value);
-        cJSON_AddItemToObject(f, "s", int_array(p->fan.steps, p->fan.n));
+        put(f, "s", int_array(p->fan.steps, p->fan.n));
     }
     if (p->mode_code != PN_NONE) {
         cJSON *m = cJSON_AddObjectToObject(o, "mode");
         cJSON_AddNumberToObject(m, "c", p->mode_code);
         if (p->mode_n) {
-            cJSON_AddItemToObject(m, "v", int_array(p->mode_values, p->mode_n));
+            put(m, "v", int_array(p->mode_values, p->mode_n));
             cJSON *names = cJSON_AddArrayToObject(m, "n");
             for (int i = 0; i < p->mode_n; i++) {
-                cJSON_AddItemToArray(names, cJSON_CreateString(p->mode_names[i]));
+                push(names, cJSON_CreateString(p->mode_names[i]));
             }
         }
     }
     if (p->type == PN_TYPE_CLIMATE) {
         cJSON_AddNumberToObject(o, "cmodes", p->climate_modes);
         cJSON *sp = cJSON_AddArrayToObject(o, "sp");
-        cJSON_AddItemToArray(sp, cJSON_CreateNumber(p->sp_min));
-        cJSON_AddItemToArray(sp, cJSON_CreateNumber(p->sp_max));
+        push(sp, cJSON_CreateNumber(p->sp_min));
+        push(sp, cJSON_CreateNumber(p->sp_max));
     }
     if (p->hum_code != PN_NONE && p->hum_n) {
         cJSON *h = cJSON_AddObjectToObject(o, "hum");
         cJSON_AddNumberToObject(h, "c", p->hum_code);
-        cJSON_AddItemToObject(h, "v", int_array(p->hum_values, p->hum_n));
+        put(h, "v", int_array(p->hum_values, p->hum_n));
         int16_t pct[PN_MAX_HUM];
         for (int i = 0; i < p->hum_n; i++) {
             pct[i] = p->hum_pct[i];
         }
-        cJSON_AddItemToObject(h, "p", int_array(pct, p->hum_n));
+        put(h, "p", int_array(pct, p->hum_n));
     }
     add_swing(o, "swing_v", &p->swing_v);
     add_swing(o, "swing_h", &p->swing_h);
@@ -1328,7 +1344,7 @@ cJSON *pn_unit_cfg_json(const pn_unit_cfg_t *u)
     cJSON_AddStringToObject(o, "module", u->module);
     cJSON_AddStringToObject(o, "fw", u->fw);
     cJSON_AddStringToObject(o, "ip", u->ip);
-    cJSON_AddItemToObject(o, "prof", pn_profile_to_json(&u->prof));
+    put(o, "prof", pn_profile_to_json(&u->prof));
     return o;
 }
 

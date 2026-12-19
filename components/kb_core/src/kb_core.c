@@ -999,14 +999,18 @@ static void shared_cmd_task(void *arg)
 // allocates nothing for them.
 static esp_err_t shared_start(void)
 {
-    if (g_core.poll_task) {
+    if (g_core.poll_task && g_core.cmd_task) {
         return ESP_OK;
     }
-    if (xTaskCreate(shared_poll_task, "kb_poll", g_core.shared_stack, NULL, 4, &g_core.poll_task) != pdPASS) {
+    // Each is created on its own, so a start that got only one of them
+    // adds the other next time.
+    if (!g_core.poll_task &&
+        xTaskCreate(shared_poll_task, "kb_poll", g_core.shared_stack, NULL, 4, &g_core.poll_task) != pdPASS) {
         g_core.poll_task = NULL;
         return ESP_ERR_NO_MEM;
     }
-    if (xTaskCreate(shared_cmd_task, "kb_cmd", g_core.shared_stack, NULL, 4, &g_core.cmd_task) != pdPASS) {
+    if (!g_core.cmd_task &&
+        xTaskCreate(shared_cmd_task, "kb_cmd", g_core.shared_stack, NULL, 4, &g_core.cmd_task) != pdPASS) {
         g_core.cmd_task = NULL;
         return ESP_ERR_NO_MEM;
     }

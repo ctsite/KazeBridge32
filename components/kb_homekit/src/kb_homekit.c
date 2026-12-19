@@ -60,6 +60,7 @@ typedef struct {
     hap_serv_t *aq;
     uint32_t shape;     // what the accessory was built with
     uint8_t last_fan;   // last speed other than auto, for turning the fan on
+    bool short_build;   // a service couldn't be created (no memory)
 } hk_unit_t;
 
 typedef enum {
@@ -262,6 +263,33 @@ static hk_unit_t *find_by_id(const char *id)
     return NULL;
 }
 
+// A write callback runs in HAP's task while the HomeKit task may remove
+// the unit and free it, so it reaches the unit's fields only through
+// these, under the lock, and only while the unit is still listed.
+static uint8_t last_fan_of(void *serv_priv)
+{
+    uint8_t fan = 0;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < s_n; i++) {
+        if (s_units[i] == serv_priv) {
+            fan = s_units[i]->last_fan;
+        }
+    }
+    xSemaphoreGive(s_lock);
+    return fan;
+}
+
+static void set_last_fan(void *serv_priv, uint8_t fan)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < s_n; i++) {
+        if (s_units[i] == serv_priv) {
+            s_units[i]->last_fan = fan;
+        }
+    }
+    xSemaphoreGive(s_lock);
+}
+
 // The unit a service belongs to, if it is still on the bridge.
 static bool unit_id_of(void *serv_priv, char id[KB_ID_LEN])
 {
@@ -352,14 +380,16 @@ static int write_climate(hap_write_data_t w[], int count, void *serv_priv, void 
 static int write_fan(hap_write_data_t w[], int count, void *serv_priv, void *write_priv)
 {
     (void)write_priv;
-    hk_unit_t *h = serv_priv;
     char id[KB_ID_LEN];
     kb_unit_info_t *u = unit_id_of(serv_priv, id) ? malloc(sizeof(*u)) : NULL;
     if (!u || !kb_core_unit_find(id, u)) {
         free(u);
         return finish_writes(w, count, ESP_ERR_NOT_FOUND);
     }
-    uint8_t last = h->last_fan ? h->last_fan : KB_FAN_AUTO;
+    uint8_t last = last_fan_of(serv_priv);
+    if (!last) {
+        last = KB_FAN_AUTO;
+    }
     int speed = -1;
     for (int i = 0; i < count; i++) {
         const char *uuid = hap_char_get_type_uuid(w[i].hc);
@@ -389,7 +419,7 @@ static int write_fan(hap_write_data_t w[], int count, void *serv_priv, void *wri
         ch.fan = (uint8_t)speed;
         err = kb_core_command(id, &ch, NULL, NULL);
         if (err == ESP_OK && speed != KB_FAN_AUTO) {
-            h->last_fan = (uint8_t)speed;
+            set_last_fan(serv_priv, (uint8_t)speed);
         }
     }
     free(u);
@@ -422,7 +452,7 @@ static int write_other(hap_write_data_t w[], int count, void *serv_priv, void *w
 
 // A Fanv2 speed on HomeKit's scale: 1..levels. Automatic shows the last
 // manual speed, or the slowest.
-static uint8_t fanv2_speed(const hk_unit_t *h, uint8_t fan)
+static uint8_t fanv2_speed(uint8_t last_fan, uint8_t fan)
 {
     if (fan >= KB_FAN_L1) {
         return (uint8_t)(fan - KB_FAN_L1 + 1);
@@ -430,13 +460,12 @@ static uint8_t fanv2_speed(const hk_unit_t *h, uint8_t fan)
     if (fan == KB_FAN_QUIET) {
         return 1;
     }
-    return h->last_fan >= KB_FAN_L1 ? (uint8_t)(h->last_fan - KB_FAN_L1 + 1) : 1;
+    return last_fan >= KB_FAN_L1 ? (uint8_t)(last_fan - KB_FAN_L1 + 1) : 1;
 }
 
 static int write_fanv2(hap_write_data_t w[], int count, void *serv_priv, void *write_priv)
 {
     (void)write_priv;
-    hk_unit_t *h = serv_priv;
     char id[KB_ID_LEN];
     kb_unit_info_t *u = unit_id_of(serv_priv, id) ? malloc(sizeof(*u)) : NULL;
     if (!u || !kb_core_unit_find(id, u)) {
@@ -478,13 +507,13 @@ static int write_fanv2(hap_write_data_t w[], int count, void *serv_priv, void *w
         c.fan = KB_FAN_AUTO;
     } else if (target == 0 && levels && u->state.fan == KB_FAN_AUTO) {
         // Manual: the speed shown in the Home app.
-        int shown = fanv2_speed(h, KB_FAN_AUTO);
+        int shown = fanv2_speed(last_fan_of(serv_priv), KB_FAN_AUTO);
         c.mask |= KB_CHG_FAN;
         c.fan = KB_FAN_LEVEL(shown > levels ? levels : shown);
     }
     esp_err_t err = c.mask ? kb_core_command(id, &c, NULL, NULL) : ESP_OK;
     if (err == ESP_OK && (c.mask & KB_CHG_FAN) && c.fan >= KB_FAN_L1) {
-        h->last_fan = c.fan;
+        set_last_fan(serv_priv, c.fan);
     }
     free(u);
     return finish_writes(w, count, err);
@@ -548,6 +577,25 @@ static void set_bool(hap_serv_t *s, const char *uuid, bool v)
     hap_char_update_val(hc, &val);
 }
 
+// The SDK stops in an endless loop (ESP_MFI_ASSERT) on a NULL
+// characteristic or service, which only a failed allocation produces.
+// These skip it instead, and build() then gives the accessory up.
+static void float_limits(hap_char_t *hc, float min, float max, float step)
+{
+    if (hc) {
+        hap_char_float_set_constraints(hc, min, max, step);
+    }
+}
+
+static void add_serv(hk_unit_t *h, hap_serv_t *hs)
+{
+    if (hs) {
+        hap_acc_add_serv(h->acc, hs);
+    } else {
+        h->short_build = true;
+    }
+}
+
 static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
 {
     const kb_caps_t *c = &u->caps;
@@ -555,7 +603,7 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
     h->main = hap_serv_heater_cooler_create(u->state.power, or_zero(u->state.room_temp), current_state(u),
                                             target_state(u));
     hap_serv_add_char(h->main, hap_char_name_create((char *)u->name));
-    hap_char_float_set_constraints(hap_serv_get_char_by_uuid(h->main, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100, 100,
+    float_limits(hap_serv_get_char_by_uuid(h->main, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100, 100,
                                    0.1f);
     uint8_t vals[3];
     size_t n = 0;
@@ -577,12 +625,12 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
     float step = c->setpoint_step > 0 ? c->setpoint_step : 0.5f;
     if (cool || aut) {
         hap_char_t *t = hap_char_cooling_threshold_temperature_create(setpoint_for(u, KB_MODE_COOL));
-        hap_char_float_set_constraints(t, c->setpoint_min, c->setpoint_max, step);
+        float_limits(t, c->setpoint_min, c->setpoint_max, step);
         hap_serv_add_char(h->main, t);
     }
     if (heat || aut) {
         hap_char_t *t = hap_char_heating_threshold_temperature_create(setpoint_for(u, KB_MODE_HEAT));
-        hap_char_float_set_constraints(t, c->setpoint_min, c->setpoint_max, step);
+        float_limits(t, c->setpoint_min, c->setpoint_max, step);
         hap_serv_add_char(h->main, t);
     }
     if (!known || c->swing_v || c->swing_h) {
@@ -591,27 +639,27 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
     hap_serv_set_write_cb(h->main, write_climate);
     hap_serv_set_read_cb(h->main, read_any);
     hap_serv_set_priv(h->main, h);
-    hap_acc_add_serv(h->acc, h->main);
+    add_serv(h, h->main);
 
     if (!known || c->fan_control) {
         h->fan = hap_serv_fan_create(u->state.fan != KB_FAN_AUTO);
         hap_serv_add_char(h->fan, hap_char_name_create(part_name(c->name_fan, "Fan")));
         hap_char_t *rs = hap_char_rotation_speed_create(u->state.fan);
-        hap_char_float_set_constraints(rs, 0, FAN_STEPS, 1);
+        float_limits(rs, 0, FAN_STEPS, 1);
         hap_serv_add_char(h->fan, rs);
         hap_serv_set_write_cb(h->fan, write_fan);
         hap_serv_set_read_cb(h->fan, read_any);
         hap_serv_set_priv(h->fan, h);
-        hap_acc_add_serv(h->acc, h->fan);
+        add_serv(h, h->fan);
     }
     if (known && c->outdoor_temp) {
         h->outdoor = hap_serv_temperature_sensor_create(or_zero(u->state.outdoor_temp));
         hap_serv_add_char(h->outdoor, hap_char_name_create(part_name(c->name_outdoor, "Outdoor")));
-        hap_char_float_set_constraints(hap_serv_get_char_by_uuid(h->outdoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100,
+        float_limits(hap_serv_get_char_by_uuid(h->outdoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100,
                                        100, 0.1f);
         hap_serv_set_read_cb(h->outdoor, read_any);
         hap_serv_set_priv(h->outdoor, h);
-        hap_acc_add_serv(h->acc, h->outdoor);
+        add_serv(h, h->outdoor);
     }
 }
 
@@ -627,7 +675,7 @@ static void build_dehumidifier(hk_unit_t *h, const kb_unit_info_t *u)
     hap_char_t *th = hap_char_relative_humidity_dehumidifier_threshold_create(
         isnan(u->state.target_humidity) ? 50 : u->state.target_humidity);
     if (c->target_humidity_max) {
-        hap_char_float_set_constraints(th, c->target_humidity_min, c->target_humidity_max,
+        float_limits(th, c->target_humidity_min, c->target_humidity_max,
                                        c->target_humidity_step ? c->target_humidity_step : 5);
     }
     hap_serv_add_char(h->main, th);
@@ -635,7 +683,7 @@ static void build_dehumidifier(hk_unit_t *h, const kb_unit_info_t *u)
     hap_serv_set_write_cb(h->main, write_other);
     hap_serv_set_read_cb(h->main, read_any);
     hap_serv_set_priv(h->main, h);
-    hap_acc_add_serv(h->acc, h->main);
+    add_serv(h, h->main);
 }
 
 static uint8_t pm25_quality(int32_t pm)
@@ -655,13 +703,13 @@ static void build_purifier(hk_unit_t *h, const kb_unit_info_t *u)
     hap_serv_set_write_cb(h->main, write_other);
     hap_serv_set_read_cb(h->main, read_any);
     hap_serv_set_priv(h->main, h);
-    hap_acc_add_serv(h->acc, h->main);
+    add_serv(h, h->main);
     if (u->caps.pm25) {
         h->aq = hap_serv_air_quality_sensor_create(pm25_quality(u->state.pm25));
         hap_serv_add_char(h->aq, hap_char_pm_2_5_density_create(u->state.pm25 < 0 ? 0 : (float)u->state.pm25));
         hap_serv_set_read_cb(h->aq, read_any);
         hap_serv_set_priv(h->aq, h);
-        hap_acc_add_serv(h->acc, h->aq);
+        add_serv(h, h->aq);
     }
 }
 
@@ -669,10 +717,10 @@ static hap_serv_t *temp_sensor(hk_unit_t *h, const char *name, float v)
 {
     hap_serv_t *s = hap_serv_temperature_sensor_create(or_zero(v));
     hap_serv_add_char(s, hap_char_name_create((char *)name));
-    hap_char_float_set_constraints(hap_serv_get_char_by_uuid(s, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100, 100, 0.1f);
+    float_limits(hap_serv_get_char_by_uuid(s, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100, 100, 0.1f);
     hap_serv_set_read_cb(s, read_any);
     hap_serv_set_priv(s, h);
-    hap_acc_add_serv(h->acc, s);
+    add_serv(h, s);
     return s;
 }
 
@@ -683,8 +731,8 @@ static void build_fanv2(hk_unit_t *h, const kb_unit_info_t *u)
     h->main = hap_serv_fan_v2_create(u->state.power);
     hap_serv_add_char(h->main, hap_char_name_create((char *)u->name));
     if (known && c->fan_control && c->fan_levels) {
-        hap_char_t *rs = hap_char_rotation_speed_create(fanv2_speed(h, u->state.fan));
-        hap_char_float_set_constraints(rs, 0, c->fan_levels, 1);
+        hap_char_t *rs = hap_char_rotation_speed_create(fanv2_speed(h->last_fan, u->state.fan));
+        float_limits(rs, 0, c->fan_levels, 1);
         hap_serv_add_char(h->main, rs);
         if (c->fan_auto) {
             hap_serv_add_char(h->main, hap_char_target_fan_state_create(u->state.fan == KB_FAN_AUTO));
@@ -696,7 +744,7 @@ static void build_fanv2(hk_unit_t *h, const kb_unit_info_t *u)
     hap_serv_set_write_cb(h->main, write_fanv2);
     hap_serv_set_read_cb(h->main, read_any);
     hap_serv_set_priv(h->main, h);
-    hap_acc_add_serv(h->acc, h->main);
+    add_serv(h, h->main);
     if (known && c->room_temp) {
         h->indoor = temp_sensor(h, part_name(c->name_room, "Indoor"), u->state.room_temp);
     }
@@ -738,6 +786,7 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
     // Cleared first: on a rebuild they point into the accessory just
     // deleted, and a failed create must not leave them for push_state.
     h->main = h->fan = h->outdoor = h->indoor = h->aq = NULL;
+    h->short_build = false;
     h->acc = hap_acc_create(&cfg);
     if (!h->acc) {
         return false;
@@ -757,6 +806,12 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
     default:
         build_climate(h, u);
         break;
+    }
+    if (!h->main || h->short_build) {
+        hap_acc_delete(h->acc);
+        h->acc = NULL;
+        h->main = h->fan = h->outdoor = h->indoor = h->aq = NULL;
+        return false;
     }
     h->shape = shape_of(u);
     return true;
@@ -840,7 +895,7 @@ static void push_state(hk_unit_t *h, const kb_unit_info_t *u)
         if (st->fan >= KB_FAN_L1) {
             h->last_fan = st->fan;
         }
-        set_float(h->main, HAP_CHAR_UUID_ROTATION_SPEED, fanv2_speed(h, st->fan));
+        set_float(h->main, HAP_CHAR_UUID_ROTATION_SPEED, fanv2_speed(h->last_fan, st->fan));
         set_u8(h->main, HAP_CHAR_UUID_TARGET_FAN_STATE, st->fan == KB_FAN_AUTO);
         set_u8(h->main, HAP_CHAR_UUID_SWING_MODE, st->swing_h || st->swing_v);
         if (h->indoor && !isnan(st->room_temp)) {
@@ -1035,9 +1090,10 @@ static esp_err_t hk_start(void)
     kb_net_mdns_refresh();
     // HAP renames the mDNS host as its services come up; take it back
     // once more after they settle.
+    // One timer, kept: HomeKit starts once per boot.
+    static esp_timer_handle_t timer;
     const esp_timer_create_args_t t = {.callback = mdns_again, .name = "kb_hap_mdns"};
-    esp_timer_handle_t timer;
-    if (esp_timer_create(&t, &timer) == ESP_OK) {
+    if (timer || esp_timer_create(&t, &timer) == ESP_OK) {
         esp_timer_start_once(timer, 3000000);
     }
     xTaskCreate(hap_task, "kb_hap", 4096, NULL, 4, NULL);

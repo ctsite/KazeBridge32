@@ -54,10 +54,10 @@ static bool doc_set_str(cJSON *doc, const char *key, const char *val)
     if (!n) {
         return false;
     }
-    if (it) {
-        cJSON_ReplaceItemInObjectCaseSensitive(doc, key, n);
-    } else {
-        cJSON_AddItemToObject(doc, key, n);
+    bool taken = it ? cJSON_ReplaceItemInObjectCaseSensitive(doc, key, n) : cJSON_AddItemToObject(doc, key, n);
+    if (!taken) {
+        cJSON_Delete(n); // not taken: no memory
+        return false;
     }
     return true;
 }

@@ -762,23 +762,25 @@ esp_err_t kb_ota_check(cJSON **result)
     return ESP_OK;
 }
 
+// arg: the image's URL, the task's own copy (a release check meanwhile
+// rewrites s.asset_url).
 static void download_task(void *arg)
 {
-    (void)arg;
+    char *url = arg;
     esp_http_client_config_t http = {
-        .url = s.asset_url,
+        .url = url,
         .timeout_ms = 15000,
         .buffer_size = 4096,
         .buffer_size_tx = 2048,
         .keep_alive_enable = true,
         .user_agent = "KazeBridge32",
     };
-    set_tls(&http, s.asset_url);
+    set_tls(&http, url);
     esp_https_ota_config_t cfg = {.http_config = &http};
     esp_https_ota_handle_t h = NULL;
     const char *fail = "download_failed";
     // Only a TLS download takes one of the bridge's TLS slots.
-    bool tls = is_https(s.asset_url);
+    bool tls = is_https(url);
     bool have_slot = tls && kb_core_tls_acquire(30000);
     esp_err_t err = (have_slot || !tls) ? esp_https_ota_begin(&cfg, &h) : ESP_ERR_TIMEOUT;
     if (err == ESP_OK) {
@@ -834,6 +836,7 @@ static void download_task(void *arg)
         set_phase(KB_OTA_REJECTED, fail);
         s.busy = false;
     }
+    free(url);
     vTaskDelete(NULL);
 }
 
@@ -855,7 +858,9 @@ esp_err_t kb_ota_install_latest(void)
     strlcpy(s.version, s.latest, sizeof(s.version));
     set_phase(KB_OTA_DOWNLOAD, NULL);
     ESP_LOGI(TAG, "Downloading version %s", s.latest);
-    if (xTaskCreate(download_task, "kb_ota_dl", 8192, NULL, 4, NULL) != pdPASS) {
+    char *url = strdup(s.asset_url);
+    if (!url || xTaskCreate(download_task, "kb_ota_dl", 8192, url, 4, NULL) != pdPASS) {
+        free(url);
         s.busy = false;
         set_phase(KB_OTA_IDLE, NULL);
         return ESP_ERR_NO_MEM;

@@ -256,6 +256,10 @@ static esp_err_t put_units(web_ctx_t *ctx)
         return bad(ctx);
     }
     const char **list = calloc((size_t)n + 1, sizeof(char *));
+    if (!list) {
+        cJSON_Delete(b);
+        return web_error(ctx->req, 503, "no_memory");
+    }
     int k = 0;
     const cJSON *it;
     cJSON_ArrayForEach(it, ids)

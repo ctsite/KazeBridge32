@@ -40,6 +40,11 @@ using namespace chip::app::Clusters;
 
 static const char *TAG = "matter";
 
+// Every unit gets an endpoint, next to the root and the aggregator, which
+// count among the dynamic endpoints too.
+static_assert(CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT >= CONFIG_KB_MAX_UNITS + 2,
+              "Matter needs an endpoint per unit plus two: see tools/kb_config.py");
+
 // The longest a commissioning window may stay open on a commissioned
 // device (Matter 5.4.2.3).
 #define PAIRING_WINDOW_S (15 * 60)
@@ -464,7 +469,13 @@ static void add_unit(const kb_unit_info_t *u)
     if (m->ep != u->endpoint) {
         kb_core_unit_set_endpoint(u->id, m->ep);
     }
-    endpoint::enable(ep);
+    if (endpoint::enable(ep) != ESP_OK) {
+        // Not in the data model, so controllers would never see it.
+        ESP_LOGW(TAG, "%s: endpoint %u couldn't be enabled", u->name, m->ep);
+        endpoint::destroy(s_node, ep);
+        free(m);
+        return;
+    }
     s_units[s_n++] = m;
     ESP_LOGI(TAG, "%s is endpoint %u", u->name, m->ep);
 }

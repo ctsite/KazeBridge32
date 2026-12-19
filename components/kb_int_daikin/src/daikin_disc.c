@@ -291,10 +291,11 @@ static void cfg_put(cJSON *cfg, const char *key, cJSON *item)
     if (!item) {
         return;
     }
-    if (cJSON_GetObjectItemCaseSensitive(cfg, key)) {
-        cJSON_ReplaceItemInObjectCaseSensitive(cfg, key, item);
-    } else {
-        cJSON_AddItemToObject(cfg, key, item);
+    // Either can fail only for memory, and then the item isn't taken.
+    bool taken = cJSON_GetObjectItemCaseSensitive(cfg, key) ? cJSON_ReplaceItemInObjectCaseSensitive(cfg, key, item)
+                                                           : cJSON_AddItemToObject(cfg, key, item);
+    if (!taken) {
+        cJSON_Delete(item);
     }
 }
 
