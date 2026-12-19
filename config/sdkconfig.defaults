@@ -67,6 +67,9 @@ CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
 CONFIG_MBEDTLS_HKDF_C=y
 CONFIG_MBEDTLS_SSL_RENEGOTIATION=y
+# The peer's certificate isn't needed once the handshake is done (only an
+# error message reads it): about 4 KB less per open connection.
+# CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE is not set
 CONFIG_ESP_TLS_INSECURE=y
 CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY=y
 

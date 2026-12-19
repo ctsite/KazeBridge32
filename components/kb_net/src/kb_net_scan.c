@@ -14,11 +14,19 @@ static const char *TAG = "wifi";
 
 #define MAX_RECORDS 32
 
+// What the page shows of a network, once per SSID: kept until the next
+// scan, so a third of a driver record's size, and only as many as found.
+typedef struct {
+    char ssid[33];
+    int8_t rssi;
+    uint8_t channel;
+    bool secure;
+} net_rec_t;
+
 static struct {
     bool scanning;
-    wifi_ap_record_t *records;
+    net_rec_t *records;
     uint16_t count;
-    int64_t done_us;
 } s;
 
 esp_err_t kb_net_scan_start(void)
@@ -53,12 +61,35 @@ void net_scan_done(void)
     if (esp_wifi_scan_get_ap_records(&n, recs) != ESP_OK) {
         n = 0;
     }
+    // Records come sorted by signal, so the first of an SSID is its
+    // strongest; the rest are left out.
+    uint16_t kept = 0;
+    for (int i = 0; i < n; i++) {
+        const char *ssid = (const char *)recs[i].ssid;
+        bool dup = !ssid[0];
+        for (int j = 0; j < kept && !dup; j++) {
+            dup = strcmp((const char *)recs[j].ssid, ssid) == 0;
+        }
+        if (!dup) {
+            recs[kept++] = recs[i];
+        }
+    }
+    net_rec_t *list = kept ? calloc(kept, sizeof(net_rec_t)) : NULL;
+    if (!list) {
+        kept = 0;
+    }
+    for (int i = 0; i < kept; i++) {
+        strlcpy(list[i].ssid, (const char *)recs[i].ssid, sizeof(list[i].ssid));
+        list[i].rssi = recs[i].rssi;
+        list[i].channel = recs[i].primary;
+        list[i].secure = recs[i].authmode != WIFI_AUTH_OPEN && recs[i].authmode != WIFI_AUTH_OWE;
+    }
+    free(recs);
     xSemaphoreTake(g_net.lock, portMAX_DELAY);
     free(s.records);
-    s.records = recs;
-    s.count = n;
+    s.records = list;
+    s.count = kept;
     s.scanning = false;
-    s.done_us = esp_timer_get_time();
     xSemaphoreGive(g_net.lock);
     ESP_LOGI(TAG, "Scan found %u access points", n);
     net_notify();
@@ -77,28 +108,13 @@ cJSON *kb_net_scan_json(void)
     cJSON_AddBoolToObject(root, "scanning", s.scanning);
     cJSON *arr = cJSON_AddArrayToObject(root, "networks");
     for (int i = 0; i < s.count; i++) {
-        const wifi_ap_record_t *r = &s.records[i];
-        const char *ssid = (const char *)r->ssid;
-        if (!ssid[0]) {
-            continue;
-        }
-        // Records come sorted by signal, so the first of an SSID is its strongest.
-        bool dup = false;
-        for (int j = 0; j < i; j++) {
-            if (strcmp((const char *)s.records[j].ssid, ssid) == 0) {
-                dup = true;
-                break;
-            }
-        }
-        if (dup) {
-            continue;
-        }
+        const net_rec_t *r = &s.records[i];
         cJSON *o = cJSON_CreateObject();
-        cJSON_AddStringToObject(o, "ssid", ssid);
+        cJSON_AddStringToObject(o, "ssid", r->ssid);
         cJSON_AddNumberToObject(o, "rssi", r->rssi);
         cJSON_AddNumberToObject(o, "level", level(r->rssi));
-        cJSON_AddBoolToObject(o, "secure", r->authmode != WIFI_AUTH_OPEN && r->authmode != WIFI_AUTH_OWE);
-        cJSON_AddNumberToObject(o, "channel", r->primary);
+        cJSON_AddBoolToObject(o, "secure", r->secure);
+        cJSON_AddNumberToObject(o, "channel", r->channel);
         cJSON_AddItemToArray(arr, o);
     }
     xSemaphoreGive(g_net.lock);

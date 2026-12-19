@@ -74,6 +74,7 @@ static void add_client(int fd)
         known |= s_fds[i] == fd;
     }
     int evict = -1;
+    bool first = s_count == 0;
     if (!known) {
         if (s_count == MAX_CLIENTS) {
             evict = s_fds[0];
@@ -85,6 +86,9 @@ static void add_client(int fd)
     taskEXIT_CRITICAL(&s_mux);
     if (evict >= 0) {
         httpd_sess_trigger_close(g_web, evict);
+    }
+    if (first && s_task) {
+        xTaskNotifyGive(s_task); // it sleeps while nobody listens
     }
 }
 
@@ -277,6 +281,7 @@ static void ws_task(void *arg)
 {
     (void)arg;
     int64_t next_bridge = esp_timer_get_time() / 1000 + BRIDGE_EVERY_MS;
+    bool had_clients = false;
     while (true) {
         ev_t ev;
         int64_t now = esp_timer_get_time() / 1000;
@@ -285,9 +290,19 @@ static void ws_task(void *arg)
             if (have_clients()) {
                 send_event(&ev);
             }
+        } else if (!have_clients()) {
+            // Nothing is queued without clients; the first one wakes it.
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         } else {
             ulTaskNotifyTake(pdTRUE, wait < pdMS_TO_TICKS(250) ? wait : pdMS_TO_TICKS(250));
         }
+        bool has = have_clients();
+        if (has && !had_clients) {
+            // A first client gets the lines logged from now on.
+            s_log_sent = kb_log_last_seq();
+            next_bridge = esp_timer_get_time() / 1000 + BRIDGE_EVERY_MS;
+        }
+        had_clients = has;
         if (s_overflow) {
             s_overflow = false;
             xQueueReset(s_queue);

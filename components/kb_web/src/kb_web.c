@@ -154,11 +154,21 @@ cJSON *web_read_json(httpd_req_t *req)
     return o;
 }
 
+// Asked on every request, so the answer is kept until a setting changes.
+// Generation and answer share one word, which tasks read and write whole:
+// two words could pair one task's answer with another's generation.
 bool web_setup_mode(void)
 {
+    static volatile uint32_t cached; // generation << 2 | 2 (valid) | answer
+    uint32_t gen = kb_settings_generation() & 0x3fffffffu;
+    uint32_t c = cached;
+    if ((c & 2) && c >> 2 == gen) {
+        return c & 1;
+    }
     cJSON *doc = kb_settings_load("setup");
     bool done = doc && kb_json_bool(doc, "done", false);
     cJSON_Delete(doc);
+    cached = gen << 2 | 2 | (done ? 0 : 1);
     return !done;
 }
 

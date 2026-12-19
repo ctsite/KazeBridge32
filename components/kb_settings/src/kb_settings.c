@@ -24,6 +24,9 @@ static const char *TAG = "boot";
 static SemaphoreHandle_t s_lock;
 static uint32_t s_boot_count;
 static char s_recorded_reason[24];
+// Counts writes to the settings namespace, so readers can cache a
+// document's answer until any document changes.
+static volatile uint32_t s_generation;
 
 static char *read_text(const char *key, size_t *out_len)
 {
@@ -61,7 +64,14 @@ static esp_err_t write_text(const char *key, const char *text, size_t len)
         err = nvs_commit(h);
     }
     nvs_close(h);
+    // After the write: a reader that saw the new count reads the new text.
+    s_generation++;
     return err;
+}
+
+uint32_t kb_settings_generation(void)
+{
+    return s_generation;
 }
 
 static void sys_init(void)
@@ -168,6 +178,7 @@ esp_err_t kb_settings_erase(const char *key)
         nvs_commit(h);
         nvs_close(h);
     }
+    s_generation++;
     xSemaphoreGiveRecursive(s_lock);
     return err;
 }
@@ -175,7 +186,9 @@ esp_err_t kb_settings_erase(const char *key)
 esp_err_t kb_settings_erase_all(void)
 {
     xSemaphoreTakeRecursive(s_lock, portMAX_DELAY);
-    return nvs_flash_erase();
+    esp_err_t err = nvs_flash_erase();
+    s_generation++;
+    return err;
 }
 
 bool kb_settings_exists(const char *key)
