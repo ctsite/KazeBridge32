@@ -37,7 +37,7 @@ An account the bridge can no longer sign in to puts an alert above the list: "Si
 
 The unit list ends with **Add Devices**, which runs the same discovery as [setup](setup-flow.md#discover) and adds the chosen units without leaving the settings pages.
 
-**Accounts**, when the bridge runs an integration that signs in (never on a [reduced bridge](architecture.md#full-and-reduced-bridges)): one row per such brand, with its mark, "<brand> Account", and "Signed in as <user>", "Signing in…", "Sign-in failed." or "Not signed in". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, or sign out after a confirmation that the devices stay but those reached through the cloud stop answering.
+**Accounts**, when the bridge runs an integration that signs in (never on a [reduced bridge](architecture.md#full-and-reduced-bridges)): one row per such brand, with its mark, "<brand> Account", and "Signed in as <user>", "Signing in…", "Sign-in failed." or "Not signed in". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, or sign out after a confirmation that says how many of its devices go with it: signing out removes the account's devices from the bridge, and so from the home app (with their rooms and automations there) and MQTT (user's decision, 2026-12-19).
 
 The section ends with links:
 
@@ -101,6 +101,8 @@ Labels are translated like the rest of the UI. Versions, chip names and addresse
 
 Header: status dot, unit name, and state text with its freshness, as in the Status row ("Online · updated 12 s ago · 2 errors today", "no reply for 4 min").
 
+A unit whose kind the chosen platform doesn't show gets a warning under the header: "Matter doesn't support this kind of device, so it doesn't appear in your smart home app. You can still use it on this page and over MQTT." Today that is a dehumidifier with Matter, which has no dehumidifier device type (user's decision, 2026-12-19; [homekit-matter.md](homekit-matter.md#matter)). The platform's kinds come from `platform_kinds` in `GET /api/info`, so the page names no kind itself.
+
 **Controls**, a card right under the header, for checking a unit and finding which one it is. It is the unit's state too, so there is no separate state card. Everything the unit offers is always drawn, and a control that can't be used is dimmed rather than hidden, so nothing moves under a finger:
 
 - What the unit is doing ("Cooling to 26°", "Off", a dehumidifier's "Drying to 55%"), and under it the readings: room and outdoor temperature, humidity, PM2.5, "Tank full". The unit's mark moves while the unit reports that it is on and answers. It follows what the unit reports, not a change still on its way, so the mark starting or stopping is also the answer to a tap on power: air flows from an air conditioner, in the heat colour while heating; the water in a dehumidifier's drop rises and falls; the fan of an air purifier, heat exchanger or fan turns faster at higher fan speeds. On an air conditioner the small fan by the fan speed turns instead. The device lists in setup and discovery keep their marks still.
@@ -139,7 +141,7 @@ A status line above the form: "Connected to host:port", "Connecting to host:port
 | Enable MQTT | switch | off |
 | Broker | text | empty. Saving with MQTT on and no broker fails: the field turns red, "Enter the broker’s address." shows under the form, a toast says "Not saved." with the same reason, and the cursor moves to the field; nothing is filled in for the person (user's decision, 2026-12-18, replacing the same day's `homeassistant.local` default). The bridge refuses it too (`bad_host`) |
 | Port | digits | 1883 |
-| Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone. Not offered on a [reduced bridge](architecture.md#full-and-reduced-bridges) |
+| Use TLS | switch | off. Turning it on changes a port of 1883 to 8883, and turning it off changes 8883 back. Any other port is left alone. Not offered on a [reduced bridge](architecture.md#full-and-reduced-bridges). Saving it on past the [connection limit](architecture.md#flash-and-memory) saves nothing, and a toast says "Not saved. The bridge has reached its connection limit, so it has no resources for MQTT over TLS. Sign out of an account first, or turn off TLS." (user's decision, 2026-12-19) |
 | Username | text | |
 | Password | password | |
 | Device name | `[A-Za-z0-9_-]`, up to 32 characters; the MQTT device topic ([mqtt.md](mqtt.md#topic-names)). Other characters are taken out as they are typed, and the line "Use up to 32 letters, digits, - or _ in the device name." says why. Left empty, its placeholder shows the default and saving restores it | `kaze_<bridge ID>`, or `<prefix>_<bridge ID>` with a prefix from 0.2 or a custom build |
@@ -204,4 +206,4 @@ A wrong password says so under the field and counts toward the sign-in limit. On
 
 ## Switching platform
 
-The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The page puts it on Status, in the Bridge section under the Platform row: "Switch to Matter…" asks first: the bridge restarts with the other platform; remove "KazeBridge32 xxxx" from the home app first, and pair again with the code shown afterwards; devices and settings are kept. It then calls `PUT /api/platform`, waits for the restart and opens the pairing code. A platform the image doesn't carry is not offered.
+The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The page puts it on Status, in the Bridge section under the Platform row: "Switch to Matter…" asks first: the bridge restarts with the other platform; remove "KazeBridge32 xxxx" from the home app first, and pair again with the code shown afterwards; devices and settings are kept. When the other platform doesn't show some of the units, the question names them: "Matter doesn't support <names>: they will stay on the bridge, but not in the app." It then calls `PUT /api/platform`, waits for the restart and opens the pairing code. A platform the image doesn't carry is not offered.

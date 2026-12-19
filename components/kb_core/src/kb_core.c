@@ -1241,6 +1241,7 @@ esp_err_t kb_core_init(void)
     int poll_slots, tls_slots;
     settle_edition(&poll_slots, &tls_slots);
     g_core.tls = xSemaphoreCreateCounting(tls_slots, tls_slots);
+    g_core.tls_slots = tls_slots;
     g_core.poll_slots = xSemaphoreCreateCounting(poll_slots, poll_slots);
     uint8_t mac[6] = {0};
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
@@ -1621,6 +1622,13 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     if (!in || !in->account || !in->account_sign_in) {
         return ESP_ERR_NOT_FOUND;
     }
+    if (in->account->keeps_tls && !kb_core_tls_keep_fits(in->id)) {
+        ESP_LOGW("cloud", "%s account: not signed in, the connection limit is reached", in->brand);
+        if (err_len) {
+            strlcpy(err, "connection limit", err_len);
+        }
+        return ESP_ERR_NOT_ALLOWED;
+    }
     sign_in_job_t *job = calloc(1, sizeof(*job));
     if (!job) {
         return ESP_ERR_NO_MEM;
@@ -1639,6 +1647,9 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     esp_err_t res = core_run_in_worker(sign_in_work, sign_in_drop, job, stack, 45000);
     if (slot) {
         xSemaphoreGive(g_core.poll_slots);
+    }
+    if (res == ESP_ERR_NOT_ALLOWED) {
+        res = ESP_FAIL; // that answer means the connection limit
     }
     if (res == ESP_ERR_TIMEOUT) {
         // The worker owns the job now.
@@ -1669,8 +1680,11 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     return res;
 }
 
-esp_err_t kb_core_account_sign_out(const char *integration)
+esp_err_t kb_core_account_sign_out(const char *integration, int *removed)
 {
+    if (removed) {
+        *removed = 0;
+    }
     int i = core_integ_index(integration);
     if (i < 0) {
         return ESP_ERR_NOT_FOUND;
@@ -1686,7 +1700,33 @@ esp_err_t kb_core_account_sign_out(const char *integration)
     kb_settings_erase(key);
     g_core.acct[i].state = KB_ACCOUNT_NONE;
     g_core.acct[i].error[0] = '\0';
-    ESP_LOGI("cloud", "%s account: signed out", in->brand);
+    // What its account listed goes, so none of it can be added again
+    // without signing in.
+    core_discovery_forget(in->id);
+    // Its units go too (user's decision, 2026-12-19), the same way as when
+    // each is removed on its own: HomeKit, Matter and MQTT drop them. The
+    // session is stopped first, as it is when units are removed after a
+    // sign-out by hand.
+    int n = 0;
+    for (;;) {
+        char id[KB_ID_LEN] = "";
+        core_lock();
+        for (int u = 0; u < g_core.n_units; u++) {
+            if (strcmp(g_core.units[u]->info.integration, in->id) == 0) {
+                strlcpy(id, g_core.units[u]->info.id, sizeof(id));
+                break;
+            }
+        }
+        core_unlock();
+        if (!id[0] || kb_core_unit_remove(id) != ESP_OK) {
+            break;
+        }
+        n++;
+    }
+    if (removed) {
+        *removed = n;
+    }
+    ESP_LOGI("cloud", "%s account: signed out; %d device(s) removed", in->brand, n);
     core_emit(KB_EV_ACCOUNT, NULL);
     return ESP_OK;
 }
@@ -1758,6 +1798,54 @@ bool kb_core_tls_acquire(uint32_t timeout_ms)
 void kb_core_tls_release(void)
 {
     xSemaphoreGive(g_core.tls);
+}
+
+void kb_core_tls_keeper(const char *who, bool keeps)
+{
+    if (!who || !who[0]) {
+        return;
+    }
+    core_lock();
+    int free_at = -1;
+    bool found = false;
+    for (int i = 0; i < (int)(sizeof(g_core.tls_keepers) / sizeof(g_core.tls_keepers[0])); i++) {
+        if (strcmp(g_core.tls_keepers[i], who) == 0) {
+            if (!keeps) {
+                g_core.tls_keepers[i][0] = '\0';
+            }
+            found = true;
+        } else if (!g_core.tls_keepers[i][0] && free_at < 0) {
+            free_at = i;
+        }
+    }
+    if (keeps && !found && free_at >= 0) {
+        strlcpy(g_core.tls_keepers[free_at], who, sizeof(g_core.tls_keepers[0]));
+    }
+    core_unlock();
+}
+
+bool kb_core_tls_keep_fits(const char *who)
+{
+    int kept = 0;
+    core_lock();
+    for (int i = 0; i < (int)(sizeof(g_core.tls_keepers) / sizeof(g_core.tls_keepers[0])); i++) {
+        if (g_core.tls_keepers[i][0] && (!who || strcmp(g_core.tls_keepers[i], who) != 0)) {
+            kept++;
+        }
+    }
+    for (int i = 0; i < g_core.n_integ; i++) {
+        const kb_integration_t *in = g_core.integ[i];
+        // An account keeps its connection only while it has units (user's
+        // decision, 2026-12-19): without any it connects only to sign in
+        // and list devices, on a request's slot.
+        if (in->account && in->account->keeps_tls && (!who || strcmp(in->id, who) != 0) &&
+            kb_core_account_state(in->id, NULL, 0) != KB_ACCOUNT_NONE && kb_core_integration_units(in->id) > 0) {
+            kept++;
+        }
+    }
+    int slots = g_core.tls_slots;
+    core_unlock();
+    return kept + 1 <= slots - 1;
 }
 
 const char *kb_core_bridge_mac_hex(void)

@@ -62,6 +62,7 @@ OPTIONS = {
     "KB_INT_DAIKIN": ("bool", "CONFIG_KB_INT_DAIKIN", None),
     "KB_INT_PANASONIC": ("bool", "CONFIG_KB_INT_PANASONIC", None),
     "KB_INT_HITACHI": ("bool", "CONFIG_KB_INT_HITACHI", None),
+    "KB_INT_EXOSITE": ("bool", "CONFIG_KB_INT_EXOSITE", None),
     # Smart home platforms
     "KB_MATTER": ("bool", None, None),
     # Web UI languages
@@ -226,7 +227,7 @@ def split_list(s):
 
 def check_values(v, langs_path=LANGUAGES):
     """Checks that need more than the type, with messages for people."""
-    if not (v["KB_INT_DAIKIN"] or v["KB_INT_PANASONIC"] or v["KB_INT_HITACHI"]):
+    if not (v["KB_INT_DAIKIN"] or v["KB_INT_PANASONIC"] or v["KB_INT_HITACHI"] or v["KB_INT_EXOSITE"]):
         raise ConfigError("at least one brand (KB_INT_*) must stay on")
     default, known = language_codes(langs_path)
     picked = split_list(v["KB_UI_LANGUAGES"])
@@ -517,7 +518,8 @@ def selftest():
         expect('#undef KB_OTA_BETA_URL\n#define KB_OTA_BETA_URL "beta.json"\n', False)
         expect('/* #undef KB_INT_DAIKIN\n#define KB_INT_DAIKIN 0 */\n', True, lambda g: g["KB_INT_DAIKIN"] == 1)
         expect("#undef KB_INT_DAIKIN\n#define KB_INT_DAIKIN 0\n#undef KB_INT_PANASONIC\n#define KB_INT_PANASONIC 0\n"
-               "#undef KB_INT_HITACHI\n#define KB_INT_HITACHI 0\n", False)  # no brand left
+               "#undef KB_INT_HITACHI\n#define KB_INT_HITACHI 0\n#undef KB_INT_EXOSITE\n#define KB_INT_EXOSITE 0\n",
+               False)  # no brand left
         expect('#undef KB_UI_LANGUAGES\n#define KB_UI_LANGUAGES "xx-nope"\n', False)
         expect('#undef KB_WIFI_PASSWORD\n#define KB_WIFI_PASSWORD "secret12"\n', False)  # no SSID
         expect("int x;\n", False)

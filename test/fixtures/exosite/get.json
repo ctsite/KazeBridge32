@@ -1,0 +1,64 @@
+{
+ "status": "ok",
+ "response": "get",
+ "data": {
+  "users": [
+   {
+    "role": "owner",
+    "email": "owner@example.com"
+   },
+   {
+    "role": "guest",
+    "email": "guest@example.com"
+   }
+  ],
+  "status": {
+   "H06": 23,
+   "H12": 0,
+   "H0E": 3,
+   "H00": 0,
+   "type": "subscribe",
+   "H03": 48,
+   "H07": 74,
+   "H02": 0
+  },
+  "fields": [
+   "H06",
+   "H12",
+   "H0E",
+   "H00",
+   "H03",
+   "H07",
+   "H02"
+  ],
+  "profile": {
+   "cert": {
+    "validity": {
+     "not_after": "01/01/31",
+     "not_before": "01/01/01"
+    },
+    "fingerprint": {
+     "sha1": "0000000000000000000000000000000000000000"
+    }
+   },
+   "module": {
+    "firmware_version": "2.8.3",
+    "local_ip": "192.0.2.23",
+    "ssid": "example",
+    "mac_address": "02AABBCCDDEE"
+   },
+   "esh": {
+    "brand": "HOTAI",
+    "esh_version": "4.0.0",
+    "class": 0,
+    "device_id": "4",
+    "model": "HT016A"
+   }
+  },
+  "calendar": [],
+  "device": "02AABBCCDDEE0011223344FF",
+  "connected": 1,
+  "device_state": "idle"
+ },
+ "id": 11
+}

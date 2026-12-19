@@ -192,7 +192,11 @@ const char *kb_account_state_name(kb_account_state_t s);
 
 esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password,
                                   char *err, size_t err_len);
-esp_err_t kb_core_account_sign_out(const char *integration);
+// ESP_ERR_NOT_ALLOWED: the account would go past the connection limit
+// (kb_core_tls_keep_fits); nothing is sent.
+// Signing out also removes the integration's units, and so takes them out
+// of HomeKit, Matter and MQTT; *removed (may be NULL) is how many went.
+esp_err_t kb_core_account_sign_out(const char *integration, int *removed);
 kb_account_state_t kb_core_account_state(const char *integration, char *user, size_t user_len);
 
 // For integrations: report the account session's state.

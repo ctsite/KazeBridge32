@@ -311,8 +311,21 @@ cJSON *json_info(const web_ctx_t *ctx)
         cJSON_AddNullToObject(o, "edition_reason");
     }
     cJSON *plats = cJSON_AddArrayToObject(o, "platforms");
+    cJSON *pk = cJSON_AddObjectToObject(o, "platform_kinds");
     for (int i = 0; i < kb_platform_count(); i++) {
-        cJSON_AddItemToArray(plats, cJSON_CreateString(kb_platform_get(i)->id));
+        const kb_platform_t *p = kb_platform_get(i);
+        cJSON_AddItemToArray(plats, cJSON_CreateString(p->id));
+        // The kinds it shows, or null for every kind.
+        if (!p->kinds) {
+            cJSON_AddNullToObject(pk, p->id);
+            continue;
+        }
+        cJSON *ks = cJSON_AddArrayToObject(pk, p->id);
+        for (int k = KB_KIND_CLIMATE; k < 32; k++) {
+            if ((p->kinds & KB_KIND_BIT(k)) && kb_kind_from_name(kb_kind_name((kb_kind_t)k)) == (kb_kind_t)k) {
+                cJSON_AddItemToArray(ks, cJSON_CreateString(kb_kind_name((kb_kind_t)k)));
+            }
+        }
     }
     cJSON_AddStringToObject(o, "admin", auth_admin_name(auth_admin()));
     cJSON_AddBoolToObject(o, "admin_set", auth_admin_set());

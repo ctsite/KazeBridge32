@@ -63,6 +63,8 @@ typedef struct {
     } subs[KB_MAX_SUBSCRIBERS];
     int n_subs;
     SemaphoreHandle_t tls;
+    int tls_slots;
+    char tls_keepers[2][12]; // services that keep a TLS connection (kb_core_tls_keeper)
     SemaphoreHandle_t poll_slots;
     char mac_hex[13];
     kb_edition_t edition;
@@ -112,3 +114,5 @@ esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void (*drop)(void *arg)
                              uint32_t timeout_ms);
 
 void core_discovery_init(void);
+// Drops what discovery found for an integration (its account signed out).
+void core_discovery_forget(const char *integration);

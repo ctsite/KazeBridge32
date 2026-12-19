@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Exosite"
+
+    config KB_INT_EXOSITE
+        bool "Appliances on the Exosite cloud (HOTAI Smart Home)"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_EXOSITE_SESSION_STACK
+        int "Stack of the cloud session task (bytes)"
+        depends on KB_INT_EXOSITE
+        default 8192
+        help
+            The session task signs in over HTTPS and runs the WebSocket to
+            the cloud, TLS handshakes included. It exists only while an
+            Exosite account is signed in, and logs its unused stack once
+            after the first connection.
+
+    config KB_INT_EXOSITE_MAX_DEVICES
+        int "Most devices of one Exosite account"
+        depends on KB_INT_EXOSITE
+        range 1 64
+        default 16
+
+endmenu

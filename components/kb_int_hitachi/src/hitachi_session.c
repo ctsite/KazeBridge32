@@ -987,12 +987,14 @@ static void session_task(void *arg)
     hi_session_t *S = arg;
     char err[KB_ERR_LEN] = "";
     uint32_t backoff_s = 0;
-    bool need_list = true; // check the login and read the device list once after start
     bool rejected = false;
 
+    // Connected only while units need it: an account without units keeps
+    // no connection (user's decision, 2026-12-19). Its login was checked
+    // when it signed in, and discovery reads the device list on its own.
     while (!S->stop) {
         int units = units_open();
-        if (rejected || (!need_list && units == 0)) {
+        if (rejected || units == 0) {
             if (!rejected) {
                 set_state(KB_ACCOUNT_CONNECTED, NULL);
             }
@@ -1018,9 +1020,6 @@ static void session_task(void *arg)
             // The slot covers the HTTPS calls one after another, then the
             // permanent connection, until it closes.
             r = session_login(S, units > 0, &mqtt_up, err, sizeof(err));
-            if (r == ESP_OK) {
-                need_list = false;
-            }
             if (!S->stack_logged && (r == ESP_OK || mqtt_up)) {
                 // The handshakes are the deepest this task goes; report
                 // the margin once, to size CONFIG_KB_INT_HITACHI_SESSION_STACK.

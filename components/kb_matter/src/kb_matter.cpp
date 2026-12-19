@@ -43,6 +43,12 @@ static const char *TAG = "matter";
 // The longest a commissioning window may stay open on a commissioned
 // device (Matter 5.4.2.3).
 #define PAIRING_WINDOW_S (15 * 60)
+// The kinds with a Matter device type that controllers show. Dehumidifiers
+// have none, so they stay HomeKit and MQTT only (user's decision,
+// 2026-12-19); the page says so (kb_platform_t.kinds).
+#define MT_KINDS                                                                                     \
+    (KB_KIND_BIT(KB_KIND_CLIMATE) | KB_KIND_BIT(KB_KIND_AIR_PURIFIER) | KB_KIND_BIT(KB_KIND_VENTILATOR) | \
+     KB_KIND_BIT(KB_KIND_FAN))
 
 // ---- Commissioning data -----------------------------------------------------
 
@@ -436,8 +442,7 @@ static void add_unit(const kb_unit_info_t *u)
     if (!u->supported || s_n >= CONFIG_KB_MAX_UNITS || find_unit(u->id)) {
         return;
     }
-    if (u->kind != KB_KIND_CLIMATE && u->kind != KB_KIND_AIR_PURIFIER && u->kind != KB_KIND_VENTILATOR &&
-        u->kind != KB_KIND_FAN) {
+    if (!(MT_KINDS & KB_KIND_BIT(u->kind))) {
         ESP_LOGI(TAG, "%s: no Matter device type for this kind of unit", u->name);
         return;
     }
@@ -787,6 +792,9 @@ static const kb_platform_t s_platform = {
     .pairing = mt_pairing,
     .controllers = mt_controllers,
     .unpair = mt_unpair,
+    .mem_base = 0,
+    .mem_per_unit = 0,
+    .kinds = MT_KINDS,
 };
 
 extern "C" const kb_platform_t *kb_matter_platform(void)

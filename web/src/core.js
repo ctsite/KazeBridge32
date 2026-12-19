@@ -184,6 +184,20 @@ function toast(msg) {
   S.toastUntil = Date.now() + 4000;
   R();
 }
+// A platform that doesn't show units of this kind, so they stay off the
+// home app (platform_kinds in GET /api/info; null there means every kind).
+// p defaults to the platform chosen.
+function platHides(kind, p) {
+  var i = S.info || {}, ks;
+  p = p || i.platform;
+  ks = p && i.platform_kinds ? i.platform_kinds[p] : null;
+  return !!ks && ks.indexOf(kind) < 0;
+}
+function hideNote(p) {
+  return '<div class="alert w"><span class="warn">' + ic('bang', 22) + '</span><span class="tx">' +
+    T('hideNote', {platform: t('pn.' + (p || S.info.platform))}) + '</span></div>';
+}
+
 function errText(r) {
   if (!r.status) return t('e.network');
   return ('e.' + r.error) in BASE ? t('e.' + r.error, {n: r.data && r.data.retry_s}) : t('e.generic', {code: r.error});

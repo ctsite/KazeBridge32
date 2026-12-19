@@ -316,6 +316,7 @@ function candRow(c) {
   else if (needKey) h += '<span class="bdg bw">' + T(pw ? 'needPw' : 'needKey') + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
   if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : 'cantUse') + '</span>';
+  else if (platHides(c.kind)) h += '<span class="t2" style="color:var(--warn)">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
   if (needKey) h += '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
   else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
@@ -417,8 +418,11 @@ A.acct = function (id) {
 SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
   if (a.state === 'connected') {
+    // Signing out takes the account's devices off the bridge and the home app.
+    var app = t(S.info.platform === 'matter' ? 'appMt' : 'appHk');
     return sheetHead(t('acctOutTitle', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
-      '<p class="note">' + T('acctOutLead', {brand: g.brand}) + '</p>' + sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy});
+      '<p class="note">' + Tn('acctOutLead', g.units || 0, {brand: g.brand, app: app}) + '</p>' +
+      sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy});
   }
   var ready = (S.v.acu || '').length && (S.v.acp || '').length;
   return sheetHead(t('acctTitle', {brand: g.brand}), t('acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
@@ -740,10 +744,16 @@ V.done = function () {
   var i = S.info, hk = i.platform !== 'matter', m = multi();
   var added = cands().filter(function (c) { return c.added; });
   var names = added.map(function (c) { return c.name; }).join(t('listSep'));
+  // Added, but not in the home app: the platform has no place for their kind.
+  var hidden = added.filter(function (c) { return platHides(c.kind); });
   // "Pair Later" leads here before any controller paired.
   var later = S.later && !(S.pairing && S.pairing.paired), app = {app: t(hk ? 'appHk' : 'appMt')};
   var h = '<div class="hero okc">' + ic('check', 40) + '</div><h1 class="big">' + T('doneTitle') + '</h1><p class="lead">' +
-    (later ? T('doneLater', app) : Tn(m ? 'doneAny' : 'done', added.length, app)) + '</p>';
+    (later ? T('doneLater', app) : Tn(m ? 'doneAny' : 'done', added.length - hidden.length, app)) + '</p>';
+  if (hidden.length) {
+    h += '<div class="alert w"><span class="warn">' + ic('bang', 22) + '</span><span class="tx">' + T('doneHidden', {platform: t('pn.' + i.platform),
+      names: hidden.map(function (c) { return c.name; }).join(t('listSep')), app: app.app}) + '</span></div>';
+  }
   h += card(row(t('sumWifi'), i.wifi_ssid) + row(t(m ? 'sumUnitsAny' : 'sumUnits'), names || t('none')) +
     row(t('sumPlat'), t('pn.' + (hk ? 'homekit' : 'matter'))) +
     '<div class="r"><span class="k">' + T('sumPage') + '</span><span class="v">' + esc(i.hostname || '') + '<br>' + esc(i.ip || '') + '</span></div>' +

@@ -63,6 +63,7 @@ static void hitachi_stop(void)
 static const kb_account_decl_t s_account = {
     .user_label = "email",
     .password_max = 64,
+    .keeps_tls = true, // the MQTT connection
 };
 
 static const kb_integration_t s_hitachi = {

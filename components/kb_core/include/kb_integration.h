@@ -83,6 +83,9 @@ typedef struct {
     // Stack of the task that runs account_sign_in; 0 = 10240, room for a
     // TLS handshake. Less when the integration does TLS in a task of its own.
     uint32_t sign_in_stack;
+    // A signed-in account keeps a TLS connection open (a cloud session),
+    // so it counts against the connection limit (kb_core_tls_keep_fits).
+    bool keeps_tls;
 } kb_account_decl_t;
 
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
@@ -199,6 +202,15 @@ void kb_unit_set_unsupported(kb_unit_t *unit, const char *reason);
 // bridge-wide number of slots. Returns false when no slot freed up in time.
 bool kb_core_tls_acquire(uint32_t timeout_ms);
 void kb_core_tls_release(void);
+
+// The connection limit. A connection that stays open (a signed-in account
+// whose decl keeps_tls, or MQTT over TLS) keeps one of those slots, and
+// all slots but one may be kept, so requests always have one
+// (docs/architecture.md#flash-and-memory). Services other than accounts
+// say whether they keep one; who is an integration id or a service name
+// ("mqtt"). Fits says whether who may keep one, counting everyone else.
+void kb_core_tls_keeper(const char *who, bool keeps);
+bool kb_core_tls_keep_fits(const char *who);
 
 // The bridge's base MAC as 12 lowercase hex digits; for deterministic
 // identifiers such as the BRP072C terminal UUID.

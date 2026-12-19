@@ -68,16 +68,35 @@
     ['panasonic:demo-ap-01', 4, 'air_purifier', 'Smart App', true, other(true, L.modes[1][0], {pm25: 12, fan: 'auto'})],
     ['panasonic:demo-fan-01', 5, 'fan', 'TaiSEIA', false, other(false, L.modes[2][1], {fan: '3', swing_h: true})],
     ['daikin:020000a10004', 6, 'climate', 'BRP069', false, climate(false, 'cool', 26, 28, 'auto')],
-    ['hitachi:demo-ac-01', 7, 'climate', 'AirCloud Home', true, climate(false, 'cool', 26, 27, 'auto')]
+    ['hitachi:demo-ac-01', 7, 'climate', 'AirCloud Home', true, climate(false, 'cool', 26, 27, 'auto')],
+    ['exosite:02000000e0010000000000aa', 8, 'dehumidifier', 'Exosite', true,
+      other(false, L.modes[0][0], {humidity: 68, target_humidity: 50})]
   ];
-  var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi'};
+  var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite'};
+  // As the firmware declares them: accounts that keep a TLS connection
+  // (they and MQTT over TLS count against the connection limit, 4 slots
+  // with one always left), and the kinds each platform shows (null: all).
+  var KEEPS_TLS = {hitachi: true, exosite: true}, TLS_SLOTS = 4;
+  var PLATFORM_KINDS = {homekit: null, matter: ['climate', 'air_purifier', 'ventilator', 'fan']};
+  function integUnits(gid) {
+    return B.units.filter(function (u) { return u.integration === gid; }).length;
+  }
+  function keepFits(who) {
+    // An account keeps its connection only while it has devices.
+    var kept = Object.keys(B.accounts).filter(function (k) {
+      return KEEPS_TLS[k] && k !== who && B.accounts[k].state !== 'none' && integUnits(k);
+    }).length;
+    if (who !== 'mqtt' && B.mqtt.enabled && B.mqtt.tls) kept++;
+    return kept + 1 <= TLS_SLOTS - 1;
+  }
 
   var B;
   function reset() {
     B = {
       started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
-      accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null}},
+      accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
+        exosite: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null}
     };
@@ -155,14 +174,14 @@
   }
 
   function info() {
-    var ints = [['daikin', true], ['panasonic', false], ['hitachi', false]].map(function (g) {
+    var ints = [['daikin', true], ['panasonic', false], ['hitachi', false], ['exosite', false]].map(function (g) {
       var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
         account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
-      platform: B.platform, platforms: ['homekit', 'matter'], admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
+      platform: B.platform, platforms: ['homekit', 'matter'], platform_kinds: PLATFORM_KINDS, admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
       edition: 'full', edition_reason: null};
   }
   function bridgeSummary() {
@@ -282,6 +301,7 @@
     var found = [0, 1, 2, 6];
     if (B.accounts.panasonic.state === 'connected') found.push(3, 4, 5);
     if (B.accounts.hitachi.state === 'connected') found.push(7);
+    if (B.accounts.exosite.state === 'connected') found.push(8);
     B.cands = [];
     emit({type: 'discovery', running: true});
     function add(i) {
@@ -303,9 +323,17 @@
     if (!a) return err(404, 'not_found');
     if (method === 'DELETE') {
       a.state = 'none'; a.user = null;
+      // The account's devices go with it.
+      var gone = B.units.filter(function (u) { return u.integration === gid; });
+      B.units = B.units.filter(function (u) { return u.integration !== gid; });
+      B.cands = B.cands.filter(function (c) { return c.integration !== gid; });
+      log('I', 'cloud', gid + ' account: signed out; ' + gone.length + ' device(s) removed');
       emit({type: 'account', integration: gid, state: 'none'});
-      return ok();
+      if (gone.length) emit({type: 'units'});
+      emit({type: 'discovery', running: B.disc});
+      return ok({removed: gone.length});
     }
+    if (KEEPS_TLS[gid] && !keepFits(gid)) return err(409, 'connection_limit');
     a.state = 'connecting';
     emit({type: 'account', integration: gid, state: 'connecting'});
     return new Promise(function (done) {
@@ -332,6 +360,7 @@
     if (topic !== null && (typeof topic !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(topic))) return err(400, 'bad_topic');
     if (typeof tele !== 'number' || tele < 10 || tele > 3600) return err(400, 'bad_request');
     if (('enabled' in d ? d.enabled : q.enabled) && !host) return err(400, 'bad_host');
+    if (('enabled' in d ? d.enabled : q.enabled) && ('tls' in d ? d.tls : q.tls) && !keepFits('mqtt')) return err(409, 'connection_limit');
     ['enabled', 'host', 'port', 'tls', 'user', 'telemetry_s', 'ha_discovery'].forEach(function (k) { if (k in d) q[k] = d[k]; });
     q.topic = topic;
     if ('password' in d) q.password_set = d.password !== null;
@@ -482,9 +511,11 @@
         });
         return ok({}, 202);
       case 'PUT /api/units':
-        var added = 0;
+        var added = 0, limited = 0;
         ((body && body.ids) || []).forEach(function (id) {
           if (unit(id)) return;
+          var gid = id.split(':')[0];
+          if (KEEPS_TLS[gid] && !integUnits(gid) && !keepFits(gid)) { limited++; return; }
           for (var i = 0; i < DEVICES.length; i++) if (DEVICES[i][0] === id) {
             var nu = unitFrom(i);
             B.units.push(nu);
@@ -492,7 +523,8 @@
             log('I', 'poll', 'added ' + nu.name + ' (' + (nu.protocol || 'cloud') + ')');
           }
         });
-        emit({type: 'units'});
+        if (added) emit({type: 'units'});
+        if (limited) return err(409, 'connection_limit');
         return ok();
       case 'POST /api/setup/finish':
       case 'PUT /api/setup/screen': return ok();

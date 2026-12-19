@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic and Hitachi run on real devices; the other Daikin adapters are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi and a HOTAI dehumidifier through Exosite's cloud run on real devices; the other Daikin adapters are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -35,3 +35,13 @@ Signing the bridge in with the same account as your phone may sign the phone's a
 | airCloud Go, airCloud Pro | Other regions and buildings | No | Other cloud services, which the bridge doesn't use |
 
 No local interface is known for these units, so the bridge signs in to Hitachi's cloud with the app's account, and marks the units as reached through the cloud. If a local way is found, the bridge will prefer it.
+
+## Exosite
+
+Some makers run their app on Exosite's platform. On the bridge they share one brand, **Exosite**: sign in there with the account of the app below. The first is HOTAI Smart Home, the app for the own-brand (OEM) appliances of Hotai (和泰興業), Daikin's distributor in Taiwan.
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| [和泰智慧家](https://apps.apple.com/tw/app/id1563142024) (HOTAI Smart Home) | Taiwan | Cloud account | HOTAI dehumidifiers connected to the app (models HT016A, HT046A, HT046SCT and HT070SCT) |
+
+No local interface is known for these units, so the bridge signs in to the app's cloud and marks the units as reached through the cloud. Only email accounts work: an account opened with Google, Apple or Facebook sign-in can't be used, but its owner can share the devices with an email account. Air conditioners and other appliances on the account are listed, but can't be added yet. Dehumidifiers appear in Apple Home through HomeKit, and over MQTT. Matter has no dehumidifier device type, so with Matter they stay on the bridge's pages and MQTT, and the pages say so ([homekit-matter.md](../homekit-matter.md#matter)).

@@ -1,0 +1,1 @@
+{"status": "ok", "response": "lst_device", "data": [{"owner": "owner@example.com", "device": "02AABBCCDDEE0011223344FF", "properties": {"displayName": "除濕機"}, "role": "guest"}, {"owner": "guest@example.com", "device": "02AABBCCDDEF5566778899AA", "properties": {}, "role": "owner"}], "id": 2}

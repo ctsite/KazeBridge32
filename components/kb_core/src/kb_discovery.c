@@ -29,9 +29,10 @@ static struct {
     esp_timer_handle_t forget;      // frees the list a while after discovery
     bool running;
     int tasks;
-    // By integration index: a discover task runs, it is wanted again once
-    // that one ends, and the last one failed.
-    uint32_t busy, again, failed;
+    bool runner;                    // the task that searches integrations in turn
+    // By integration index: being searched, waiting its turn (or wanted
+    // once more after the search running now), and the last search failed.
+    uint32_t busy, wanted, failed;
     bool has_probe;
     char probe_integ[16];
     char probe_address[64];
@@ -76,6 +77,30 @@ static void forget_later(void)
     }
     esp_timer_stop(d.forget);
     esp_timer_start_once(d.forget, CANDIDATES_KEPT_US);
+}
+
+// With the lock held: drop the candidates of one integration.
+static void drop_integration(const char *integration)
+{
+    int w = 0;
+    size_t n = strlen(integration);
+    for (int r = 0; r < d.n; r++) {
+        kb_candidate_t *c = &d.items[r];
+        if (strncmp(c->id, integration, n) == 0 && c->id[n] == ':') {
+            cJSON_Delete(c->cfg);
+        } else {
+            d.items[w++] = *c;
+        }
+    }
+    d.n = w;
+}
+
+void core_discovery_forget(const char *integration)
+{
+    core_lock();
+    drop_integration(integration);
+    core_unlock();
+    core_emit(KB_EV_DISCOVERY, NULL);
 }
 
 static kb_candidate_t *find_candidate(const char *id)
@@ -135,11 +160,38 @@ static void on_found(kb_candidate_t *c, void *ctx)
     core_emit(KB_EV_DISCOVERY, c->id);
 }
 
+// One task searches the integrations in turn, in their registration order
+// (user's decision, 2026-12-19): started together, their tasks and
+// handshakes took most of the internal RAM for a moment.
 static void discover_task(void *arg)
 {
-    const kb_integration_t *in = arg;
-    uint32_t bit = 1u << core_integ_index(in->id);
+    (void)arg;
     for (;;) {
+        core_lock();
+        int i = 0;
+        while (i < g_core.n_integ && !(d.wanted & (1u << i))) {
+            i++;
+        }
+        if (i >= g_core.n_integ) {
+            d.runner = false;
+            d.tasks--;
+            bool done = d.tasks == 0;
+            if (done) {
+                d.running = false;
+                forget_later();
+            }
+            core_unlock();
+            if (done) {
+                ESP_LOGI(TAG, "Discovery finished");
+                core_emit(KB_EV_DISCOVERY, NULL);
+            }
+            break;
+        }
+        uint32_t bit = 1u << i;
+        const kb_integration_t *in = g_core.integ[i];
+        d.wanted &= ~bit;
+        d.busy |= bit;
+        core_unlock();
         esp_err_t err = in->discover(DISCOVER_TIMEOUT_MS, on_found, (void *)in);
         bool failed = err != ESP_OK && err != ESP_ERR_NOT_FOUND;
         if (failed) {
@@ -147,29 +199,32 @@ static void discover_task(void *arg)
         }
         core_lock();
         d.failed = failed ? d.failed | bit : d.failed & ~bit;
-        bool more = d.again & bit;
-        d.again &= ~bit;
-        if (!more) {
-            d.busy &= ~bit;
-        }
+        d.busy &= ~bit;
         core_unlock();
-        if (!more) {
-            break;
-        }
-    }
-    core_lock();
-    d.tasks--;
-    bool done = d.tasks == 0;
-    if (done) {
-        d.running = false;
-        forget_later();
-    }
-    core_unlock();
-    if (done) {
-        ESP_LOGI(TAG, "Discovery finished");
         core_emit(KB_EV_DISCOVERY, NULL);
     }
     vTaskDelete(NULL);
+}
+
+// With the lock held: make sure the task runs for what is wanted.
+static bool runner_start(void)
+{
+    if (d.runner) {
+        return true;
+    }
+    d.runner = true;
+    d.tasks++;
+    d.running = true;
+    if (xTaskCreate(discover_task, "kb_disc", DISCOVER_STACK, NULL, 4, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "Discovery: no memory for its task");
+        d.runner = false;
+        d.tasks--;
+        d.failed |= d.wanted;
+        d.wanted = 0;
+        d.running = d.tasks > 0;
+        return false;
+    }
+    return true;
 }
 
 esp_err_t kb_core_discover_start(void)
@@ -181,38 +236,18 @@ esp_err_t kb_core_discover_start(void)
     }
     free_candidates();
     d.has_probe = false;
-    d.running = true;
-    d.tasks = 1; // held until every task is started
     d.failed = 0;
+    d.wanted = 0;
+    for (int i = 0; i < g_core.n_integ; i++) {
+        if (g_core.integ[i]->discover) {
+            d.wanted |= 1u << i;
+        }
+    }
+    if (d.wanted) {
+        runner_start();
+    }
     core_unlock();
     ESP_LOGI(TAG, "Discovery started");
-    for (int i = 0; i < g_core.n_integ; i++) {
-        const kb_integration_t *in = g_core.integ[i];
-        if (!in->discover) {
-            continue;
-        }
-        core_lock();
-        d.tasks++;
-        d.busy |= 1u << i;
-        core_unlock();
-        char name[16];
-        snprintf(name, sizeof(name), "disc_%s", in->id);
-        if (xTaskCreate(discover_task, name, DISCOVER_STACK, (void *)in, 4, NULL) != pdPASS) {
-            ESP_LOGE(TAG, "%s discovery: no memory", in->brand);
-            core_lock();
-            d.tasks--;
-            d.busy &= ~(1u << i);
-            d.failed |= 1u << i;
-            core_unlock();
-        }
-    }
-    core_lock();
-    d.tasks--;
-    bool done = d.tasks == 0;
-    if (done) {
-        d.running = false;
-    }
-    core_unlock();
     core_emit(KB_EV_DISCOVERY, NULL);
     return ESP_OK;
 }
@@ -228,43 +263,19 @@ esp_err_t kb_core_discover_integration(const char *integration)
     core_lock();
     if (d.busy & bit) {
         // Its search may have begun before the sign-in: once more after it.
-        d.again |= bit;
+        d.wanted |= bit;
         core_unlock();
         return ESP_OK;
     }
     // What another account of this brand listed goes.
-    int w = 0;
-    size_t n = strlen(in->id);
-    for (int r = 0; r < d.n; r++) {
-        kb_candidate_t *c = &d.items[r];
-        if (strncmp(c->id, in->id, n) == 0 && c->id[n] == ':') {
-            cJSON_Delete(c->cfg);
-        } else {
-            d.items[w++] = *c;
-        }
-    }
-    d.n = w;
-    d.busy |= bit;
+    drop_integration(in->id);
     d.failed &= ~bit;
-    d.tasks++;
-    d.running = true;
+    d.wanted |= bit;
+    bool started = runner_start();
     core_unlock();
     ESP_LOGI(TAG, "%s: looking for the account's devices", in->brand);
-    char name[16];
-    snprintf(name, sizeof(name), "disc_%s", in->id);
-    if (xTaskCreate(discover_task, name, DISCOVER_STACK, (void *)in, 4, NULL) != pdPASS) {
-        ESP_LOGE(TAG, "%s discovery: no memory", in->brand);
-        core_lock();
-        d.busy &= ~bit;
-        d.failed |= bit;
-        d.tasks--;
-        d.running = d.tasks > 0;
-        core_unlock();
-        core_emit(KB_EV_DISCOVERY, NULL);
-        return ESP_ERR_NO_MEM;
-    }
     core_emit(KB_EV_DISCOVERY, NULL);
-    return ESP_OK;
+    return started ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
 bool kb_core_discover_running(void)
@@ -567,6 +578,19 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
             memcpy(prefix, id, (size_t)(sep - id));
         }
         int ci = core_integ_index(prefix);
+        if (ci >= 0 && g_core.integ[ci]->account && kb_core_account_state(prefix, NULL, 0) == KB_ACCOUNT_NONE) {
+            // Found through an account that has signed out since.
+            result = ESP_ERR_NOT_FOUND;
+            continue;
+        }
+        if (ci >= 0 && g_core.integ[ci]->account && g_core.integ[ci]->account->keeps_tls &&
+            kb_core_integration_units(prefix) == 0 && !kb_core_tls_keep_fits(prefix)) {
+            // Its first unit would keep the account's connection open, and
+            // the connections kept already reach the limit.
+            result = ESP_ERR_NOT_ALLOWED;
+            ESP_LOGW(TAG, "%s not added: the connection limit is reached", id);
+            continue;
+        }
         if (ci >= 0 && !core_unit_fits(g_core.integ[ci], c->cfg, g_core.n_units + 1)) {
             result = ESP_ERR_NO_MEM;
             ESP_LOGW(TAG, "Not enough memory for another unit; %s not added", id);

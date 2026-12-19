@@ -273,6 +273,9 @@ static esp_err_t put_units(web_ctx_t *ctx)
     if (err == ESP_ERR_NOT_FOUND) {
         return web_error(ctx->req, 404, "not_found");
     }
+    if (err == ESP_ERR_NOT_ALLOWED) {
+        return web_error(ctx->req, 409, "connection_limit");
+    }
     return err == ESP_OK ? ok(ctx, 200) : web_error(ctx->req, 500, "storage");
 }
 
@@ -516,7 +519,13 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
 {
     const char *integ = ctx->path + 9;
     if (ctx->req->method == HTTP_DELETE) {
-        return kb_core_account_sign_out(integ) == ESP_OK ? ok(ctx, 200) : web_error(ctx->req, 404, "not_found");
+        int removed = 0;
+        if (kb_core_account_sign_out(integ, &removed) != ESP_OK) {
+            return web_error(ctx->req, 404, "not_found");
+        }
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "removed", removed);
+        return web_json(ctx->req, 200, o);
     }
     if (ctx->req->method != HTTP_POST) {
         return web_error(ctx->req, 405, "bad_method");
@@ -540,6 +549,8 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
         return web_error(ctx->req, 404, "not_found");
     case ESP_ERR_NO_MEM:
         return web_error(ctx->req, 503, "no_memory");
+    case ESP_ERR_NOT_ALLOWED:
+        return web_error(ctx->req, 409, "connection_limit");
     default:
         return web_error(ctx->req, 504, "unreachable");
     }
@@ -993,6 +1004,7 @@ static esp_err_t put_mqtt(web_ctx_t *ctx)
     }
     int status = strcmp(why, "storage") == 0      ? 500
                  : strcmp(why, "needs_full") == 0 ? 409
+                 : strcmp(why, "connection_limit") == 0 ? 409
                  : strcmp(why, "no_memory") == 0  ? 503
                                                   : 400;
     return web_error(ctx->req, status, why);

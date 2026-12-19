@@ -186,7 +186,10 @@ V.status = function () {
 
 A.platAsk = function () {
   var from = S.bridge.platform, to = from === 'matter' ? 'homekit' : 'matter';
-  ask(t('switchTitle', {to: t('pn.' + to)}), t('switchLead', {to: t('pn.' + to), from: t('pn.' + from), app: t('pa.' + from), name: bridgeName()}),
+  // Devices the other platform has no place for say so before the switch.
+  var hid = (S.units || []).filter(function (u) { return u.supported !== false && platHides(u.kind, to); });
+  ask(t('switchTitle', {to: t('pn.' + to)}), t('switchLead', {to: t('pn.' + to), from: t('pn.' + from), app: t('pa.' + from), name: bridgeName()}) +
+    (hid.length ? ' ' + t('switchHidden', {to: t('pn.' + to), names: hid.map(function (u) { return u.name; }).join(t('listSep'))}) : ''),
     t('switchBtn'), 'platGo');
   S.sheet.to = to;
 };
@@ -391,6 +394,7 @@ V.unit = function () {
   var html = '<div class="hdr" style="justify-content:flex-start"><span class="dot big c-' + h + '"></span><h1' + langAttr(u.name) + '>' + esc(u.name) + '</h1></div>' +
     '<p class="lead x-' + h + '" style="font-weight:600;margin-top:6px">' + esc(u.supported === false ? stateWord(u) : unitNote(u)) + '</p>';
   if (u.cloud) html += '<p class="note">' + ic('cloud', 14) + ' ' + T('cloudNote') + '</p>';
+  if (u.supported !== false && platHides(u.kind)) html += hideNote();
   if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
   else html += controls(u) + '<p class="note">' + T('findHint') + '</p>';
   html += hd(t('connHd')) + card(row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + row(t('ck.mac'), u.mac) + row(t('ck.afw'), u.firmware) +
@@ -871,7 +875,7 @@ A.mqSave = function () {
     } else {
       S.mqSaving = false;
       S.mqErr = {bad_topic: 'topic', bad_host: 'host', bad_port: 'port'}[r.error] || null;
-      if (S.mqErr) mqFail(); else fail(r);
+      if (S.mqErr) mqFail(); else if (r.error === 'connection_limit') toast(t('mqLimit')); else fail(r);
     }
     R();
   });

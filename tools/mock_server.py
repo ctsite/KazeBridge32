@@ -74,10 +74,18 @@ SCENARIOS = {
     "mqtt": (["ok", "error"], "MQTT connection result"),
     "command": (["ok", "ignored"], "unit controls: applied after a moment, or accepted but never confirmed by the unit"),
     "ws": (["on", "off"], "live updates over /api/ws, or refused so the page falls back to polling"),
+    "tls_slots": (["4", "3"], "TLS slots of a full bridge; with 3, the connection limit (signed-in Hitachi and Exosite "
+                  "accounts, MQTT over TLS) is reached with two of them"),
 }
 DEFAULTS = {k: v[0][0] for k, v in SCENARIOS.items()}
 
 ADMIN_PASSWORD = "kazebridge"
+# Accounts whose session keeps a TLS connection open, as their firmware
+# declares (keeps_tls); they and MQTT over TLS count against the
+# connection limit.
+KEEPS_TLS = {"hitachi", "exosite"}
+# The kinds each platform shows; None for every kind (kb_platform_t.kinds).
+PLATFORM_KINDS = {"homekit": None, "matter": ["climate", "air_purifier", "ventilator", "fan"]}
 BRIDGE_ID = "0A1B"
 # Matter fabrics once paired: Apple Home's two (the home, and the iPhone's
 # own list), plus Google Home after setup (docs/homekit-matter.md#matter).
@@ -205,6 +213,7 @@ class Bridge:
             self.integrations += [
                 {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
                 {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email"},
+                {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email"},
             ]
             start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
                      "error": ("error", "me@example.com")}[sc["accounts"]]
@@ -257,6 +266,19 @@ class Bridge:
     def reduced(self):
         return self.sc["edition"] != "full"
 
+    def tls_keep_fits(self, who):
+        """Whether who (an account or "mqtt") may keep a TLS connection: all slots but one may be kept.
+        An account keeps one only while it has units."""
+        kept = sum(1 for g in self.integrations if g["id"] in KEEPS_TLS and g["id"] != who
+                   and self.accounts.get(g["id"], {}).get("state", "none") != "none"
+                   and self.integration_units(g["id"]))
+        if who != "mqtt" and self.mqtt["enabled"] and self.mqtt["tls"]:
+            kept += 1
+        return kept + 1 <= int(self.sc["tls_slots"]) - 1
+
+    def integration_units(self, gid):
+        return sum(1 for u in self.units if u["id"].split(":")[0] == gid)
+
     def current(self):
         """The addresses the bridge uses now (made up, apart from a static setting)."""
         if self.ipv4["mode"] == "static":
@@ -284,10 +306,16 @@ class Bridge:
                 ("hitachi:mock-ac-01", "Study", "AirCloud Home", None, "ready", None, True),
                 ("hitachi:mock-dh-02", "Dehumidifier", "AirCloud Home", None, "unsupported", None, True),
             ],
+            "exosite": [
+                ("exosite:02000000e0010000000000aa", "Storeroom", "Exosite", None, "ready", None, True),
+                # Air conditioners on such an account are listed, not yet added.
+                ("exosite:02000000e0020000000000bb", "Air Conditioner", "Exosite", None, "unsupported", None, True),
+            ],
         }[integration]
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
-                 "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier"}
-        brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi"}[integration]
+                 "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
+                 "02000000e0010000000000aa": "dehumidifier"}
+        brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite"}[integration]
         out = []
         for cid, name, proto, ip, status, cred, cloud in base:
             out.append({
@@ -401,6 +429,8 @@ class Bridge:
             "version": self.version, "chip": "ESP32", "mode": self.mode, "setup_screen": self.setup_screen,
             "wifi_ssid": self.net_ssid if joined else None, "lang": self.lang, "platform": self.platform,
             "platforms": ["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"],
+            "platform_kinds": {p: PLATFORM_KINDS[p] for p in (["homekit", "matter"] if self.sc["platforms"] == "both"
+                                                              else ["homekit"])},
             "admin": self.admin, "admin_set": self.admin == "set", "logged_in": logged_in, "integrations": ints,
             "edition": "reduced" if self.reduced() else "full",
             "edition_reason": self.sc["edition"] if self.reduced() else None,
@@ -1069,12 +1099,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         d = self.json_body() or {}
         b = self.b
-        added = missing = 0
+        added = missing = limited = 0
         with b.lock:
             for uid in d.get("ids") or []:
                 if b.unit(uid):
                     continue
                 c = next((c for c in b.candidates if c["id"] == uid), None)
+                gid = uid.split(":")[0]
+                if c and c["status"] == "ready" and gid in KEEPS_TLS and not b.integration_units(gid) \
+                        and not b.tls_keep_fits(gid):
+                    # Its first unit would keep the account's connection open.
+                    limited += 1
+                    b.log("W", "poll", "%s not added: the connection limit is reached" % uid)
+                    continue
                 if c and c["status"] == "ready":
                     b.units.append(b.unit_from(c))
                     c["added"] = True
@@ -1082,9 +1119,12 @@ class Handler(BaseHTTPRequestHandler):
                     b.log("I", "poll", "added %s (%s)" % (c["name"], c["protocol"] or "cloud"))
                 else:
                     missing += 1
+        if added:
+            b.emit({"type": "units"})
+        if limited:
+            return self.err(409, "connection_limit")
         if missing and not added:
             return self.err(404, "not_found")
-        b.emit({"type": "units"})
         self.send(200, {})
 
     # /api/accounts/{integration}: the generic router only knows unit IDs.
@@ -1097,9 +1137,22 @@ class Handler(BaseHTTPRequestHandler):
         a = b.accounts[gid]
         if method == "DELETE":
             a.update(state="none", user=None)
+            # As the bridge does: the account's devices go with it, and so
+            # leave HomeKit, Matter and MQTT.
+            gone = [u for u in b.units if u["id"].split(":")[0] == gid]
+            for u in gone:
+                b.units.remove(u)
+            b.candidates = [c for c in b.candidates if c["integration"] != gid]
+            b.log("I", "cloud", "%s account: signed out; %d device(s) removed" % (gid, len(gone)))
             b.emit({"type": "account", "integration": gid, "state": "none"})
-            return self.send(200, {})
+            if gone:
+                b.emit({"type": "units"})
+            b.emit({"type": "discovery", "running": b.disc_running})
+            return self.send(200, {"removed": len(gone)})
         d = self.json_body() or {}
+        if gid in KEEPS_TLS and not b.tls_keep_fits(gid):
+            b.log("W", "cloud", "%s account: not signed in, the connection limit is reached" % gid)
+            return self.err(409, "connection_limit")
         a.update(state="connecting")
         b.emit({"type": "account", "integration": gid, "state": "connecting"})
         time.sleep(1.5)
@@ -1598,6 +1651,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(400, "bad_host")
         if d.get("tls") is True and b.reduced():
             return self.err(409, "needs_full")
+        if d.get("enabled", b.mqtt["enabled"]) and d.get("tls", b.mqtt["tls"]) and not b.tls_keep_fits("mqtt"):
+            return self.err(409, "connection_limit")
         m = b.mqtt
         for k in ("enabled", "host", "port", "tls", "user", "telemetry_s", "ha_discovery"):
             if k in d:

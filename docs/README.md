@@ -21,5 +21,6 @@ What the product does, screen by screen and behaviour by behaviour.
 - [Daikin local protocols](daikin-protocols.md)
 - [Panasonic protocols](panasonic-protocols.md): the TaiSEIA module and the Smart App cloud
 - [Hitachi protocols](hitachi-protocols.md): the cloud sign-in and its MQTT connection
+- [Exosite protocols](exosite-protocols.md): the sign-in to an app's solution and its WebSocket
 - [HTTP API (draft)](http-api.md)
 - [Roadmap](roadmap.md): decisions, milestones, open questions

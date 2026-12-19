@@ -47,7 +47,7 @@ Scenarios choose the outcome of each action. Start with `--scenario wifi=no_ip,u
 | `upload` | `auto`, `ok`, `unsigned`, `bad_signature`, `wrong_chip`, `not_firmware`. `auto` decides by content: no `0xE9` first byte is `not_firmware`; the text `UNSIGNED`, `BADSIG` or `CHIP-S3` in the file picks the matching rejection |
 | `update` | `available`, `latest`, `check_failed` |
 | `platforms` | `both`, `homekit` (a 4 MB image without Matter) |
-| `integrations` | `all` (every integration, as official images: Panasonic and Hitachi with accounts, and units of other kinds), `daikin` (a Daikin-only custom build) |
+| `integrations` | `all` (every integration, as official images: Panasonic, Hitachi and Exosite with accounts, and units of other kinds), `daikin` (a Daikin-only custom build) |
 | `sessions` | `drop`, `keep`: whether restarts end the login session |
 | `mqtt` | `ok`, `error` |
 | `command` | `ok`, `ignored`: unit controls take effect after 0.8 s, or are accepted but never confirmed by the unit |

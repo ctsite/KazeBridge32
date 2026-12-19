@@ -33,6 +33,9 @@
 #if CONFIG_KB_INT_HITACHI
 #include "kb_int_hitachi.h"
 #endif
+#if CONFIG_KB_INT_EXOSITE
+#include "kb_int_exosite.h"
+#endif
 #if KB_HAVE_MATTER
 #include "kb_matter.h"
 #endif
@@ -176,9 +179,15 @@ void app_main(void)
         kb_core_register(kb_int_hitachi());
     }
 #endif
+#if CONFIG_KB_INT_EXOSITE
+    if (full) {
+        kb_core_register(kb_int_exosite());
+    }
+#endif
     if (!full) {
         kb_core_skip_integration("panasonic");
         kb_core_skip_integration("hitachi");
+        kb_core_skip_integration("exosite");
     }
 
     kb_platform_register(kb_homekit_platform());

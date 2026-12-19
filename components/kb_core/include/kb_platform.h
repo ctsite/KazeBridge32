@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "kb_kinds.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -49,7 +50,18 @@ typedef struct {
     // bridges. kb_core keeps this much free for it while adding units.
     uint32_t mem_base;
     uint32_t mem_per_unit;
+    // The kinds of unit it shows, KB_KIND_BIT(kind) each; 0 = every kind.
+    // Units of other kinds stay on the bridge, and the page says why they
+    // don't appear in the home app (`platform_kinds` in GET /api/info).
+    uint32_t kinds;
 } kb_platform_t;
+
+#define KB_KIND_BIT(kind) (1u << (unsigned)(kind))
+
+static inline bool kb_platform_shows(const kb_platform_t *p, kb_kind_t kind)
+{
+    return !p || !p->kinds || (p->kinds & KB_KIND_BIT(kind)) != 0;
+}
 
 esp_err_t kb_platform_register(const kb_platform_t *platform);
 int kb_platform_count(void);

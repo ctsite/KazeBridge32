@@ -288,9 +288,17 @@ esp_err_t kb_mqtt_config_put(const cJSON *b, char *err, size_t err_len)
     if (kb_json_bool(d, "enabled", false) && !kb_json_str(d, "host", "")[0]) {
         FAIL("bad_host");
     }
+    bool keeps = kb_json_bool(d, "enabled", false) && kb_json_bool(d, "tls", false);
+    if (keeps && !kb_core_tls_keep_fits("mqtt")) {
+        // Its connection would keep a TLS slot, and the accounts keep the
+        // ones there are (docs/architecture.md#flash-and-memory).
+        ESP_LOGW(TAG, "MQTT over TLS not saved: the connection limit is reached");
+        FAIL("connection_limit");
+    }
     if (kb_settings_save("mqtt", d) != ESP_OK) {
         FAIL("storage");
     }
+    kb_core_tls_keeper("mqtt", keeps);
 #undef FAIL
 done:
     cJSON_Delete(d);
@@ -1360,6 +1368,9 @@ esp_err_t kb_mqtt_start(void)
     }
     load_cfg(c);
     bool enabled = c->enabled;
+    // Counted against the connection limit from the start; nothing stored
+    // is refused at boot, even past the limit.
+    kb_core_tls_keeper("mqtt", c->enabled && c->tls);
     free(c);
     return enabled ? start_task() : ESP_OK;
 }
