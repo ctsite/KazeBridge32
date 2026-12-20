@@ -2,7 +2,7 @@
 
 Mitsubishi Heavy Industries' Taiwanese distributor, Up Young (上洋), sells the **AIRMON** smart remote controller for the company's home air conditioners, together with the **AIRMON iLIVING** app. The controller is a small box that plugs into the indoor unit's CNS connector and joins the home Wi-Fi. No local protocol is known: the box talks only to the cloud, so under the local-first rule the bridge reaches these units through the cloud, and none counts for the OTA self-test.
 
-This page is the spec of the `airmon` integration (`components/kb_int_airmon`). It was read from the app. On 2026-12-20 a bridge signed in to a test account with no devices: sign-in, the token's claims, the profile and the empty device list were checked; **everything about units (the device list's entries, status, MQTT and commands) still waits for a tester with a real unit** (see [What testers should report](#what-testers-should-report)).
+This page is the spec of the `airmon` integration (`components/kb_int_airmon`). It was read from the app. On 2026-12-20 a bridge signed in to a test account with no devices: sign-in, the token's claims, the profile and the empty device list were checked. The same day a tester ran the 0.5.0 beta with real units (device list, status, MQTT and commands) and reported them working. Reports from more units still help (see [What testers should report](#what-testers-should-report)).
 
 ## Hardware
 

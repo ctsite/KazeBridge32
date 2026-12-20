@@ -4,7 +4,7 @@ Mitsubishi Heavy Industries sells a Wi-Fi module for its home air conditioners, 
 
 This is a different product from the AIRMON controller sold in Taiwan, which has no known local API ([airmon-protocols.md](airmon-protocols.md)).
 
-The behaviour below follows the community's module reference and the Home Assistant integration built on it (pywfrac): what the module does was read from its firmware and the official app there, and observed on real units. **The bridge's implementation has not been run against a real module yet.**
+The behaviour below follows the community's module reference and the Home Assistant integration built on it (pywfrac): what the module does was read from its firmware and the official app there, and observed on real units. The bridge's implementation was first run against real modules by a tester during the 0.5.0 betas (2026-12-20), who reported it working.
 
 The code is split as in the other integrations: `src/mhi_proto.c` holds everything that can be pure C (envelopes, replies, the state blob both ways, the account rule, the mapping) and is host-tested in `test/host/test_mhi.c`; `src/mhi_http.c` is the transport and `src/kb_int_mhi.c` the kb_core glue.
 
