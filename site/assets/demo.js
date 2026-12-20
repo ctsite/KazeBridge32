@@ -59,6 +59,9 @@
 
   // Every device the demo knows: the units it starts with, then the ones
   // discovery or a sign-in finds. [id, name index, kind, protocol, cloud, state]
+  // A name given as text is the device's own (a WF-RAC module has none, so
+  // the bridge names it by the end of its ID); an index the site's text
+  // doesn't have yet falls back to the brand.
   var DEVICES = [
     ['daikin:020000a10001', 0, 'climate', 'DSIOT', false, climate(true, 'cool', 26, 27.5, 'auto')],
     ['daikin:020000a10002', 1, 'climate', 'BRP072C', false, climate(false, 'cool', 27, 28.5, '3')],
@@ -70,9 +73,15 @@
     ['daikin:020000a10004', 6, 'climate', 'BRP069', false, climate(false, 'cool', 26, 28, 'auto')],
     ['hitachi:demo-ac-01', 7, 'climate', 'AirCloud Home', true, climate(false, 'cool', 26, 27, 'auto')],
     ['exosite:02000000e0010000000000aa', 8, 'dehumidifier', 'Exosite', true,
-      other(false, L.modes[0][0], {humidity: 68, target_humidity: 50})]
+      other(false, L.modes[0][0], {humidity: 68, target_humidity: 50})],
+    ['mhi:020000a10010', 'MHI 0010', 'climate', 'WF-RAC', false, climate(false, 'cool', 25, 27.5, 'auto')],
+    ['airmon:020000c10001', 9, 'climate', 'AIRMON', true, climate(false, 'cool', 26, 28, 'auto')]
   ];
-  var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite'};
+  var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
+    mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON'};
+  function nameOf(d) {
+    return typeof d[1] === 'string' ? d[1] : L.names[d[1]] || BRAND[d[0].split(':')[0]];
+  }
   // As the firmware declares them: accounts that keep a TLS connection
   // (they and MQTT over TLS count against the connection limit, 4 slots
   // with one always left), and the kinds each platform shows (null: all).
@@ -96,7 +105,7 @@
       started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
-        exosite: {state: 'none', user: null}},
+        exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null}
     };
@@ -109,7 +118,7 @@
     return s.replace(/_/g, '').length >= 3 ? s : id.split(':')[0] + '_' + id.split(':')[1].slice(-6).replace(/[^a-z0-9]/g, '_');
   }
   function unitFrom(i) {
-    var d = DEVICES[i], n = B.units.length, integ = d[0].split(':')[0], name = L.names[d[1]];
+    var d = DEVICES[i], n = B.units.length, integ = d[0].split(':')[0], name = nameOf(d);
     return {
       id: d[0], integration: integ, name: name, brand: BRAND[integ], kind: d[2], protocol: d[3], cloud: d[4],
       supported: true, reason: null, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
@@ -120,7 +129,7 @@
   }
   function candFrom(i) {
     var d = DEVICES[i], integ = d[0].split(':')[0];
-    return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: L.names[d[1]], protocol: d[3],
+    return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: nameOf(d), protocol: d[3],
       ip: d[4] ? null : '192.0.2.' + (41 + i), status: 'ready', credential: null, credential_ok: false,
       reason: null, cloud: d[4], added: false};
   }
@@ -174,7 +183,8 @@
   }
 
   function info() {
-    var ints = [['daikin', true], ['panasonic', false], ['hitachi', false], ['exosite', false]].map(function (g) {
+    var ints = [['daikin', true], ['panasonic', false], ['hitachi', false], ['exosite', false], ['mhi', true],
+      ['airmon', false]].map(function (g) {
       var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
         account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null} : null};
@@ -302,6 +312,8 @@
     if (B.accounts.panasonic.state === 'connected') found.push(3, 4, 5);
     if (B.accounts.hitachi.state === 'connected') found.push(7);
     if (B.accounts.exosite.state === 'connected') found.push(8);
+    found.push(9);
+    if (B.accounts.airmon.state === 'connected') found.push(10);
     B.cands = [];
     emit({type: 'discovery', running: true});
     function add(i) {

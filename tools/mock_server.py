@@ -214,11 +214,14 @@ class Bridge:
                 {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
                 {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email"},
                 {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email"},
+                {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
+                {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email"},
             ]
             start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
                      "error": ("error", "me@example.com")}[sc["accounts"]]
-            for g in self.integrations[1:]:
-                self.accounts[g["id"]] = {"state": start[0], "user": start[1]}
+            for g in self.integrations:
+                if g["account"]:
+                    self.accounts[g["id"]] = {"state": start[0], "user": start[1]}
         self.mqtt = {"enabled": normal, "host": "192.0.2.10", "port": 1883, "tls": False, "user": "mock",
                      "password_set": True, "topic": None, "telemetry_s": 60, "ha_discovery": True,
                      "state": "connected" if normal else "off", "error": None}
@@ -311,11 +314,21 @@ class Bridge:
                 # Air conditioners on such an account are listed, not yet added.
                 ("exosite:02000000e0020000000000bb", "Air Conditioner", "Exosite", None, "unsupported", None, True),
             ],
+            "mhi": [
+                # The module has no name of its own; the bridge names it by
+                # the end of its ID.
+                ("mhi:020000b10001", "MHI 0001", "WF-RAC", "192.0.2.71", "ready", None, False),
+                ("mhi:020000b10002", "MHI 0002", "WF-RAC", "192.0.2.72", "ready", None, False),
+            ],
+            "airmon": [
+                ("airmon:020000c10001", "Master Bedroom", "AIRMON", None, "ready", None, True),
+            ],
         }[integration]
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
                  "02000000e0010000000000aa": "dehumidifier"}
-        brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite"}[integration]
+        brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
+                 "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON"}[integration]
         out = []
         for cid, name, proto, ip, status, cred, cloud in base:
             out.append({
@@ -1059,12 +1072,18 @@ class Handler(BaseHTTPRequestHandler):
             with b.lock:
                 if b.sc["probe"] == "found":
                     n = len(b.candidates) + 1
-                    b.candidates.append({
+                    c = {
                         "id": "daikin:0200009%05d" % n, "integration": "daikin", "brand": "Daikin", "kind": "climate",
                         "name": "Unit at %s" % d["address"], "protocol": "SkyFi", "ip": d["address"],
                         "status": "unsupported" if b.reduced() else "ready", "credential": None,
                         "credential_ok": False, "reason": "needs_full" if b.reduced() else None,
-                        "cloud": False, "added": False})
+                        "cloud": False, "added": False}
+                    if g["id"] == "mhi":
+                        # A WF-RAC module, named as discovery names one.
+                        mac = "020000b2%04d" % n
+                        c.update(id="mhi:" + mac, integration="mhi", brand=g["brand"], name="MHI " + mac[-4:].upper(),
+                                 protocol="WF-RAC")
+                    b.candidates.append(c)
                 b.probe = dict(b.probe, result=b.sc["probe"])
                 b.disc_running = False
             b.emit({"type": "discovery", "running": b.disc_running})

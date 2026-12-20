@@ -371,6 +371,7 @@ APP_KINDS = (
     ("account", "no"),
     ("cloud", "no"),
     ("cloud",),
+    ("cloud", "yes"),
 )
 
 
