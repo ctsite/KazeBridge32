@@ -943,9 +943,9 @@ V.fw = function () {
       h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span><b>' + T('fwRejTitle') + '</b>' + esc(rejText(rej)) +
         '<br><span style="color:var(--sub)">' + T('fwStill', {v: f.version}) + '</span></span></div>';
     }
+    // The release notes wait for Install, which asks first.
     if (chk && chk.available) {
-      h += '<div class="pc"><div style="font-size:17px;font-weight:600">' + T('fwAvail', {v: chk.latest}) + '</div><div class="tips" style="padding:4px 0 0">' +
-        (chk.notes || []).map(function (n) { return '<div style="font-size:14px">' + esc(n) + '</div>'; }).join('') + '</div>' +
+      h += '<div class="pc"><div style="font-size:17px;font-weight:600">' + T('fwAvail', {v: chk.latest}) + '</div>' +
         btn(t('fwInstall', {v: chk.latest}), 'fwInstall', {cls: 'sm mt'}) + '</div>';
     }
     h += '<div class="ac">' + btn(S.busy.chk ? t('fwChecking') : t('fwCheck'), 'fwCheck', {off: S.busy.chk, cls: chk && chk.available ? 'b2 sm' : 'sm'}) +
@@ -997,10 +997,41 @@ A.fwCheck = function () {
     R();
   });
 };
+// Install shows the version's release notes and starts only from the
+// sheet's button (user's request, 2026-12-20). The sheet keeps its own
+// copy of the check, which a channel change or an upload clears.
 A.fwInstall = function () {
-  var v = S.fwChk.latest;
-  api('POST', '/api/firmware/install').then(function (r) {
-    if (r.ok) { S.fwChk = null; S.fw.ota = {phase: 'download', pct: 0, version: v}; } else fail(r);
+  var c = S.fwChk;
+  if (!c || !c.available) return;
+  S.sheet = {k: 'fwConfirm', v: c.latest, notes: c.notes || []};
+};
+SHEETS.fwConfirm = function (sh) {
+  var run = S.fw ? S.fw.version : '';
+  var h = sheetHead(t('fwConfTitle', {v: sh.v}), t('fwConfLead')) + '<div class="hd">' + T('fwNew') + '</div>';
+  h += sh.notes.length ? card('<div class="tips">' + sh.notes.map(function (n) { return '<div>' + esc(n) + '</div>'; }).join('') + '</div>', 't0') :
+    '<p class="note">' + T('fwNoNotes') + '</p>';
+  return h + '<p class="note">' + T('fwKeepPower', {v: run}) + '</p>' + sheetBtns(t('fwGo'), 'fwGo', {off: sh.busy});
+};
+A.fwGo = function () {
+  var sh = S.sheet;
+  if (!sh || sh.k !== 'fwConfirm' || sh.busy) return;
+  sh.busy = true;
+  R();
+  // The bridge installs only the version shown, which another channel or
+  // a newer release since the check would have changed: then read the
+  // firmware state again (the channel may have changed elsewhere, which no
+  // event reports) and check again.
+  api('POST', '/api/firmware/install', {version: sh.v}).then(function (r) {
+    if (S.sheet === sh) S.sheet = null;
+    if (r.ok) {
+      S.fwChk = null;
+      S.fwAck = S.fw && S.fw.version;
+      S.fw.ota = {phase: 'download', pct: 0, version: sh.v};
+    } else if (r.error === 'changed') {
+      S.fwChk = null;
+      toast(t('fwChanged'));
+      loadFw().then(function () { A.fwCheck(); R(); });
+    } else fail(r);
     R();
   });
 };

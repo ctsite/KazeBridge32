@@ -840,7 +840,7 @@ static void download_task(void *arg)
     vTaskDelete(NULL);
 }
 
-esp_err_t kb_ota_install_latest(void)
+esp_err_t kb_ota_install_latest(const char *version)
 {
     if (s.busy) {
         return ESP_ERR_INVALID_STATE;
@@ -852,6 +852,10 @@ esp_err_t kb_ota_install_latest(void)
         if (err != ESP_OK || !s.asset_url[0]) {
             return ESP_FAIL;
         }
+    }
+    if (version && strcmp(version, s.latest) != 0) {
+        ESP_LOGW(TAG, "Not installing: the latest release is %s, not %s", s.latest, version);
+        return ESP_ERR_INVALID_VERSION;
     }
     s.busy = true;
     s.pct = 0;

@@ -1051,11 +1051,18 @@ static esp_err_t post_firmware_check(web_ctx_t *ctx)
     return web_json(ctx->req, 200, result);
 }
 
+// {"version"}, optional: the release whose notes the page showed.
 static esp_err_t post_firmware_install(web_ctx_t *ctx)
 {
-    esp_err_t err = kb_ota_install_latest();
+    cJSON *b = web_read_json(ctx->req);
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(b, "version");
+    esp_err_t err = kb_ota_install_latest(cJSON_IsString(v) ? v->valuestring : NULL);
+    cJSON_Delete(b);
     if (err == ESP_ERR_INVALID_STATE) {
         return web_error(ctx->req, 409, "busy");
+    }
+    if (err == ESP_ERR_INVALID_VERSION) {
+        return web_error(ctx->req, 409, "changed");
     }
     return err == ESP_OK ? ok(ctx, 202) : web_error(ctx->req, 502, "check_failed");
 }

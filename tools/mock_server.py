@@ -1763,6 +1763,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.b.ota["phase"] in ("download", "upload", "verify", "restart", "confirm"):
             return self.err(409, "busy")
+        # The page names the version whose notes it showed.
+        v = (self.json_body() or {}).get("version")
+        if v is not None and v != LATEST:
+            return self.err(409, "changed")
         self.b.log("I", "ota", "downloading %s" % LATEST)
         self.install(LATEST, "download")
         self.send(202, {})

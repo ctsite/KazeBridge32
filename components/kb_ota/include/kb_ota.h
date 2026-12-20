@@ -45,8 +45,11 @@ cJSON *kb_ota_bridge_json(void);      // "firmware" in /api/bridge
 // Asks the channel's release source for the latest release. Blocking
 // (a few seconds).
 esp_err_t kb_ota_check(cJSON **result);
-// Downloads and installs the latest release in the background.
-esp_err_t kb_ota_install_latest(void);
+// Downloads and installs the latest release in the background. version,
+// when not NULL, is the release the person read the notes of: when the
+// channel's latest is another one (the channel changed, or a release came
+// out since the check), nothing starts and ESP_ERR_INVALID_VERSION says so.
+esp_err_t kb_ota_install_latest(const char *version);
 
 // An uploaded image, streamed in. err gets the stable error code.
 esp_err_t kb_ota_upload_begin(size_t size, char *err, size_t err_len);
