@@ -73,6 +73,67 @@ void kb_json_set_null(cJSON *obj, const char *name)
     kb_json_set_item(obj, name, cJSON_CreateNull());
 }
 
+// One dot-separated pre-release identifier ends at '.', '+' or the end.
+static size_t ident_len(const char *s)
+{
+    return strcspn(s, ".+");
+}
+
+static bool ident_numeric(const char *s, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        if (!isdigit((unsigned char)s[i])) {
+            return false;
+        }
+    }
+    return n > 0;
+}
+
+// Pre-release suffixes, after their '-', as semantic versioning orders them:
+// identifier by identifier, numbers by value and below words, words by
+// bytes, and a shorter list first when the rest is equal. So "beta.10"
+// comes after "beta.9", and "beta" before "beta.1". Build metadata after
+// '+' is ignored.
+static int prerelease_compare(const char *a, const char *b)
+{
+    for (;;) {
+        bool a_end = !*a || *a == '+', b_end = !*b || *b == '+';
+        if (a_end || b_end) {
+            return a_end == b_end ? 0 : (a_end ? -1 : 1);
+        }
+        size_t na = ident_len(a), nb = ident_len(b);
+        bool da = ident_numeric(a, na), db = ident_numeric(b, nb);
+        int c;
+        if (da && db) {
+            while (na > 1 && *a == '0') { // leading zeros carry no value
+                a++, na--;
+            }
+            while (nb > 1 && *b == '0') {
+                b++, nb--;
+            }
+            c = na != nb ? (na < nb ? -1 : 1) : memcmp(a, b, na);
+        } else if (da != db) {
+            c = da ? -1 : 1;
+        } else {
+            c = memcmp(a, b, na < nb ? na : nb);
+            if (!c && na != nb) {
+                c = na < nb ? -1 : 1;
+            }
+        }
+        if (c) {
+            return c < 0 ? -1 : 1;
+        }
+        a += na;
+        b += nb;
+        if (*a == '.') {
+            a++;
+        }
+        if (*b == '.') {
+            b++;
+        }
+    }
+}
+
 int kb_version_compare(const char *a, const char *b)
 {
     if (!a || !b) {
@@ -105,7 +166,7 @@ int kb_version_compare(const char *a, const char *b)
     if (a_pre != b_pre) {
         return a_pre ? -1 : 1;
     }
-    return strcmp(a, b) < 0 ? -1 : (strcmp(a, b) > 0 ? 1 : 0);
+    return a_pre ? prerelease_compare(a + 1, b + 1) : 0;
 }
 
 bool kb_settings_key_valid(const char *key)

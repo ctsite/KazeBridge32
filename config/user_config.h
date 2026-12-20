@@ -75,8 +75,9 @@
 // Firmware page offers a choice between Stable (KB_OTA_URL) and Beta;
 // "" offers Stable only. Beta releases must still be newer than the
 // running version, so going back to Stable offers nothing until Stable
-// passes the installed beta.
-#define KB_OTA_BETA_URL ""
+// passes the installed beta. Official images read the site's beta.json
+// from 0.5.0-beta.1 on, so like KB_OTA_URL it must keep being served.
+#define KB_OTA_BETA_URL "https://kazebridge32.ctsite.cc/firmware/beta.json"
 
 // A server with a self-signed certificate: the CA certificate (PEM) that
 // signed it, or the server's own self-signed certificate, as a file name

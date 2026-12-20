@@ -5,9 +5,13 @@ name: Release
 # release notes, builds every variant, signs it with the project keys and
 # publishes the GitHub release. Pages (pages.yml) then follows on its own and
 # copies the release's parts into the web installer.
+# A beta is tagged 0.5.0-beta.1 and published as a pre-release, which GitHub's
+# "latest" never names: the installer and the Stable channel keep the last
+# release, and Pages writes the beta to beta.json for the Beta channel
+# (docs/firmware-update.md#channels).
 on:
   push:
-    tags: ['[0-9]+.[0-9]+.[0-9]+']
+    tags: ['[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
 
 permissions:
   contents: read
@@ -26,9 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Bare version, equal to version.txt
+      - name: Bare version or beta, equal to version.txt
         run: |
-          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a bare version like 0.1.0"; exit 1; }
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo "::error::$TAG is not a version like 0.1.0 or 0.5.0-beta.1"; exit 1; }
           version=$(tr -d ' \r\n' < version.txt)
           [ "$TAG" = "$version" ] || { echo "::error::Tag $TAG does not match version.txt ($version)"; exit 1; }
 
@@ -99,5 +103,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/last"
           python3 tools/make_manifest.py release-json --version "$TAG" --assets assets \
             --repo "$GITHUB_REPOSITORY" --notes "$RUNNER_TEMP/notes.md" --out "$RUNNER_TEMP/last/release.json"
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-from-tag assets/*
+          pre=()
+          [[ "$TAG" == *-* ]] && pre=(--prerelease --latest=false)
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-from-tag "${pre[@]}" assets/*
           gh release upload "$TAG" "$RUNNER_TEMP/last/release.json"

@@ -59,11 +59,13 @@ The phases shown on the Firmware tab map to: Downloading/Uploading (writing the 
 
 ### Channels
 
-- The Firmware tab offers a **Stable** channel, which reads `release.json`, and a **Beta** channel, which reads `beta.json` in the same folder of the site (user's request, 2026-12-18). Beta is offered only when the build sets `KB_OTA_BETA_URL`; official images leave it empty until a beta release exists, so they offer Stable alone.
+- The Firmware tab offers a **Stable** channel, which reads `release.json`, and a **Beta** channel, which reads `beta.json` in the same folder of the site (user's request, 2026-12-18). Beta is offered only when the build sets `KB_OTA_BETA_URL`. Official images set it from 0.5.0-beta.1 on (`https://kazebridge32.ctsite.cc/firmware/beta.json`, user's request, 2026-12-20); 0.4.0 and older offer Stable alone, so the first beta reaches a bridge by uploading its file on the Firmware tab, or from the web installer's esptool instructions.
 - The choice is stored as `channel` in the `ota` settings document. A stored channel the running build doesn't offer reads Stable and stays stored, so a downgrade and a later upgrade keep it.
 - Choosing a channel clears the last check result, so Install never takes the other channel's image. It is refused while an update runs.
 - Both channels follow the same rules: signed with the same key, and newer than the running version. Going back from Beta to Stable therefore offers nothing until a stable release passes the installed beta; uploading a file still installs any version.
-- Still open: how a beta release is tagged and published to `beta.json` ([roadmap.md](roadmap.md)).
+- A beta is tagged `<next version>-beta.<n>` (`0.5.0-beta.1`), with release notes in the annotation as for a release, and `version.txt` says the same. The release workflow publishes it as a GitHub **pre-release**, which GitHub's `releases/latest` never names, so the web installer, `release.json` and 0.1.0's GitHub address keep offering the last release. Its assets have the same names, with the beta's version in them.
+- Pages lays the newest pre-release out next to the latest release (`make_manifest.py site --channel beta`) and writes it to `beta.json`. When the latest release is newer than every pre-release, `beta.json` is a copy of `release.json`, so a bridge on a beta is offered the release that follows it.
+- Versions order as semantic versioning orders them: a pre-release before its release (`0.5.0-beta.3` < `0.5.0`), and pre-release numbers by value (`beta.10` after `beta.9`). HomeKit's Firmware Revision takes numbers only, so a beta reports its release's numbers there (`0.5.0`).
 
 ## Signing keys
 

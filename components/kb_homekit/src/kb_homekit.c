@@ -92,6 +92,19 @@ static bool s_factory;
 
 // ---- Setup code -------------------------------------------------------------------
 
+// HAP's Firmware Revision is "x[.y[.z]]", numbers only, so a beta
+// ("0.5.0-beta.1") reports its release numbers ("0.5.0").
+static char *fw_rev(void)
+{
+    static char rev[24];
+    if (!rev[0]) {
+        const char *v = kb_ota_version();
+        size_t n = strcspn(v, "-+");
+        snprintf(rev, sizeof(rev), "%.*s", (int)(n < sizeof(rev) ? n : sizeof(rev) - 1), v);
+    }
+    return rev;
+}
+
 static bool code_ok(const char d[8])
 {
     bool same = true;
@@ -777,7 +790,7 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
         .manufacturer = (char *)(u->brand[0] ? u->brand : u->integration),
         .model = (char *)(u->model[0] ? u->model : u->protocol[0] ? u->protocol : "Unit"),
         .serial_num = serial,
-        .fw_rev = (char *)kb_ota_version(),
+        .fw_rev = fw_rev(),
         .hw_rev = NULL,
         .pv = "1.1.0",
         .cid = cid_for(u->kind),
@@ -1113,7 +1126,7 @@ static esp_err_t hk_start(void)
         .manufacturer = "KazeBridge32",
         .model = "KazeBridge32",
         .serial_num = serial,
-        .fw_rev = (char *)kb_ota_version(),
+        .fw_rev = fw_rev(),
         .hw_rev = NULL,
         .pv = "1.1.0",
         .cid = HAP_CID_BRIDGE,

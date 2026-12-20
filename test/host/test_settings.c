@@ -56,6 +56,19 @@ static void test_versions(void)
     CHECK(kb_version_compare("0.5.0-beta1", "0.5.0") < 0);
     CHECK(kb_version_compare("0.5.0", "0.5.0-rc1") > 0);
     CHECK(kb_version_compare("0.5.0.1", "0.5.0") > 0);
+    // Beta releases (docs/firmware-update.md#channels).
+    CHECK(kb_version_compare("0.5.0-beta.1", "0.4.0") > 0);
+    CHECK(kb_version_compare("0.5.0-beta.2", "0.5.0-beta.1") > 0);
+    CHECK(kb_version_compare("0.5.0-beta.10", "0.5.0-beta.9") > 0);
+    CHECK(kb_version_compare("0.5.0-beta.9", "0.5.0-beta.10") < 0);
+    CHECK(kb_version_compare("0.5.0-beta.1", "0.5.0-beta.1") == 0);
+    CHECK(kb_version_compare("0.5.0-beta", "0.5.0-beta.1") < 0);
+    CHECK(kb_version_compare("0.5.0-beta.2", "0.5.0-rc.1") < 0);
+    CHECK(kb_version_compare("0.5.0-1", "0.5.0-beta") < 0);
+    CHECK(kb_version_compare("0.5.0-beta.01", "0.5.0-beta.1") == 0);
+    CHECK(kb_version_compare("0.5.0-beta.3", "0.5.0") < 0);
+    CHECK(kb_version_compare("0.5.1-beta.1", "0.5.0") > 0);
+    CHECK(kb_version_compare("0.5.0-beta.1+abc", "0.5.0-beta.1") == 0);
 }
 
 static void test_keys(void)

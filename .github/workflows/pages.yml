@@ -71,6 +71,39 @@ jobs:
           base=$(python3 -c 'import sys; sys.path.insert(0, "tools"); import build_site; print(build_site.BASE)')
           python3 tools/make_manifest.py site --version "$tag" --assets "$dir" --out _site/firmware \
             --base-url "${base}firmware/"
+          echo "STABLE_TAG=$tag" >> "$GITHUB_ENV"
+
+      # beta.json, which the Beta channel reads (KB_OTA_BETA_URL): the newest
+      # pre-release when it is newer than the latest release, else the latest
+      # release itself, so a bridge on a beta still finds the release that
+      # follows it (docs/firmware-update.md#channels). Every deploy replaces
+      # the whole site, so both are laid out each time.
+      - name: Latest beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          beta=
+          for t in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
+                       --jq '.[] | select(.prerelease and (.draft | not)) | .tag_name'); do
+            if [ -z "$beta" ] || python3 tools/make_manifest.py newer "$t" "$beta"; then
+              beta=$t
+            fi
+          done
+          if [ -n "$beta" ] && { [ -z "${STABLE_TAG:-}" ] || python3 tools/make_manifest.py newer "$beta" "$STABLE_TAG"; }; then
+            echo "Beta channel: $beta"
+            dir="$RUNNER_TEMP/beta"
+            gh release download "$beta" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
+              --pattern "kazebridge32-$beta-*" --pattern SHA256SUMS --pattern release.json
+            (cd "$dir" && sha256sum --check --strict SHA256SUMS)
+            base=$(python3 -c 'import sys; sys.path.insert(0, "tools"); import build_site; print(build_site.BASE)')
+            python3 tools/make_manifest.py site --channel beta --version "$beta" --assets "$dir" \
+              --out _site/firmware --base-url "${base}firmware/"
+          elif [ -n "${STABLE_TAG:-}" ]; then
+            echo "Beta channel: the latest release, $STABLE_TAG"
+            cp _site/firmware/release.json _site/firmware/beta.json
+          else
+            echo "No release yet."
+          fi
 
       - name: Website, with the pinned ESP Web Tools and esptool-js
         run: python3 tools/build_site.py --out _site --esp-web-tools

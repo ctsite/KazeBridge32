@@ -34,7 +34,8 @@ void kb_json_set_null(cJSON *obj, const char *name);
 void kb_json_set_item(cJSON *obj, const char *name, cJSON *item); // takes ownership
 
 // Compare dotted versions ("0.4.1"): <0, 0, >0. Pre-release suffixes after
-// '-' sort before the release.
+// '-' sort before the release and among themselves as semantic versioning
+// orders them ("0.5.0-beta.2" < "0.5.0-beta.10" < "0.5.0").
 int kb_version_compare(const char *a, const char *b);
 
 // Whether a document key may be stored and restored: 1..15 characters of

@@ -27,6 +27,18 @@
       release's own release.json from DIR, with the images' addresses
       moved to the site's copies.
 
+  make_manifest.py site --channel beta --version 0.5.0-beta.1 --assets DIR --out site/firmware
+                        --base-url https://example.org/firmware/
+      A beta release (a pre-release on GitHub): lay out its parts the same
+      way, and write only <out>/beta.json, which the Beta channel reads
+      (KB_OTA_BETA_URL). The installer manifests and release.json stay the
+      stable release's.
+
+  make_manifest.py newer A B
+      Exit 0 when version A is newer than B, as bridges order versions
+      (kb_version_compare: a pre-release sorts before its release, and
+      "beta.10" after "beta.9"), 1 otherwise.
+
   make_manifest.py release-json --version 0.1.0 --assets DIR --repo OWNER/REPO
                                 --notes FILE --out DIR/release.json
       The small file bridges read to find updates, attached to the release
@@ -90,6 +102,20 @@ SIZES = {"1MB": 1, "2MB": 2, "4MB": 4, "8MB": 8, "16MB": 16, "32MB": 32}
 
 class Error(Exception):
     pass
+
+
+def version_key(version):
+    """Sort key for a version, ordered as bridges order them
+    (kb_version_compare in components/kb_settings): numeric parts first,
+    then a release after its pre-releases, which compare identifier by
+    identifier, numbers by value and below words, a shorter list first.
+    Build metadata after '+' is ignored."""
+    core, _, pre = version.split("+", 1)[0].partition("-")
+    nums = tuple(int(n) for n in core.split("."))
+    if not pre:
+        return (nums, 1, ())
+    idents = tuple((0, int(i), "") if i.isdigit() else (1, 0, i) for i in pre.split("."))
+    return (nums, 0, idents)
 
 
 def asset_name(version, build, suffix, ext=".bin"):
@@ -277,8 +303,11 @@ def cmd_factory(opts):
 
 def cmd_site(opts):
     version = opts.version
+    beta = opts.channel == "beta"
     if opts.base_url and not opts.base_url.startswith("https://"):
         raise Error("--base-url: an https:// address, not %r" % opts.base_url)
+    if beta and not opts.base_url:
+        raise Error("--channel beta writes beta.json, which needs --base-url")
     builds = {m: [] for m in MANIFESTS}
     for build, (_, family, _, manifest) in BUILDS.items():
         src = os.path.join(opts.assets, flasher_args_name(version, build))
@@ -307,6 +336,11 @@ def cmd_site(opts):
 
     if not builds["manifest.json"]:
         raise Error("%s: no ESP32, ESP32-S3 or ESP32-C6 build for %s" % (opts.assets, version))
+    if beta:
+        # The installer keeps offering the stable release: its manifests and
+        # release.json are left as they are.
+        write_site_release(opts, version, "beta.json")
+        return
     for manifest in MANIFESTS:
         path = os.path.join(opts.out, manifest)
         if not builds[manifest]:
@@ -325,7 +359,7 @@ def cmd_site(opts):
         write_site_release(opts, version)
 
 
-def write_site_release(opts, version):
+def write_site_release(opts, version, file_name="release.json"):
     base = opts.base_url if opts.base_url.endswith("/") else opts.base_url + "/"
     src = os.path.join(opts.assets, "release.json")
     rel = load_json(src) if os.path.isfile(src) else {}
@@ -340,7 +374,7 @@ def write_site_release(opts, version):
             # without a length, so bridges show progress from this.
             assets.append({"name": name, "browser_download_url": "%s%s/%s/%s" % (base, version, build, name),
                            "size": os.path.getsize(image)})
-    path = os.path.join(opts.out, "release.json")
+    path = os.path.join(opts.out, file_name)
     write_json(path, {
         "tag_name": version,
         "name": rel.get("name", version),
@@ -380,6 +414,13 @@ def cmd_release_json(opts):
         raise Error("%s is %d bytes; keep the release notes short" % (opts.out, size))
 
 
+def cmd_newer(opts):
+    for v in (opts.a, opts.b):
+        if not VERSION_RE.match(v):
+            raise Error("%r is not a version like 0.1.0" % v)
+    return 0 if version_key(opts.a) > version_key(opts.b) else 1
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd")
@@ -396,6 +437,11 @@ def main(argv=None):
     s.add_argument("--assets", required=True, help="directory holding the release assets")
     s.add_argument("--out", required=True, help="the site's firmware/ directory")
     s.add_argument("--base-url", help="the https:// URL the firmware/ directory is served at; writes release.json")
+    s.add_argument("--channel", choices=("stable", "beta"), default="stable",
+                   help="beta: a pre-release, written to beta.json only")
+    n = sub.add_parser("newer", help="exit 0 when version A is newer than B")
+    n.add_argument("a")
+    n.add_argument("b")
     r = sub.add_parser("release-json", help="write the release.json bridges read")
     r.add_argument("--version", required=True)
     r.add_argument("--assets", required=True, help="directory holding the release assets")
@@ -406,6 +452,12 @@ def main(argv=None):
     if not opts.cmd:
         p.print_help()
         return 2
+    if opts.cmd == "newer":
+        try:
+            return cmd_newer(opts)
+        except Error as e:
+            print("error: %s" % e, file=sys.stderr)
+            return 2
     if not VERSION_RE.match(opts.version):
         print("error: %r is not a version like 0.1.0" % opts.version, file=sys.stderr)
         return 2
