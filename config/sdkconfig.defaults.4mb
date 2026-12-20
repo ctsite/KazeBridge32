@@ -6,7 +6,7 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_4mb.csv"
 CONFIG_KB_OTA_BUILD="esp32-4mb"
 CONFIG_KB_FIRMWARE_NAME="KazeBridge32 (4 MB)"
 # Always a reduced bridge: Daikin DSIOT adapters only, no Panasonic,
-# Hitachi or Exosite in the image (docs/architecture.md#full-and-reduced-bridges).
+# Hitachi, Exosite, WF-RAC or AIRMON in the image (docs/architecture.md#full-and-reduced-bridges).
 CONFIG_KB_REDUCED_ONLY=y
 # Fewer Wi-Fi receive buffers: the static ones stay allocated for good
 # (1.6 KB each), and a bridge's traffic is light.

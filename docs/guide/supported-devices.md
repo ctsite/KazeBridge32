@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi and a HOTAI dehumidifier through Exosite's cloud run on real devices; the other Daikin adapters are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi and a HOTAI dehumidifier through Exosite's cloud run on real devices; the other Daikin adapters are written in the firmware but untested, and Mitsubishi Heavy Industries units are in a beta for testers.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -35,6 +35,19 @@ Signing the bridge in with the same account as your phone may sign the phone's a
 | airCloud Go, airCloud Pro | Other regions and buildings | No | Other cloud services, which the bridge doesn't use |
 
 No local interface is known for these units, so the bridge signs in to Hitachi's cloud with the app's account, and marks the units as reached through the cloud. If a local way is found, the bridge will prefer it.
+
+## Mitsubishi Heavy Industries (beta)
+
+Two ways in, depending on the Wi-Fi part fitted to the air conditioner. Both are in the beta release only, written from the protocols, and not yet tried on a real unit: please report what works.
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| Smart M-Air | Japan, Europe and other regions | Local network | Air conditioners with the WF-RAC Wi-Fi adapter, found on the network by the bridge |
+| [AIRMON iLIVING](https://apps.apple.com/tw/app/id6499217888) | Taiwan | Cloud account | Air conditioners with the AIRMON controller (MHICAD-WF100) sold by Up Young (上洋) |
+
+**WF-RAC.** The bridge finds the adapters on your network, or you enter an address. It reads them freely; before its first command it registers with the adapter as a phone app does, and on older adapter firmware that takes one of the adapter's four slots. After an app changes a setting, the adapter may refuse other senders for up to a minute: the bridge waits when that ends within 15 seconds, and otherwise says another app is controlling the unit. Nothing is sent until the bridge has the time from the internet, because every request sets the adapter's clock.
+
+**AIRMON.** The controller talks only to its cloud, so the bridge signs in with the app's email and password (Google and Apple sign-in can't be used) and marks the units as reached through the cloud. ECO, powerful and 3D auto modes aren't offered yet.
 
 ## Exosite
 

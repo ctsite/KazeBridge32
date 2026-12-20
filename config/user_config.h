@@ -34,6 +34,8 @@
 #define KB_INT_PANASONIC 1       // Panasonic (Taiwan): Smart App account and the local CZ-T006/T007 module
 #define KB_INT_HITACHI 1         // Hitachi (Taiwan): cloud account
 #define KB_INT_EXOSITE 1         // Exosite cloud account (HOTAI Smart Home)
+#define KB_INT_MHI 1             // Mitsubishi Heavy Industries: the local WF-RAC adapter (Smart M-Air)
+#define KB_INT_AIRMON 1          // Mitsubishi Heavy Industries (Taiwan): AIRMON cloud account
 
 // ---- Smart home platforms -------------------------------------------------
 // HomeKit is always built in. Matter needs 8 MB of flash; 0 leaves it out

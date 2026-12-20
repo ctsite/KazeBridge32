@@ -22,5 +22,7 @@ What the product does, screen by screen and behaviour by behaviour.
 - [Panasonic protocols](panasonic-protocols.md): the TaiSEIA module and the Smart App cloud
 - [Hitachi protocols](hitachi-protocols.md): the cloud sign-in and its MQTT connection
 - [Exosite protocols](exosite-protocols.md): the sign-in to an app's solution and its WebSocket
+- [Mitsubishi Heavy Industries WF-RAC protocol](mhi-wfrac-protocols.md): the Wi-Fi adapter's local HTTP(S) API
+- [AIRMON protocols](airmon-protocols.md): the AIRMON cloud's sign-in, REST and MQTT
 - [HTTP API (draft)](http-api.md)
 - [Roadmap](roadmap.md): decisions, milestones, open questions
