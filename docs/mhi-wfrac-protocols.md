@@ -1,6 +1,6 @@
 # Mitsubishi Heavy Industries WF-RAC protocol
 
-Mitsubishi Heavy Industries sells a Wi-Fi module for its home air conditioners, the **WF-RAC**, together with the **Smart M-Air** app (Japan and Europe). The module plugs into the indoor unit's CNS connector and answers a small JSON API on the local network, so under the local-first rule `kb_int_mhi` reaches these units locally: none is marked as reached through the cloud, and every one that answers counts for the OTA self-test.
+Mitsubishi Heavy Industries sells a Wi-Fi module for its home air conditioners, the **WF-RAC**, together with the **Smart M-Air** app (Japan, Europe and other regions). The module plugs into the indoor unit's CNS connector and answers a small JSON API on the local network, so under the local-first rule `kb_int_mhi` reaches these units locally: none is marked as reached through the cloud, and every one that answers counts for the OTA self-test.
 
 This is a different product from the AIRMON controller sold in Taiwan, which has no known local API ([airmon-protocols.md](airmon-protocols.md)).
 

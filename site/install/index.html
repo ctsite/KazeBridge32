@@ -76,7 +76,7 @@ try {
       <p>What the bridge can do depends on the board’s memory.</p>
       <dl class="reqs"><div><dt>ESP32-S3 N16R8 or N8R8</dt><dd><strong>Recommended.</strong> Everything: Daikin, Panasonic, Hitachi, Exosite and Mitsubishi Heavy Industries, Apple Home or Matter, and MQTT with TLS.</dd></div><div><dt>Classic ESP32 WROVER with 8 MB of flash or more</dt><dd>Everything, as above.</dd></div><div><dt>Boards without PSRAM: classic ESP32 WROOM, ESP32-C6, and ESP32-S3 with R2</dt><dd>Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS.</dd></div><div><dt>Classic ESP32 with 4 MB of flash</dt><dd>Reduced, and Apple Home only.</dd></div></dl>
       <p>To find one, search a shop for “ESP32-S3 N16R8” (or N8R8) and check that the listing says 8 MB PSRAM. Buy a development board, with a USB socket on it, not a bare module. “NodeMCU-32S” or “ESP32 DevKit” is usually a classic ESP32 with 4 MB of flash and no PSRAM, which runs the reduced bridge.</p>
-      <p class="fine">Panasonic, Hitachi, Exosite and AIRMON are reached over encrypted connections, which need more memory than a board without PSRAM has. In a module’s name, R8 means 8 MB of PSRAM and N16 means 16 MB of flash.</p>
+      <p class="fine">The other brands need more memory than a board without PSRAM has, most of it for encrypted connections. In a module’s name, R8 means 8 MB of PSRAM and N16 means 16 MB of flash.</p>
     </details>
   </section>
 
