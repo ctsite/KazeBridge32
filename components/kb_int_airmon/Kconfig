@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 AIRMON"
+
+    config KB_INT_AIRMON
+        bool "Mitsubishi Heavy Industries air conditioners on the AIRMON cloud"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_AIRMON_SESSION_STACK
+        int "Stack of the cloud session task (bytes)"
+        depends on KB_INT_AIRMON
+        default 8192
+        help
+            The session task signs in and reads units over HTTPS, TLS
+            handshakes included. It exists only while an AIRMON account has
+            units or discovery reads its list, and logs its unused stack
+            once after the first sign-in.
+
+    config KB_INT_AIRMON_MQTT_STACK
+        int "Stack of the MQTT client task (bytes)"
+        depends on KB_INT_AIRMON
+        default 6144
+        help
+            The broker connection is plain TCP, so this task does no TLS;
+            it parses the units' status messages. It logs its unused stack
+            once, after the first status.
+
+    config KB_INT_AIRMON_MAX_DEVICES
+        int "Most devices of one AIRMON account"
+        depends on KB_INT_AIRMON
+        range 1 64
+        default 16
+
+endmenu

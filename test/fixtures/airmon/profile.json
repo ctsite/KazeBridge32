@@ -1,0 +1,8 @@
+{
+  "id": 1001,
+  "email": "tester@example.com",
+  "username": "tester",
+  "phone": "0900000000",
+  "name": "Test User",
+  "createdAt": "2026-01-01T00:00:00.000Z"
+}

@@ -1,0 +1,18 @@
+{
+  "status": {
+    "energySaving": "NORMAL",
+    "fanSpeed": "AUTO",
+    "errorReset": "OFF",
+    "leftRightSwing": "ON",
+    "louverLeftRightFixedPosition": "P3",
+    "louverPosition": "P1",
+    "louverSwinging": "OFF",
+    "mode3DAuto": "OFF",
+    "operation": "OPERATION",
+    "operationMode": "HEATING",
+    "powerfulMode": "NORMAL",
+    "setPoint": 22
+  },
+  "roomTemperature": 20.5,
+  "isOnline": true
+}

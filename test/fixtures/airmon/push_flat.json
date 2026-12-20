@@ -1,0 +1,23 @@
+{
+  "energySaving": "ON",
+  "fanSpeed": "AUTO",
+  "errorReset": "OFF",
+  "leftRightSwing": "ON",
+  "louverLeftRightFixedPosition": "P3",
+  "louverPosition": "P1",
+  "louverSwinging": "OFF",
+  "mode3DAuto": "OFF",
+  "operation": "OPERATION",
+  "operationMode": "COOLING",
+  "powerfulMode": "NORMAL",
+  "setPoint": 26.5,
+  "id": 501,
+  "mac": "0a1b2c3d4e5f",
+  "roomTemperature": 21,
+  "action": {
+    "key": "energySaving",
+    "status": "ON",
+    "userId": 1001,
+    "deviceId": 501
+  }
+}
