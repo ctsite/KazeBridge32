@@ -216,6 +216,14 @@ static void test_devices(void)
     CHECK_INT(am_parse_devices("{\"devices\":[]}", d, 4), 0);
     CHECK_INT(am_parse_devices("{\"error\":\"x\"}", d, 4), -1);
     CHECK_INT(am_parse_devices("oops", d, 4), -1);
+
+    // An account without devices: HTTP 504 at once, with no body.
+    CHECK(am_devices_none(504, ""));
+    CHECK(am_devices_none(504, NULL));
+    CHECK(am_devices_none(504, " \r\n"));
+    CHECK(!am_devices_none(504, "<html><body>504 Gateway Time-out</body></html>"));
+    CHECK(!am_devices_none(502, ""));
+    CHECK(!am_devices_none(200, ""));
 }
 
 static cJSON *full_status(float *room)

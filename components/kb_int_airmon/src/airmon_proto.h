@@ -88,6 +88,12 @@ typedef struct {
 // many were written to `out` (at most `max`), -1 when the reply isn't one.
 int am_parse_devices(const char *reply, am_device_t *out, int max);
 
+// Whether a GET /v1/devices answer means the account has no devices: the
+// service answers such an account at once with HTTP 504 and no body
+// (seen 2026-12-20), where a gateway that really timed out would have
+// taken its time and sent a page.
+bool am_devices_none(int status, const char *body);
+
 // A GET /v1/devices/mac/<mac> reply: the device's details into `dev`, a
 // detached copy of its "status" object into *status (the caller deletes
 // it) and roomTemperature into *room (NAN when absent). false when the

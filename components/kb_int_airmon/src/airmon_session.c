@@ -872,6 +872,9 @@ static esp_err_t fetch_list(char *err, size_t len)
     if (e == ESP_OK && status == 200) {
         l = calloc(MAX_DEVICES, sizeof(*l));
         n = l ? am_parse_devices(resp, l, MAX_DEVICES) : -1;
+    } else if (e == ESP_OK && am_devices_none(status, resp)) {
+        ESP_LOGI(TAG, "AIRMON: HTTP 504 with no body, which the service answers for an account without devices");
+        n = 0;
     }
     free(resp);
     lock();

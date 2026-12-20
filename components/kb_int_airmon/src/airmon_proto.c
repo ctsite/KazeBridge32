@@ -372,6 +372,19 @@ static void read_device(const cJSON *d, am_device_t *dev)
     dev->online = boolean(item(d, "isOnline"));
 }
 
+bool am_devices_none(int status, const char *body)
+{
+    if (status != 504) {
+        return false;
+    }
+    for (const char *p = body; p && *p; p++) {
+        if (!isspace((unsigned char)*p)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 int am_parse_devices(const char *reply, am_device_t *out, int max)
 {
     cJSON *o = reply ? cJSON_Parse(reply) : NULL;

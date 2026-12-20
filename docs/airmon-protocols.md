@@ -2,7 +2,7 @@
 
 Mitsubishi Heavy Industries' Taiwanese distributor, Up Young (上洋), sells the **AIRMON** smart remote controller for the company's home air conditioners, together with the **AIRMON iLIVING** app. The controller is a small box that plugs into the indoor unit's CNS connector and joins the home Wi-Fi. No local protocol is known: the box talks only to the cloud, so under the local-first rule the bridge reaches these units through the cloud, and none counts for the OTA self-test.
 
-This page is the spec of the `airmon` integration (`components/kb_int_airmon`). Everything in it was read from the app; **none of it has been checked against the real cloud yet**. The first testers' logs decide what changes (see [What testers should report](#what-testers-should-report)).
+This page is the spec of the `airmon` integration (`components/kb_int_airmon`). It was read from the app. On 2026-12-20 a bridge signed in to a test account with no devices: sign-in, the token's claims, the profile and the empty device list were checked; **everything about units (the device list's entries, status, MQTT and commands) still waits for a tester with a real unit** (see [What testers should report](#what-testers-should-report)).
 
 ## Hardware
 
@@ -54,7 +54,7 @@ Each REST request takes one of the bridge's TLS slots and gives it back when don
 {"email": "<email>", "password": "<password>", "grant_type": "password", "client_id": "cngP1ABZCe96KmyE"}
 ```
 
-The `client_id` is a constant in the app. The reply carries `access_token` and `refresh_token` at the top level. Signing in from the settings makes only this request; an HTTP 4xx other than 408 and 429 is a rejected login.
+The `client_id` is a constant in the app. The reply carries `access_token` and `refresh_token` at the top level, with `token_type` and `expires_in` (86400: the access token lasts a day; checked 2026-12-20). Signing in from the settings makes only this request; an HTTP 4xx other than 408 and 429 is a rejected login.
 
 The access token is a JWT. The bridge reads two of its claims and never checks its signature:
 
@@ -66,6 +66,8 @@ Renewing posts to the same path:
 ```json
 {"grant_type": "refresh_token", "refresh_token": "<refresh token>", "client_id": "cngP1ABZCe96KmyE"}
 ```
+
+Checked 2026-12-20: the renewal answers like a sign-in, with a new pair of tokens. The token's other claims are `iss`, `user` (the email) and `id` (the profile's `id`, as text); the bridge doesn't use them.
 
 The bridge renews with the refresh token first, and signs in with the password only when the service refuses the refresh token. A refused password is never sent again until the next sign-in from the settings, so a changed password doesn't lock the account; the account shows an error until then.
 
@@ -87,7 +89,7 @@ The broker is separate from that: when it can't be reached, REST reads go on and
 
 | Request | Use |
 |---|---|
-| `GET /v1/devices` | The account's units, in `devices[]` (a bare list is accepted too) |
+| `GET /v1/devices` | The account's units, in `devices[]` (a bare list is accepted too). An account without devices gets HTTP 504 at once with no body (checked 2026-12-20); the bridge reads that as an empty list, while a 504 with a body is still an error |
 | `GET /v1/devices/mac/<mac>` | One unit's full state (the app's `ACStatus`) |
 
 Each unit in `devices[]` has `id`, `mac`, `name`, `firmware`, `model`, `acErrorCode`, `status`, `homeLeave`, `features`, `roomTemperature`, `isOnline`, `filterExpired`, `group`, `confirmed`, `confirmation`, `iuVer`, `hwVer` and `family`. Entries without a `mac` are skipped.
@@ -208,4 +210,4 @@ Under the `cloud` tag, in English: the HTTP status of every request (with its pa
 - The QoS the app uses.
 - What `errorReset` does.
 - How often the box publishes its state, and whether a fresh subscriber gets the current state (retained message) or has to read it through REST.
-- How long access and refresh tokens last.
+- How long refresh tokens last. Access tokens last a day (`expires_in` 86400 and the JWT's `exp`).
