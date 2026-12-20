@@ -1,0 +1,28 @@
+{
+ "apiVer": "1.0",
+ "deviceId": "KazeBridge32-000000000000",
+ "operatorId": "00000000-0000-4000-8000-000000000000",
+ "timestamp": 1766200000,
+ "command": "getAirconStat",
+ "result": "0",
+ "contents": {
+  "airconId": "1A2B3C4D5E6F",
+  "airconStat": "AAAAAAD/AAAAAAAAAAAAAAAAAf/////S74AEUAcsloUQCAAAAAEAAAAAAAGAIJcAJrI=",
+  "logStat": 0,
+  "updatedBy": "local",
+  "expires": 0,
+  "autoHeating": 0,
+  "firmType": "WF-RAC",
+  "timezone": "UTC",
+  "wireless": {
+   "firmVer": "010"
+  },
+  "mcu": {
+   "firmVer": "142"
+  },
+  "remoteList": [
+   null
+  ],
+  "numOfAccount": 1
+ }
+}

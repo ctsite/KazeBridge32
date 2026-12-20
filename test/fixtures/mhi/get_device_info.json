@@ -1,0 +1,13 @@
+{
+ "apiVer": "1.0",
+ "deviceId": "KazeBridge32-000000000000",
+ "operatorId": "00000000-0000-4000-8000-000000000000",
+ "timestamp": 1766200000,
+ "command": "getDeviceInfo",
+ "result": 0,
+ "contents": {
+  "airconId": "0a1b2c3d4e5f",
+  "macAddress": "0a1b2c3d4e5f",
+  "apMode": 0
+ }
+}

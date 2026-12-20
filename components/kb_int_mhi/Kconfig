@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Mitsubishi Heavy Industries"
+
+    config KB_INT_MHI
+        bool "Mitsubishi Heavy Industries air conditioners with a WF-RAC module (Smart M-Air)"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Air conditioners with the WF-RAC Wi-Fi module, on the local
+            network. Official images include every integration. Turn this
+            off only in a custom build, for example to save flash.
+
+endmenu
