@@ -187,7 +187,7 @@
  "acctTip.exosite": "Use the email and password of the HOTAI Smart Home app (和泰智慧家). Signing in with Google, Apple or Facebook isn’t supported, but such an account can share its devices with an email account.",
  "acctTip.airmon": "Use the email and password of the AIRMON iLIVING app, for Mitsubishi Heavy Industries air conditioners with an AIRMON controller. Signing in with Google or Apple isn’t supported.",
  "acctTip.melectw": "Use the email address or mobile number and the password of the 三菱電機空調 app, from Mitsubishi Electric Taiwan. Signing in with Apple, Google or Facebook isn’t supported. The app on your phone may be signed out while the bridge uses the same account; an account your family shares its devices with avoids that.",
- "acctTip.melec": "Use the email address and password of the MELCloud Home app. Air conditioners whose Wi-Fi interface answers on your network are controlled there, and through MELCloud Home only when it doesn’t; a MAC-597 interface always goes through MELCloud Home.",
+ "acctTip.melec": "Use the email address and password of the MELCloud Home app. The bridge reaches the account’s air conditioners through MELCloud Home; to control one on your network instead, also enter its Wi-Fi interface’s IP address, and the cloud stays as the fallback. A MAC-597 interface always goes through MELCloud Home.",
  "acctEmail": "Email",
  "acctRegion": "Country or region of the account",
  "acctRegionPick": "Choose…",

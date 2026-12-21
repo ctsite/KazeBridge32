@@ -182,7 +182,7 @@
  "acctTip.exosite": "請用和泰智慧家（HOTAI Smart Home）App 的電子郵件和密碼。不支援用 Google、Apple、Facebook 登入，但這類帳號可以把裝置分享給一個電子郵件帳號。",
  "acctTip.airmon": "請用 AIRMON iLIVING App 的電子郵件和密碼（裝有 AIRMON 控制器的三菱重工冷氣）。不支援用 Google 或 Apple 登入。",
  "acctTip.melectw": "請用台灣三菱電機「三菱電機空調」App 的電子郵件或手機號碼和密碼。不支援用 Apple、Google 或 Facebook 登入。橋接器使用同一個帳號時，手機上的 App 可能會被登出；改用家人分享裝置給你的帳號，就能避免。",
- "acctTip.melec": "請用 MELCloud Home App 的電子郵件和密碼。Wi-Fi 介面在區網內有回應的冷氣，會直接在區網控制，連不到時才經過 MELCloud Home；MAC-597 介面一律經過 MELCloud Home。",
+ "acctTip.melec": "請用 MELCloud Home App 的電子郵件和密碼。橋接器會經由 MELCloud Home 控制帳號裡的冷氣；想改在區網裡直接控制，再輸入該台 Wi-Fi 介面的 IP 位址，之後只在介面沒有回應時才經過雲端。MAC-597 介面一律經過 MELCloud Home。",
  "acctEmail": "電子郵件",
  "acctRegion": "帳號註冊的國家或地區",
  "acctRegionPick": "請選擇…",
