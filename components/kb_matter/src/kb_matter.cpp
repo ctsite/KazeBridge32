@@ -19,6 +19,7 @@
 #include <new>
 
 #include <app/clusters/electrical-power-measurement-server/ElectricalPowerMeasurementDelegate.h>
+#include <app/clusters/fan-control-server/CodegenIntegration.h>
 #include <app/clusters/power-topology-server/PowerTopologyDelegate.h>
 #include <app/reporting/reporting.h>
 #include <app/server/Server.h>
@@ -778,8 +779,15 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
     }
     if (m->kind == KB_KIND_AIR_PURIFIER || m->kind == KB_KIND_VENTILATOR || m->kind == KB_KIND_FAN) {
         report(m->ep, FanControl::Id, FanControl::Attributes::FanMode::Id, esp_matter_enum8(st->power ? 3 : 0));
-        report(m->ep, FanControl::Id, FanControl::Attributes::PercentCurrent::Id,
-               esp_matter_uint8(st->power ? 100 : 0));
+        // The SDK's Fan Control cluster owns PercentCurrent, a read-only
+        // attribute the data model refuses to set; the cluster takes it
+        // from the application through its own call, which reports it
+        // only when it changes.
+        lock::ScopedChipStackLock lock(portMAX_DELAY);
+        auto *fan = FanControl::FindClusterOnEndpoint(m->ep);
+        if (fan) {
+            fan->SetPercentCurrent(st->power ? 100 : 0);
+        }
         return;
     }
     report(m->ep, Thermostat::Id, Thermostat::Attributes::LocalTemperature::Id,
