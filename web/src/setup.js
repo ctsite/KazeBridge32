@@ -221,7 +221,7 @@ ENTER.discover = ENTER.add = function () {
 POLL.discover = POLL.add = [function () { return S.disc.running || probing() ? 1500 : 6000; }, 1500, loadDisc];
 EV.discovery = function (m) {
   if (S.disc) S.disc.running = !!m.running;
-  if (S.scr === 'discover' || S.scr === 'add' || S.scr === 'done') loadDisc().then(R);
+  if (S.scr === 'discover' || S.scr === 'add' || S.scr === 'done' || devsOpen()) loadDisc().then(R);
 };
 EV.account = function (m) {
   var g = integration(m.integration);
@@ -327,8 +327,8 @@ V.discover = V.add = function () {
 
 // A device: its own name, then (with several brands) the brand, its
 // protocol and address. One that needs its brand's account offers that
-// sign-in in place.
-function candRow(c, inAcct) {
+// sign-in in place, except in a sheet (bare), which can't open another.
+function candRow(c, inAcct, bare) {
   var unsup = c.status === 'unsupported', cr = c.credential || {}, pw = cr.type === 'password', ac = cr.type === 'account';
   var needKey = c.status === 'needs_credential' && !c.credential_ok && !c.added;
   var g = integration(c.integration) || {brand: c.brand};
@@ -342,9 +342,10 @@ function candRow(c, inAcct) {
   if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : 'cantUse') + '</span>';
   else if (platHides(c.kind)) h += '<span class="t2" style="color:var(--warn)">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
-  if (needKey && ac) h += '<button type="button" class="pill" data-a="acct" data-v="' + esc(c.integration) + '">' + T('signIn') + '</button>';
-  else if (needKey) h += '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
-  else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
+  if (needKey) {
+    if (!bare) h += ac ? '<button type="button" class="pill" data-a="acct" data-v="' + esc(c.integration) + '">' + T('signIn') + '</button>' :
+      '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
+  } else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
   return h + '</div>';
 }
 A.sel = function (id) {
@@ -505,7 +506,8 @@ function acctBtns(label, o, sh) {
 SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
   var kept = a.state && a.state !== 'none' && a.user;
-  if (a.state === 'connected' || sh.out) {
+  if (sh.step === 'devs') return devsView(sh, g);
+  if ((a.state === 'connected' && !sh.busy) || sh.out) {
     // Signing out takes the account's devices off the bridge and the home
     // app. Opened from the picker, it says why there is no sign-in here.
     var app = t(S.info.platform === 'matter' ? 'appMt' : 'appHk');
@@ -560,11 +562,19 @@ A.acctIn = function () {
       S.v.acc = '';
       S.focusId = 'acc';
     } else if (r.ok) {
-      if (S.sheet === sh) S.sheet = null;
       S.v.acp = '';
       S.v.acc = '';
-      acctChanged();
-      toast(t('acctOk', {brand: g.brand}));
+      refreshInfo();
+      if (S.sheet === sh) {
+        sh.step = 'devs';
+        sh.bad = false;
+        sh.user = S.v.acu;
+        S.focusId = 'sh-t';
+        devsPoll(sh);
+      } else {
+        acctChanged();
+        toast(t('acctOk', {brand: g.brand}));
+      }
     } else {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
@@ -585,6 +595,65 @@ A.acctOut = function () {
       acctChanged();
       toast(t('acctOut'));
     } else fail(r);
+    R();
+  });
+};
+
+// ---- after a sign-in: the account's devices ------------------------------------
+
+// The sign-in sheet's last step lists the devices on the account and offers
+// to add them (user's request, 2026-12-21), wherever the sign-in started.
+// The bridge starts looking for them before it answers the sign-in.
+function acctDevs(id) { return sorted(cands().filter(function (c) { return c.integration === id; })); }
+function devsOpen() { var sh = S.sheet; return !!sh && sh.k === 'acct' && sh.step === 'devs'; }
+// The sheet reads the list itself, since most screens under it don't, and
+// keeps reading while the search runs, also without the WebSocket.
+function devsPoll(sh) {
+  if (S.sheet !== sh || sh.step !== 'devs') return;
+  api('GET', '/api/units/discovered').then(function (r) {
+    if (r.ok) { S.disc = r.data; sh.loaded = true; }
+    R();
+    if (!sh.loaded || S.disc.running) setTimeout(function () { devsPoll(sh); }, 1500);
+  });
+}
+function devsView(sh, g) {
+  var list = acctDevs(sh.id), run = !sh.loaded || !!S.disc.running, v = {brand: g.brand, user: sh.user || (g.account || {}).user || ''};
+  var failed = !run && (S.disc.failed || []).indexOf(sh.id) >= 0, n = list.filter(isSel).length;
+  var can = list.some(selectable), added = list.some(function (c) { return c.added; });
+  var lead = can ? 'acctDevsL' : run ? 'acctDevsWait' : added ? 'acctDevsAll' : 'acctDevsIn';
+  var rows = list.map(function (c) { return candRow(c, true, true); }).join('');
+  if (run) rows += skel(t('acctDevsWait', v), list.length ? 1 : 2);
+  else if (!list.length) {
+    rows += failed ? '<div class="r"><span class="tx bad" style="margin:0">' + T('acctListFail', v) + '</span>' +
+      '<button type="button" class="pill" data-a="devsAgain">' + T('searchAgain') + '</button></div>' : noteRow(t('acctNone'));
+  }
+  // Something to add, or still looking: "Not Now" and "Add". Otherwise
+  // the sheet has said all it can, and one button ends it.
+  var bar = can || run ? btn(t('notNow'), 'close', {cls: 'b2'}) +
+    btn(n ? tn('addAny', n) : t(can ? 'pickOne' : 'addDevices'), 'acctAdd', {off: !n || sh.busy}) : btn(t('doneBtn'), 'close');
+  return '<div class="okm" aria-hidden="true">' + mono(g.brand) + '<span class="okb">' + ic('tick', 12) + '</span></div>' +
+    '<h2 id="sh-t" tabindex="-1">' + T('acctDevsT', v) + '</h2><p class="lead" aria-live="polite">' + T(lead, v) + '</p>' +
+    card(rows, 't0 mt') + errLine(sh.err) + '<div class="row2 sbar">' + bar + '</div>';
+}
+A.devsAgain = function () {
+  var sh = S.sheet;
+  sh.loaded = false;
+  startDisc().then(function () { devsPoll(sh); });
+};
+A.acctAdd = function () {
+  var sh = S.sheet, ids = acctDevs(sh.id).filter(isSel).map(function (c) { return c.id; });
+  if (!ids.length) return;
+  sh.busy = true;
+  sh.err = null;
+  api('PUT', '/api/units', {ids: ids}).then(function (r) {
+    sh.busy = false;
+    if (r.ok) {
+      if (S.sheet === sh) S.sheet = null;
+      toast(tn('addedToast', ids.length));
+    } else if (r.status !== 401) sh.err = errText(r);
+    // The rows under the sheet, or left in it, say Added now; Status lists
+    // the new units.
+    loadDisc().then(function () { return S.scr === 'status' ? loadStatus() : null; }).then(R);
     R();
   });
 };

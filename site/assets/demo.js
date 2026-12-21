@@ -156,7 +156,7 @@
     var d = DEVICES[i], integ = d[0].split(':')[0];
     return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: nameOf(d), protocol: d[3],
       ip: d[4] ? null : '192.0.2.' + (41 + i), status: 'ready', credential: null, credential_ok: false,
-      reason: null, cloud: d[4], added: false};
+      reason: null, cloud: d[4], added: !!unit(d[0])};
   }
   function unit(id) {
     for (var i = 0; i < B.units.length; i++) if (B.units[i].id === id) return B.units[i];
@@ -468,12 +468,20 @@
         a.user = (d && d.user) || 'demo@example.com';
         if (gid === 'dyson') a.region = d.region;
         log('I', 'cloud', gid + ' account signed in');
+        // As the bridge does: that brand alone looks for the account's
+        // devices, which arrive a moment after the sign-in answered.
+        var ours = !B.disc;
+        B.disc = true;
         B.cands = B.cands.filter(function (c) { return c.integration !== gid || c.status === 'ready'; });
-        DEVICES.forEach(function (x, i) {
-          if (x[0].split(':')[0] === gid && !B.cands.some(function (c) { return c.id === x[0]; })) B.cands.push(candFrom(i));
+        later(1600, function () {
+          DEVICES.forEach(function (x, i) {
+            if (x[0].split(':')[0] === gid && !B.cands.some(function (c) { return c.id === x[0]; })) B.cands.push(candFrom(i));
+          });
+          if (ours) B.disc = false;
+          emit({type: 'discovery', running: B.disc});
         });
         emit({type: 'account', integration: gid, state: 'connected'});
-        emit({type: 'discovery', running: B.disc});
+        emit({type: 'discovery', running: true});
         done(ok());
       });
     });
