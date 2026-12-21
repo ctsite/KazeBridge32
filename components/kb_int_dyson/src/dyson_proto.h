@@ -49,6 +49,11 @@ typedef struct {
 // the variant isn't listed; NULL when the bridge doesn't know it.
 const dy_product_t *dy_product(const char *root);
 kb_kind_t dy_kind(const dy_product_t *p);
+// Whether discovery lists an account's device: only Dyson's air devices,
+// meaning a product type this table knows, or the manifest's category "ec"
+// (environment care) for one it doesn't. `category` is empty for devices
+// kept before it was stored, which then need a known type.
+bool dy_listed(const char *category, const char *root);
 
 // The serial and type from an mDNS instance name "<type>_<serial>".
 bool dy_instance_parse(const char *instance, char *type, size_t type_len, char *serial, size_t serial_len);
@@ -135,6 +140,7 @@ typedef struct {
     char name[64];
     char root[DY_ROOT_LEN];
     char model[16];
+    char category[12];       // "ec" (environment care), "robot", "light", ...
     char cred[256];          // localBrokerCredentials, base64, still encrypted
     char firmware[24];
 } dy_device_t;

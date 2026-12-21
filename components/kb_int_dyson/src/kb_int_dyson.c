@@ -284,7 +284,8 @@ static bool decrypt_cred(const char *b64, char *pass, size_t pass_len)
 }
 
 // What the account document keeps of each device: serial, name, topic
-// root, model, firmware and, for those reached locally, the password.
+// root, model, category, firmware and, for those reached locally, the
+// password.
 static void keep_device(const dy_device_t *d, void *ctx)
 {
     cJSON *list = ctx;
@@ -296,6 +297,9 @@ static void keep_device(const dy_device_t *d, void *ctx)
     cJSON_AddStringToObject(o, "n", d->name);
     cJSON_AddStringToObject(o, "r", d->root);
     cJSON_AddStringToObject(o, "m", d->model);
+    if (d->category[0]) {
+        cJSON_AddStringToObject(o, "c", d->category);
+    }
     cJSON_AddStringToObject(o, "f", d->firmware);
     char pass[DY_PASS_LEN];
     if (d->cred[0] && decrypt_cred(d->cred, pass, sizeof(pass))) {
@@ -979,12 +983,16 @@ static esp_err_t dyson_discover(uint32_t timeout_ms, kb_found_cb found, void *ct
     }
     cJSON *doc = kb_core_account_doc(DY_INTEGRATION_ID);
     const cJSON *list = cJSON_GetObjectItemCaseSensitive(doc, "devices");
-    int n = 0;
+    int n = 0, hidden = 0;
     // The account's devices, with the address mDNS gave where it answered.
     const cJSON *d;
     cJSON_ArrayForEach(d, list)
     {
         const char *serial = cfg_str(d, "s");
+        if (!dy_listed(cfg_str(d, "c"), cfg_str(d, "r"))) {
+            hidden++;
+            continue;
+        }
         char ip[KB_IP_LEN] = "";
         for (mdns_result_t *r = results; r; r = r->next) {
             char type[DY_ROOT_LEN], s[DY_SERIAL_LEN];
@@ -1029,6 +1037,9 @@ static esp_err_t dyson_discover(uint32_t timeout_ms, kb_found_cb found, void *ct
     mdns_query_results_free(results);
     if (n) {
         ESP_LOGI(TAG, "%d unit(s) listed", n);
+    }
+    if (hidden) {
+        ESP_LOGI(TAG, "%d device(s) of the Dyson account left out: not air treatment", hidden);
     }
     return ESP_OK;
 }

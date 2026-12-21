@@ -34,7 +34,7 @@ Sign-in takes two calls of `POST /api/accounts/dyson` from the page, each with t
 
 **Region.** Accounts outside mainland China share this service, but every request names the country the account was registered in, which the person picks from a list on the sign-in sheet (user's request, 2026-12-21). The integration declares the list (`regions` in its account declaration, libdyson-neon's countries without mainland China), and the account document keeps the choice (`region`) so the list starts there next time. The 0.6.0 test build first sent `TW` on the first two requests and no country on `verify`, as libdyson-neon does; on 2026-12-21 a correct code was then refused with HTTP 401. The cause was most likely the password: several different ones had been tried, the same requests from a computer got the same answer, and the account was locked until the user reset the password. Later that day, once the service had stopped answering `429` (below), the reset password with the country on every request signed in, still as the Android app, and the account's two units connected on the local network. homebridge-dyson-pure-cool, updated most recently, asks for the country and sends it on `verify` too, as the bridge now does, and the bridge logs the account's `authenticationMethod` from `userstatus` (`EMAIL_PWD_2FA` is the password and a code) and the service's answer to a refused `verify`.
 
-The account document (`a_dyson`) keeps the user name and, for each device the manifest lists, `s` (serial), `n` (name), `r` (topic root), `m` (model), `f` (firmware) and `p` (the unit's MQTT password). The account password isn't kept (`pass` is empty): the units need only what the device list brought, and a new list needs a new emailed code anyway. Settings backups carry the MQTT passwords, like every other secret. The account's state is `connected` from the sign-in on; sign-out removes the account's units, as for every brand.
+The account document (`a_dyson`) keeps the user name and, for each device the manifest lists, `s` (serial), `n` (name), `r` (topic root), `m` (model), `c` (category, from 0.7.0), `f` (firmware) and `p` (the unit's MQTT password). The account password isn't kept (`pass` is empty): the units need only what the device list brought, and a new list needs a new emailed code anyway. Settings backups carry the MQTT passwords, like every other secret. The account's state is `connected` from the sign-in on; sign-out removes the account's units, as for every brand.
 
 ### The device list
 
@@ -42,6 +42,7 @@ The account document (`a_dyson`) keeps the user name and, for each device the ma
 
 ```json
 [{"serialNumber": "XXX-XX-XXXXXXXX", "name": "Living room", "type": "438", "variant": "M", "model": "TP11",
+  "category": "ec", "connectionCategory": "lecAndWifi",
   "connectedConfiguration": {
     "firmware": {"version": "438MPF.00.01.003.0011"},
     "mqtt": {"localBrokerCredentials": "<base64>", "mqttRootTopicLevel": "438M"}}}]
@@ -49,11 +50,12 @@ The account document (`a_dyson`) keeps the user name and, for each device the ma
 
 - `mqttRootTopicLevel` is the topic root; when it's missing the bridge joins `type` and `variant`.
 - `localBrokerCredentials` is base64 of AES-256-CBC ciphertext with the fixed key `01 02 … 1F 20` (32 bytes) and a zero IV, PKCS#7 padded. Decrypted it is `{"serial", "apPasswordHash"}`, and `apPasswordHash`, 88 characters of base64, is the MQTT password.
-- A device without `connectedConfiguration` or credentials (lamps, robots, non-connected models) is listed in discovery as unsupported (`cloud_only`), like every device an account returns.
+- `category` is `ec` (environment care: purifiers, fans, heaters, humidifiers), `flrc` (floor care), `hc` (hair care), `light`, `robot` or `wearable`.
+- A device of a known type without `connectedConfiguration` or credentials (a model that isn't connected) is listed in discovery as unsupported (`cloud_only`).
 
 ## Discovery
 
-Discovery lists every device in the account document: those with a known product type and credentials are ready to add (the address comes from mDNS when it answers), the rest unsupported. Units on the network but not in the account, or seen before any sign-in, come from mDNS (`_dyson_mqtt._tcp`, instance `<type>_<serial>`) and are listed as `needs_credential` with credential type `account`, so the page offers the Dyson sign-in.
+Discovery lists only the account's air devices (user's decision, 2026-12-21, an exception to listing every device an account returns): a known product type, or category `ec` for a type the bridge doesn't know yet, which shows as unsupported so people can report it. Robots, lamps, hair and floor care and wearables are left out, and the log counts them. A device kept before 0.7.0 has no category and is listed only for a known type; signing in again stores the categories. The account document still keeps every device, so a later firmware that knows more types lists them without a new sign-in. Of the listed devices, those with a known product type and credentials are ready to add (the address comes from mDNS when it answers), the rest unsupported. Units on the network but not in the account, or seen before any sign-in, come from mDNS (`_dyson_mqtt._tcp`, instance `<type>_<serial>`) and are listed as `needs_credential` with credential type `account`, so the page offers the Dyson sign-in.
 
 ## Local MQTT
 

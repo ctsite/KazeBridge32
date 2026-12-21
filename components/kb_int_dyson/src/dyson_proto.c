@@ -61,6 +61,13 @@ kb_kind_t dy_kind(const dy_product_t *p)
     return p && (p->flags & DY_HEAT) ? KB_KIND_CLIMATE : KB_KIND_AIR_PURIFIER;
 }
 
+bool dy_listed(const char *category, const char *root)
+{
+    // Robots, lamps, hair care, floor care and wearables stay out of the
+    // list (user's decision, 2026-12-21).
+    return dy_product(root) != NULL || (category && strcmp(category, "ec") == 0);
+}
+
 static bool serial_char(char c)
 {
     return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
@@ -595,6 +602,7 @@ int dy_manifest_parse(const char *json, void (*each)(const dy_device_t *d, void 
         }
         copy(d.name, sizeof(d.name), e, "name");
         copy(d.model, sizeof(d.model), e, "model");
+        copy(d.category, sizeof(d.category), e, "category");
         const cJSON *cc = cJSON_GetObjectItemCaseSensitive(e, "connectedConfiguration");
         const cJSON *mq = cJSON_GetObjectItemCaseSensitive(cc, "mqtt");
         copy(d.root, sizeof(d.root), mq, "mqttRootTopicLevel");

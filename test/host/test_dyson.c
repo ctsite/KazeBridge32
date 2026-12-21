@@ -23,6 +23,15 @@ static void test_products(void)
     CHECK_INT(dy_kind(dy_product("527E")), KB_KIND_CLIMATE);
     CHECK_INT(dy_kind(dy_product("635")), KB_KIND_CLIMATE);
     CHECK_INT(dy_kind(dy_product("438K")), KB_KIND_AIR_PURIFIER);
+    // Only air devices are listed: a known type, or category "ec" for one
+    // the table doesn't know; without a category, a known type only.
+    CHECK(dy_listed("ec", "438M"));
+    CHECK(dy_listed("", "527K"));
+    CHECK(dy_listed("ec", "999"));
+    CHECK(!dy_listed("", "999"));
+    CHECK(!dy_listed("light", "552"));
+    CHECK(!dy_listed("robot", "276"));
+    CHECK(!dy_listed(NULL, ""));
     char type[8], serial[24];
     CHECK(dy_instance_parse("438_AB1-XX-ABC1234A", type, sizeof(type), serial, sizeof(serial)));
     CHECK_STR(type, "438");
@@ -307,10 +316,12 @@ static void each(const dy_device_t *d, void *ctx)
         CHECK_STR(d->name, "Living room");
         CHECK_STR(d->root, "438M");
         CHECK_STR(d->model, "TP11");
+        CHECK_STR(d->category, "ec");
         CHECK_STR(d->cred, "c2VjcmV0");
         CHECK_STR(d->firmware, "438MPF.00.01.003.0011");
     } else {
         CHECK_STR(d->root, "552"); // type and variant when there is no topic root
+        CHECK_STR(d->category, "light");
         CHECK_STR(d->cred, "");
     }
     g_devices++;
@@ -322,7 +333,8 @@ static void test_manifest(void)
                     "\"model\":\"TP11\",\"category\":\"ec\",\"connectedConfiguration\":{\"firmware\":{\"version\":"
                     "\"438MPF.00.01.003.0011\"},\"mqtt\":{\"localBrokerCredentials\":\"c2VjcmV0\","
                     "\"mqttRootTopicLevel\":\"438M\"}}},"
-                    "{\"serialNumber\":\"CD2-XX-DEF5678B\",\"name\":\"Lamp\",\"type\":\"552\",\"variant\":null},"
+                    "{\"serialNumber\":\"CD2-XX-DEF5678B\",\"name\":\"Lamp\",\"type\":\"552\",\"variant\":null,"
+                    "\"category\":\"light\"},"
                     "{\"name\":\"no serial\"}]";
     CHECK_INT(dy_manifest_parse(m, each, NULL), 2);
     CHECK_INT(g_devices, 2);
