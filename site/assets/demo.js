@@ -853,7 +853,9 @@
       u.last_ok = now();
       u.resp_ms = 120 + Math.floor(Math.random() * 380);
       if (u.kind === 'climate' && s.room != null) {
-        var to = s.power && s.mode !== 'fan' && s.mode !== 'dry' ? s.setpoint : 28.5, d = to - s.room;
+        // A Dyson Hot+Cool's Cool only moves air.
+        var moves = s.mode !== 'fan' && s.mode !== 'dry' && !(u.integration === 'dyson' && s.mode === 'cool');
+        var to = s.power && moves ? s.setpoint : 28.5, d = to - s.room;
         s.room = Math.abs(d) < 0.5 ? s.room : s.room + (d > 0 ? 0.5 : -0.5);
       }
       if (u.kind === 'dehumidifier' && s.humidity != null) {

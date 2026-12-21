@@ -72,6 +72,14 @@ jobs:
           python3 tools/make_manifest.py site --version "$tag" --assets "$dir" --out _site/firmware \
             --base-url "${base}firmware/"
           echo "STABLE_TAG=$tag" >> "$GITHUB_ENV"
+          # The demo's pretend bridge runs the release before, so that its
+          # Firmware tab offers this one, with its notes, as an update.
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
+                   --jq '[.[] | select((.prerelease or .draft) | not) | .tag_name] | .[1] // empty')
+          if [ -n "$prev" ]; then
+            echo "The demo runs $prev"
+            echo "DEMO_FROM=$prev" >> "$GITHUB_ENV"
+          fi
 
       # beta.json, which the Beta channel reads (KB_OTA_BETA_URL): the newest
       # pre-release when it is newer than the latest release, else the latest
@@ -106,7 +114,7 @@ jobs:
           fi
 
       - name: Website, with the pinned ESP Web Tools and esptool-js
-        run: python3 tools/build_site.py --out _site --esp-web-tools
+        run: python3 tools/build_site.py --out _site --esp-web-tools ${DEMO_FROM:+--demo-version "$DEMO_FROM"}
 
       - uses: actions/upload-pages-artifact@v4
         with:

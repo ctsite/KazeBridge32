@@ -233,7 +233,9 @@ section.band { padding-top: 72px; }
 .apps { margin: 0; padding: 0; list-style: none; background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; }
 .apps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; padding: 16px 24px; }
 .app-icos { display: grid; gap: 8px; align-content: start; padding-top: 2px; }
-.app-ico { scroll-margin-top: 96px; }
+.apps li[id], .apps .app-at { scroll-margin-top: 96px; }
+.app-at { position: absolute; }
+.apps li { position: relative; }
 .apps li + li { border-top: 1px solid var(--rule); }
 .apps p { margin: 4px 0 0; color: var(--muted); font-size: 16px; max-width: 52em; }
 .apps .app-name { margin: 0; color: inherit; font-size: 17px; }

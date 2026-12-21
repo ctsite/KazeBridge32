@@ -402,8 +402,7 @@ def app_strip(t, a):
             for slug in slugs:
                 if slug not in seen:
                     seen.add(slug)
-                    items.append('<li><a href="#app-%s" title="%s">%s</a></li>'
-                                 % (slug, esc(t["app_alt"][slug]), app_icon(t, a, slug, 44)))
+                    items.append('<li><a href="#app-%s">%s</a></li>' % (slug, app_icon(t, a, slug, 44)))
     return ('<div class="works"><p class="works-h" id="works-h">%s</p><ul class="app-icons" aria-labelledby="works-h">%s</ul></div>'
             % (esc(t["works"]), "".join(items)))
 
@@ -420,13 +419,16 @@ def apps_html(t, a):
         items = []
         for (name, where, status, text, url), kind, slugs in zip(rows, kinds, icons):
             link = ('<a class="store" href="%s" rel="noopener">%s</a>' % (esc(url), esc(t["apps_store"]))) if url else ""
-            # The hero's icons link to the first row that shows each.
+            # The hero's icons link to the first row that shows each: the
+            # row itself, or for its second icon an empty marker, both
+            # outside the icon column, which screen readers skip.
             ids = [s for s in slugs if s not in anchored]
             anchored.update(ids)
-            marks = "".join('<span class="app-ico"%s>%s</span>' % (' id="app-%s"' % s if s in ids else "", app_icon(t, a, s, 40))
-                            for s in slugs)
-            items.append('<li><div class="app-icos" aria-hidden="true">%s</div><div><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</div></li>'
-                         % (marks, esc(name), chip(status, kind),
+            first = ' id="app-%s"' % ids[0] if ids and ids[0] == slugs[0] else ""
+            more = "".join('<span class="app-at" id="app-%s"></span>' % s for s in ids if s != slugs[0])
+            marks = "".join('<span class="app-ico">%s</span>' % app_icon(t, a, s, 40) for s in slugs)
+            items.append('<li%s>%s<div class="app-icos" aria-hidden="true">%s</div><div><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</div></li>'
+                         % (first, more, marks, esc(name), chip(status, kind),
                             '<p class="app-where">%s</p>' % esc(where) if where else "", rich(text), link))
         out.append('<section class="app-brand"><h4>%s</h4><ul class="apps">%s</ul></section>' % (esc(brand), "".join(items)))
     return "".join(out)
@@ -468,7 +470,7 @@ def home_page(t, lang, release):
     docs_lang = '<p class="fine">%s</p>' % esc(t["docs_lang"]) if t["docs_lang"] else ""
 
     # The demo's tips name the page's own tabs and the first unit.
-    ui = dict(zip(("status", "logs", "mqtt", "fw", "info"), t["demo_ui"]), room=t["demo_names"][0])
+    ui = dict(zip(("status", "logs", "mqtt", "fw", "info", "acct"), t["demo_ui"]), room=t["demo_names"][0])
     demo_tips = "".join('<li><strong>%s</strong><span>%s</span></li>' % (esc(h), rich(p, **ui))
                         for h, p in t["demo_tips"])
 
@@ -1014,6 +1016,9 @@ def main(argv=None):
                    help="use this downloaded esp-web-tools tarball instead of fetching it")
     p.add_argument("--esptool-js-tgz", metavar="FILE",
                    help="use this downloaded esptool-js tarball instead of fetching it")
+    p.add_argument("--demo-version", metavar="VERSION",
+                   help="the version the demo's pretend bridge runs (with --out; default: the release's), "
+                        "an older one so that the demo offers the release as an update")
     p.add_argument("--i18n", type=Path, default=i18n.I18N_DIR,
                    help="language data directory (default: i18n; with --out unless it is i18n)")
     opts = p.parse_args(argv)
@@ -1056,7 +1061,7 @@ def main(argv=None):
         if release:
             print("install pages offer release %s" % release["version"])
         if out != SITE:
-            version = release["version"] if release else (ROOT / "version.txt").read_text("utf-8").strip()
+            version = opts.demo_version or (release["version"] if release else (ROOT / "version.txt").read_text("utf-8").strip())
             build_demo(out, reg, text, opts.i18n, version)
         if opts.esp_web_tools:
             fetch_esp_web_tools(out / EWT_DIR, out / EWT_DIALOG, opts.esp_web_tools_tgz)
