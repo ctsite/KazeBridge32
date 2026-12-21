@@ -371,10 +371,11 @@ static void unit_dt(const kb_unit_info_t *u, char *out, size_t len)
 }
 
 // Clears what a unit leaves retained under dt: its LWT and its discovery
-// configs (the main entity and the three sensors).
+// configs (the main entity and its sensors).
+static const char *const SENSORS[] = {"_temp", "_outdoor", "_pm25", "_humidity", "_pm10", "_voc", "_no2", "_hcho"};
+
 static void clear_unit_topics(const char *dt, const char *component, int qos)
 {
-    static const char *const sensors[] = {"_temp", "_outdoor", "_pm25"};
     if (!s.client || s.state != KB_MQTT_CONNECTED) {
         return;
     }
@@ -383,8 +384,8 @@ static void clear_unit_topics(const char *dt, const char *component, int qos)
     esp_mqtt_client_publish(s.client, topic, "", 0, qos, 1);
     snprintf(topic, sizeof(topic), "homeassistant/%s/%s/config", component, dt);
     esp_mqtt_client_publish(s.client, topic, "", 0, qos, 1);
-    for (size_t i = 0; i < sizeof(sensors) / sizeof(sensors[0]); i++) {
-        snprintf(topic, sizeof(topic), "homeassistant/sensor/%s%s/config", dt, sensors[i]);
+    for (size_t i = 0; i < sizeof(SENSORS) / sizeof(SENSORS[0]); i++) {
+        snprintf(topic, sizeof(topic), "homeassistant/sensor/%s%s/config", dt, SENSORS[i]);
         esp_mqtt_client_publish(s.client, topic, "", 0, qos, 1);
     }
 }
@@ -471,6 +472,19 @@ static cJSON *state_json(const kb_unit_info_t *u)
     }
     if (c->pm25 && st->pm25 >= 0) {
         cJSON_AddNumberToObject(o, "PM25", st->pm25);
+    }
+    if (c->pm10 && st->pm10 >= 0) {
+        cJSON_AddNumberToObject(o, "PM10", st->pm10);
+    }
+    if (c->voc) {
+        add_num(o, "VOC", st->voc);
+    }
+    if (c->no2) {
+        add_num(o, "NO2", st->no2);
+    }
+    if (c->hcho && !isnan(st->hcho)) {
+        // mg/m³ to three places: 0.002 must not round to 0.
+        cJSON_AddNumberToObject(o, "HCHO", roundf(st->hcho * 1000) / 1000);
     }
     if (u->kind == KB_KIND_DEHUMIDIFIER) {
         cJSON_AddStringToObject(o, "TankFull", on_off(st->tank_full));
@@ -628,8 +642,13 @@ static void ha_sensor(const kb_unit_info_t *u, const char *dt, const char *uid, 
     }
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "name", name);
-    cJSON_AddStringToObject(o, "device_class", dev_class);
-    cJSON_AddStringToObject(o, "unit_of_measurement", unit);
+    // Indexes have neither a class nor a unit in Home Assistant.
+    if (dev_class) {
+        cJSON_AddStringToObject(o, "device_class", dev_class);
+    }
+    if (unit) {
+        cJSON_AddStringToObject(o, "unit_of_measurement", unit);
+    }
     cJSON_AddStringToObject(o, "state_class", "measurement");
     topic_into(o, "state_topic", "tele", dt, "STATE");
     char tmpl[64];
@@ -672,7 +691,7 @@ static void ha_climate(const kb_unit_info_t *u, const char *dt, const char *uid,
         if (c->fan_quiet) {
             cJSON_AddItemToArray(fans, cJSON_CreateString("quiet"));
         }
-        for (int l = 1; l <= c->fan_levels && l <= 5; l++) {
+        for (int l = 1; l <= c->fan_levels && l <= KB_FAN_MAX_LEVELS; l++) {
             cJSON_AddItemToArray(fans, cJSON_CreateString(kb_fan_name((uint8_t)(KB_FAN_QUIET + l))));
         }
         topic_into(o, "fan_mode_command_topic", "cmnd", dt, "FanSpeed");
@@ -799,9 +818,9 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
     }
     if (!present) {
         pub(topic, "", true);
-        ha_sensor(u, dt, uid, "_temp", NULL, NULL, NULL, NULL, false);
-        ha_sensor(u, dt, uid, "_outdoor", NULL, NULL, NULL, NULL, false);
-        ha_sensor(u, dt, uid, "_pm25", NULL, NULL, NULL, NULL, false);
+        for (size_t i = 0; i < sizeof(SENSORS) / sizeof(SENSORS[0]); i++) {
+            ha_sensor(u, dt, uid, SENSORS[i], NULL, NULL, NULL, NULL, false);
+        }
         return;
     }
     cJSON *o = cJSON_CreateObject();
@@ -830,6 +849,13 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
     ha_sensor(u, dt, uid, "_outdoor", c->name_outdoor[0] ? c->name_outdoor : "Outdoor temperature", "temperature",
               "°C", "OutdoorTemp", c->outdoor_temp);
     ha_sensor(u, dt, uid, "_pm25", c->name_pm25[0] ? c->name_pm25 : "PM2.5", "pm25", "µg/m³", "PM25", c->pm25);
+    // Climate and humidifier entities show the humidity themselves.
+    bool fanlike = u->kind == KB_KIND_AIR_PURIFIER || u->kind == KB_KIND_VENTILATOR || u->kind == KB_KIND_FAN;
+    ha_sensor(u, dt, uid, "_humidity", "Humidity", "humidity", "%", "Humidity", fanlike && c->humidity);
+    ha_sensor(u, dt, uid, "_pm10", "PM10", "pm10", "µg/m³", "PM10", c->pm10);
+    ha_sensor(u, dt, uid, "_voc", "VOC index", NULL, NULL, "VOC", c->voc);
+    ha_sensor(u, dt, uid, "_no2", "NO2 index", NULL, NULL, "NO2", c->no2);
+    ha_sensor(u, dt, uid, "_hcho", "Formaldehyde", NULL, "mg/m³", "HCHO", c->hcho);
 }
 
 // ---- Commands -----------------------------------------------------------------------

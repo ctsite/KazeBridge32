@@ -1,0 +1,134 @@
+# Dyson protocol
+
+Dyson's connected purifier fans, Hot+Cool heaters and humidifiers each run a small MQTT broker of their own on the home network. The bridge talks to that broker directly, so these units are reached locally. Their password isn't printed on newer models, though: it comes from the Dyson account, which the bridge reads once at sign-in and never again until the person signs in anew.
+
+This page is the spec of the `dyson` integration (`components/kb_int_dyson`). It follows the behaviour of [homebridge-dyson-pure-cool](https://github.com/lukasroegner/homebridge-dyson-pure-cool), [libdyson-neon](https://github.com/libdyson-wg/libdyson-neon), [ha-dyson](https://github.com/libdyson-wg/ha-dyson) and [opendyson](https://github.com/libdyson-wg/opendyson), where those agree; where they differ, the choice is noted. Not yet run against a real unit.
+
+## In the bridge
+
+| | |
+|---|---|
+| Integration id | `dyson` |
+| Brand and protocol shown | Dyson |
+| Account | email, password and a code Dyson emails (`code` in `/api/info`'s account declaration). Mainland China's phone-number accounts are not supported |
+| Bridges | full only. A reduced bridge skips it and keeps its units |
+| Unit ID | `dyson:<serial>`, the serial exactly as Dyson writes it (for example `XXX-XX-XXXXXXXX`). It never changes |
+| Unit settings | `root`, the MQTT topic root (product type with its variant letter, such as `438M`); `ip`, the last address it answered at |
+| Kind | Hot+Cool heaters: `climate`. Every other model: `air_purifier` |
+| Units per bridge | 4 at most, each holding one TCP connection ([Sockets](#sockets)) |
+| Kconfig | `KB_INT_DYSON` (depends on `!KB_REDUCED_ONLY`) |
+
+## Account
+
+Every request goes to `https://appapi.cp.dyson.com` with `User-Agent: android client`. The chain ends at GTS Root R4 (cross-signed by GlobalSign Root CA), both in ESP-IDF's certificate bundle. Each request takes one of the bridge's TLS slots and gives it back when done; nothing stays connected to Dyson's service, so the account keeps no slot (`keeps_tls` false).
+
+Sign-in takes two calls of `POST /api/accounts/dyson` from the page:
+
+1. **Email and password.** The bridge makes three requests:
+   - `GET /v1/provisioningservice/application/Android/version`, which answers the app's version as a JSON string. The references say it opens the service to the caller's address; anything but 200 fails the sign-in.
+   - `POST /v3/userregistration/email/userstatus?country=TW` with `{"email"}`. Only `"accountStatus": "ACTIVE"` goes on; otherwise the account is rejected.
+   - `POST /v3/userregistration/email/auth?country=TW&culture=en-US` with `{"email"}`. Dyson emails a code and answers `{"challengeId"}`, which the bridge keeps in RAM for 20 minutes. The page gets `202 {"step": "code"}`; HTTP 429 becomes `429 too_many_codes`, and the bridge never asks for another code by itself.
+2. **The code.** `POST /v3/userregistration/email/verify` with `{"email", "password", "challengeId", "otpCode"}` answers `{"token"}`; HTTP 400 or 401 means a wrong code or password (`account_rejected`). Then `GET /v3/manifest` with `Authorization: Bearer <token>` lists the account's devices (at most 48 KB). The token is dropped right after.
+
+Accounts outside mainland China share this service, and `country` doesn't select the account, so the bridge always sends `TW`. That is read from the references and untested with accounts from elsewhere.
+
+The account document (`a_dyson`) keeps the user name and, for each device the manifest lists, `s` (serial), `n` (name), `r` (topic root), `m` (model), `f` (firmware) and `p` (the unit's MQTT password). The account password isn't kept (`pass` is empty): the units need only what the device list brought, and a new list needs a new emailed code anyway. Settings backups carry the MQTT passwords, like every other secret. The account's state is `connected` from the sign-in on; sign-out removes the account's units, as for every brand.
+
+### The device list
+
+`GET /v3/manifest` answers an array with one object per device:
+
+```json
+[{"serialNumber": "XXX-XX-XXXXXXXX", "name": "Living room", "type": "438", "variant": "M", "model": "TP11",
+  "connectedConfiguration": {
+    "firmware": {"version": "438MPF.00.01.003.0011"},
+    "mqtt": {"localBrokerCredentials": "<base64>", "mqttRootTopicLevel": "438M"}}}]
+```
+
+- `mqttRootTopicLevel` is the topic root; when it's missing the bridge joins `type` and `variant`.
+- `localBrokerCredentials` is base64 of AES-256-CBC ciphertext with the fixed key `01 02 … 1F 20` (32 bytes) and a zero IV, PKCS#7 padded. Decrypted it is `{"serial", "apPasswordHash"}`, and `apPasswordHash`, 88 characters of base64, is the MQTT password.
+- A device without `connectedConfiguration` or credentials (lamps, robots, non-connected models) is listed in discovery as unsupported (`cloud_only`), like every device an account returns.
+
+## Discovery
+
+Discovery lists every device in the account document: those with a known product type and credentials are ready to add (the address comes from mDNS when it answers), the rest unsupported. Units on the network but not in the account, or seen before any sign-in, come from mDNS (`_dyson_mqtt._tcp`, instance `<type>_<serial>`) and are listed as `needs_credential` with credential type `account`, so the page offers the Dyson sign-in.
+
+## Local MQTT
+
+- TCP port 1883, no TLS, MQTT 3.1 (`MQIsdp`, level 3). User name: the serial. Password: `apPasswordHash`.
+- Client id `kb32-<base MAC in hex>`: one per bridge, so a unit drops a connection it still holds for this bridge when a new one arrives. Some models keep dead connections until their broker refuses new clients (the ha-dyson README names TP07, TP09, HP07 and HP09; power-cycling clears it), so the bridge keeps **one** connection per unit, sends DISCONNECT before closing, and never opens a second.
+- Keep-alive 60 s; the bridge pings after 45 s without sending anything.
+- CONNACK 4 or 5 means the password was refused; the unit's error says to sign in to Dyson again.
+- Subscribe to `<root>/<serial>/status/current`; publish to `<root>/<serial>/command`, QoS 0.
+- The address is the one stored, or `<serial>.local` by mDNS when there is none or two connections in a row failed; a new address is saved.
+
+### Messages
+
+The bridge sends:
+
+```json
+{"msg": "REQUEST-CURRENT-STATE", "time": "2026-12-21T10:00:00Z"}
+{"msg": "REQUEST-PRODUCT-ENVIRONMENT-CURRENT-SENSOR-DATA", "time": "2026-12-21T10:00:00Z"}
+{"msg": "STATE-SET", "time": "…", "mode-reason": "LAPP", "data": {"fpwr": "ON", "auto": "OFF", "fnsp": "0005"}}
+```
+
+and reads, on `status/current`:
+
+- `CURRENT-STATE`, with every value under `product-state` as a string;
+- `STATE-CHANGE`, pushed whenever anything changes (the remote, the app, the bridge), with each changed value as an `[old, new]` pair: the bridge reads every key as "a string, or the second element of an array", and tolerates any key missing;
+- `ENVIRONMENTAL-CURRENT-SENSOR-DATA`, under `data`. Each reading may also be `OFF` (the sensors rest while the fan is off and continuous monitoring is off), `INIT`, `FAIL` or `NONE`; the bridge then shows no value.
+
+A message over 4 KB is dropped and the connection reopened.
+
+### Timing
+
+On connecting the bridge asks for both state and readings and waits up to 5 s for both, since the first answers decide the unit's capabilities. Then the unit's poll runs every 10 s, taking what the unit pushed in between; it asks for readings every 30 s and for the whole state every 5 minutes, to resynchronise. A command is one STATE-SET, the merged changes of the unit's queue, with 300 ms between requests.
+
+### Fields
+
+| Key | Values | Bridge |
+|---|---|---|
+| `fpwr` | `ON`/`OFF` | Power (newer models) |
+| `fmod` | `OFF`/`FAN`/`AUTO` | Power and automatic speed in one key (Link models 475, 469, 455) |
+| `auto` | `ON`/`OFF` | Automatic speed (newer models) |
+| `fnsp` | `0001`–`0010`, `AUTO` | Fan speed, levels 1–10. HJ10 (897) sets `fnsp: AUTO` together with `auto: ON` |
+| `fnst` | `FAN`/`OFF` | Whether air moves (read only) |
+| `oson` | `ON`/`OFF` or `OION`/`OIOF` | Oscillation, side to side. Written back in the unit's own words |
+| `nmod` | `ON`/`OFF` | Night mode (`night` feature) |
+| `fdir` | `ON`/`OFF` | Front airflow on newer models (`focus` feature) |
+| `ffoc` | `ON`/`OFF` | Focused airflow on the HP02 (`focus` feature) |
+| `rhtm` | `ON`/`OFF` | Continuous monitoring (`monitor` feature): sensors keep running while the fan is off. Sent with the power key (`fpwr` or `fmod`), as the unit expects |
+| `hmod` | `HEAT`/`OFF` | Heating (Hot+Cool models) |
+| `hsta` | `HEAT`/`OFF` | Whether it heats right now (read only) |
+| `hmax` | kelvin × 10 | Heating target, 1–37 °C in whole degrees, with 273 as the offset (22 °C is `2950`), as the references do |
+| `tact` | kelvin × 10 | Room temperature, with 273.15 (`2977` is 24.6 °C) |
+| `hact` | % | Humidity |
+| `p25r`, `pm25` | µg/m³ | PM2.5 (`p25r` first) |
+| `p10r`, `pm10` | µg/m³ | PM10 (`p10r` first) |
+| `va10`, `vact` | index × 10; index | VOC index (`va10` on newer models, `vact` on Link models) |
+| `noxl` | index × 10 | NO₂ index |
+| `hchr` | µg/m³ | Formaldehyde, kept in mg/m³ (divided by 1000) |
+
+The capabilities follow the keys a unit sends: a unit with no `hact` has no humidity, one with no `oson` no oscillation, and so on. Other keys (filters, humidifier settings, angles, sleep timer, error codes) are ignored for now.
+
+## Units as the bridge shows them
+
+**Purifier fans** (`air_purifier`): power, ten fan levels plus automatic, oscillation as horizontal swing, room temperature, humidity, PM2.5, PM10, VOC, NO₂ and formaldehyde where the unit measures them, and the features night mode, focused airflow and continuous monitoring.
+
+**Hot+Cool heaters** (455, 527 and its variants, 635) are `climate` units, as the person asked: in Apple Home and Matter they appear as air conditioners. Their two modes use Dyson's own words: **heat** heats to the target (`hmod: HEAT`), **cool** moves air only (`hmod: OFF`), as the Dyson app's Cool mode does. They show "heating" while `hsta` is `HEAT` in heat mode, and "cooling" while air moves in cool mode. Both modes share the one target, `hmax`. They have the purifiers' fan levels, oscillation, readings and features too; the HF1 (635), a heater fan without a filter, has no automatic speed.
+
+**Heating safety.** Switching a heater on without choosing a mode sends `hmod: OFF` with the power, as the Dyson app does and homebridge-dyson-pure-cool does by default, so a heater never starts heating unseen. Choosing heat (in Apple Home, Matter, MQTT or the page) turns heating on.
+
+What appears beside each unit in Apple Home (sensors and switches) is chosen on the unit's page ([homekit-matter.md](homekit-matter.md#shown-parts)); a Dyson unit starts with its temperature, humidity and air quality sensors shown, as the Dyson app shows them.
+
+## Sockets
+
+Each unit keeps a TCP socket open, and lwIP's socket table is shared with the web pages (7 connections), HomeKit (6), MQTT and the accounts' connections. Full bridges with PSRAM raise the table from 20 to 24 sockets and the active TCP connections from 16 to 20 (`config/sdkconfig.defaults.psram`), and the integration runs at most 4 units; a fifth shows the error "At most 4 Dyson units run on one bridge" and isn't polled. Matter uses raw UDP and takes no socket. See [roadmap.md](roadmap.md) ("Dyson on a bridge").
+
+## Not supported
+
+- Mainland China accounts (`appapi.cp.dyson.cn`, phone number and code).
+- The Wi-Fi sticker password of pre-2020 models (base64 of SHA-512 of the sticker's password): the account route covers those models too.
+- Dyson's cloud MQTT (AWS IoT): the bridge stays local.
+- Humidifier controls of the Humidify+Cool models (`hume`, `haut`, `humt`): they show as purifiers.
+- Oscillation angles, the sleep timer, filter life and error codes.

@@ -488,15 +488,37 @@ static esp_err_t units_path(web_ctx_t *ctx)
     } else if (!action[0] && m == HTTP_GET) {
         res = web_json(ctx->req, 200, json_unit_detail(u));
     } else if (!action[0] && m == HTTP_PATCH) {
-        // A name too long for the unit is cut at a character boundary.
+        // {"name"} renames; {"show": {"humidity": true}} chooses the parts
+        // the home apps show, among those the unit has.
         cJSON *b = web_read_json(ctx->req);
         const char *in = kb_json_str(b, "name", NULL);
-        if (!in || !in[0]) {
+        const cJSON *show = cJSON_GetObjectItemCaseSensitive(b, "show");
+        uint32_t on = 0, off = 0, has = kb_show_available(u->kind, &u->caps);
+        bool good = in ? in[0] != '\0' : cJSON_IsObject(show);
+        const cJSON *it, *parts = cJSON_IsObject(show) ? show : NULL;
+        cJSON_ArrayForEach(it, parts)
+        {
+            uint32_t bit = kb_show_from_name(it->string);
+            good = good && bit && (has & bit) && cJSON_IsBool(it);
+            if (cJSON_IsTrue(it)) {
+                on |= bit;
+            } else {
+                off |= bit;
+            }
+        }
+        if (!good) {
             res = bad(ctx);
         } else {
-            char name[KB_NAME_LEN];
-            utf8_copy(name, sizeof(name), in);
-            res = kb_core_unit_rename(id, name) == ESP_OK ? ok(ctx, 200) : web_error(ctx->req, 500, "storage");
+            esp_err_t e = ESP_OK;
+            if (in) {
+                char name[KB_NAME_LEN];
+                utf8_copy(name, sizeof(name), in);
+                e = kb_core_unit_rename(id, name);
+            }
+            if (e == ESP_OK && (on | off)) {
+                e = kb_core_unit_set_show(id, on, off);
+            }
+            res = e == ESP_OK ? ok(ctx, 200) : web_error(ctx->req, 500, "storage");
         }
         cJSON_Delete(b);
     } else if (!action[0] && m == HTTP_DELETE) {

@@ -44,9 +44,18 @@
 
 static const char *TAG = "hap";
 
-// HomeKit's fan speed scale, as the reference plugin uses it: the kb_fan_t
-// values themselves (0 auto, 1 quiet, 2..6 levels 1..5).
-#define FAN_STEPS 6
+// HomeKit's fan speed scale on an air conditioner, as the reference plugin
+// uses it: the kb_fan_t values themselves (0 auto, 1 quiet, 2..6 levels
+// 1..5), up to 11 for units with ten levels.
+// Fixed instance IDs for what 0.5.0 didn't have ("Instance IDs" below).
+#define IID_EXTRA_MAIN 1000 // characteristics added to a 0.5.0 main service
+#define IID_NEW 1016        // then IID_BLOCK numbers per part, by kb_show_t bit
+#define IID_BLOCK 16
+
+static int fan_steps(const kb_caps_t *c)
+{
+    return KB_FAN_QUIET + (c->fan_levels > 5 ? c->fan_levels : 5);
+}
 
 typedef struct {
     char id[KB_ID_LEN];
@@ -58,6 +67,8 @@ typedef struct {
     hap_serv_t *outdoor;
     hap_serv_t *indoor;
     hap_serv_t *aq;
+    hap_serv_t *hum;
+    hap_serv_t *sw_night, *sw_focus, *sw_monitor;
     uint32_t shape;     // what the accessory was built with
     uint8_t last_fan;   // last speed other than auto, for turning the fan on
     bool short_build;   // a service couldn't be created (no memory)
@@ -242,6 +253,8 @@ static uint32_t shape_of(const kb_unit_info_t *u)
     FNV(h, c->setpoint_min);
     FNV(h, c->setpoint_max);
     FNV(h, c->setpoint_step);
+    FNV(h, c->pm10);
+    FNV(h, kb_unit_shows(u));
     // The device's names for the separate services are set when they are
     // made, so a new name rebuilds the accessory.
     h = fnv(h, c->name_fan, strlen(c->name_fan));
@@ -495,7 +508,9 @@ static int write_fanv2(hap_write_data_t w[], int count, void *serv_priv, void *w
             c.power = w[i].val.u == 1;
         } else if (!strcmp(uuid, HAP_CHAR_UUID_ROTATION_SPEED)) {
             speed = (int)lroundf(w[i].val.f);
-        } else if (!strcmp(uuid, HAP_CHAR_UUID_TARGET_FAN_STATE)) {
+        } else if (!strcmp(uuid, HAP_CHAR_UUID_TARGET_FAN_STATE) ||
+                   !strcmp(uuid, HAP_CHAR_UUID_TARGET_AIR_PURIFIER_STATE)) {
+            // Both say 1 for automatic, 0 for manual.
             target = (int)w[i].val.u;
         } else if (!strcmp(uuid, HAP_CHAR_UUID_SWING_MODE)) {
             bool on = w[i].val.u == 1;
@@ -530,6 +545,42 @@ static int write_fanv2(hap_write_data_t w[], int count, void *serv_priv, void *w
     }
     free(u);
     return finish_writes(w, count, err);
+}
+
+// A switch for one of the unit's on/off extras (night mode, focused
+// airflow, continuous monitoring).
+static int write_feature(hap_write_data_t w[], int count, void *serv_priv, uint32_t feature)
+{
+    char id[KB_ID_LEN];
+    if (!unit_id_of(serv_priv, id)) {
+        return finish_writes(w, count, ESP_ERR_NOT_FOUND);
+    }
+    kb_change_t c;
+    kb_change_init(&c);
+    for (int i = 0; i < count; i++) {
+        if (!strcmp(hap_char_get_type_uuid(w[i].hc), HAP_CHAR_UUID_ON)) {
+            c.mask = KB_CHG_FEATURES;
+            c.feature_mask = feature;
+            c.feature_values = w[i].val.b ? feature : 0;
+        }
+    }
+    esp_err_t err = c.mask ? kb_core_command(id, &c, NULL, NULL) : ESP_OK;
+    return finish_writes(w, count, err);
+}
+
+static int write_night(hap_write_data_t w[], int count, void *serv_priv, void *write_priv)
+{
+    return write_feature(w, count, serv_priv, KB_FEAT_NIGHT);
+}
+
+static int write_focus(hap_write_data_t w[], int count, void *serv_priv, void *write_priv)
+{
+    return write_feature(w, count, serv_priv, KB_FEAT_FOCUS);
+}
+
+static int write_monitor(hap_write_data_t w[], int count, void *serv_priv, void *write_priv)
+{
+    return write_feature(w, count, serv_priv, KB_FEAT_MONITOR);
 }
 
 static int read_any(hap_char_t *hc, hap_status_t *status, void *serv_priv, void *read_priv)
@@ -658,21 +709,12 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
         h->fan = hap_serv_fan_create(u->state.fan != KB_FAN_AUTO);
         hap_serv_add_char(h->fan, hap_char_name_create(part_name(c->name_fan, "Fan")));
         hap_char_t *rs = hap_char_rotation_speed_create(u->state.fan);
-        float_limits(rs, 0, FAN_STEPS, 1);
+        float_limits(rs, 0, fan_steps(c), 1);
         hap_serv_add_char(h->fan, rs);
         hap_serv_set_write_cb(h->fan, write_fan);
         hap_serv_set_read_cb(h->fan, read_any);
         hap_serv_set_priv(h->fan, h);
         add_serv(h, h->fan);
-    }
-    if (known && c->outdoor_temp) {
-        h->outdoor = hap_serv_temperature_sensor_create(or_zero(u->state.outdoor_temp));
-        hap_serv_add_char(h->outdoor, hap_char_name_create(part_name(c->name_outdoor, "Outdoor")));
-        float_limits(hap_serv_get_char_by_uuid(h->outdoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100,
-                                       100, 0.1f);
-        hap_serv_set_read_cb(h->outdoor, read_any);
-        hap_serv_set_priv(h->outdoor, h);
-        add_serv(h, h->outdoor);
     }
 }
 
@@ -707,22 +749,74 @@ static uint8_t pm25_quality(int32_t pm)
     return pm <= 12 ? 1 : pm <= 35 ? 2 : pm <= 55 ? 3 : pm <= 150 ? 4 : 5;
 }
 
+static uint8_t pm10_quality(int32_t pm)
+{
+    if (pm < 0) {
+        return 0;
+    }
+    return pm <= 54 ? 1 : pm <= 154 ? 2 : pm <= 254 ? 3 : pm <= 354 ? 4 : 5;
+}
+
+// Dyson's indexes run 0..10: good to 3, fair to 6, poor to 8, then very poor.
+static uint8_t index_quality(float v)
+{
+    if (isnan(v)) {
+        return 0;
+    }
+    return v <= 3 ? 1 : v <= 6 ? 2 : v <= 8 ? 3 : 4;
+}
+
+static uint8_t hcho_quality(float mg)
+{
+    if (isnan(mg)) {
+        return 0;
+    }
+    return mg <= 0.1f ? 1 : mg <= 0.3f ? 2 : mg <= 0.5f ? 3 : 4;
+}
+
+// The worst of the readings the unit has, on HomeKit's scale (1 excellent
+// .. 5 poor; 0 unknown).
+static uint8_t air_quality(const kb_caps_t *c, const kb_state_t *st)
+{
+    uint8_t q = 0, v[5] = {
+                       c->pm25 ? pm25_quality(st->pm25) : 0,
+                       c->pm10 ? pm10_quality(st->pm10) : 0,
+                       c->voc ? index_quality(st->voc) : 0,
+                       c->no2 ? index_quality(st->no2) : 0,
+                       c->hcho ? hcho_quality(st->hcho) : 0,
+                   };
+    for (int i = 0; i < 5; i++) {
+        q = v[i] > q ? v[i] : q;
+    }
+    return q;
+}
+
 static void build_purifier(hk_unit_t *h, const kb_unit_info_t *u)
 {
-    h->main = hap_serv_air_purifier_create(u->state.power, u->state.power ? 2 : 0, 0);
+    const kb_caps_t *c = &u->caps;
+    bool known = u->caps_known, autos = known && c->fan_auto && c->fan_levels;
+    h->main = hap_serv_air_purifier_create(u->state.power, u->state.power ? 2 : 0,
+                                           autos && u->state.fan == KB_FAN_AUTO);
     hap_serv_add_char(h->main, hap_char_name_create((char *)u->name));
-    uint8_t only = 0;
-    hap_char_add_valid_vals(hap_serv_get_char_by_uuid(h->main, HAP_CHAR_UUID_TARGET_AIR_PURIFIER_STATE), &only, 1);
-    hap_serv_set_write_cb(h->main, write_other);
+    uint8_t vals[2] = {0, 1};
+    hap_char_add_valid_vals(hap_serv_get_char_by_uuid(h->main, HAP_CHAR_UUID_TARGET_AIR_PURIFIER_STATE), vals,
+                            autos ? 2 : 1);
+    hap_serv_set_write_cb(h->main, write_fanv2);
     hap_serv_set_read_cb(h->main, read_any);
     hap_serv_set_priv(h->main, h);
     add_serv(h, h->main);
-    if (u->caps.pm25) {
-        h->aq = hap_serv_air_quality_sensor_create(pm25_quality(u->state.pm25));
-        hap_serv_add_char(h->aq, hap_char_pm_2_5_density_create(u->state.pm25 < 0 ? 0 : (float)u->state.pm25));
-        hap_serv_set_read_cb(h->aq, read_any);
-        hap_serv_set_priv(h->aq, h);
-        add_serv(h, h->aq);
+    // Added after 0.5.0: numbered apart (IID_EXTRA_MAIN), so the air
+    // quality sensor keeps the numbers 0.5.0 gave it.
+    if (known && c->fan_control && c->fan_levels) {
+        hap_char_t *rs = hap_char_rotation_speed_create(fanv2_speed(h->last_fan, u->state.fan));
+        float_limits(rs, 0, c->fan_levels, 1);
+        hap_serv_add_char(h->main, rs);
+        hap_char_set_iid(rs, IID_EXTRA_MAIN);
+    }
+    if (known && (c->swing_h || c->swing_v)) {
+        hap_char_t *sw = hap_char_swing_mode_create(u->state.swing_h || u->state.swing_v);
+        hap_serv_add_char(h->main, sw);
+        hap_char_set_iid(sw, IID_EXTRA_MAIN + 1);
     }
 }
 
@@ -758,11 +852,130 @@ static void build_fanv2(hk_unit_t *h, const kb_unit_info_t *u)
     hap_serv_set_read_cb(h->main, read_any);
     hap_serv_set_priv(h->main, h);
     add_serv(h, h->main);
-    if (known && c->room_temp) {
-        h->indoor = temp_sensor(h, part_name(c->name_room, "Indoor"), u->state.room_temp);
+}
+
+static hap_serv_t *switch_part(hk_unit_t *h, const char *name, bool on, hap_serv_write_t write)
+{
+    hap_serv_t *s = hap_serv_switch_create(on);
+    hap_serv_add_char(s, hap_char_name_create((char *)name));
+    hap_serv_set_write_cb(s, write);
+    hap_serv_set_read_cb(s, read_any);
+    hap_serv_set_priv(s, h);
+    add_serv(h, s);
+    return s;
+}
+
+// ---- Instance IDs --------------------------------------------------------------------
+//
+// Apple Home keeps automations and scenes by instance ID (IID), and the SDK
+// numbers services and characteristics in the order they are added. So
+// every part gets a fixed number, whichever others are shown:
+// - what 0.5.0 built gets the number 0.5.0 gave it: right after the main
+//   services, a climate unit's outdoor sensor; a fan's indoor then outdoor
+//   sensors; an air purifier's air quality sensor. These places are kept
+//   by the unit's capabilities, as 0.5.0 decided them, even while hidden;
+// - everything newer gets a block of its own from IID_NEW up.
+
+// The service gets `iid`, its characteristics the numbers after it.
+static void pin(hap_serv_t *s, uint32_t iid)
+{
+    if (!s) {
+        return;
     }
-    if (known && c->outdoor_temp) {
-        h->outdoor = temp_sensor(h, part_name(c->name_outdoor, "Outdoor"), u->state.outdoor_temp);
+    hap_serv_set_iid(s, (int32_t)iid);
+    for (hap_char_t *c = hap_serv_get_first_char(s); c; c = hap_char_get_next(c)) {
+        hap_char_set_iid(c, (int32_t)++iid);
+    }
+}
+
+// The first number after the main services, as 0.5.0 counted them.
+static uint32_t legacy_base(hap_acc_t *acc)
+{
+    uint32_t top = 0;
+    for (hap_serv_t *s = hap_acc_get_first_serv(acc); s; s = hap_serv_get_next(s)) {
+        top = hap_serv_get_iid(s) > top && hap_serv_get_iid(s) < IID_EXTRA_MAIN ? hap_serv_get_iid(s) : top;
+        for (hap_char_t *c = hap_serv_get_first_char(s); c; c = hap_char_get_next(c)) {
+            uint32_t i = hap_char_get_iid(c);
+            top = i > top && i < IID_EXTRA_MAIN ? i : top;
+        }
+    }
+    return top + 1;
+}
+
+// Where a part goes: its 0.5.0 place, or its own block.
+static uint32_t part_iid(kb_kind_t kind, const kb_caps_t *c, uint32_t part, uint32_t base)
+{
+    // A temperature sensor took three numbers in 0.5.0, as did its air
+    // quality sensor (the service, AirQuality, PM2.5).
+    bool fanlike = kind == KB_KIND_FAN || kind == KB_KIND_VENTILATOR;
+    if (part == KB_SHOW_OUTDOOR && kind == KB_KIND_CLIMATE && c->outdoor_temp) {
+        return base;
+    }
+    if (part == KB_SHOW_TEMP && fanlike && c->room_temp) {
+        return base;
+    }
+    if (part == KB_SHOW_OUTDOOR && fanlike && c->outdoor_temp) {
+        return base + (c->room_temp ? 3 : 0);
+    }
+    if (part == KB_SHOW_AIR && kind == KB_KIND_AIR_PURIFIER && c->pm25) {
+        return base;
+    }
+    int bit = 0;
+    while (bit < 31 && !(part & (1u << bit))) {
+        bit++;
+    }
+    return IID_NEW + (uint32_t)bit * IID_BLOCK;
+}
+
+// The parts beside the main service, as the person chose them on the
+// unit's page (kb_unit_shows), each at its fixed number (above).
+static void build_parts(hk_unit_t *h, const kb_unit_info_t *u)
+{
+    const kb_caps_t *c = &u->caps;
+    const kb_state_t *st = &u->state;
+    uint32_t show = u->caps_known ? kb_unit_shows(u) : 0;
+    uint32_t base = legacy_base(h->acc);
+    if (show & KB_SHOW_TEMP) {
+        h->indoor = temp_sensor(h, part_name(c->name_room, h->kind == KB_KIND_AIR_PURIFIER ? "Temperature" : "Indoor"),
+                                st->room_temp);
+        pin(h->indoor, part_iid(h->kind, c, KB_SHOW_TEMP, base));
+    }
+    if (show & KB_SHOW_OUTDOOR) {
+        h->outdoor = temp_sensor(h, part_name(c->name_outdoor, "Outdoor"), st->outdoor_temp);
+        pin(h->outdoor, part_iid(h->kind, c, KB_SHOW_OUTDOOR, base));
+    }
+    if (show & KB_SHOW_AIR) {
+        h->aq = hap_serv_air_quality_sensor_create(air_quality(c, st));
+        if (c->pm25) {
+            hap_serv_add_char(h->aq, hap_char_pm_2_5_density_create(st->pm25 < 0 ? 0 : (float)st->pm25));
+        }
+        if (c->pm10) {
+            hap_serv_add_char(h->aq, hap_char_pm_10_density_create(st->pm10 < 0 ? 0 : (float)st->pm10));
+        }
+        hap_serv_set_read_cb(h->aq, read_any);
+        hap_serv_set_priv(h->aq, h);
+        add_serv(h, h->aq);
+        pin(h->aq, part_iid(h->kind, c, KB_SHOW_AIR, base));
+    }
+    if (show & KB_SHOW_HUMIDITY) {
+        h->hum = hap_serv_humidity_sensor_create(or_zero(st->humidity));
+        hap_serv_add_char(h->hum, hap_char_name_create("Humidity"));
+        hap_serv_set_read_cb(h->hum, read_any);
+        hap_serv_set_priv(h->hum, h);
+        add_serv(h, h->hum);
+        pin(h->hum, part_iid(h->kind, c, KB_SHOW_HUMIDITY, base));
+    }
+    if (show & KB_SHOW_NIGHT) {
+        h->sw_night = switch_part(h, "Night Mode", st->features & KB_FEAT_NIGHT, write_night);
+        pin(h->sw_night, part_iid(h->kind, c, KB_SHOW_NIGHT, base));
+    }
+    if (show & KB_SHOW_FOCUS) {
+        h->sw_focus = switch_part(h, "Focused Airflow", st->features & KB_FEAT_FOCUS, write_focus);
+        pin(h->sw_focus, part_iid(h->kind, c, KB_SHOW_FOCUS, base));
+    }
+    if (show & KB_SHOW_MONITOR) {
+        h->sw_monitor = switch_part(h, "Continuous Monitoring", st->features & KB_FEAT_MONITOR, write_monitor);
+        pin(h->sw_monitor, part_iid(h->kind, c, KB_SHOW_MONITOR, base));
     }
 }
 
@@ -798,7 +1011,8 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
     };
     // Cleared first: on a rebuild they point into the accessory just
     // deleted, and a failed create must not leave them for push_state.
-    h->main = h->fan = h->outdoor = h->indoor = h->aq = NULL;
+    h->main = h->fan = h->outdoor = h->indoor = h->aq = h->hum = NULL;
+    h->sw_night = h->sw_focus = h->sw_monitor = NULL;
     h->short_build = false;
     h->acc = hap_acc_create(&cfg);
     if (!h->acc) {
@@ -820,10 +1034,14 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
         build_climate(h, u);
         break;
     }
+    if (h->main) {
+        build_parts(h, u);
+    }
     if (!h->main || h->short_build) {
         hap_acc_delete(h->acc);
         h->acc = NULL;
-        h->main = h->fan = h->outdoor = h->indoor = h->aq = NULL;
+        h->main = h->fan = h->outdoor = h->indoor = h->aq = h->hum = NULL;
+        h->sw_night = h->sw_focus = h->sw_monitor = NULL;
         return false;
     }
     h->shape = shape_of(u);
@@ -945,10 +1163,12 @@ static void push_state(hk_unit_t *h, const kb_unit_info_t *u)
     case KB_KIND_AIR_PURIFIER:
         set_u8(h->main, HAP_CHAR_UUID_ACTIVE, st->power);
         set_u8(h->main, HAP_CHAR_UUID_CURRENT_AIR_PURIFIER_STATE, st->power ? 2 : 0);
-        if (h->aq && st->pm25 >= 0) {
-            set_u8(h->aq, HAP_CHAR_UUID_AIR_QUALITY, pm25_quality(st->pm25));
-            set_float(h->aq, HAP_CHAR_UUID_PM_2_5_DENSITY, (float)st->pm25);
+        if (st->fan >= KB_FAN_L1) {
+            h->last_fan = st->fan;
         }
+        set_float(h->main, HAP_CHAR_UUID_ROTATION_SPEED, fanv2_speed(h->last_fan, st->fan));
+        set_u8(h->main, HAP_CHAR_UUID_TARGET_AIR_PURIFIER_STATE, st->fan == KB_FAN_AUTO);
+        set_u8(h->main, HAP_CHAR_UUID_SWING_MODE, st->swing_h || st->swing_v);
         break;
     case KB_KIND_VENTILATOR:
     case KB_KIND_FAN:
@@ -959,12 +1179,6 @@ static void push_state(hk_unit_t *h, const kb_unit_info_t *u)
         set_float(h->main, HAP_CHAR_UUID_ROTATION_SPEED, fanv2_speed(h->last_fan, st->fan));
         set_u8(h->main, HAP_CHAR_UUID_TARGET_FAN_STATE, st->fan == KB_FAN_AUTO);
         set_u8(h->main, HAP_CHAR_UUID_SWING_MODE, st->swing_h || st->swing_v);
-        if (h->indoor && !isnan(st->room_temp)) {
-            set_float(h->indoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE, st->room_temp);
-        }
-        if (h->outdoor && !isnan(st->outdoor_temp)) {
-            set_float(h->outdoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE, st->outdoor_temp);
-        }
         break;
     default:
         set_u8(h->main, HAP_CHAR_UUID_ACTIVE, st->power);
@@ -983,10 +1197,38 @@ static void push_state(hk_unit_t *h, const kb_unit_info_t *u)
             set_bool(h->fan, HAP_CHAR_UUID_ON, st->fan != KB_FAN_AUTO);
             set_float(h->fan, HAP_CHAR_UUID_ROTATION_SPEED, st->fan);
         }
-        if (h->outdoor && !isnan(st->outdoor_temp)) {
-            set_float(h->outdoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE, st->outdoor_temp);
-        }
         break;
+    }
+    // The parts, whatever the kind.
+    if (h->indoor && !isnan(st->room_temp)) {
+        set_float(h->indoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE, st->room_temp);
+    }
+    if (h->outdoor && !isnan(st->outdoor_temp)) {
+        set_float(h->outdoor, HAP_CHAR_UUID_CURRENT_TEMPERATURE, st->outdoor_temp);
+    }
+    if (h->hum && !isnan(st->humidity)) {
+        set_float(h->hum, HAP_CHAR_UUID_CURRENT_RELATIVE_HUMIDITY, st->humidity);
+    }
+    if (h->aq) {
+        uint8_t q = air_quality(&u->caps, st);
+        if (q) {
+            set_u8(h->aq, HAP_CHAR_UUID_AIR_QUALITY, q);
+        }
+        if (st->pm25 >= 0) {
+            set_float(h->aq, HAP_CHAR_UUID_PM_2_5_DENSITY, (float)st->pm25);
+        }
+        if (st->pm10 >= 0) {
+            set_float(h->aq, HAP_CHAR_UUID_PM_10_DENSITY, (float)st->pm10);
+        }
+    }
+    if (h->sw_night) {
+        set_bool(h->sw_night, HAP_CHAR_UUID_ON, st->features & KB_FEAT_NIGHT);
+    }
+    if (h->sw_focus) {
+        set_bool(h->sw_focus, HAP_CHAR_UUID_ON, st->features & KB_FEAT_FOCUS);
+    }
+    if (h->sw_monitor) {
+        set_bool(h->sw_monitor, HAP_CHAR_UUID_ON, st->features & KB_FEAT_MONITOR);
     }
 }
 

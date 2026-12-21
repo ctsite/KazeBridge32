@@ -369,7 +369,10 @@ class Bridge:
     def unit_from(self, c):
         n = len(self.units)
         kind = c["kind"]
-        if kind == "dehumidifier":
+        dyson = DYSON.get(c["id"])
+        if dyson:
+            state, caps = json.loads(json.dumps(dyson["state"])), dyson["caps"]
+        elif kind == "dehumidifier":
             state = {"power": True, "mode": None, "mode_name": "Continuous", "humidity": 62, "target_humidity": 55,
                      "tank_full": n % 2 == 0, "setpoint": None, "room": None, "outdoor": None, "fan": None,
                      "swing_v": False, "swing_h": False, "activity": "drying", "pm25": None, "power_w": None,
@@ -404,6 +407,7 @@ class Bridge:
                     "ip": c["ip"], "mac": None, "firmware": None, "last_error": None,
                     "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug)}
         return {
+            "caps": caps if dyson else None, "show": {},
             "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
             "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "reason": None, "health": "online",
             "last_ok": now() - 5 - n * 3, "errors_today": 0, "state": state,
@@ -437,6 +441,10 @@ class Bridge:
                      "setpoint_step": 0.5, "features": ["econo"], "pm25": False},
         })
         d["caps"].update(KIND_CAPS.get(u.get("kind"), {}))
+        if u.get("caps"):
+            d["caps"].update(u["caps"])
+        d["show"] = show_parts(u.get("kind"), d["caps"], u.get("show") or {})
+        d["caps"].pop("show_default", None)
         return d
 
     def unit(self, uid):
@@ -677,6 +685,51 @@ KIND_CAPS = {
             "swing_v": False, "swing_h": True, "room": False, "outdoor": False, "features": ["nanoe"]},
 }
 ACTIVITY = {"cool": "cooling", "heat": "heating", "auto": "cooling", "dry": "drying", "fan": "fan"}
+
+# Dyson units as the bridge shows them: ten fan levels, the air readings,
+# night mode, focused airflow and continuous monitoring.
+DYSON_FAN = ["auto"] + [str(n) for n in range(1, 11)]
+DYSON = {
+    "dyson:mock-tp-0001": {
+        "state": {"power": True, "mode": None, "mode_name": None, "setpoint": None, "room": 24.6, "outdoor": None,
+                  "humidity": 58, "target_humidity": None, "fan": "auto", "swing_v": False, "swing_h": True,
+                  "activity": "fan", "pm25": 9, "pm10": 6, "voc": 0.4, "no2": 1.1, "hcho": 0.002,
+                  "tank_full": False, "power_w": None, "features": {"night": False, "focus": True, "monitor": True}},
+        "caps": {"modes": [], "mode_names": [], "fan": DYSON_FAN, "swing_v": False, "swing_h": True, "room": True,
+                 "outdoor": False, "humidity": True, "features": ["night", "focus", "monitor"], "pm25": True,
+                 "pm10": True, "voc": True, "no2": True, "hcho": True, "show_default": ["temp", "humidity", "air"]},
+    },
+    "dyson:mock-hp-0002": {
+        "state": {"power": True, "mode": "heat", "mode_name": None, "setpoint": 22, "room": 20.5, "outdoor": None,
+                  "humidity": 46, "target_humidity": None, "fan": "4", "swing_v": False, "swing_h": False,
+                  "activity": "heating", "pm25": 5, "pm10": 3, "voc": 0.2, "no2": 0.6, "tank_full": False,
+                  "power_w": None, "features": {"night": False, "focus": False, "monitor": False}},
+        "caps": {"modes": ["heat", "cool"], "mode_names": [], "fan": DYSON_FAN, "swing_v": False, "swing_h": True,
+                 "room": True, "outdoor": False, "humidity": True, "setpoint_min": 1, "setpoint_max": 37,
+                 "setpoint_step": 1, "features": ["night", "focus", "monitor"], "pm25": True, "pm10": True,
+                 "voc": True, "no2": True, "hcho": False, "show_default": ["humidity", "air"]},
+    },
+}
+
+
+# The parts a home app may show beside a unit, as kb_show_available and
+# kb_show_effective decide them: {"air": true, "humidity": false}.
+def show_parts(kind, caps, chosen):
+    has = []
+    if caps.get("outdoor"):
+        has.append("outdoor")
+    if caps.get("room") and kind != "climate":
+        has.append("temp")
+    if caps.get("humidity") and kind != "dehumidifier":
+        has.append("humidity")
+    if any(caps.get(k) for k in ("pm25", "pm10", "voc", "no2", "hcho")):
+        has.append("air")
+    has += [f for f in ("night", "focus", "monitor") if f in (caps.get("features") or [])]
+    default = caps.get("show_default")
+    if default is None:
+        default = {"climate": ["outdoor"], "fan": ["outdoor", "temp"], "ventilator": ["outdoor", "temp"],
+                   "air_purifier": ["air"]}.get(kind, [])
+    return {k: chosen.get(k, k in default) for k in has}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1573,9 +1626,20 @@ class Handler(BaseHTTPRequestHandler):
         d = self.json_body() or {}
         if not u:
             return self.err(404, "not_found")
-        if not (d.get("name") or "").strip():
+        show = d.get("show")
+        has = self.b.detail(u)["show"]
+        if "name" in d and not (d.get("name") or "").strip():
             return self.err(400, "bad_request")
-        u["name"] = d["name"].strip().encode("utf-8")[:63].decode("utf-8", "ignore")
+        if "name" not in d and not isinstance(show, dict):
+            return self.err(400, "bad_request")
+        if show is not None and (not isinstance(show, dict) or
+                                 any(k not in has or not isinstance(v, bool) for k, v in show.items())):
+            return self.err(400, "bad_request")
+        if "name" in d:
+            u["name"] = d["name"].strip().encode("utf-8")[:63].decode("utf-8", "ignore")
+        if show:
+            u.setdefault("show", {}).update(show)
+            self.b.log("I", "hap", "%s: accessory updated" % u["name"])
         self.b.emit({"type": "units"})
         self.send(200, {})
 
@@ -1629,7 +1693,7 @@ class Handler(BaseHTTPRequestHandler):
                 or any(k in d and (isinstance(d[k], bool) or not isinstance(d[k], (int, float)))
                        for k in ("setpoint", "target_humidity"))
                 or d.get("mode", "auto") not in ("auto", "cool", "heat", "dry", "fan")
-                or d.get("fan", "auto") not in ("auto", "quiet", "1", "2", "3", "4", "5")):
+                or d.get("fan", "auto") not in ["auto", "quiet"] + [str(n) for n in range(1, 11)]):
             return self.err(400, "bad_request")
         caps = b.detail(u)["caps"]
         climate = u.get("kind") == "climate"
@@ -1648,7 +1712,8 @@ class Handler(BaseHTTPRequestHandler):
         def done():
             st = u["state"]
             if b.sc["command"] == "ok":
-                st.update({k: v for k, v in d.items() if k in st})
+                st.update({k: v for k, v in d.items() if k in st and k != "features"})
+                st["features"] = dict(st.get("features") or {}, **d.get("features", {}))
                 st["activity"] = "off" if not st["power"] else ACTIVITY.get(st["mode"], st["activity"]) if climate else st["activity"]
                 u["last_ok"] = now()
             what = " ".join("%s %s" % (k, json.dumps(v)) for k, v in d.items())

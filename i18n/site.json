@@ -149,7 +149,7 @@
     "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in.",
     "demo_reset": "Start over",
     "demo_frame": "Demo of the KazeBridge32 settings page",
-    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room"],
+    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway"],
     "demo_modes": [["Continuous", "Auto", "Laundry"], ["Auto", "Turbo", "Sleep"], ["Normal", "Natural", "Sleep"]],
     "demo_ssid": "Home Wi-Fi",
 
@@ -411,7 +411,7 @@
     "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。",
     "demo_reset": "重新開始",
     "demo_frame": "KazeBridge32 設定頁示範",
-    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳"],
+    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊"],
     "demo_modes": [["連續除濕", "自動除濕", "衣物乾燥"], ["自動", "急速", "睡眠"], ["一般", "自然風", "睡眠風"]],
     "demo_ssid": "我家的 Wi-Fi",
 
@@ -673,7 +673,7 @@
     "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。",
     "demo_reset": "最初からやり直す",
     "demo_frame": "KazeBridge32 設定ページのデモ",
-    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング"],
+    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下"],
     "demo_modes": [["連続除湿", "自動除湿", "衣類乾燥"], ["自動", "ターボ", "おやすみ"], ["標準", "リズム風", "おやすみ風"]],
     "demo_ssid": "自宅の Wi-Fi",
 

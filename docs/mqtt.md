@@ -52,10 +52,10 @@ Every other command is answered on `stat/<topic>/<unit>/RESULT`:
 | `Mode` | `auto`, `cool`, `heat`, `dry`, `fan` (or `fan_only`), any case. `off` switches the unit off, for every kind | climate |
 | `HAMode` | the same values, as Home Assistant sends them (`off`, `auto`, `cool`, `heat`, `dry`, `fan_only`); anything but `off` also switches the unit on | climate |
 | `ModeName` | one of the unit's mode names, exactly as `STATE` shows them | dehumidifier, air purifier, ventilator, fan |
-| `FanSpeed` | `auto`, `quiet`, `1` to `5` | units whose fan speed can be set |
+| `FanSpeed` | `auto`, `quiet`, `1` to the unit's levels (5 for most, 10 for Dyson) | units whose fan speed can be set |
 | `SwingV`, `SwingH` | `ON`, `OFF`, `TOGGLE` | units with that swing |
 | `TargetHumidity` | %, clamped to the unit's range | units with a target humidity (dehumidifiers) |
-| `Econo`, `Comfort`, `Streamer`, `Led`, `Powerful`, `Nanoe`, `Buzzer` | `ON`, `OFF`, `TOGGLE`: one command per feature the unit has, named as in `STATE` | per unit |
+| `Econo`, `Comfort`, `Streamer`, `Led`, `Powerful`, `Nanoe`, `Buzzer`, `Night`, `Focus`, `Monitor` | `ON`, `OFF`, `TOGGLE`: one command per feature the unit has, named as in `STATE` | per unit |
 
 Commands to a topic that is not one of this bridge's units are ignored.
 
@@ -68,7 +68,7 @@ Commands to a topic that is not one of this bridge's units are ignored.
  "FanSpeed": "auto", "SwingV": "OFF", "Econo": "OFF", "Activity": "cooling"}
 ```
 
-Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier) and `PowerW` (units with a power meter). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. Readings are rounded to one decimal. `STATE` is published only once the unit has answered since the bridge started.
+Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier), `PM10` (µg/m³), `VOC` and `NO2` (indexes, 0–10), `HCHO` (formaldehyde in mg/m³, to three places) and `PowerW` (units with a power meter). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. Readings are rounded to one decimal. `STATE` is published only once the unit has answered since the bridge started.
 
 The bridge's own `tele/<topic>/STATE` has its uptime (`UptimeSec`), free heap (`Heap`), Wi-Fi signal (`RSSI`) and unit count (`Units`).
 
@@ -84,6 +84,9 @@ When enabled (the default), each unit publishes retained discovery configs once 
 | `homeassistant/sensor/<topic>/<unit>_temp/config` | indoor temperature, for kinds other than climate, whose entity shows it |
 | `homeassistant/sensor/<topic>/<unit>_outdoor/config` | outdoor temperature |
 | `homeassistant/sensor/<topic>/<unit>_pm25/config` | PM2.5 |
+| `homeassistant/sensor/<topic>/<unit>_humidity/config` | humidity, for air purifiers, ventilators and fans, whose entity can't show it |
+| `homeassistant/sensor/<topic>/<unit>_pm10/config` | PM10 |
+| `homeassistant/sensor/<topic>/<unit>_voc/config`, `_no2`, `_hcho` | VOC index, NO₂ index (no device class or unit: Home Assistant's classes are concentrations), formaldehyde in mg/m³ |
 
 A sensor config is published only when the unit has that reading, and cleared when it hasn't.
 

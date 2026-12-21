@@ -39,6 +39,9 @@
 #if CONFIG_KB_INT_MHI
 #include "kb_int_mhi.h"
 #endif
+#if CONFIG_KB_INT_DYSON
+#include "kb_int_dyson.h"
+#endif
 #if CONFIG_KB_INT_AIRMON
 #include "kb_int_airmon.h"
 #endif
@@ -213,12 +216,18 @@ void app_main(void)
         kb_core_register(kb_int_airmon());
     }
 #endif
+#if CONFIG_KB_INT_DYSON
+    if (full) {
+        kb_core_register(kb_int_dyson());
+    }
+#endif
     if (!full) {
         kb_core_skip_integration("panasonic");
         kb_core_skip_integration("hitachi");
         kb_core_skip_integration("exosite");
         kb_core_skip_integration("mhi");
         kb_core_skip_integration("airmon");
+        kb_core_skip_integration("dyson");
     }
 
     kb_platform_register(kb_homekit_platform());

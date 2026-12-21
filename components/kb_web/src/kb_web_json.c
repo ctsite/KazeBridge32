@@ -82,6 +82,19 @@ static cJSON *state_json(const kb_unit_info_t *u)
     } else {
         cJSON_AddNullToObject(o, "pm25");
     }
+    // Readings only some units have, absent on the others.
+    if (caps->pm10) {
+        add_num(o, "pm10", st->pm10 >= 0 ? (double)st->pm10 : NAN);
+    }
+    if (caps->voc) {
+        add_num(o, "voc", st->voc);
+    }
+    if (caps->no2) {
+        add_num(o, "no2", st->no2);
+    }
+    if (caps->hcho) {
+        add_num(o, "hcho", st->hcho);
+    }
     cJSON_AddBoolToObject(o, "tank_full", st->tank_full);
     add_num(o, "power_w", caps->power_meter ? st->power_w : NAN);
     cJSON *f = cJSON_AddObjectToObject(o, "features");
@@ -156,7 +169,7 @@ static cJSON *caps_json(const kb_unit_info_t *u)
         if (c->fan_quiet) {
             cJSON_AddItemToArray(fan, cJSON_CreateString("quiet"));
         }
-        for (int l = 1; l <= c->fan_levels && l <= 5; l++) {
+        for (int l = 1; l <= c->fan_levels && l <= KB_FAN_MAX_LEVELS; l++) {
             cJSON_AddItemToArray(fan, cJSON_CreateString(kb_fan_name((uint8_t)(KB_FAN_QUIET + l))));
         }
     }
@@ -180,6 +193,10 @@ static cJSON *caps_json(const kb_unit_info_t *u)
         }
     }
     cJSON_AddBoolToObject(o, "pm25", c->pm25);
+    cJSON_AddBoolToObject(o, "pm10", c->pm10);
+    cJSON_AddBoolToObject(o, "voc", c->voc);
+    cJSON_AddBoolToObject(o, "no2", c->no2);
+    cJSON_AddBoolToObject(o, "hcho", c->hcho);
     return o;
 }
 
@@ -213,6 +230,16 @@ cJSON *json_unit_detail(const kb_unit_info_t *u)
     snprintf(topic, sizeof(topic), "%s/%s", device, u->mqtt);
     cJSON_AddStringToObject(o, "mqtt_topic", topic);
     cJSON_AddItemToObject(o, "caps", caps_json(u));
+    // The parts the home apps show beside the main service, among those
+    // the unit has: {"humidity": false, "air": true}.
+    cJSON *show = cJSON_AddObjectToObject(o, "show");
+    uint32_t has = kb_show_available(u->kind, &u->caps), shown = kb_unit_shows(u);
+    for (int b = 0; b < KB_SHOW_COUNT_; b++) {
+        uint32_t bit = 1u << b;
+        if (has & bit) {
+            cJSON_AddBoolToObject(show, kb_show_name(bit), (shown & bit) != 0);
+        }
+    }
     return o;
 }
 

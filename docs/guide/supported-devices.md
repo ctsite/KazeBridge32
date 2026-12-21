@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON) and a HOTAI dehumidifier through Exosite's cloud run on real devices; the other Daikin adapters are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON) and a HOTAI dehumidifier through Exosite's cloud run on real devices; Dyson, new in 0.6, and the other Daikin adapters are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -58,3 +58,14 @@ Some makers run their app on Exosite's platform. On the bridge they share one br
 | [和泰智慧家](https://apps.apple.com/tw/app/id1563142024) (HOTAI Smart Home) | Taiwan | Cloud account | HOTAI dehumidifiers set up in the app, such as the HT016A; in Apple Home (HomeKit) and over MQTT, not over Matter, which has no dehumidifier type |
 
 No local interface is known for these units, so the bridge signs in to the app's cloud and marks the units as reached through the cloud. Only email accounts work: an account opened with Google, Apple or Facebook sign-in can't be used, but its owner can share the devices with an email account. Air conditioners and other appliances on the account are listed, but can't be added yet. Dehumidifiers appear in Apple Home through HomeKit, and over MQTT. Matter has no dehumidifier device type, so with Matter they stay on the bridge's pages and MQTT, and the pages say so ([homekit-matter.md](../homekit-matter.md#matter)).
+
+## Dyson
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| MyDyson (Dyson Link) | Everywhere but mainland China | Account once, then your network | Purifier fans (Pure Cool, Purifier Cool, Big+Quiet, HushJet), Hot+Cool heaters and Humidify+Cool purifiers with Wi-Fi |
+| MyDyson China | Mainland China | No | Accounts there sign in by phone number, which the bridge doesn't support |
+
+Each Dyson unit with Wi-Fi answers on your network, but only with a password that, on newer models, only Dyson's account knows. So the bridge signs in once with the MyDyson account: email and password, then the code Dyson emails you. It reads the device list and the units' passwords, keeps neither the account password nor the sign-in, and from then on talks to the units on your network alone. Units it sees on the network before the sign-in offer it.
+
+Hot+Cool heaters appear in Apple Home and Matter as air conditioners, with heat and Dyson's Cool mode, which only moves air. Turning one on from the home app leaves heating off unless you choose heat, as the Dyson app does. On each unit's page you choose which of its sensors (temperature, humidity, air quality) and switches (night mode, focused airflow, continuous monitoring) appear beside it in Apple Home. A bridge runs up to four Dyson units, on boards with PSRAM. Humidifier settings, oscillation angles and filter life aren't offered yet.

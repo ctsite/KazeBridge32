@@ -47,7 +47,7 @@ const char *kb_mode_name(kb_mode_t mode);       // "auto", "cool", "heat", "dry"
 int kb_mode_from_name(const char *name);        // -1 when not known
 
 // Fan speed on one scale for every kind: 0 = automatic, 1 = quiet, then the
-// numbered levels 1..5 as 2..6. A unit's caps say which of them it has.
+// numbered levels 1..10 as 2..11. A unit's caps say which of them it has.
 typedef enum {
     KB_FAN_AUTO = 0,
     KB_FAN_QUIET = 1,
@@ -56,11 +56,13 @@ typedef enum {
     KB_FAN_L3 = 4,
     KB_FAN_L4 = 5,
     KB_FAN_L5 = 6,
+    KB_FAN_L10 = 11,                 // levels 6..9 lie between (Dyson has ten)
 } kb_fan_t;
 
-#define KB_FAN_LEVEL(n) ((uint8_t)(KB_FAN_L1 + (n) - 1)) // n = 1..5
+#define KB_FAN_MAX_LEVELS 10
+#define KB_FAN_LEVEL(n) ((uint8_t)(KB_FAN_L1 + (n) - 1)) // n = 1..KB_FAN_MAX_LEVELS
 
-const char *kb_fan_name(uint8_t fan);            // "auto", "quiet", "1".."5"
+const char *kb_fan_name(uint8_t fan);            // "auto", "quiet", "1".."10"
 int kb_fan_from_name(const char *name);          // -1 when not known
 
 typedef enum {
@@ -82,7 +84,8 @@ typedef enum {
 const char *kb_activity_name(kb_activity_t a);   // "off", "idle", "heating", ...
 
 // On/off extras. Climate: Daikin's special modes and the adapter LED.
-// Air purifier: nanoe. Dehumidifier: buzzer.
+// Air purifier: nanoe. Dehumidifier: buzzer. Dyson: night mode, focused
+// airflow (jet focus), continuous monitoring.
 typedef enum {
     KB_FEAT_ECONO = 1u << 0,
     KB_FEAT_COMFORT = 1u << 1,
@@ -91,7 +94,10 @@ typedef enum {
     KB_FEAT_POWERFUL = 1u << 4,
     KB_FEAT_NANOE = 1u << 5,
     KB_FEAT_BUZZER = 1u << 6,
-    KB_FEAT_COUNT_ = 7,
+    KB_FEAT_NIGHT = 1u << 7,          // quieter, with the display dimmed
+    KB_FEAT_FOCUS = 1u << 8,          // airflow in one narrow stream
+    KB_FEAT_MONITOR = 1u << 9,        // keeps measuring the air while off
+    KB_FEAT_COUNT_ = 10,
 } kb_feature_t;
 
 const char *kb_feature_name(uint32_t single_bit); // "econo", "comfort", ...
@@ -101,7 +107,7 @@ uint32_t kb_feature_from_name(const char *name);  // 0 when not known
 #define KB_MODE_NAME_LEN 24
 
 // Current state of a unit. Unknown or absent values are NAN for floats and
-// -1 for pm25.
+// -1 for pm25 and pm10.
 typedef struct {
     bool power;
     uint8_t mode;                     // climate: kb_mode_t; others: index into caps.mode_names
@@ -118,6 +124,10 @@ typedef struct {
     int32_t pm25;                     // µg/m³
     bool tank_full;                   // dehumidifier water tank
     float power_w;                    // live power draw, W
+    int32_t pm10;                     // µg/m³
+    float voc;                        // volatile organic compounds, an index 0..10 (Dyson's)
+    float no2;                        // nitrogen dioxide, an index 0..10 (Dyson's)
+    float hcho;                       // formaldehyde, mg/m³
 } kb_state_t;
 
 // What a unit can do. Filled by the integration on every successful poll.
@@ -127,7 +137,7 @@ typedef struct {
     bool fan_control;                 // the fan speed can be set
     bool fan_auto;                    // KB_FAN_AUTO is offered
     bool fan_quiet;                   // KB_FAN_QUIET is offered
-    uint8_t fan_levels;               // numbered levels offered, 0..5
+    uint8_t fan_levels;               // numbered levels offered, 0..KB_FAN_MAX_LEVELS
     bool swing_v;
     bool swing_h;
     bool room_temp;
@@ -142,6 +152,15 @@ typedef struct {
     uint32_t features;                // KB_FEAT_* bits the unit has
     bool pm25;
     bool power_meter;
+    bool pm10;
+    bool voc;
+    bool no2;
+    bool hcho;
+    // The parts a platform shows until the person chooses (kb_show_t);
+    // show_default_set false keeps the parts shown before there was a
+    // choice: the outdoor temperature and the air quality.
+    bool show_default_set;
+    uint32_t show_default;
     // The device's own names for parts the platforms show separately,
     // UTF-8, "" when it gives none: then each platform uses its own name.
     char name_fan[KB_MODE_NAME_LEN];      // the fan speed control
@@ -149,6 +168,28 @@ typedef struct {
     char name_outdoor[KB_MODE_NAME_LEN];  // the outdoor temperature
     char name_pm25[KB_MODE_NAME_LEN];
 } kb_caps_t;
+
+// Parts a platform may show for a unit beside its main service, each of
+// which the person can turn off or on from the unit's page. Names are
+// stored in unit documents ("show"): append, never rename.
+typedef enum {
+    KB_SHOW_OUTDOOR = 1u << 0,        // outdoor temperature sensor
+    KB_SHOW_TEMP = 1u << 1,           // temperature sensor, for kinds whose main service has none
+    KB_SHOW_HUMIDITY = 1u << 2,       // humidity sensor
+    KB_SHOW_AIR = 1u << 3,            // air quality sensor
+    KB_SHOW_NIGHT = 1u << 4,          // a switch for night mode
+    KB_SHOW_FOCUS = 1u << 5,          // a switch for focused airflow
+    KB_SHOW_MONITOR = 1u << 6,        // a switch for continuous monitoring
+    KB_SHOW_COUNT_ = 7,
+} kb_show_t;
+
+const char *kb_show_name(uint32_t single_bit);  // "outdoor", "temp", "humidity", "air", "night", "focus", "monitor"
+uint32_t kb_show_from_name(const char *name);   // 0 when not known
+// The parts a unit has, from its kind and capabilities.
+uint32_t kb_show_available(kb_kind_t kind, const kb_caps_t *caps);
+// The parts shown: the unit's default, then the person's choices
+// (`on`/`off`, KB_SHOW_* bits they set each way), within what it has.
+uint32_t kb_show_effective(kb_kind_t kind, const kb_caps_t *caps, uint32_t on, uint32_t off);
 
 // A change requested by a platform. Only fields named in `mask` apply.
 // Changes that arrive while a request runs are merged into the next write.

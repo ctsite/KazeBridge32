@@ -10,10 +10,13 @@
 
 static const char *const KIND_NAMES[] = {"unknown", "climate", "dehumidifier", "air_purifier", "ventilator", "fan"};
 static const char *const MODE_NAMES[KB_MODE_COUNT] = {"auto", "cool", "heat", "dry", "fan"};
-static const char *const FAN_NAMES[] = {"auto", "quiet", "1", "2", "3", "4", "5"};
+static const char *const FAN_NAMES[] = {"auto", "quiet", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
 static const char *const ACT_NAMES[] = {"off", "idle", "heating", "cooling", "drying", "fan"};
 static const char *const FEATURE_NAMES[KB_FEAT_COUNT_] = {
-    "econo", "comfort", "streamer", "led", "powerful", "nanoe", "buzzer",
+    "econo", "comfort", "streamer", "led", "powerful", "nanoe", "buzzer", "night", "focus", "monitor",
+};
+static const char *const SHOW_NAMES[KB_SHOW_COUNT_] = {
+    "outdoor", "temp", "humidity", "air", "night", "focus", "monitor",
 };
 
 const char *kb_kind_name(kb_kind_t kind)
@@ -107,6 +110,89 @@ void kb_state_init(kb_state_t *st)
     st->compressor = KB_COMPRESSOR_UNKNOWN;
     st->pm25 = -1;
     st->power_w = NAN;
+    st->pm10 = -1;
+    st->voc = NAN;
+    st->no2 = NAN;
+    st->hcho = NAN;
+}
+
+const char *kb_show_name(uint32_t single_bit)
+{
+    for (int i = 0; i < KB_SHOW_COUNT_; i++) {
+        if (single_bit == (1u << i)) {
+            return SHOW_NAMES[i];
+        }
+    }
+    return "";
+}
+
+uint32_t kb_show_from_name(const char *name)
+{
+    for (int i = 0; name && i < KB_SHOW_COUNT_; i++) {
+        if (strcmp(name, SHOW_NAMES[i]) == 0) {
+            return 1u << i;
+        }
+    }
+    return 0;
+}
+
+// What a main service shows already isn't offered again: an air
+// conditioner's room temperature, a dehumidifier's humidity.
+uint32_t kb_show_available(kb_kind_t kind, const kb_caps_t *caps)
+{
+    uint32_t a = 0;
+    if (kind == KB_KIND_UNKNOWN) {
+        return 0;
+    }
+    if (caps->outdoor_temp) {
+        a |= KB_SHOW_OUTDOOR;
+    }
+    if (caps->room_temp && kind != KB_KIND_CLIMATE) {
+        a |= KB_SHOW_TEMP;
+    }
+    if (caps->humidity && kind != KB_KIND_DEHUMIDIFIER) {
+        a |= KB_SHOW_HUMIDITY;
+    }
+    if (caps->pm25 || caps->pm10 || caps->voc || caps->no2 || caps->hcho) {
+        a |= KB_SHOW_AIR;
+    }
+    if (caps->features & KB_FEAT_NIGHT) {
+        a |= KB_SHOW_NIGHT;
+    }
+    if (caps->features & KB_FEAT_FOCUS) {
+        a |= KB_SHOW_FOCUS;
+    }
+    if (caps->features & KB_FEAT_MONITOR) {
+        a |= KB_SHOW_MONITOR;
+    }
+    return a;
+}
+
+// Without the integration's own default, each kind shows what 0.5.0
+// showed, so accessories already in a home keep their services: an air
+// conditioner its outdoor temperature, a fan or ventilator its indoor and
+// outdoor temperatures, an air purifier its air quality.
+static uint32_t show_default(kb_kind_t kind, const kb_caps_t *caps)
+{
+    if (caps->show_default_set) {
+        return caps->show_default;
+    }
+    switch (kind) {
+    case KB_KIND_CLIMATE:
+        return KB_SHOW_OUTDOOR;
+    case KB_KIND_FAN:
+    case KB_KIND_VENTILATOR:
+        return KB_SHOW_OUTDOOR | KB_SHOW_TEMP;
+    case KB_KIND_AIR_PURIFIER:
+        return KB_SHOW_AIR;
+    default:
+        return 0;
+    }
+}
+
+uint32_t kb_show_effective(kb_kind_t kind, const kb_caps_t *caps, uint32_t on, uint32_t off)
+{
+    return ((show_default(kind, caps) | on) & ~off) & kb_show_available(kind, caps);
 }
 
 void kb_caps_init(kb_caps_t *caps)

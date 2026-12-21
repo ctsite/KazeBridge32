@@ -144,11 +144,25 @@ function doing(k, s) {
   return sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? te('to.', m, {t: num(sp)}) : te('doing.', m);
 }
 // Its readings. The list rows leave out the outdoor temperature, and a
-// climate unit's humidity unless it is drying.
-function readings(k, s, all) {
+// climate unit's humidity unless it is drying. noAir: the air readings
+// have a row of their own (airRow).
+function readings(k, s, all, noAir) {
   return join([s.room != null ? t('roomV', {t: num(s.room)}) : '', all && s.outdoor != null ? t('outV', {t: num(s.outdoor)}) : '',
     s.humidity != null && (all || k !== 'climate' || s.mode === 'dry') ? t('humV', {n: num(s.humidity)}) : '',
-    s.pm25 != null ? t('pmV', {n: num(s.pm25)}) : '', s.tank_full ? t('tankFull') : '']);
+    s.pm25 != null && !noAir ? t('pmV', {n: num(s.pm25)}) : '', s.tank_full ? t('tankFull') : '']);
+}
+// Units that measure more of the air than PM2.5 (Dyson): each reading a
+// figure over its name, in a row of their own.
+function airList(c) {
+  return ['pm25', 'pm10', 'voc', 'no2', 'hcho'].filter(function (x) { return c[x]; });
+}
+function airRow(s, c) {
+  var h = '<div class="cs"><div class="cap">' + T('airHd') + '</div><div class="aq">';
+  airList(c).forEach(function (x) {
+    var v = s[x] == null ? null : x === 'hcho' ? Math.round(s[x] * 1000) : s[x];
+    h += '<span><b>' + (v == null ? '—' : esc(num(v))) + '</b><span>' + esc(te('aqL.', x)) + '</span></span>';
+  });
+  return h + '</div></div>';
 }
 // "Cooling to 26° · Room 27.5°" and the other kinds' equivalents.
 function activity(u) {
@@ -219,7 +233,7 @@ ENTER.unit = function (id) {
 };
 POLL.unit = [15000, 4000, function () { return loadUnit(S.arg); }];
 
-function fanText(f) { return f == null ? '—' : /^\d$/.test(f) ? t('fanLvl', {n: f}) : te('fan.', f); }
+function fanText(f) { return f == null ? '—' : /^\d+$/.test(f) ? t('fanLvl', {n: f}) : te('fan.', f); }
 
 // ---- unit controls ---------------------------------------------------------------
 
@@ -238,8 +252,19 @@ function shown(u) {
   var s = u.state, p = S.pend[u.id], o = {}, k;
   if (!s) return null;
   for (k in s) o[k] = s[k];
-  if (p) for (k in p.v) o[k] = p.v[k];
+  if (p) for (k in p.v) o[k] = k === 'features' ? merge(s.features, p.v[k]) : p.v[k];
   return o;
+}
+// Features change one at a time: the waiting ones over what the unit said.
+function merge(a, b) {
+  var o = {}, k;
+  for (k in a || {}) o[k] = a[k];
+  for (k in b || {}) o[k] = b[k];
+  return o;
+}
+function featsIn(have, want) {
+  for (var k in want) if (!have || have[k] !== want[k]) return false;
+  return true;
 }
 // Called with every fresh state: what the unit reports is no longer
 // waiting. A setpoint may come back rounded to a whole degree, so one that
@@ -249,7 +274,8 @@ function settle(u) {
   if (!p || !s) return;
   for (k in p.v) {
     x = s[k];
-    if (x === p.v[k] || k === 'setpoint' && x != null && x !== p.b[k] && Math.abs(x - p.v[k]) <= 0.5) delete p.v[k];
+    if (x === p.v[k] || k === 'setpoint' && x != null && x !== p.b[k] && Math.abs(x - p.v[k]) <= 0.5 ||
+      k === 'features' && featsIn(x, p.v[k])) delete p.v[k];
   }
   if (pend(u.id)) return;
   clearTimeout(p.tm);
@@ -268,7 +294,7 @@ function change(ch, later) {
   var id = S.ud.id, p = S.pend[id] || (S.pend[id] = {v: {}, b: {}, q: {}}), k;
   for (k in ch) {
     if (!(k in p.v)) p.b[k] = S.ud.state[k];
-    p.v[k] = ch[k];
+    p.v[k] = k === 'features' ? merge(p.v[k], ch[k]) : ch[k];
     p.q[k] = 1;
   }
   S.cf = null;
@@ -308,6 +334,7 @@ function fanDur(list, f) {
   return (i < 0 ? 1.3 : 2.4 - 1.9 * i / Math.max(1, st.length - 1)).toFixed(2) + 's';
 }
 A.fan = function (f) { if (Date.now() - (S.slid || 0) > 500) setFan(f); };
+A.feat = function (f) { var o = {}; o[f] = !(shown(S.ud).features || {})[f]; change({features: o}); };
 A.fanAt = function (i) { setFan(fanSteps(S.ud.caps.fan)[i]); };
 A.step = function (d) {
   var c = S.ud.caps || {}, st = c.setpoint_step || 0.5, v = Math.round((shown(S.ud).setpoint + d * st) / st) * st;
@@ -326,7 +353,7 @@ function controls(u) {
   if (!live) sub = u.state ? T('ctlOff') : '';
   else if (pend(u.id)) sub = spin(14) + T('sending');
   else if (cf) sub = ic('tick', 14) + T('confirmed');
-  else sub = esc(readings(k, s, 1));
+  else sub = esc(readings(k, s, 1, airList(c).length > 1));
   // The mark moves while the unit reports it is on, so its starting is
   // also the answer to a tap on power: air flows from an air conditioner,
   // water moves in a dehumidifier's drop, the other kinds' fan turns at
@@ -346,8 +373,43 @@ function controls(u) {
   var modes = (cl ? c.modes : c.mode_names) || [];
   if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', x); });
   if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on, cl && run);
+  if (airList(c).length > 1) h += airRow(s, c);
+  if ((c.features || []).length) h += featRow(c.features, s.features || {}, !live);
   return card(h, 'ctl');
 }
+// The unit's on/off extras (night mode, nanoe), each a chip lit while on.
+// They work while the unit is off too: continuous monitoring is for then.
+function featRow(list, cur, off) {
+  var h = '<div class="cs"><div class="cap">' + T('st.extra') + '</div><div class="chips" role="group" aria-label="' + T('st.extra') + '">';
+  list.forEach(function (x) {
+    h += '<button type="button" class="pill" data-a="feat" data-v="' + esc(x) + '" aria-pressed="' + !!cur[x] + '"' + dis(off) + '>' + esc(te('feat.', x)) + '</button>';
+  });
+  return h + '</div></div>';
+}
+
+// How the unit appears in the home app: what it is there, then each part
+// it can show beside that, with a switch. Matter shows the unit alone.
+function presCard(u) {
+  var mt = S.info.platform === 'matter', sh = u.show || {}, names = mt ? [] : Object.keys(sh), app = t(mt ? 'appMtName' : 'appHk');
+  var h = row(t('presAs'), te(mt ? 'mtAs.' : 'hkAs.', u.kind));
+  names.forEach(function (x) {
+    var on = S.shPend && S.shPend.id === u.id && x in S.shPend.v ? S.shPend.v[x] : sh[x];
+    h += '<div class="f"><label for="sh-' + esc(x) + '">' + esc(te('show.', x)) + '</label>' + sw(on, 'show', x, null, 'sh-' + x) + '</div>';
+  });
+  return hd(t('presHd', {app: app})) + card(h, 't0') +
+    '<p class="note">' + T(mt ? 'presMt' : names.length ? 'presLead' : 'presNone', {app: app}) + '</p>';
+}
+// A part on or off: saved at once; the home app rebuilds the accessory.
+A.show = function (x) {
+  var u = S.ud, cur = S.shPend && S.shPend.id === u.id && x in S.shPend.v ? S.shPend.v[x] : (u.show || {})[x], b = {};
+  b[x] = !cur;
+  if (!S.shPend || S.shPend.id !== u.id) S.shPend = {id: u.id, v: {}};
+  S.shPend.v[x] = !cur;
+  api('PATCH', '/api/units/' + enc(u.id), {show: b}).then(function (r) {
+    if (!r.ok) { delete S.shPend.v[x]; fail(r); R(); return; }
+    loadUnit(u.id).then(function () { if (S.shPend && S.shPend.id === u.id) delete S.shPend.v[x]; R(); });
+  });
+};
 function stepBtn(d, icon, label, off) {
   return '<button type="button" class="rb" data-a="step" data-v="' + d + '" aria-label="' + T(label) + '"' + dis(off) + '>' + ic(icon, 24) + '</button>';
 }
@@ -396,7 +458,7 @@ V.unit = function () {
   if (u.cloud) html += '<p class="note">' + ic('cloud', 14) + ' ' + T('cloudNote') + '</p>';
   if (u.supported !== false && platHides(u.kind)) html += hideNote();
   if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
-  else html += controls(u) + '<p class="note">' + T('findHint') + '</p>';
+  else html += controls(u) + '<p class="note">' + T('findHint') + '</p>' + (platHides(u.kind) || !S.info.platform ? '' : presCard(u));
   html += hd(t('connHd')) + card(row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + row(t('ck.mac'), u.mac) + row(t('ck.afw'), u.firmware) +
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +

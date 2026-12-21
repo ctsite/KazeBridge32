@@ -64,7 +64,14 @@ typedef struct {
     kb_caps_t caps;
     bool caps_known;             // caps from a poll, or kept from an earlier run
     kb_health_t health;
+    uint32_t show_on, show_off;  // parts the person turned on or off (KB_SHOW_*)
 } kb_unit_info_t;
+
+// The parts the platforms show for a unit beside its main service.
+static inline uint32_t kb_unit_shows(const kb_unit_info_t *u)
+{
+    return kb_show_effective(u->kind, &u->caps, u->show_on, u->show_off);
+}
 
 // ---- Life cycle (main) -------------------------------------------------
 
@@ -120,6 +127,11 @@ esp_err_t kb_core_poll_now(const char *id);
 // Rename a unit (the name shown in the UI and given to new platform
 // accessories). The MQTT topic part does not change.
 esp_err_t kb_core_unit_rename(const char *id, const char *name);
+
+// Show a part of a unit in the home apps, or not (KB_SHOW_* bits, each
+// either way; the others keep their choice). Stored in the unit document
+// as {"show": {"<name>": true|false}}; platforms rebuild the accessory.
+esp_err_t kb_core_unit_set_show(const char *id, uint32_t on, uint32_t off);
 
 // Remove a unit: its task stops and its document is deleted. Its platform
 // IDs are never handed out again.

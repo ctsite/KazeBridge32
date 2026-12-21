@@ -15,3 +15,9 @@ CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 # mbedTLS allocates through malloc() too, so TLS buffers, the reason a
 # full bridge needs PSRAM, can go there; its default keeps them internal.
 CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC=y
+# Full bridges keep more connections open at once: each Dyson unit holds
+# one to its MQTT broker for as long as it runs, beside the web pages,
+# HomeKit, MQTT and the account sessions (docs/roadmap.md, "Dyson on a
+# bridge"). lwIP allocates sockets and connections only when used.
+CONFIG_LWIP_MAX_SOCKETS=24
+CONFIG_LWIP_MAX_ACTIVE_TCP=20

@@ -24,5 +24,6 @@ What the product does, screen by screen and behaviour by behaviour.
 - [Exosite protocols](exosite-protocols.md): the sign-in to an app's solution and its WebSocket
 - [Mitsubishi Heavy Industries WF-RAC protocol](mhi-wfrac-protocols.md): the Wi-Fi adapter's local HTTP(S) API
 - [AIRMON protocols](airmon-protocols.md): the AIRMON cloud's sign-in, REST and MQTT
+- [Dyson protocol](dyson-protocols.md): the account sign-in with an emailed code, and the units' own MQTT broker
 - [HTTP API (draft)](http-api.md)
 - [Roadmap](roadmap.md): decisions, milestones, open questions

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Dyson"
+
+    config KB_INT_DYSON
+        bool "Dyson fans, purifiers and Hot+Cool heaters"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Dyson purifier fans and Hot+Cool heaters on the local network,
+            with the device list and passwords read once from the Dyson
+            account. Full bridges only. Official images include every
+            integration. Turn this off only in a custom build, for example
+            to save flash.
+
+endmenu

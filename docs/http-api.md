@@ -225,7 +225,7 @@ The bridge's name and IP address settings ([settings-page.md](settings-page.md#s
 | `GET` | `/api/bridge` | Bridge information, below |
 | `GET` | `/api/bridge/debug` | `text/plain`: the "Copy Information" block, English, without network name, BSSID, IP addresses, MAC and MQTT broker host |
 | `GET` | `/api/units/{id}` | Unit detail, below |
-| `PATCH` | `/api/units/{id}` | `{"name"}`: rename. A name longer than 63 bytes of UTF-8 is cut at a character boundary. The MQTT topic stays |
+| `PATCH` | `/api/units/{id}` | `{"name"}`: rename. A name longer than 63 bytes of UTF-8 is cut at a character boundary. The MQTT topic stays. `{"show": {"humidity": true, "air": false}}`: show or hide [parts](homekit-matter.md#shown-parts) beside the unit in Apple Home, each one of the unit's `show` keys with a boolean (`400 bad_request` otherwise); the accessory is rebuilt. Both may come together |
 | `DELETE` | `/api/units/{id}` | Remove the unit from the bridge and from HomeKit or Matter |
 | `POST` | `/api/units/{id}/poll` | Poll now (`202`); the result arrives as a `unit` event and a log line |
 | `POST` | `/api/units/{id}/command` | `{"power", "mode", "mode_name", "setpoint", "fan", "swing_v", "swing_h", "target_humidity", "features": {"econo": true}}`, any subset → `202`. `mode` is for climate units, `mode_name` (one of `caps.mode_names`) for the other kinds. `400 {"error": "bad_request"}` for an empty or malformed body or an unknown value, `409 {"error": "offline"}` when the unit is not responding, `409 {"error": "unsupported"}` for a value the unit doesn't offer. The unit's task writes the change a moment later; the result arrives as a `unit` event, carrying the new state once the unit took it and the old state when it didn't |
@@ -296,7 +296,7 @@ A unit summary (in `/api/status` and the `unit` event):
 - `supported`: `false` for a unit whose integration or kind this firmware doesn't have ([compatibility](architecture.md#compatibility-across-versions)); its `state` is `null`.
 - `reason`: why an unsupported unit isn't run, when the firmware knows: `needs_full` for a unit a [reduced bridge](architecture.md#full-and-reduced-bridges) doesn't run (a Daikin adapter other than DSIOT, or a Panasonic, Hitachi or Exosite unit); else `null`.
 - `protocol`: as in a candidate, `""` when it isn't known.
-- `state`: `null` before the first answer. `mode` is a climate mode (`auto`, `cool`, `heat`, `dry`, `fan`); for other kinds it is `null` and `mode_name` carries the unit's own mode name. `fan` is `auto`, `quiet` or `1`…`5`, or `null` for a unit without fan control. `activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. `power_w` is the power draw for units that measure it, else `null`. `features` holds the unit's features only (`caps.features`).
+- `state`: `null` before the first answer. `mode` is a climate mode (`auto`, `cool`, `heat`, `dry`, `fan`); for other kinds it is `null` and `mode_name` carries the unit's own mode name. `fan` is `auto`, `quiet` or `1`…`10` (up to the unit's levels: five for most, ten for Dyson), or `null` for a unit without fan control. `activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. `power_w` is the power draw for units that measure it, else `null`. `features` holds the unit's features only (`caps.features`): `econo`, `comfort`, `streamer`, `led`, `powerful`, `nanoe`, `buzzer`, `night` (night mode), `focus` (focused airflow) and `monitor` (continuous monitoring). Units that measure them add `pm10` (µg/m³), `voc` and `no2` (indexes, 0–10), and `hcho` (formaldehyde, mg/m³), each `null` while the sensor gives no value; units without them leave the keys out.
 
 `GET /api/units/{id}` adds:
 
@@ -325,13 +325,19 @@ A unit summary (in `/api/status` and the `unit` event):
     "setpoint_max": 32,
     "setpoint_step": 0.5,
     "features": ["econo", "comfort"],
-    "pm25": false
-  }
+    "pm25": false,
+    "pm10": false,
+    "voc": false,
+    "no2": false,
+    "hcho": false
+  },
+  "show": {"outdoor": true}
 }
 ```
 
 - `ip`, `mac`, `firmware`: `null` when not known; `model` is `""` then.
-- `caps.room`, `caps.outdoor`, `caps.humidity`, `caps.pm25`: which readings the unit reports. Units with a target humidity add `target_humidity_min`, `target_humidity_max` and `target_humidity_step`.
+- `caps.room`, `caps.outdoor`, `caps.humidity`, `caps.pm25`, `caps.pm10`, `caps.voc`, `caps.no2`, `caps.hcho`: which readings the unit reports. Units with a target humidity add `target_humidity_min`, `target_humidity_max` and `target_humidity_step`.
+- `show`: each [part](homekit-matter.md#shown-parts) the unit can show beside it in Apple Home (`outdoor`, `temp`, `humidity`, `air`, `night`, `focus`, `monitor`), and whether it is shown. Parts the unit lacks are left out; `{}` when it has none. Matter shows none of them.
 
 `GET /api/bridge`:
 

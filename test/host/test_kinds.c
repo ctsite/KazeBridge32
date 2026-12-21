@@ -81,10 +81,46 @@ static void test_names(void)
     CHECK_FLOAT(kb_caps_clamp_setpoint(&caps, 12), 18);
 }
 
+// A unit with no choice stored shows what 0.5.0 showed, so accessories
+// already paired keep their services; choices and an integration's own
+// default change only what the unit has.
+static void test_show(void)
+{
+    kb_caps_t c;
+    kb_caps_init(&c);
+    c.room_temp = c.outdoor_temp = c.humidity = true;
+    CHECK_INT(kb_show_effective(KB_KIND_CLIMATE, &c, 0, 0), KB_SHOW_OUTDOOR);
+    CHECK_INT(kb_show_available(KB_KIND_CLIMATE, &c), KB_SHOW_OUTDOOR | KB_SHOW_HUMIDITY);
+    CHECK_INT(kb_show_effective(KB_KIND_FAN, &c, 0, 0), KB_SHOW_OUTDOOR | KB_SHOW_TEMP);
+    CHECK_INT(kb_show_effective(KB_KIND_VENTILATOR, &c, 0, 0), KB_SHOW_OUTDOOR | KB_SHOW_TEMP);
+    CHECK_INT(kb_show_effective(KB_KIND_DEHUMIDIFIER, &c, 0, 0), 0);
+    CHECK_INT(kb_show_available(KB_KIND_DEHUMIDIFIER, &c), KB_SHOW_OUTDOOR | KB_SHOW_TEMP);
+    kb_caps_init(&c);
+    CHECK_INT(kb_show_effective(KB_KIND_AIR_PURIFIER, &c, 0, 0), 0);
+    c.pm25 = true;
+    CHECK_INT(kb_show_effective(KB_KIND_AIR_PURIFIER, &c, 0, 0), KB_SHOW_AIR);
+    CHECK_INT(kb_show_effective(KB_KIND_AIR_PURIFIER, &c, 0, KB_SHOW_AIR), 0);
+    // A choice for a part the unit lacks changes nothing.
+    CHECK_INT(kb_show_effective(KB_KIND_AIR_PURIFIER, &c, KB_SHOW_NIGHT, 0), KB_SHOW_AIR);
+    c.features = KB_FEAT_NIGHT | KB_FEAT_FOCUS;
+    c.room_temp = c.humidity = true;
+    c.show_default_set = true;
+    c.show_default = KB_SHOW_TEMP | KB_SHOW_HUMIDITY | KB_SHOW_AIR;
+    CHECK_INT(kb_show_effective(KB_KIND_AIR_PURIFIER, &c, KB_SHOW_NIGHT, KB_SHOW_HUMIDITY),
+              KB_SHOW_TEMP | KB_SHOW_AIR | KB_SHOW_NIGHT);
+    CHECK_INT(kb_show_from_name("focus"), KB_SHOW_FOCUS);
+    CHECK_STR(kb_show_name(KB_SHOW_MONITOR), "monitor");
+    CHECK_INT(kb_show_from_name("nope"), 0);
+    CHECK_INT(kb_fan_from_name("10"), KB_FAN_L10);
+    CHECK_STR(kb_fan_name(KB_FAN_LEVEL(7)), "7");
+    CHECK_INT(kb_feature_from_name("monitor"), KB_FEAT_MONITOR);
+}
+
 int main(void)
 {
     test_merge();
     test_apply_and_activity();
     test_names();
+    test_show();
     return check_done();
 }

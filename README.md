@@ -2,7 +2,7 @@
 
 **Add HomeKit or Matter to your existing Wi-Fi air conditioners with one low-cost ESP32.** Flash only the ESP32. You can keep using the original app and remote without opening the AC or changing its factory firmware.
 
-One board can bridge multiple [compatible devices](docs/guide/supported-devices.md) from Daikin, Panasonic (Taiwan), Hitachi (Taiwan) and Mitsubishi Heavy Industries, and HOTAI dehumidifiers from Hotai, Daikin's distributor in Taiwan, through Exosite's cloud. It uses your local network whenever possible and needs no Homebridge server. Choose an [8 MB board](docs/guide/installation.md#boards) for HomeKit or Matter. The 4 MB build supports HomeKit only.
+One board can bridge multiple [compatible devices](docs/guide/supported-devices.md) from Daikin, Panasonic (Taiwan), Hitachi (Taiwan) and Mitsubishi Heavy Industries, HOTAI dehumidifiers from Hotai, Daikin's distributor in Taiwan, through Exosite's cloud, and Dyson purifier fans and Hot+Cool heaters. It uses your local network whenever possible and needs no Homebridge server. Choose an [8 MB board](docs/guide/installation.md#boards) for HomeKit or Matter. The 4 MB build supports HomeKit only.
 
 > **Status: test releases.** Running on real hardware so far: Daikin adapters with DSIOT, Panasonic (Taiwan) and Hitachi (Taiwan) units, Mitsubishi Heavy Industries units with the WF-RAC adapter and with the AIRMON controller, and a HOTAI dehumidifier through Exosite's cloud; Apple Home over HomeKit and over Matter; and MQTT with Home Assistant. The other Daikin adapters are written but untested. Install it from the [website](https://kazebridge32.ctsite.cc/), or build and flash it as described under [Building](#building). Progress is tracked in the [roadmap](docs/roadmap.md).
 
@@ -18,6 +18,7 @@ KazeBridge32 is free and open source. To help me test more devices and maintain 
 - **Hitachi (Taiwan).** Air conditioners, through Hitachi's cloud with your account, since no local interface is known ([protocols](docs/hitachi-protocols.md)).
 - **Mitsubishi Heavy Industries.** Air conditioners with the WF-RAC Wi-Fi adapter (the Smart M-Air app) over the local network ([protocols](docs/mhi-wfrac-protocols.md)), and air conditioners with the AIRMON controller (the AIRMON iLIVING app, Taiwan) through its cloud with your account, since that controller has no local interface ([protocols](docs/airmon-protocols.md)).
 - **Exosite.** Appliances whose app runs on Exosite's platform, through the app's cloud with your account, since no local interface is known ([protocols](docs/exosite-protocols.md)). First: HOTAI Smart Home (和泰智慧家), the app for the own-brand (OEM) appliances of Hotai (和泰興業), Daikin's distributor in Taiwan. Its dehumidifiers are supported; on the bridge, sign in under Exosite.
+- **Dyson.** Purifier fans and Hot+Cool heaters with Wi-Fi, over each unit's own connection on the local network. The bridge signs in to your Dyson account once, with a code Dyson emails, to read the device list and the units' passwords ([protocols](docs/dyson-protocols.md)). Hot+Cool heaters appear as air conditioners. New in 0.6, not yet tested on real units.
 - **Settings pages** at `kazebridge32-xxxx.local` (`xxxx` from the bridge's MAC address, so several bridges can share a network), or at a name you give the bridge: live status of every unit and of the bridge, per-unit connection details, a Tasmota-style information page (firmware and ESP-IDF versions, chip, memory, uptime, last restart reason), and a live log for troubleshooting. They are protected by an admin password, which the bridge's button can reset.
 - **MQTT** with Tasmota-style topics and Home Assistant discovery.
 - **Safe firmware updates** from GitHub Releases or an uploaded file. Only signed releases are installed, and a bad update rolls itself back. Settings survive updates and rollbacks in either direction.
@@ -29,7 +30,7 @@ All of these are written. DSIOT adapters, Panasonic, Hitachi, Mitsubishi Heavy I
 
 | Path | Contents |
 |---|---|
-| `main/`, `components/` | ESP-IDF firmware: a brand-neutral device core, one component per device integration (Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries WF-RAC, AIRMON), and one per platform or service ([architecture](docs/architecture.md)) |
+| `main/`, `components/` | ESP-IDF firmware: a brand-neutral device core, one component per device integration (Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries WF-RAC, AIRMON, Dyson), and one per platform or service ([architecture](docs/architecture.md)) |
 | `config/` | sdkconfig defaults per build, and the build options in `user_config.h` |
 | `web/` | Source of the setup and settings UI, built into one gzipped HTML file |
 | `i18n/` | The languages and text of the UI and the website, as data ([i18n/README.md](i18n/README.md)) |
@@ -71,6 +72,7 @@ Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT pr
 - [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app): the Homebridge plugin this firmware's Panasonic support is ported from.
 - [homebridge-jci-hitachi-platform](https://github.com/tasict/homebridge-jci-hitachi-platform): the Homebridge plugin this firmware's Hitachi support is ported from.
 - [Mitsubishi-WF-RAC-Integration](https://github.com/blues-sechseck/Mitsubishi-WF-RAC-Integration) and [pywfrac](https://github.com/blues-sechseck/pywfrac): the Home Assistant integration and library whose WF-RAC module reference this firmware's WF-RAC support follows, and whose thermistor tables it uses (MIT License).
+- [homebridge-dyson-pure-cool](https://github.com/lukasroegner/homebridge-dyson-pure-cool), [libdyson-neon](https://github.com/libdyson-wg/libdyson-neon) and [ha-dyson](https://github.com/libdyson-wg/ha-dyson): the Homebridge plugin and the Home Assistant library and integration whose behaviour this firmware's Dyson support follows.
 
 ## Thanks
 

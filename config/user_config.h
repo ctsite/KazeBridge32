@@ -36,6 +36,7 @@
 #define KB_INT_EXOSITE 1         // Exosite cloud account (HOTAI Smart Home)
 #define KB_INT_MHI 1             // Mitsubishi Heavy Industries: the local WF-RAC adapter (Smart M-Air)
 #define KB_INT_AIRMON 1          // Mitsubishi Heavy Industries (Taiwan): AIRMON cloud account
+#define KB_INT_DYSON 1           // Dyson fans, purifiers and Hot+Cool heaters (account once, then local)
 
 // ---- Smart home platforms -------------------------------------------------
 // HomeKit is always built in. Matter needs 8 MB of flash; 0 leaves it out

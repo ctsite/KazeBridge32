@@ -248,6 +248,17 @@ static void info_from_doc(kb_unit_info_t *info, const cJSON *doc)
     info->aid = (uint16_t)kb_json_num(doc, "aid", 0);
     info->endpoint = (uint16_t)kb_json_num(doc, "ep", 0);
     info->cloud = kb_json_bool(doc, "cloud", false);
+    info->show_on = info->show_off = 0;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(doc, "show"))
+    {
+        uint32_t bit = kb_show_from_name(it->string);
+        if (cJSON_IsTrue(it)) {
+            info->show_on |= bit;
+        } else if (cJSON_IsFalse(it)) {
+            info->show_off |= bit;
+        }
+    }
     if (!info->integration[0]) {
         const char *colon = strchr(info->id, ':');
         if (colon) {
@@ -276,8 +287,12 @@ static cJSON *caps_to_json(const kb_caps_t *c)
     }
     int flags = (c->fan_control << 0) | (c->fan_auto << 1) | (c->fan_quiet << 2) | (c->swing_v << 3) |
                 (c->swing_h << 4) | (c->room_temp << 5) | (c->outdoor_temp << 6) | (c->humidity << 7) |
-                (c->pm25 << 8) | (c->power_meter << 9);
+                (c->pm25 << 8) | (c->power_meter << 9) | (c->pm10 << 10) | (c->voc << 11) | (c->no2 << 12) |
+                (c->hcho << 13);
     cJSON_AddNumberToObject(o, "flags", flags);
+    if (c->show_default_set) {
+        cJSON_AddNumberToObject(o, "show_def", c->show_default);
+    }
     cJSON_AddNumberToObject(o, "levels", c->fan_levels);
     cJSON_AddNumberToObject(o, "sp_min", c->setpoint_min);
     cJSON_AddNumberToObject(o, "sp_max", c->setpoint_max);
@@ -334,6 +349,15 @@ static bool caps_from_json(const cJSON *o, kb_caps_t *c)
     c->humidity = (f >> 7) & 1;
     c->pm25 = (f >> 8) & 1;
     c->power_meter = (f >> 9) & 1;
+    c->pm10 = (f >> 10) & 1;
+    c->voc = (f >> 11) & 1;
+    c->no2 = (f >> 12) & 1;
+    c->hcho = (f >> 13) & 1;
+    const cJSON *sd = cJSON_GetObjectItemCaseSensitive(o, "show_def");
+    if (cJSON_IsNumber(sd)) {
+        c->show_default_set = true;
+        c->show_default = (uint32_t)sd->valuedouble;
+    }
     c->fan_levels = (uint8_t)kb_json_num(o, "levels", 0);
     c->setpoint_min = (float)kb_json_num(o, "sp_min", c->setpoint_min);
     c->setpoint_max = (float)kb_json_num(o, "sp_max", c->setpoint_max);
@@ -1454,6 +1478,17 @@ esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb 
         core_unlock();
         return ESP_ERR_INVALID_STATE;
     }
+    // A level above the unit's fastest becomes its fastest, here once, so
+    // no integration sees one it doesn't have (levels 6..10 came with
+    // Dyson; units that don't say how many have five).
+    kb_change_t ch = *change;
+    if ((ch.mask & KB_CHG_FAN) && ch.fan >= KB_FAN_L1) {
+        int levels = u->info.caps.fan_levels ? u->info.caps.fan_levels : 5;
+        if (ch.fan > KB_FAN_LEVEL(levels)) {
+            ch.fan = KB_FAN_LEVEL(levels);
+        }
+    }
+    change = &ch;
     if (u->has_pending) {
         kb_change_merge(&u->pending, change);
     } else {
@@ -1508,6 +1543,46 @@ esp_err_t kb_core_unit_rename(const char *id, const char *name)
     esp_err_t err = kb_settings_save(u->key, u->doc);
     core_unlock();
     core_emit(KB_EV_UNITS, id);
+    return err;
+}
+
+esp_err_t kb_core_unit_set_show(const char *id, uint32_t on, uint32_t off)
+{
+    if (on & off) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    if (!u) {
+        core_unlock();
+        return ESP_ERR_NOT_FOUND;
+    }
+    // Names unknown to this firmware stay in the document as they are.
+    cJSON *show = cJSON_GetObjectItemCaseSensitive(u->doc, "show");
+    if (!cJSON_IsObject(show)) {
+        cJSON_DeleteItemFromObjectCaseSensitive(u->doc, "show");
+        show = cJSON_AddObjectToObject(u->doc, "show");
+    }
+    esp_err_t err = show ? ESP_OK : ESP_ERR_NO_MEM;
+    for (int i = 0; err == ESP_OK && i < KB_SHOW_COUNT_; i++) {
+        uint32_t bit = 1u << i;
+        if ((on | off) & bit) {
+            cJSON_DeleteItemFromObjectCaseSensitive(show, kb_show_name(bit));
+            if (!cJSON_AddBoolToObject(show, kb_show_name(bit), (on & bit) != 0)) {
+                err = ESP_ERR_NO_MEM;
+            }
+            u->info.show_on = (u->info.show_on & ~bit) | (on & bit);
+            u->info.show_off = (u->info.show_off & ~bit) | (off & bit);
+        }
+    }
+    if (err == ESP_OK) {
+        err = kb_settings_save(u->key, u->doc);
+    }
+    core_unlock();
+    // The platforms rebuild an accessory when what it shows changed, which
+    // they look at with each state.
+    core_emit(KB_EV_UNITS, id);
+    core_emit(KB_EV_STATE, id);
     return err;
 }
 

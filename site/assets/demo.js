@@ -43,6 +43,25 @@
       room: false, outdoor: false, features: ['nanoe']}
   };
   var ACTIVITY = {cool: 'cooling', heat: 'heating', auto: 'cooling', dry: 'drying', fan: 'fan'};
+  // Dyson units: ten fan levels, the air readings and three features. Their
+  // Hot+Cool heaters are climate units with heat and cool (fan only).
+  var DY_FAN = ['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+  var DYSON_CAPS = {
+    air_purifier: {modes: [], mode_names: [], fan: DY_FAN, swing_v: false, swing_h: true, room: true, outdoor: false,
+      humidity: true, features: ['night', 'focus', 'monitor'], pm25: true, pm10: true, voc: true, no2: true, hcho: true},
+    climate: {modes: ['heat', 'cool'], mode_names: [], fan: DY_FAN, swing_v: false, swing_h: true, room: true,
+      outdoor: false, humidity: true, setpoint_min: 1, setpoint_max: 37, setpoint_step: 1,
+      features: ['night', 'focus', 'monitor'], pm25: true, pm10: true, voc: true, no2: true, hcho: false}
+  };
+  function dyson(power, mode, sp, room, fan, extra) {
+    var s = climate(power, mode, sp, room, fan);
+    s.outdoor = null;
+    s.humidity = 52; s.pm25 = 6; s.pm10 = 4; s.voc = 0.3; s.no2 = 0.8; s.swing_h = true;
+    s.features = {night: false, focus: true, monitor: true};
+    if (!mode) { s.setpoint = null; s.activity = power ? 'fan' : 'off'; }
+    for (var k in extra) s[k] = extra[k];
+    return s;
+  }
 
   function climate(power, mode, sp, room, fan) {
     return {power: power, mode: mode, setpoint: sp, room: room, outdoor: 31, humidity: null, target_humidity: null,
@@ -75,10 +94,12 @@
     ['exosite:02000000e0010000000000aa', 8, 'dehumidifier', 'Exosite', true,
       other(false, L.modes[0][0], {humidity: 68, target_humidity: 50})],
     ['mhi:020000a10010', 'MHI 0010', 'climate', 'WF-RAC', false, climate(false, 'cool', 25, 27.5, 'auto')],
-    ['airmon:020000c10001', 9, 'climate', 'AIRMON', true, climate(false, 'cool', 26, 28, 'auto')]
+    ['airmon:020000c10001', 9, 'climate', 'AIRMON', true, climate(false, 'cool', 26, 28, 'auto')],
+    ['dyson:XXX-XX-DEMO0001', 11, 'air_purifier', 'Dyson', false, dyson(true, null, null, 24.5, 'auto', {hcho: 0.004})],
+    ['dyson:XXX-XX-DEMO0002', 10, 'climate', 'Dyson', false, dyson(false, 'heat', 22, 19.5, '4', {})]
   ];
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
-    mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON'};
+    mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON', dyson: 'Dyson'};
   function nameOf(d) {
     return typeof d[1] === 'string' ? d[1] : L.names[d[1]] || BRAND[d[0].split(':')[0]];
   }
@@ -105,7 +126,7 @@
       started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
-        exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}},
+        exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null},
       fw: {version: VERSION, previous: null, slot: 'ota_0', channel: 'stable', ota: {phase: 'idle', pct: null, error: null, version: null}}
@@ -139,9 +160,23 @@
     return null;
   }
   function caps(u) {
-    var c = clone(CLIMATE_CAPS), k, x = KIND_CAPS[u.kind] || {};
+    var c = clone(CLIMATE_CAPS), k, x = (u.integration === 'dyson' ? DYSON_CAPS : KIND_CAPS)[u.kind] || {};
     for (k in x) c[k] = clone(x[k]);
     return c;
+  }
+  // The parts Apple Home may show beside a unit, as the firmware decides
+  // them (kb_show_available, kb_show_effective): {"air": true}.
+  function showParts(u) {
+    var c = caps(u), has = [], def, o = {}, k = u.kind;
+    if (c.outdoor) has.push('outdoor');
+    if (c.room && k !== 'climate') has.push('temp');
+    if (c.humidity && k !== 'dehumidifier') has.push('humidity');
+    if (c.pm25 || c.pm10 || c.voc || c.no2 || c.hcho) has.push('air');
+    ['night', 'focus', 'monitor'].forEach(function (f) { if (c.features.indexOf(f) >= 0) has.push(f); });
+    def = u.integration === 'dyson' ? ['temp', 'humidity', 'air'] :
+      {climate: ['outdoor'], fan: ['outdoor', 'temp'], ventilator: ['outdoor', 'temp'], air_purifier: ['air']}[k] || [];
+    has.forEach(function (p) { o[p] = u.show && p in u.show ? u.show[p] : def.indexOf(p) >= 0; });
+    return o;
   }
   function summary(u) {
     var s = {}, ks = ['id', 'name', 'brand', 'kind', 'protocol', 'cloud', 'supported', 'reason', 'health', 'errors_today', 'state'];
@@ -154,7 +189,7 @@
     var d = summary(u);
     d.ip = u.ip; d.mac = u.mac; d.firmware = u.firmware; d.model = ''; d.integration = u.integration;
     d.updated_at = Math.floor(u.last_ok / 1000); d.resp_ms = u.resp_ms; d.last_error = null; d.last_error_s = null;
-    d.mqtt_topic = u.mqtt_topic; d.caps = caps(u);
+    d.mqtt_topic = u.mqtt_topic; d.caps = caps(u); d.show = showParts(u);
     return d;
   }
   function uptime() { return Math.floor((now() - B.started) / 1000); }
@@ -185,10 +220,10 @@
 
   function info() {
     var ints = [['daikin', true], ['panasonic', false], ['hitachi', false], ['exosite', false], ['mhi', true],
-      ['airmon', false]].map(function (g) {
+      ['airmon', false], ['dyson', false]].map(function (g) {
       var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
-        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null} : null};
+        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson'} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: B.fw.version, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
@@ -346,7 +381,10 @@
     // The unit's task writes it a moment later, as on the bridge.
     later(800, function () {
       var s = u.state, what = [];
-      for (var k in d) { if (k in s) s[k] = d[k]; what.push(k + ' ' + JSON.stringify(d[k])); }
+      for (var k in d) {
+        if (k === 'features') { for (var f in d[k]) s.features[f] = d[k][f]; } else if (k in s) s[k] = d[k];
+        what.push(k + ' ' + JSON.stringify(d[k]));
+      }
       if (!s.power) s.activity = 'off';
       else if (cl) s.activity = ACTIVITY[s.mode] || s.activity;
       else s.activity = u.kind === 'dehumidifier' ? 'drying' : 'fan';
@@ -368,11 +406,17 @@
     if (B.accounts.exosite.state === 'connected') found.push(8);
     found.push(9);
     if (B.accounts.airmon.state === 'connected') found.push(10);
+    found.push(11, 12);
     B.cands = [];
     emit({type: 'discovery', running: true});
     function add(i) {
       if (i < found.length) {
-        B.cands.push(candFrom(found[i]));
+        var c = candFrom(found[i]);
+        // Found on the network, but its password comes from the account.
+        if (c.integration === 'dyson' && B.accounts.dyson.state !== 'connected') {
+          c.status = 'needs_credential'; c.credential = {type: 'account'}; c.name = c.kind === 'climate' ? 'Dyson HP09' : 'Dyson TP09';
+        }
+        B.cands.push(c);
         later(450, function () { add(i + 1); });
       } else {
         B.disc = false;
@@ -399,7 +443,18 @@
       emit({type: 'discovery', running: B.disc});
       return ok({removed: gone.length});
     }
+    // One account per brand: the same user, in any case, may sign in again.
+    if (a.state !== 'none' && a.user && String((d && d.user) || '').toLowerCase() !== a.user.toLowerCase()) {
+      return err(409, 'other_account');
+    }
     if (KEEPS_TLS[gid] && !keepFits(gid)) return err(409, 'connection_limit');
+    // Dyson emails a code first; the demo takes any six digits.
+    if (gid === 'dyson' && !(d && d.code)) {
+      return new Promise(function (done) {
+        later(1200, function () { log('I', 'cloud', 'dyson: code sent'); done(ok({step: 'code'}, 202)); });
+      });
+    }
+    if (gid === 'dyson' && !/^\d{6}$/.test(String(d.code))) return err(403, 'account_rejected');
     a.state = 'connecting';
     emit({type: 'account', integration: gid, state: 'connecting'});
     return new Promise(function (done) {
@@ -407,6 +462,7 @@
         a.state = 'connected';
         a.user = (d && d.user) || 'demo@example.com';
         log('I', 'cloud', gid + ' account signed in');
+        B.cands = B.cands.filter(function (c) { return c.integration !== gid || c.status === 'ready'; });
         DEVICES.forEach(function (x, i) {
           if (x[0].split(':')[0] === gid && !B.cands.some(function (c) { return c.id === x[0]; })) B.cands.push(candFrom(i));
         });
@@ -629,8 +685,19 @@
         return ok();
       }
       if (method === 'PATCH' && !what) {
-        if (body && typeof body.name === 'string' && body.name.trim()) u.name = body.name.trim().slice(0, 63);
-        emit({type: 'unit', unit: summary(u)});
+        var parts = showParts(u), sh = body && body.show;
+        if (!body || ('name' in body && !(typeof body.name === 'string' && body.name.trim())) ||
+            (!('name' in body) && !sh) || (sh && (typeof sh !== 'object' ||
+              Object.keys(sh).some(function (p) { return !(p in parts) || typeof sh[p] !== 'boolean'; })))) {
+          return err(400, 'bad_request');
+        }
+        if ('name' in body) u.name = body.name.trim().slice(0, 63);
+        if (sh) {
+          u.show = u.show || {};
+          for (var p in sh) u.show[p] = sh[p];
+          log('I', B.platform === 'homekit' ? 'hap' : 'matter', u.name + ': accessory updated');
+        }
+        emit({type: 'units'});
         return ok();
       }
       if (method === 'POST' && what === 'poll') {
