@@ -560,12 +560,14 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
     const char *user = kb_json_str(b, "user", NULL);
     const char *pass = kb_json_str(b, "password", NULL);
     const char *code = kb_json_str(b, "code", NULL);
-    if (!user || !pass || !user[0] || !pass[0]) {
+    const char *region = kb_json_str(b, "region", NULL);
+    if (!user || !pass || !user[0] || !pass[0] || !kb_core_account_region_ok(integ, region)) {
         cJSON_Delete(b);
-        return bad(ctx);
+        return kb_core_integration_find(integ) ? bad(ctx) : web_error(ctx->req, 404, "not_found");
     }
     char why[64] = "";
-    esp_err_t err = kb_core_account_sign_in(integ, user, pass, code && code[0] ? code : NULL, why, sizeof(why));
+    esp_err_t err =
+        kb_core_account_sign_in(integ, user, pass, code && code[0] ? code : NULL, region, why, sizeof(why));
     cJSON_Delete(b);
     switch (err) {
     case ESP_OK:

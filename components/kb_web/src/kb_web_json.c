@@ -283,6 +283,22 @@ cJSON *json_account(const kb_integration_t *in, bool with_user)
     cJSON_AddStringToObject(a, "state", kb_account_state_name(st));
     cJSON_AddBoolToObject(a, "code", in->account->code_step);
     add_str_or_null(a, "user", with_user ? user : NULL);
+    if (in->account->regions) {
+        // ["AT", "AU", ...] and the one the account was signed in with.
+        cJSON *rs = cJSON_AddArrayToObject(a, "regions");
+        for (const char *p = in->account->regions; rs && strlen(p) >= 2;) {
+            char r[3] = {p[0], p[1], 0};
+            cJSON_AddItemToArray(rs, cJSON_CreateString(r));
+            p = strchr(p, ',');
+            if (!p) {
+                break;
+            }
+            p++;
+        }
+        cJSON *doc = kb_core_account_doc(in->id);
+        add_str_or_null(a, "region", cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(doc, "region")));
+        cJSON_Delete(doc);
+    }
     return a;
 }
 

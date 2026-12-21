@@ -45,6 +45,9 @@
   var ACTIVITY = {cool: 'cooling', heat: 'heating', auto: 'cooling', dry: 'drying', fan: 'fan'};
   // Dyson units: ten fan levels, the air readings and three features. Their
   // Hot+Cool heaters are climate units with heat and cool (fan only).
+  // The countries Dyson's sign-in offers, as the firmware declares them.
+  var DYSON_REGIONS = ('AE,AT,AU,BE,CA,CH,CZ,DE,DK,ES,FI,FR,GB,HK,HR,HU,ID,IE,IL,IN,IT,JP,KR,LT,MX,MY,NL,NO,NZ,PH,PL,PT,RO,' +
+    'SA,SE,SG,SI,TH,TR,TW,US').split(',');
   var DY_FAN = ['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
   var DYSON_CAPS = {
     air_purifier: {modes: [], mode_names: [], fan: DY_FAN, swing_v: false, swing_h: true, room: true, outdoor: false,
@@ -223,7 +226,8 @@
       ['airmon', false], ['dyson', false]].map(function (g) {
       var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
-        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson'} : null};
+        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson',
+          regions: g[0] === 'dyson' ? DYSON_REGIONS : undefined, region: g[0] === 'dyson' ? a.region || null : undefined} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: B.fw.version, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
@@ -443,6 +447,7 @@
       emit({type: 'discovery', running: B.disc});
       return ok({removed: gone.length});
     }
+    if (gid === 'dyson' ? DYSON_REGIONS.indexOf(d && d.region) < 0 : d && d.region) return err(400, 'bad_request');
     // One account per brand: the same user, in any case, may sign in again.
     if (a.state !== 'none' && a.user && String((d && d.user) || '').toLowerCase() !== a.user.toLowerCase()) {
       return err(409, 'other_account');
@@ -461,6 +466,7 @@
       later(1500, function () {
         a.state = 'connected';
         a.user = (d && d.user) || 'demo@example.com';
+        if (gid === 'dyson') a.region = d.region;
         log('I', 'cloud', gid + ' account signed in');
         B.cands = B.cands.filter(function (c) { return c.integration !== gid || c.status === 'ready'; });
         DEVICES.forEach(function (x, i) {

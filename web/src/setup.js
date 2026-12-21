@@ -455,8 +455,36 @@ SHEETS.acctPick = function () {
 // One account per brand (user's decision, 2026-12-21). An account the
 // bridge keeps but can't reach opens with its user filled in, to sign in
 // again after a password change, and can be signed out from there.
+// The country or region an account was registered in, for a service that
+// asks (Dyson): the one it was signed in with, else this browser's, else
+// none yet, so the person picks it.
+function regionGuess(a) {
+  var list = a.regions || [], ls = navigator.languages || [navigator.language || ''];
+  if (a.region && list.indexOf(a.region) >= 0) return a.region;
+  for (var i = 0; i < ls.length; i++) {
+    var m = /-([A-Za-z]{2})(?:-|$)/.exec(ls[i] || ''), r = m && m[1].toUpperCase();
+    if (r && list.indexOf(r) >= 0) return r;
+  }
+  return '';
+}
+// The service's codes, each named in the page's language by the browser
+// and sorted by that name; the code itself where the browser can't.
+function regionOpts(list, cur) {
+  var lang = LANGS[S.lang].html, dn = null;
+  try { dn = new Intl.DisplayNames([lang], {type: 'region'}); } catch (e) { dn = null; }
+  var items = list.map(function (c) {
+    var n = c;
+    try { n = (dn && dn.of(c)) || c; } catch (e) { n = c; }
+    return [c, n];
+  });
+  items.sort(function (x, y) { return x[1].localeCompare(y[1], lang); });
+  return '<option value="" disabled' + (cur ? '' : ' selected') + '>' + T('acctRegionPick') + '</option>' + items.map(function (x) {
+    return '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>';
+  }).join('');
+}
 A.acct = function (id, el) {
   var g = integration(id), a = g.account || {};
+  S.v.acr = a.regions ? regionGuess(a) : '';
   S.v.acu = a.state && a.state !== 'none' && a.user || '';
   S.v.acp = '';
   S.v.acc = '';
@@ -497,9 +525,11 @@ SHEETS.acct = function (sh) {
       btn(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !cv || sh.busy}) + '</div>' +
       '<button type="button" class="tl ctr" data-a="acctResend"' + dis(sh.busy) + '>' + T('codeAgain') + '</button></form>';
   }
-  var ready = (S.v.acu || '').length && (S.v.acp || '').length;
+  var ready = (S.v.acu || '').length && (S.v.acp || '').length && (!a.regions || S.v.acr);
   var lead = 'acctLead.' + sh.id;
   return sheetHead(t('acctTitle', {brand: g.brand}), t(lead in BASE ? lead : 'acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
+    (a.regions ? '<label class="lbl" for="acr">' + T('acctRegion') + '</label><select id="acr" class="in" data-i="v" autocomplete="country">' +
+      regionOpts(a.regions, S.v.acr) + '</select>' : '') +
     '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : 'acctUser') + '</label>' +
     inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: sh.bad}) +
     '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', pw: 1, ac: 'current-password', bad: sh.bad}) +
@@ -519,6 +549,7 @@ A.acctIn = function () {
   sh.err = null;
   var body = {user: S.v.acu, password: S.v.acp};
   if (code) body.code = code;
+  if ((g.account || {}).regions) body.region = S.v.acr;
   // The bridge gives the vendor's cloud up to 45 s to sign in.
   api('POST', '/api/accounts/' + enc(sh.id), body, {timeout: 55000}).then(function (r) {
     sh.busy = false;

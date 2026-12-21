@@ -176,6 +176,8 @@
  "acctTip.exosite": "和泰智慧家（HOTAI Smart Home）アプリのメールアドレスとパスワードを使います。Google、Apple、Facebook でのサインインには対応しませんが、そうしたアカウントから機器をメールアドレスのアカウントに共有できます。",
  "acctTip.airmon": "AIRMON iLIVING アプリのメールアドレスとパスワードを使います（AIRMON コントローラーを付けた三菱重工のエアコン）。Google や Apple でのサインインには対応しません。",
  "acctEmail": "メールアドレス",
+ "acctRegion": "アカウントを登録した国・地域",
+ "acctRegionPick": "選択してください…",
  "acctPhone": "電話番号",
  "acctUser": "ユーザー名",
  "signIn": "サインイン",

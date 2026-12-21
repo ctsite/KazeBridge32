@@ -181,6 +181,8 @@
  "acctTip.exosite": "Use the email and password of the HOTAI Smart Home app (和泰智慧家). Signing in with Google, Apple or Facebook isn’t supported, but such an account can share its devices with an email account.",
  "acctTip.airmon": "Use the email and password of the AIRMON iLIVING app, for Mitsubishi Heavy Industries air conditioners with an AIRMON controller. Signing in with Google or Apple isn’t supported.",
  "acctEmail": "Email",
+ "acctRegion": "Country or region of the account",
+ "acctRegionPick": "Choose…",
  "acctPhone": "Phone number",
  "acctUser": "Username",
  "signIn": "Sign In",

@@ -92,6 +92,12 @@ typedef struct {
     // for one and returns KB_ACCOUNT_CODE_SENT; the page then calls again
     // with the code.
     bool code_step;
+    // The countries or regions the service asks for at sign-in, as ISO
+    // 3166-1 alpha-2 codes separated by commas ("AU,AT,TW"), or NULL when
+    // it asks for none. The page offers them in a list, named in its own
+    // language; the chosen one reaches account_sign_in as "region" in
+    // `doc`, and stays in the account document.
+    const char *regions;
 } kb_account_decl_t;
 
 // account_sign_in answers: the code is on its way (code_step), or the
@@ -170,6 +176,7 @@ typedef struct kb_integration {
     // repeated, unless sign_in sets "pass" itself). Return
     // ESP_ERR_INVALID_ARG when the service rejected the login (or the
     // code). `code` is NULL, or the code the service sent (code_step).
+    // With `regions` declared, `doc` arrives holding the chosen "region".
     // start/stop run the account session around a sign-in.
     esp_err_t (*account_sign_in)(const char *user, const char *password, const char *code, cJSON *doc, char *err,
                                  size_t err_len);

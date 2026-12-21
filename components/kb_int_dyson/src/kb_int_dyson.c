@@ -36,9 +36,13 @@ static const char *TAG = "poll";
 static const char *TAG_CLOUD = "cloud";
 
 #define API_HOST "appapi.cp.dyson.com"
-// Dyson's accounts outside mainland China share one service; the country
-// is asked for but doesn't choose the account (docs/dyson-protocols.md).
-#define API_COUNTRY "TW"
+// Dyson's accounts outside mainland China share one service, but each
+// request names the country the account was registered in, which the
+// person picks at sign-in (docs/dyson-protocols.md). Mainland China's
+// accounts use another service and a phone number, so CN isn't offered.
+#define DY_REGIONS                                                                                              \
+    "AE,AT,AU,BE,CA,CH,CZ,DE,DK,ES,FI,FR,GB,HK,HR,HU,ID,IE,IL,IN,IT,JP,KR,LT,MX,MY,NL,NO,NZ,PH,PL,PT,RO,SA,SE," \
+    "SG,SI,TH,TR,TW,US"
 #define HTTP_TIMEOUT_MS 15000
 #define MANIFEST_MAX (48 * 1024)
 #define CODE_VALID_US (20LL * 60 * 1000000)
@@ -84,6 +88,7 @@ typedef struct {
 static int s_units;          // units opened, against MAX_UNITS
 static char *s_challenge;    // the sign-in waiting for its emailed code
 static char s_challenge_user[96];
+static char s_challenge_region[4];
 static int64_t s_challenge_at;
 
 static int64_t now_us(void)
@@ -294,10 +299,11 @@ static void forget_challenge(void)
     s_challenge_user[0] = '\0';
 }
 
-static esp_err_t ask_code(const char *user, char *err, size_t err_len)
+static esp_err_t ask_code(const char *user, const char *region, char *err, size_t err_len)
 {
     int st = 0;
     char *r = NULL;
+    char path[96];
     // The service answers API calls only after this one, from each address.
     esp_err_t e = https("GET", "/v1/provisioningservice/application/Android/version", NULL, NULL, &st, &r, 256);
     free(r);
@@ -309,7 +315,8 @@ static esp_err_t ask_code(const char *user, char *err, size_t err_len)
     cJSON *b = cJSON_CreateObject();
     cJSON_AddStringToObject(b, "email", user);
     if (e == ESP_OK) {
-        e = post_json("/v3/userregistration/email/userstatus?country=" API_COUNTRY, b, &st, &r);
+        snprintf(path, sizeof(path), "/v3/userregistration/email/userstatus?country=%s", region);
+        e = post_json(path, b, &st, &r);
     } else {
         cJSON_Delete(b);
     }
@@ -325,6 +332,11 @@ static esp_err_t ask_code(const char *user, char *err, size_t err_len)
             snprintf(err, err_len, "no active account for this address");
             e = ESP_ERR_INVALID_ARG;
         }
+        // How the service signs this account in ("EMAIL_PWD_2FA" is the
+        // password and an emailed code); logged, as another way would
+        // explain a refused code.
+        const char *how = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "authenticationMethod"));
+        ESP_LOGI(TAG_CLOUD, "Dyson account in %s: %s, %s", region, s ? s : "no status", how ? how : "no method");
         cJSON_Delete(o);
     }
     free(r);
@@ -334,7 +346,8 @@ static esp_err_t ask_code(const char *user, char *err, size_t err_len)
     }
     b = cJSON_CreateObject();
     cJSON_AddStringToObject(b, "email", user);
-    e = post_json("/v3/userregistration/email/auth?country=" API_COUNTRY "&culture=en-US", b, &st, &r);
+    snprintf(path, sizeof(path), "/v3/userregistration/email/auth?country=%s&culture=en-US", region);
+    e = post_json(path, b, &st, &r);
     if (e == ESP_OK) {
         cJSON *o = cJSON_Parse(r);
         const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "challengeId"));
@@ -347,6 +360,7 @@ static esp_err_t ask_code(const char *user, char *err, size_t err_len)
             forget_challenge();
             s_challenge = strdup(id);
             strlcpy(s_challenge_user, user, sizeof(s_challenge_user));
+            strlcpy(s_challenge_region, region, sizeof(s_challenge_region));
             s_challenge_at = now_us();
             e = s_challenge ? KB_ACCOUNT_CODE_SENT : ESP_ERR_NO_MEM;
         }
@@ -359,12 +373,18 @@ static esp_err_t ask_code(const char *user, char *err, size_t err_len)
 static esp_err_t dyson_sign_in(const char *user, const char *password, const char *code, cJSON *doc, char *err,
                                size_t err_len)
 {
+    const char *region = cfg_str(doc, "region");
+    if (strlen(region) != 2) {
+        snprintf(err, err_len, "no country chosen");
+        return ESP_FAIL;
+    }
     if (!code) {
         // Never asked for twice by itself: Dyson stops sending codes to an
         // address that asks too often.
-        return ask_code(user, err, err_len);
+        return ask_code(user, region, err, err_len);
     }
-    if (!s_challenge || strcasecmp(s_challenge_user, user) != 0 || now_us() - s_challenge_at > CODE_VALID_US) {
+    if (!s_challenge || strcasecmp(s_challenge_user, user) != 0 || strcmp(s_challenge_region, region) != 0 ||
+        now_us() - s_challenge_at > CODE_VALID_US) {
         snprintf(err, err_len, "no code was sent for this sign-in; send a new one");
         return ESP_ERR_INVALID_ARG;
     }
@@ -375,8 +395,16 @@ static esp_err_t dyson_sign_in(const char *user, const char *password, const cha
     cJSON_AddStringToObject(b, "otpCode", code);
     int st = 0;
     char *r = NULL;
-    esp_err_t e = post_json("/v3/userregistration/email/verify", b, &st, &r);
+    // The country goes on this request too, as the Homebridge plugin sends
+    // it.
+    char path[64];
+    snprintf(path, sizeof(path), "/v3/userregistration/email/verify?country=%s", region);
+    esp_err_t e = post_json(path, b, &st, &r);
     char *token = NULL;
+    if (e == ESP_OK && st != 200 && r) {
+        // The service's own words, for the log (no secret comes back).
+        ESP_LOGW(TAG_CLOUD, "Dyson sign-in: HTTP %d %.120s", st, r);
+    }
     if (e == ESP_OK) {
         cJSON *o = cJSON_Parse(r);
         const char *t = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "token"));
@@ -971,6 +999,7 @@ static const kb_account_decl_t s_account = {
     .password_max = 64,
     .keeps_tls = false,
     .code_step = true,
+    .regions = DY_REGIONS,
 };
 
 static const kb_integration_t s_dyson = {

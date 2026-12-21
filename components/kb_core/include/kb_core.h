@@ -203,7 +203,10 @@ typedef enum {
 const char *kb_account_state_name(kb_account_state_t s);
 
 esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password,
-                                  const char *code, char *err, size_t err_len);
+                                  const char *code, const char *region, char *err, size_t err_len);
+// Whether `region` is one the integration's account declares (regions);
+// true for NULL or "" when it declares none.
+bool kb_core_account_region_ok(const char *integration, const char *region);
 // ESP_ERR_NOT_ALLOWED: the account would go past the connection limit
 // (kb_core_tls_keep_fits); nothing is sent. KB_ACCOUNT_CODE_SENT: the
 // service sent a code, to be passed in a second call (code_step);

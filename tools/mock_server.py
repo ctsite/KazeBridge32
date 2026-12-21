@@ -230,7 +230,8 @@ class Bridge:
                 {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
                 {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email"},
                 # Sign-in takes a code Dyson emails (account.code).
-                {"id": "dyson", "brand": "Dyson", "probe": False, "account": "email", "code": True},
+                {"id": "dyson", "brand": "Dyson", "probe": False, "account": "email", "code": True,
+                 "regions": DYSON_REGIONS},
             ]
             start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
                      "error": ("error", "me@example.com")}[sc["accounts"]]
@@ -462,6 +463,8 @@ class Bridge:
                 # The user name only goes to a signed-in page, as on the bridge.
                 acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
                         "code": bool(g.get("code"))}
+                if g.get("regions"):
+                    acct.update(regions=g["regions"], region=a.get("region"))
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,
                          "units": sum(1 for u in self.units if u["integration"] == g["id"])})
         # After setup the bridge stays on its saved network while it tries
@@ -685,6 +688,10 @@ KIND_CAPS = {
             "swing_v": False, "swing_h": True, "room": False, "outdoor": False, "features": ["nanoe"]},
 }
 ACTIVITY = {"cool": "cooling", "heat": "heating", "auto": "cooling", "dry": "drying", "fan": "fan"}
+
+# The countries Dyson's sign-in offers, as kb_int_dyson declares them.
+DYSON_REGIONS = ("AE,AT,AU,BE,CA,CH,CZ,DE,DK,ES,FI,FR,GB,HK,HR,HU,ID,IE,IL,IN,IT,JP,KR,LT,MX,MY,NL,NO,NZ,PH,PL,PT,RO,"
+                 "SA,SE,SG,SI,TH,TR,TW,US").split(",")
 
 # Dyson units as the bridge shows them: ten fan levels, the air readings,
 # night mode, focused airflow and continuous monitoring.
@@ -1236,7 +1243,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(404, "not_found")
         a = b.accounts[gid]
         if method == "DELETE":
-            a.update(state="none", user=None)
+            a.update(state="none", user=None, region=None)
             # As the bridge does: the account's devices go with it, and so
             # leave HomeKit, Matter and MQTT.
             gone = [u for u in b.units if u["id"].split(":")[0] == gid]
@@ -1250,6 +1257,9 @@ class Handler(BaseHTTPRequestHandler):
             b.emit({"type": "discovery", "running": b.disc_running})
             return self.send(200, {"removed": len(gone)})
         d = self.json_body() or {}
+        regions = next((g.get("regions") for g in b.integrations if g["id"] == gid), None)
+        if (d.get("region") not in regions) if regions else d.get("region"):
+            return self.err(400, "bad_request")
         # One account per brand: another one waits until this is signed out.
         if a.get("user") and a["user"].lower() != str(d.get("user") or "").lower():
             b.log("W", "cloud", "%s account: another account is signed in; sign it out first" % gid)
@@ -1280,6 +1290,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.err(503, "no_memory")
             return self.err(504, "unreachable")
         a.update(state="connected", user=d.get("user") or "user@example.com")
+        if regions:
+            a["region"] = d["region"]
         b.log("I", "http", "%s account signed in" % gid)
 
         # As the bridge does: that brand alone looks for the account's

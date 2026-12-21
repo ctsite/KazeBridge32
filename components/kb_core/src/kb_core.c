@@ -1657,6 +1657,7 @@ typedef struct {
     char user[96];
     char password[96];
     char code[16];
+    char region[4];
     char err[64];
 } sign_in_job_t;
 
@@ -1672,6 +1673,9 @@ static esp_err_t sign_in_work(void *arg)
 {
     sign_in_job_t *job = arg;
     cJSON *doc = cJSON_CreateObject();
+    if (job->region[0]) {
+        kb_json_set_str(doc, "region", job->region);
+    }
     esp_err_t err = job->integ->account_sign_in(job->user, job->password, job->code[0] ? job->code : NULL, doc, job->err,
                                                 sizeof(job->err));
     if (err == ESP_OK) {
@@ -1699,8 +1703,31 @@ static esp_err_t sign_in_work(void *arg)
     return err;
 }
 
+bool kb_core_account_region_ok(const char *integration, const char *region)
+{
+    const kb_integration_t *in = kb_core_integration_find(integration);
+    const char *list = in && in->account ? in->account->regions : NULL;
+    if (!list) {
+        return !region || !region[0];
+    }
+    if (!region || strlen(region) != 2) {
+        return false;
+    }
+    for (const char *p = list; *p;) {
+        if (p[0] == region[0] && p[1] == region[1] && (p[2] == ',' || p[2] == '\0')) {
+            return true;
+        }
+        p = strchr(p, ',');
+        if (!p) {
+            break;
+        }
+        p++;
+    }
+    return false;
+}
+
 esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password, const char *code,
-                                  char *err, size_t err_len)
+                                  const char *region, char *err, size_t err_len)
 {
     const kb_integration_t *in = kb_core_integration_find(integration);
     if (!in || !in->account || !in->account_sign_in) {
@@ -1736,6 +1763,7 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     strlcpy(job->user, user ? user : "", sizeof(job->user));
     strlcpy(job->password, password ? password : "", sizeof(job->password));
     strlcpy(job->code, code ? code : "", sizeof(job->code));
+    strlcpy(job->region, region ? region : "", sizeof(job->region));
     ESP_LOGI("cloud", "%s account: %s", in->brand, job->code[0] ? "signing in with the code" : "signing in");
     // A TLS handshake to a cloud needs about 33 KB at its peak (measured on
     // a classic ESP32), as much as a poll and the web UI together. Where
