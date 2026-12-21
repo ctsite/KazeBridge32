@@ -88,6 +88,7 @@ h2 { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; over
 .r .t2 { display: block; font-size: 13px; color: var(--sub); margin-top: 2px; overflow-wrap: anywhere; }
 .r .t3 { display: block; font-size: 12px; font-weight: 600; margin-top: 3px; color: var(--sub); }
 .r.dim { opacity: .6; }
+.r .pend { flex: none; display: flex; padding: 0 6px; }
 .r.lnk { color: var(--accent); font-size: 17px; }
 a.r.lnk { text-decoration: none; }
 .grp { position: relative; padding: 14px 16px 6px; font-size: 13px; font-weight: 600; color: var(--sub); }

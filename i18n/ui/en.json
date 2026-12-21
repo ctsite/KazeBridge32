@@ -118,6 +118,7 @@
  "enterPw": "Enter Password",
  "addAria": "Add {name}",
  "searchAgain": "Search Again",
+ "checking": "Checking",
  "srcLocal": "On your network",
  "noneHere": "None found on this network.",
  "acctNone": "No devices on this account.",

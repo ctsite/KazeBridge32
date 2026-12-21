@@ -189,38 +189,90 @@ V.joined = function () {
 
 // ---- discover (and Add Devices) ------------------------------------------------
 
-function cands() { return S.disc && S.disc.candidates || []; }
+// What the last finished search found, kept in the browser per bridge, so
+// the list shows at once on a reload; each row is marked as being checked
+// until the search the page runs finishes, and then the bridge's answer
+// replaces the list (user's request, 2026-12-21).
+var DISC_KEEP_MS = 7 * 864e5;
+function discKey() { return 'kbDisc.' + (S.info.bridge_id || ''); }
+function discCacheRead() {
+  try {
+    var o = JSON.parse(localStorage.getItem(discKey()) || 'null');
+    return o && o.c && o.c.length && Date.now() - o.t < DISC_KEEP_MS ? o.c : null;
+  } catch (e) { return null; }
+}
+function discCacheSave(list) {
+  var j = JSON.stringify(list);
+  if (j === S.discSaved) return;
+  S.discSaved = j;
+  try { localStorage.setItem(discKey(), '{"t":' + Date.now() + ',"c":' + j + '}'); } catch (e) { /* private mode, full */ }
+}
+// The bridge's list is final: keep it, unless it is empty only because the
+// bridge forgot an earlier search (15 minutes after it) and none ran since.
+function discSettle(d) {
+  var list = d.candidates || [], ran = S.discRunSeen;
+  S.discSettled = true;
+  S.discRunSeen = false;
+  if (!list.length && !ran) return;
+  S.discPrev = list;
+  discCacheSave(list);
+}
+function cands() {
+  var fresh = S.disc && S.disc.candidates || [];
+  if (!S.discPrev || S.discSettled) return fresh;
+  var have = {};
+  fresh.forEach(function (c) { have[c.id] = 1; });
+  return fresh.concat(S.discPrev.filter(function (c) { return !have[c.id]; }).map(function (c) {
+    var o = {};
+    for (var k in c) o[k] = c[k];
+    o.stale = true;
+    return o;
+  }));
+}
 function cand(id) {
   var l = cands();
   for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
   return null;
 }
-function selectable(c) { return !c.added && (c.status === 'ready' || !!c.credential_ok); }
+function selectable(c) { return !c.stale && !c.added && (c.status === 'ready' || !!c.credential_ok); }
 function isSel(c) { return selectable(c) && S.sel[c.id] !== false; }
 
 function loadDisc() {
   return api('GET', '/api/units/discovered').then(function (r) {
-    if (r.ok) { S.disc = r.data; probeSeen(); }
+    if (r.ok) {
+      S.disc = r.data;
+      if (r.data.running) S.discRunSeen = true;
+      probeSeen();
+      if (S.discReady && !S.discPosting && !r.data.running) discSettle(r.data);
+    }
   });
 }
 function startDisc() {
   S.discRan = true;
   S.disc = S.disc || {candidates: []};
-  S.disc.running = true;
+  S.disc.running = S.discRunSeen = true;
+  S.discPosting = true;
   return api('POST', '/api/units/discover').then(function (r) {
+    S.discPosting = false;
     if (!r.ok && r.status && r.status !== 409) { S.disc.running = false; fail(r); }
   });
 }
 ENTER.discover = ENTER.add = function () {
   if (S.scr === 'discover') putScreen('discover');
+  S.discReady = S.discSettled = false;
+  S.discPrev = S.discPrev || discCacheRead();
   loadDisc().then(function () {
-    if (S.scr === 'add' || !S.discRan || !cands().length) { if (!S.disc.running) startDisc(); }
+    var fresh = S.disc.candidates || [];
+    if (S.scr === 'add' || !S.discRan || !fresh.length) { if (!S.disc.running) startDisc(); }
+    S.discReady = true;
+    if (!S.disc.running) discSettle(S.disc);
     R();
   });
 };
 POLL.discover = POLL.add = [function () { return S.disc.running || probing() ? 1500 : 6000; }, 1500, loadDisc];
 EV.discovery = function (m) {
   if (S.disc) S.disc.running = !!m.running;
+  if (m.running) S.discRunSeen = true;
   if (S.scr === 'discover' || S.scr === 'add' || S.scr === 'done' || devsOpen()) loadDisc().then(R);
 };
 EV.account = function (m) {
@@ -340,7 +392,7 @@ function candRow(c, inAcct, bare) {
   var g = integration(c.integration) || {brand: c.brand};
   var b = multi() && !inAcct ? g.brand || c.brand : '';
   var meta = [b, c.protocol !== b ? c.protocol : '', c.ip].filter(function (x) { return x; }).join(' · ');
-  var h = '<div class="r' + (unsup ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind, 24, c.integration) + '</span><span class="tx">' +
+  var h = '<div class="r' + (unsup || c.stale ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind, 24, c.integration) + '</span><span class="tx">' +
     '<span class="t1 el"' + langAttr(c.name) + '>' + esc(c.name) + '</span><span class="t2">' + esc(meta) + cloudMark(c.cloud) + '</span>';
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';
@@ -351,7 +403,8 @@ function candRow(c, inAcct, bare) {
   if (needKey) {
     if (!bare) h += ac ? '<button type="button" class="pill" data-a="acct" data-v="' + esc(c.integration) + '">' + T('signIn') + '</button>' :
       '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
-  } else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
+  } else if (c.stale && !c.added) h += '<span class="pend" role="img" aria-label="' + esc(t('checking')) + '">' + spin(18) + '</span>';
+  else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
   return h + '</div>';
 }
 A.sel = function (id) {
