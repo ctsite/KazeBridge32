@@ -223,8 +223,9 @@ void kb_core_account_set_state(const char *integration, kb_account_state_t state
 // ---- Helpers shared by the platform layers ----------------------------------
 
 // The MQTT topic part for a new unit: an ASCII slug of the name, or the
-// integration plus the last 6 characters of its local id.
-void kb_core_make_mqtt_slug(const char *integration, const char *local_id, const char *name,
+// integration plus the last 6 characters of its local id when the name has
+// too little ASCII, or no ASCII but the brand's name (integration or brand).
+void kb_core_make_mqtt_slug(const char *integration, const char *brand, const char *local_id, const char *name,
                             char *out, size_t out_len);
 
 #ifdef __cplusplus

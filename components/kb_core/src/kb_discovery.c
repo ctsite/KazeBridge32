@@ -610,7 +610,9 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
             memcpy(integ, id, (size_t)(colon - id));
         }
         char slug[33];
-        kb_core_make_mqtt_slug(integ, colon ? colon + 1 : id, c->name, slug, sizeof(slug));
+        int ii = core_integ_index(integ);
+        kb_core_make_mqtt_slug(integ, ii >= 0 ? g_core.integ[ii]->brand : NULL, colon ? colon + 1 : id, c->name, slug,
+                               sizeof(slug));
         unique_slug(slug, sizeof(slug));
 
         cJSON *doc = cJSON_CreateObject();

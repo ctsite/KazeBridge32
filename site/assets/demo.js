@@ -138,9 +138,13 @@
     bootLog();
   }
 
+  // As the firmware makes it: a name with too little ASCII, or none but the
+  // brand's name, gives the integration and the end of the local id.
   function slug(name, id) {
-    var s = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-    return s.replace(/_/g, '').length >= 3 ? s : id.split(':')[0] + '_' + id.split(':')[1].slice(-6).replace(/[^a-z0-9]/g, '_');
+    var integ = id.split(':')[0], low = function (x) { return x.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); };
+    var s = low(name);
+    return s.replace(/_/g, '').length >= 3 && s !== integ && s !== low(BRAND[integ] || '') ? s :
+      integ + '_' + id.split(':')[1].slice(-6).toLowerCase().replace(/[^a-z0-9]/g, '_');
   }
   function unitFrom(i) {
     var d = DEVICES[i], n = B.units.length, integ = d[0].split(':')[0], name = nameOf(d);

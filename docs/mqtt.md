@@ -26,6 +26,7 @@ The `<unit>` part is ASCII and fixed when the unit is added:
 
 - It is made from the unit's name: its ASCII letters and digits, lowercased, with every run of other characters between them turned into one `_`, cut off at 24 or 25 characters (a `_` and the character after it are added together). `Living Room` gives `living_room`.
 - When that has fewer than 3 letters and digits, as with most names in Chinese or Japanese, it is the integration's ID, `_` and the last 6 characters of the unit's local ID, lowercased, with any other character as `_`. The Daikin unit `daikin:001122aabbcc` gives `daikin_aabbcc`.
+- So it is too when the name's ASCII is only the brand's name or the integration's ID, as with names like "Dyson" followed by Chinese words, which would otherwise give `dyson`, `dyson_2` and so on (user's decision, 2026-12-21). The Dyson unit `dyson:AB2-XX-AAA0002A` named that way gives `dyson_a0002a`; "Dyson Bedroom" still gives `dyson_bedroom`.
 - When another unit already has the part, `_2`, `_3` and so on is appended.
 
 Renaming a unit never changes it, because automations depend on it.
