@@ -13,12 +13,12 @@ var ICONS = {
   hero: [48, 2.6, '<rect x="5" y="11" width="38" height="15" rx="4"/><path d="M11 21h26"/><path class="air" d="M14 32c0 3 2 3 2 6M24 32c0 3 2 3 2 6M34 32c0 3 2 3 2 6"/>'],
   drop: [24, 2, '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/><path class="wv" d="M9 15c1-.8 2-.8 3 0s2 .8 3 0"/>'],
   // A brand's own device mark ('i.<integration>'), drawn from the product's
-  // form, never a logo; kindIcon prefers it to the kind's mark. Dyson: the
-  // open loop standing on its base, in one stroke weight with a centre wide
-  // enough to stay open at 24 px. While it runs, an echo of the loop's
-  // outline ripples outward, clear of both the loop and the base.
-  'i.dyson': [24, 2, '<path d="M7 8a5 5 0 0 1 10 0v3a5 5 0 0 1-10 0ZM7 16h10v3a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2Z"/>' +
-    '<path class="rip" stroke-width="1.5" d="M4 15V8a8 8 0 0 1 16 0v7"/>'],
+  // form, never a logo; kindIcon prefers it to the kind's mark. Dyson: a
+  // solid tower, the loop with its open slot over a base that cradles it,
+  // with the base's light as a dot; the slot and the gap stay open at 24 px.
+  // While it runs, an arch of air ripples outward from the loop.
+  'i.dyson': [24, 2, '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8 5a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0ZM10.7 5.5a1.3 1.3 0 0 1 2.6 0v5a1.3 1.3 0 0 1-2.6 0ZM8 14.9V21a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-6.1A5.6 5.6 0 0 1 8 14.9ZM13.4 19.6a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 1 1 2.8 0Z"/>' +
+    '<path class="rip" stroke-width="1.5" d="M6 11V5a6 6 0 0 1 12 0v6"/>'],
   fan: [24, 2, '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s3 4-2 7M14 12c4 0 7 1 7 4s-4 3-7-2M12 14c0 4-1 7-4 7s-3-4 2-7M10 12c-4 0-7-1-7-4s4-3 7 2"/>'],
   home: [24, 2.2, '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/>'],
   matter: [24, 2.2, '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/>'],
