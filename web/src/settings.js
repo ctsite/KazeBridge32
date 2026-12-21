@@ -357,10 +357,11 @@ function controls(u) {
   // The mark moves while the unit reports it is on, so its starting is
   // also the answer to a tap on power: air flows from an air conditioner,
   // water moves in a dehumidifier's drop, the other kinds' fan turns at
-  // their speed. Warm colours while heating.
-  var r = u.state, run = live && r.power !== false, spn = !cl && k !== 'dehumidifier';
+  // their speed, and air ripples from a brand's own mark (Dyson's loop).
+  // Warm colours while heating.
+  var r = u.state, run = live && r.power !== false, spn = kindGlyph(k, u.integration) === 'fan';
   var h = '<div class="cs top"><span class="ct' + (run ? ' on' + (cl && (r.mode === 'heat' || r.activity === 'heating') ? ' warm' : '') + (spn ? ' spn' : '') : '') + '"' +
-    (run && spn ? ' style="--d:' + fanDur(c.fan, r.fan) + '"' : '') + '>' + kindIcon(k, cl ? 32 : 26) + '</span>' +
+    (run && spn ? ' style="--d:' + fanDur(c.fan, r.fan) + '"' : '') + '>' + kindIcon(k, cl ? 32 : 26, u.integration) + '</span>' +
     '<span class="tx"><span class="t1">' + esc(u.state ? doing(k, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="polite">' + sub + '</span></span>' +
     '<button type="button" class="pwr" role="switch" data-a="power" aria-label="' + T('st.power') + '" aria-checked="' + (u.state ? s.power !== false : false) + '"' +
     dis(!live) + '>' + ic('power', 24) + '</button></div>';

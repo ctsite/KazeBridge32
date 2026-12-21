@@ -334,7 +334,7 @@ function candRow(c, inAcct) {
   var g = integration(c.integration) || {brand: c.brand};
   var b = multi() && !inAcct ? g.brand || c.brand : '';
   var meta = [b, c.protocol !== b ? c.protocol : '', c.ip].filter(function (x) { return x; }).join(' · ');
-  var h = '<div class="r' + (unsup ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind) + '</span><span class="tx">' +
+  var h = '<div class="r' + (unsup ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind, 24, c.integration) + '</span><span class="tx">' +
     '<span class="t1 el"' + langAttr(c.name) + '>' + esc(c.name) + '</span><span class="t2">' + esc(meta) + cloudMark(c.cloud) + '</span>';
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';

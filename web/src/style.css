@@ -234,6 +234,9 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .ct.on .air { animation: blow 2.8s ease-in-out infinite; }
 .ct.on .wv { animation: bob 2.4s ease-in-out infinite; }
 .ct.spn svg { animation: spin var(--d) linear infinite; }
+.ct svg { overflow: visible; }
+.rip { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.ct.on .rip { animation: rip 2.6s ease-out infinite; }
 .ct.warm { background: var(--warm); color: var(--heat); }
 .pwr, .rb { width: 52px; height: 52px; flex: none; border: 0; border-radius: 26px; background: var(--fill); color: var(--sub); display: flex; align-items: center; justify-content: center; }
 .pwr { transition: background .25s, color .25s, box-shadow .25s; }
@@ -325,8 +328,9 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 @keyframes pulse { 50% { opacity: .35; } }
 @keyframes blow { 50% { transform: translateY(3px); opacity: .55; } }
 @keyframes bob { 50% { transform: translateY(-1.5px); } }
+@keyframes rip { from { transform: scale(1); opacity: .5; } to { transform: scale(1.45); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .scr, .sheet, .menu, .live .on, .sk i, .skl, .hero.app .air, .ct.on .air, .ct.on .wv, .ct.spn svg, .fi.go svg { animation: none; }
+  .scr, .sheet, .menu, .live .on, .sk i, .skl, .hero.app .air, .ct.on .air, .ct.on .wv, .ct.on .rip, .ct.spn svg, .fi.go svg { animation: none; }
   .pwr { transition: none; }
   .prog.ind i { animation: none; width: 100%; opacity: .45; }
   .spin { animation-duration: 2.4s; }
