@@ -14,7 +14,7 @@ Marking used below: **read** = read from the app or a reference's code; **inferr
 
 ## Two integrations
 
-The user's rule: one integration for several protocols when that works, separate ones when it would make the setup harder to use or the code harder to keep. Here it is two (proposal, awaiting the user's confirmation; an integration's id and brand become permanent with the first release that carries them):
+The user's rule: one integration for several protocols when that works, separate ones when it would make the setup harder to use or the code harder to keep. Here it is two, ids and brands confirmed by the user before 0.7.0-beta.1 (2026-12-22), the first release that carries them, which makes them permanent:
 
 | | Taiwan | International |
 |---|---|---|
@@ -40,7 +40,7 @@ The user's rule: one integration for several protocols when that works, separate
 - **The picker would lose the app name.** One integration has one `app.<id>` line and one `user_label`, while people find their account by recognising their app. The user fields also differ: email or mobile number for Taiwan, email only for MELCloud Home.
 - **Merging buys nothing technically.** Taiwan shares nothing with the other two: a different vendor platform (see Part 1), different hardware, a different account, different JSON, no local path, and no common unit identity.
 
-**Per app or per platform (awaiting the user's confirmation).** The Taiwan backend is a white-label platform with a `brandType` switch, much as Exosite serves HOTAI Smart Home. The bridge has an integration per app (`melectw`; perhaps another brand's app later, sharing the client code), which keeps the Mitsubishi name where people in Taiwan look for it. The alternative, one platform integration trying each `brandType` at sign-in, would need a neutral brand that Mitsubishi customers wouldn't recognise, and `melectw` rules it out once released.
+**Per app, not per platform** (confirmed with the ids, 2026-12-22). The Taiwan backend is a white-label platform with a `brandType` switch, much as Exosite serves HOTAI Smart Home. The bridge has an integration per app (`melectw`; perhaps another brand's app later, sharing the client code), which keeps the Mitsubishi name where people in Taiwan look for it. The alternative, one platform integration trying each `brandType` at sign-in, would need a neutral brand that Mitsubishi customers wouldn't recognise, and `melectw` rules it out once released.
 
 **Order of work.** `melectw` first: it is light and serves the Taiwanese audience. Then `/smart` in `melec`, then MELCloud Home sign-in, the heaviest of any integration, needed under local-first only for MAC-597 units.
 
