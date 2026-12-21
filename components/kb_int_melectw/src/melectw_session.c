@@ -65,6 +65,7 @@ typedef struct {
     esp_http_client_method_t method; // JOB_CALL
     const char *path;
     const char *body;
+    bool list;                     // a device list: a refusal may mean no family
     int status;                    // the answer's HTTP status
     char *resp;                    // the answer, NUL-terminated; the submitter frees it
     esp_err_t result;
@@ -84,6 +85,7 @@ static struct {
 
     char *access, *refresh;
     char device_key[37]; // the bridge's installation id, kept across sign-ins
+    int family;          // HasGroup at the last sign-in: 1, 0, or -1 unknown
     bool tokens_loaded;
     bool login_rejected;
     int64_t next_auto_login_us;
@@ -138,6 +140,7 @@ void me_session_init(void)
         g.gate = xSemaphoreCreateMutexStatic(&g.gate_buf);
         g.done = xSemaphoreCreateBinaryStatic(&g.done_buf);
         g.lock = xSemaphoreCreateMutexStatic(&g.lock_buf);
+        g.family = -1;
     }
 }
 
@@ -190,6 +193,9 @@ static void save_tokens(void)
             cJSON_AddStringToObject(t, "refresh", g.refresh);
         }
         cJSON_AddStringToObject(t, "device_key", g.device_key);
+        if (g.family >= 0) {
+            cJSON_AddBoolToObject(t, "family", g.family > 0);
+        }
     }
     unlock();
     if (ok && kb_core_account_tokens_save(ME_INTEGRATION_ID, t) != ESP_OK) {
@@ -210,10 +216,12 @@ static void load_tokens(void)
     cJSON *t = kb_core_account_tokens_load(ME_INTEGRATION_ID);
     const cJSON *a = cJSON_GetObjectItemCaseSensitive(t, "access");
     const cJSON *r = cJSON_GetObjectItemCaseSensitive(t, "refresh");
+    const cJSON *f = cJSON_GetObjectItemCaseSensitive(t, "family");
     lock();
     if (!g.device_key[0]) {
         set_device_key(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(t, "device_key")));
     }
+    g.family = cJSON_IsBool(f) ? cJSON_IsTrue(f) : -1;
     unlock();
     if (cJSON_IsString(a) && a->valuestring[0]) {
         set_tokens(strdup(a->valuestring), cJSON_IsString(r) && r->valuestring[0] ? strdup(r->valuestring) : NULL,
@@ -405,6 +413,9 @@ static esp_err_t do_login(const char *user, const char *password, bool own, char
     if (status == 200 && root && r.success && me_parse_tokens(r.data, &access, &refresh)) {
         int family = me_parse_has_family(r.data);
         if (set_tokens(access, refresh, own)) {
+            lock();
+            g.family = family;
+            unlock();
             save_tokens();
             ESP_LOGI(TAG, ME_BRAND ": signed in to the cloud; %s", family > 0 ? "the account is in a family"
                                                                   : family == 0 ? "the account is in no family yet"
@@ -549,9 +560,10 @@ static esp_err_t ensure_session(char *err, size_t err_len)
 }
 
 // A request with the access token; a refusal of the token renews it, or
-// signs in again, and repeats the request once. ESP_ERR_NOT_ALLOWED: the
-// account belongs to no family, even with a renewed token (one issued
-// before the family was made may not reach it).
+// signs in again, and repeats the request once. ESP_ERR_NOT_ALLOWED: a
+// device list refused for no family, even with a renewed token (one issued
+// before the family was made may not reach it), unless the sign-in said
+// the account is in one.
 static esp_err_t call(job_t *job)
 {
     esp_err_t e = ESP_FAIL;
@@ -577,7 +589,7 @@ static esp_err_t call(job_t *job)
         me_reply_t r;
         cJSON *root = me_reply_parse(job->resp, &r);
         bool token_refused = job->status == 401 || (root && !r.success && me_code_is_token(r.code));
-        bool no_family = root && !r.success && me_refusal_no_family(job->status, r.code);
+        bool no_family = job->list && root && !r.success && me_refusal_no_family(job->status, r.code);
         char code[ME_CODE_LEN];
         snprintf(code, sizeof(code), "%s", r.code);
         bool ok = job->status >= 200 && job->status < 300 && (!root || r.success);
@@ -603,8 +615,13 @@ static esp_err_t call(job_t *job)
             }
         }
         if (no_family) {
-            snprintf(job->err, sizeof(job->err), "the account is in no family (code %s)", code);
-            return ESP_ERR_NOT_ALLOWED;
+            lock();
+            bool in_family = g.family > 0;
+            unlock();
+            if (!in_family) {
+                snprintf(job->err, sizeof(job->err), "the account is in no family (code %s)", code);
+                return ESP_ERR_NOT_ALLOWED;
+            }
         }
         if (job->status == 429) {
             snprintf(job->err, sizeof(job->err), "HTTP 429, cloud paused for 60 s");
@@ -801,6 +818,7 @@ void me_session_stop(void)
     g.bg_login = false;
     free_tokens();
     g.tokens_loaded = false;
+    g.family = -1;
     g.reported = KB_ACCOUNT_NONE;
     unlock();
 }
@@ -841,7 +859,12 @@ static void report_devices(const me_device_t *d, int n, bool ac_list, kb_found_c
 static int read_list(const char *path, me_device_t *d, int max, char *err, size_t err_len)
 {
     job_t job;
-    esp_err_t e = get(path, LIST_GATE_MS, &job);
+    memset(&job, 0, sizeof(job));
+    job.type = JOB_CALL;
+    job.method = HTTP_METHOD_GET;
+    job.path = path;
+    job.list = true;
+    esp_err_t e = submit(&job, LIST_GATE_MS);
     int n = -1;
     if (e == ESP_ERR_NOT_ALLOWED) {
         n = LIST_NO_FAMILY;

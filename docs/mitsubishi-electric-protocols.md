@@ -149,7 +149,7 @@ Reply `Data`: `UserId`, `AccessToken`, `AccessTokenExpiresAt`, `RefreshToken`, `
 
 The lists have no model and no MAC. `Data` null or absent reads as no devices.
 
-**Families.** Devices belong to a family (`UserGroup`), which the app asks a new account to create or join before anything else ("create or join a family to manage devices together"). On 2026-12-21 both lists answered an account without devices HTTP 403 with code `40301`, read as "in no family" (inferred from the app's screen and `HasGroup`; the sign-in that would show `HasGroup` false came before the bridge logged it). The bridge renews the token once, in case one issued before the family was made doesn't reach it, then counts the account as having no devices, not as a list it couldn't read; the page tells the person to create or join a family in the app. Never create or join one from the bridge.
+**Families.** Devices belong to a family (`UserGroup`), which the app asks a new account to create or join before anything else ("create or join a family to manage devices together"). On 2026-12-21 both lists answered an account without devices HTTP 403 with code `40301`, read as "in no family" (inferred from the app's screen and `HasGroup`; the sign-in that would show `HasGroup` false came before the bridge logged it). The bridge keeps `HasGroup` with the tokens. On a list refused this way it renews the token once, in case one issued before the family was made doesn't reach it, then, unless the sign-in said the account is in a family, counts it as having no devices, not as a list it couldn't read; the page tells the person to create or join a family in the app. Other requests refused with `40301` are ordinary failures. Never create or join one from the bridge.
 
 ### Status
 
