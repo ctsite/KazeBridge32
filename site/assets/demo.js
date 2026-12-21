@@ -31,7 +31,7 @@
 
   var CLIMATE_CAPS = {
     modes: ['auto', 'cool', 'heat', 'dry', 'fan'], mode_names: [], fan: ['auto', 'quiet', '1', '2', '3', '4', '5'],
-    swing_v: true, swing_h: false, room: true, outdoor: true, humidity: false, setpoint_min: 18, setpoint_max: 32,
+    swing_v: true, swing_h: true, room: true, outdoor: true, humidity: false, setpoint_min: 18, setpoint_max: 32,
     setpoint_step: 0.5, features: ['econo'], pm25: false
   };
   // What a brand's climate units lack: Mitsubishi Electric Taiwan's cloud

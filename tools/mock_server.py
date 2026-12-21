@@ -460,7 +460,7 @@ class Bridge:
             "last_error": u.get("last_error"), "last_error_s": 3600 if u.get("last_error") else None,
             "mqtt_topic": u.get("mqtt_topic"),
             "caps": {"modes": ["auto", "cool", "heat", "dry", "fan"], "mode_names": [],
-                     "fan": ["auto", "quiet", "1", "2", "3", "4", "5"], "swing_v": True, "swing_h": False,
+                     "fan": ["auto", "quiet", "1", "2", "3", "4", "5"], "swing_v": True, "swing_h": True,
                      "room": True, "outdoor": True, "humidity": False, "setpoint_min": 18, "setpoint_max": 32,
                      "setpoint_step": 0.5, "features": ["econo"], "pm25": False},
         })

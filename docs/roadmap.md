@@ -184,7 +184,7 @@ Planned while 0.7.0-beta.1 ran on the test bridge (user's decisions, 2026-12-22)
 
 | Question | Decision | Why |
 |---|---|---|
-| Swing on the unit page | The Controls card on a climate unit's page gets a swing control when the unit has a swing axis, beside the fan bars (user's request, 2026-12-22). Its form, one switch or one per axis for a unit that swings both ways, is settled when it is built, and `settings-page.md` describes it then | HomeKit and MQTT already set the swing, but the page showed only the fan speed, so a unit's swing could be neither checked nor changed there. A Home Assistant user asked whether the bridge controls Daikin fan speed and swing |
+| Swing on the unit page | The Controls card gets a **Swing** row under the fan bars when the unit has a swing axis: one chip per axis it has, Up and down and Side to side, lit while it swings, dimmed while the unit is off like the fan; on a fan or an air purifier the row is called Oscillation (user's request, 2026-12-22; spec in [settings-page.md](settings-page.md#unit-detail)) | HomeKit and MQTT already set the swing, but the page showed only the fan speed, so a unit's swing could be neither checked nor changed there. A Home Assistant user asked whether the bridge controls Daikin fan speed and swing. Chips per axis say what the unit does where HomeKit's one switch can't, and match the Options chips |
 
 ## Open questions
 

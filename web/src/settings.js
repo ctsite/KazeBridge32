@@ -345,6 +345,7 @@ function fanDur(list, f) {
 }
 A.fan = function (f) { if (Date.now() - (S.slid || 0) > 500) setFan(f); };
 A.feat = function (f) { var o = {}; o[f] = !(shown(S.ud).features || {})[f]; change({features: o}); };
+A.swing = function (x) { var o = {}; o[x] = !shown(S.ud)[x]; change(o); };
 A.fanAt = function (i) { setFan(fanSteps(S.ud.caps.fan)[i]); };
 A.step = function (d) {
   var c = S.ud.caps || {}, st = c.setpoint_step || 0.5, v = Math.round((shown(S.ud).setpoint + d * st) / st) * st;
@@ -353,7 +354,7 @@ A.step = function (d) {
 };
 
 // The control card: what the unit is doing, its readings, power, target
-// temperature, mode and fan. Every control the unit has is always drawn,
+// temperature, mode, fan and swing. Every control the unit has is always drawn,
 // disabled while it can't be used, so nothing moves under a finger.
 function controls(u) {
   var s = shown(u), c = u.caps || {}, k = u.kind, cl = k === 'climate';
@@ -384,10 +385,21 @@ function controls(u) {
   var modes = (cl ? c.modes : c.mode_names) || [];
   if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', x); });
   if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on, cl && run);
+  if (c.swing_v || c.swing_h) h += swingRow(c, s, !on, k === 'fan' || k === 'air_purifier');
   if (airList(c).length > 1) h += airRow(s, c);
   if (c.power_meter || c.energy) h += enRow(s, c);
   if ((c.features || []).length) h += featRow(c.features, s.features || {}, !live);
   return card(h, 'ctl');
+}
+// The swing, one chip per axis the unit has, lit while it swings; a fan's
+// or an air purifier's is its oscillation. Like the fan, it waits while
+// the unit is off.
+function swingRow(c, cur, off, osc) {
+  var lb = T(osc ? 'st.osc' : 'st.swing'), h = '<div class="cs"><div class="cap">' + lb + '</div><div class="chips" role="group" aria-label="' + lb + '">';
+  ['swing_v', 'swing_h'].forEach(function (x) {
+    if (c[x]) h += '<button type="button" class="pill" data-a="swing" data-v="' + x + '" aria-pressed="' + !!cur[x] + '"' + dis(off) + '>' + T('swing.' + x.slice(6)) + '</button>';
+  });
+  return h + '</div></div>';
 }
 // The unit's on/off extras (night mode, nanoe), each a chip lit while on.
 // They work while the unit is off too: continuous monitoring is for then.
