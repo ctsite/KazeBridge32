@@ -486,9 +486,6 @@ static esp_err_t dyson_sign_in(const char *user, const char *password, const cha
         cJSON *list = cJSON_AddArrayToObject(doc, "devices");
         int n = list ? dy_manifest_parse(r, keep_device, list) : 0;
         ESP_LOGI(TAG_CLOUD, "Dyson account lists %d device(s)", n);
-        // The account password isn't kept: the units need only what the
-        // device list brought, and a new list takes a new code anyway.
-        cJSON_AddStringToObject(doc, "pass", "");
         e = list ? ESP_OK : ESP_ERR_NO_MEM;
     } else if (e == ESP_ERR_INVALID_SIZE) {
         snprintf(err, err_len, "device list larger than %d KB", MANIFEST_MAX / 1024);
@@ -1054,6 +1051,9 @@ static const kb_account_decl_t s_account = {
     .password_max = 64,
     .keeps_tls = false,
     .code_step = true,
+    // The units need only what the device list brought, and a new list
+    // takes a new code anyway.
+    .token_only = true,
     .regions = DY_REGIONS,
 };
 

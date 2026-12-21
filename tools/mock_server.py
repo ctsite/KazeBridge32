@@ -231,8 +231,9 @@ class Bridge:
                 {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
                 {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email"},
                 # Sign-in takes a code Dyson emails (account.code).
+                # Its password isn't kept (account.keeps_password).
                 {"id": "dyson", "brand": "Dyson", "probe": False, "account": "email", "code": True,
-                 "regions": DYSON_REGIONS},
+                 "token_only": True, "regions": DYSON_REGIONS},
             ]
             start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
                      "error": ("error", "me@example.com")}[sc["accounts"]]
@@ -470,7 +471,7 @@ class Bridge:
                 a = self.accounts[g["id"]]
                 # The user name only goes to a signed-in page, as on the bridge.
                 acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
-                        "code": bool(g.get("code"))}
+                        "code": bool(g.get("code")), "keeps_password": not g.get("token_only")}
                 if g.get("regions"):
                     acct.update(regions=g["regions"], region=a.get("region"))
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,

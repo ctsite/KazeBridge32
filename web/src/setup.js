@@ -595,7 +595,7 @@ SHEETS.acct = function (sh) {
     inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: sh.bad}) +
     '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', pw: 1, ac: 'current-password', bad: sh.bad}) +
     errLine(sh.err) + acctBtns(sh.busy ? t(a.code ? 'codeSending' : 'signingIn') : t(a.code ? 'cont' : 'signIn'), {type: 'submit', off: !ready || sh.busy}, sh) +
-    '<p class="note priv">' + ic('lock', 16) + '<span>' + T(a.code ? 'acctPrivCode' : 'acctPriv', {brand: g.brand}) + '</span></p>' +
+    '<p class="note priv">' + ic('lock', 16) + '<span>' + T(a.keeps_password === false ? 'acctPrivTok' : 'acctPriv', {brand: g.brand}) + '</span></p>' +
     (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '') +
     (kept ? '<button type="button" class="tl ctr" data-a="acctOutAsk"' + dis(sh.busy) + '>' + T('acctOutOf', {user: a.user}) + '</button>' : '') + '</form>';
 };

@@ -92,6 +92,11 @@ typedef struct {
     // for one and returns KB_ACCOUNT_CODE_SENT; the page then calls again
     // with the code.
     bool code_step;
+    // After sign-in the account runs on what the service handed out
+    // (Dyson: the units' own keys), so the password is never kept and the
+    // page says so. Every other account keeps it, because its session
+    // expires and the bridge must sign in again by itself.
+    bool token_only;
     // The countries or regions the service asks for at sign-in, as ISO
     // 3166-1 alpha-2 codes separated by commas ("AU,AT,TW"), or NULL when
     // it asks for none. The page offers them in a list, named in its own
@@ -173,7 +178,7 @@ typedef struct kb_integration {
     // Account (optional, only with `account` set). sign_in checks the
     // login and fills `doc` with what must be kept (it becomes the
     // account document; the password is kept in it too, so sign-in can be
-    // repeated, unless sign_in sets "pass" itself). Return
+    // repeated, unless the account is token_only). Return
     // ESP_ERR_INVALID_ARG when the service rejected the login (or the
     // code). `code` is NULL, or the code the service sent (code_step).
     // With `regions` declared, `doc` arrives holding the chosen "region".

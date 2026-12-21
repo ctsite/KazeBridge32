@@ -1731,9 +1731,8 @@ static esp_err_t sign_in_work(void *arg)
         if (!cJSON_GetObjectItemCaseSensitive(doc, "user")) {
             kb_json_set_str(doc, "user", job->user);
         }
-        if (!cJSON_GetObjectItemCaseSensitive(doc, "pass")) {
-            kb_json_set_str(doc, "pass", job->password);
-        }
+        // A token-only account keeps the key, empty, as older versions did.
+        kb_json_set_str(doc, "pass", job->integ->account->token_only ? "" : job->password);
         char key[16];
         snprintf(key, sizeof(key), "a_%s", job->integ->id);
         err = kb_settings_save(key, doc);
