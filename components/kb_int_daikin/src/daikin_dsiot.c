@@ -273,15 +273,16 @@ static void read_history(dk_unit_t *u, dk_dsiot_t *d, dk_http_t *h)
 }
 
 // Today's and this month's energy, the adapter's own figures as of the
-// last read. When the date turns, the next poll reads them again rather
-// than up to a quarter of an hour later, once.
+// last read. When the date turns, or first becomes known (the clock was
+// set after the read), the next poll reads them again rather than up to a
+// quarter of an hour later, once.
 static void history_fill(dk_dsiot_t *d, kb_state_t *state)
 {
     state->energy_today_wh = dsiot_history_today(&d->hist);
     state->energy_month_wh = dsiot_history_month(&d->hist, d->hist_mon, d->hist_mday, &d->month_sum);
     int mon, mday;
     unit_date(d, &mon, &mday);
-    if (d->hist_mday && mday && (mon != d->hist_mon || mday != d->hist_mday) && !d->hist_early) {
+    if (d->hist_tried && mday && (mon != d->hist_mon || mday != d->hist_mday) && !d->hist_early) {
         d->hist_early = true;
         d->hist_age = HIST_EVERY - 1;
     }
