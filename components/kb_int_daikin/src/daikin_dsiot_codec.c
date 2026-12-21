@@ -499,47 +499,45 @@ bool dsiot_parse_history(const char *json, size_t len, dsiot_hist_t *h)
         float months[12];
         int n = pv_numbers(resp, "this_year", months, 12);
         if (n >= 1 && n <= 12) {
-            h->month = n;
-            h->month_kwh = months[n - 1];
+            h->n_months = n;
+            memcpy(h->month_kwh, months, sizeof(months[0]) * n);
             h->year = true;
         }
     }
     return h->week || h->year;
 }
 
-void dsiot_history_totals(const dsiot_hist_t *h, int mon, int mday, float *today_wh, float *month_wh)
+float dsiot_history_today(const dsiot_hist_t *h)
 {
-    *today_wh = h->week ? h->day_wh[h->n_days - 1] : NAN;
-    *month_wh = h->year ? h->month_kwh * 1000.0f : NAN;
-    // Every day since the 1st, when the date is known, they are all in the
-    // list, and the year part (if any) agrees on the month.
-    if (!h->week || mday < 1 || mday > h->n_days || (h->year && mon != h->month)) {
-        return;
-    }
-    float sum = 0;
-    for (int i = h->n_days - mday; i < h->n_days; i++) {
-        sum += h->day_wh[i];
-    }
-    if (isnan(*month_wh) || sum > *month_wh) {
-        *month_wh = sum;
-    }
+    return h->week ? h->day_wh[h->n_days - 1] : NAN;
 }
 
-float dsiot_month_floor(dsiot_month_floor_t *f, int month, float month_wh)
+float dsiot_history_month(const dsiot_hist_t *h, int mon, int mday, dsiot_month_t *m)
 {
-    if (isnan(month_wh)) {
-        return month_wh;
+    if (mon < 1 || mon > 12) {
+        return NAN;
     }
-    if (month != f->month) {
-        f->month = month;
-        f->wh = month_wh;
-        return month_wh;
+    if (m->month != mon) {
+        m->month = mon;
+        m->days_wh = NAN;
     }
-    if (month_wh < f->wh) {
-        return f->wh;
+    // Every day since the 1st is in the list.
+    bool covered = h->week && mday >= 1 && mday <= h->n_days;
+    if (covered) {
+        float sum = 0;
+        for (int i = h->n_days - mday; i < h->n_days; i++) {
+            sum += h->day_wh[i];
+        }
+        if (isnan(m->days_wh) || sum > m->days_wh) {
+            m->days_wh = sum;
+        }
     }
-    f->wh = month_wh;
-    return month_wh;
+    // The month's slot: this_year may hold all twelve or only the months so far.
+    if (!h->year || mon > h->n_months) {
+        return covered ? m->days_wh : NAN;
+    }
+    float wh = h->month_kwh[mon - 1] * 1000.0f;
+    return m->days_wh > wh ? m->days_wh : wh;
 }
 
 bool dsiot_history_same_day(const dsiot_hist_t *old, const dsiot_hist_t *cur)

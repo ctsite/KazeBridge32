@@ -49,7 +49,7 @@ typedef struct {
     int hist_mday;
     bool hist_early;           // asked for a read since the date turned
     uint8_t hist_waits;        // reads since then that still showed the old day
-    dsiot_month_floor_t month_floor;
+    dsiot_month_t month_sum;
 } dk_dsiot_t;
 
 // The metadata replies are the large ones: one at a time on the bridge.
@@ -277,9 +277,8 @@ static void read_history(dk_unit_t *u, dk_dsiot_t *d, dk_http_t *h)
 // than up to a quarter of an hour later, once.
 static void history_fill(dk_dsiot_t *d, kb_state_t *state)
 {
-    float month;
-    dsiot_history_totals(&d->hist, d->hist_mon, d->hist_mday, &state->energy_today_wh, &month);
-    state->energy_month_wh = dsiot_month_floor(&d->month_floor, d->hist.year ? d->hist.month : d->hist_mon, month);
+    state->energy_today_wh = dsiot_history_today(&d->hist);
+    state->energy_month_wh = dsiot_history_month(&d->hist, d->hist_mon, d->hist_mday, &d->month_sum);
     int mon, mday;
     unit_date(d, &mon, &mday);
     if (d->hist_mday && mday && (mon != d->hist_mon || mday != d->hist_mday) && !d->hist_early) {

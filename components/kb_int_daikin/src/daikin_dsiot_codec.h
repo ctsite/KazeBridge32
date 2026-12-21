@@ -134,9 +134,15 @@ typedef struct {
     int n_days;
     float day_wh[DSIOT_HIST_DAYS];    // the 14 days to today, oldest first: datas2, then datas
     bool year;                        // year_power read
-    int month;                        // this_year's entries: the unit's month, 1 = January
-    float month_kwh;                  // this_year's last
+    int n_months;                     // this_year's entries
+    float month_kwh[12];              // January first
 } dsiot_hist_t;
+
+// This month's sum of days, kept between reads (zero it to start).
+typedef struct {
+    int month;                        // 1-12, 0 none yet
+    float days_wh;                    // the largest sum of the month's days seen, or NAN
+} dsiot_month_t;
 
 void dsiot_status_init(dsiot_status_t *st);
 void dsiot_info_init(dsiot_info_t *info);
@@ -163,19 +169,14 @@ bool dsiot_mx_allows(const char *mx, unsigned code);
 
 // Read DSIOT_REQ_HISTORY's reply. False when it carries neither part.
 bool dsiot_parse_history(const char *json, size_t len, dsiot_hist_t *h);
-// Today's and this month's use, Wh, or NAN. `mon` and `mday` are the
-// date of the history (1-based, 0 unknown): until the 14th the days since
-// the 1st are all in it, and their sum stands for the month when it is more
-// than the month's whole kWh. Later only the whole kWh are known, so the
-// caller keeps the month from going back (dsiot_month_floor).
-void dsiot_history_totals(const dsiot_hist_t *h, int mon, int mday, float *today_wh, float *month_wh);
-
-// This month's figure, never below the last one for the same month.
-typedef struct {
-    int month;                        // 1-12, 0 none yet
-    float wh;
-} dsiot_month_floor_t;
-float dsiot_month_floor(dsiot_month_floor_t *f, int month, float month_wh);
+// Today's use, Wh, or NAN.
+float dsiot_history_today(const dsiot_hist_t *h);
+// This month's use, Wh, or NAN without the date. `mon` and `mday` are the
+// date of the history (1-based, 0 unknown). The month's whole kWh are its
+// slot in this_year; until the 14th the days since the 1st are all in the
+// list too, and their sum counts when it is more. That sum is kept in `m`
+// for the rest of the month, since the whole kWh can fall short of it.
+float dsiot_history_month(const dsiot_hist_t *h, int mon, int mday, dsiot_month_t *m);
 
 // Whether a new read still shows the day of the one before: its days are
 // the old ones, today's grown at most. A list that moved on by a day, or

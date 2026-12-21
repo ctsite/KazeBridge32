@@ -396,43 +396,45 @@ static void test_history(void)
     CHECK_INT(h.n_days, 14);
     CHECK_FLOAT(h.day_wh[0], 400);
     CHECK_FLOAT(h.day_wh[13], 700);
-    CHECK_INT(h.month, 12);
-    CHECK_FLOAT(h.month_kwh, 11);
+    CHECK_INT(h.n_months, 12);
+    CHECK_FLOAT(h.month_kwh[0], 38);
+    CHECK_FLOAT(h.month_kwh[11], 11);
+    CHECK_FLOAT(dsiot_history_today(&h), 700);
 
-    float today, month;
-    // Past the 14th the days no longer cover the month: its whole kWh.
-    dsiot_history_totals(&h, 12, 21, &today, &month);
-    CHECK_FLOAT(today, 700);
-    CHECK_FLOAT(month, 11000);
-    // Until then the days since the 1st, when they are more.
-    dsiot_history_totals(&h, 12, 14, &today, &month);
-    CHECK_FLOAT(month, 11600);
-    dsiot_history_totals(&h, 12, 5, &today, &month);
-    CHECK_FLOAT(month, 11000);
-    // Another month than the year part's (the dates disagree): the year part.
-    dsiot_history_totals(&h, 11, 3, &today, &month);
-    CHECK_FLOAT(month, 11000);
-    // No date: the year part alone.
-    dsiot_history_totals(&h, 0, 0, &today, &month);
-    CHECK_FLOAT(month, 11000);
+    // Past the 14th the days no longer cover the month: its whole kWh, in
+    // its own slot, January first.
+    dsiot_month_t m = {0};
+    CHECK_FLOAT(dsiot_history_month(&h, 12, 21, &m), 11000);
+    m = (dsiot_month_t){0};
+    CHECK_FLOAT(dsiot_history_month(&h, 3, 21, &m), 18000);
+    // Until then the days since the 1st, when they are more, and that sum
+    // stands for the rest of the month: on the 15th the whole kWh fall
+    // short of the 14 days' 11.6 kWh.
+    m = (dsiot_month_t){0};
+    CHECK_FLOAT(dsiot_history_month(&h, 12, 5, &m), 11000);
+    CHECK_FLOAT(dsiot_history_month(&h, 12, 14, &m), 11600);
+    CHECK_FLOAT(dsiot_history_month(&h, 12, 15, &m), 11600);
+    h.month_kwh[11] = 12;
+    CHECK_FLOAT(dsiot_history_month(&h, 12, 16, &m), 12000);
+    h.month_kwh[11] = 11;
+    // A new month starts again; no date, no month.
+    CHECK_FLOAT(dsiot_history_month(&h, 1, 20, &m), 38000);
+    CHECK(isnan(dsiot_history_month(&h, 0, 0, &m)));
+    // A list of the months so far only.
+    h.n_months = 3;
+    m = (dsiot_month_t){0};
+    CHECK_FLOAT(dsiot_history_month(&h, 3, 20, &m), 18000);
+    CHECK(isnan(dsiot_history_month(&h, 4, 20, &m)));
+    CHECK_FLOAT(dsiot_history_month(&h, 4, 3, &m), 2200);
+    h.n_months = 12;
     // Days alone make the month only when they cover all of it.
     h.year = false;
-    dsiot_history_totals(&h, 12, 3, &today, &month);
-    CHECK_FLOAT(month, 2200);
-    dsiot_history_totals(&h, 12, 20, &today, &month);
-    CHECK(isnan(month));
+    m = (dsiot_month_t){0};
+    CHECK_FLOAT(dsiot_history_month(&h, 12, 3, &m), 2200);
+    CHECK(isnan(dsiot_history_month(&h, 12, 20, &m)));
     h.week = false;
-    dsiot_history_totals(&h, 12, 3, &today, &month);
-    CHECK(isnan(today) && isnan(month));
-
-    // The month never goes back: on the 15th the whole kWh fall short of
-    // the 14 days' sum; a new month starts again.
-    dsiot_month_floor_t f = {0};
-    CHECK_FLOAT(dsiot_month_floor(&f, 12, 11600), 11600);
-    CHECK_FLOAT(dsiot_month_floor(&f, 12, 11000), 11600);
-    CHECK_FLOAT(dsiot_month_floor(&f, 12, 12000), 12000);
-    CHECK(isnan(dsiot_month_floor(&f, 12, NAN)));
-    CHECK_FLOAT(dsiot_month_floor(&f, 1, 300), 300);
+    CHECK(isnan(dsiot_history_today(&h)));
+    CHECK(isnan(dsiot_history_month(&h, 12, 3, &m)));
 
     // After the date turned: the same list (today grown) is still the old
     // day; one moved on by a day is the new one.
