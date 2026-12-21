@@ -1331,8 +1331,12 @@ esp_err_t kb_core_init(void)
 
 esp_err_t kb_core_register(const kb_integration_t *integration)
 {
-    if (!integration || !integration->id || g_core.n_integ >= KB_MAX_INTEGRATIONS) {
+    if (!integration || !integration->id) {
         return ESP_ERR_INVALID_ARG;
+    }
+    if (g_core.n_integ >= KB_MAX_INTEGRATIONS) {
+        ESP_LOGE("boot", "%s not registered: at most %d integrations", integration->id, KB_MAX_INTEGRATIONS);
+        return ESP_ERR_NO_MEM;
     }
     core_lock();
     g_core.integ[g_core.n_integ++] = integration;

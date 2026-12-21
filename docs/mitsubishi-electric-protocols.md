@@ -8,7 +8,7 @@ Mitsubishi Electric air conditioners reach a network in three unrelated ways, de
 | [MELCloud Home](#part-2-melcloud-home) | European units on MAC-567/577/587/597 Wi-Fi interfaces with the **MELCloud Home** app | Cloud | MELCloud Home (Cognito behind an OAuth front) |
 | [Local `/smart`](#part-3-local-smart) | MAC-567/577/587 (Europe), MAC-568/578/588 (Australia, New Zealand) and some Japanese built-in units, whatever cloud they use | Local network, plain HTTP | None |
 
-This page is the spec of the `melectw` integration (`components/kb_int_melectw`, Part 1) and the research for the international one (Parts 2 and 3, not built yet). Part 1 was read from the Taiwanese app. On 2026-12-21 a bridge signed in to an account without devices (see [Sign-in](#sign-in) and [Device lists](#device-lists)); no unit has been reached. Reports from people with these units help (see [What testers should report](#what-testers-should-report)).
+This page is the spec of the `melectw` integration (`components/kb_int_melectw`, Part 1) and of the international one's local path (`components/kb_int_melec`, Part 3), with the research for its MELCloud Home sign-in (Part 2, not built yet). Part 1 was read from the Taiwanese app. On 2026-12-21 a bridge signed in to an account without devices (see [Sign-in](#sign-in) and [Device lists](#device-lists)); no unit has been reached. Reports from people with these units help (see [What testers should report](#what-testers-should-report)).
 
 Marking used below: **read** = read from the app or a reference's code; **inferred** = concluded from what was read, not seen on the wire; **unknown** = needs an account or a unit.
 
@@ -18,7 +18,7 @@ The user's rule: one integration for several protocols when that works, separate
 
 | | Taiwan | International |
 |---|---|---|
-| Integration id | `melectw` (built) | `melec` (not built yet) |
+| Integration id | `melectw` (built) | `melec` (local `/smart` built; MELCloud Home not yet) |
 | Brand shown | Mitsubishi Electric Taiwan | Mitsubishi Electric |
 | App line in the account picker (`app.<id>`) | 三菱電機空調 | MELCloud Home |
 | Protocols inside | Taiwan cloud | Local `/smart` (no account); later MELCloud Home (account) |
@@ -333,7 +333,7 @@ That is about 12 HTTPS requests over two hosts. Cookies must be carried per host
 
 ## Part 3: Local `/smart`
 
-Condensed from open-source clients (see [Sources](#sources)); not built yet.
+The spec of `melec`'s local path (`components/kb_int_melec`), built from open-source clients (see [Sources](#sources)). It hasn't reached a real unit yet: on 2026-12-21 a bridge probed a stand-in on a computer that answered with the test fixture, so HTTP, the envelope and the parser ran on the chip, but no unit's timing or replies. Reports help (see [What testers should report](#what-testers-should-report-1)).
 
 ### Coverage
 
@@ -348,80 +348,111 @@ Condensed from open-source clients (see [Sources](#sources)); not built yet.
 
 A firmware update can close `/smart` on an adapter that is online. One firmware already dropped the web pages while keeping `/smart`.
 
-### Transport and envelope (read; MIT and Apache-2.0 references)
+### In the bridge
 
-- `POST http://<ip>/smart`, port 80, plain HTTP, `Connection: close`.
+| | |
+|---|---|
+| Integration id, brand | `melec`, Mitsubishi Electric |
+| Protocol shown | Wi-Fi Interface |
+| Bridges | Full only; the 4 MB build leaves it out |
+| Adding | Enter IP Address, brand Mitsubishi Electric. The interfaces announce nothing, so there is no search. The probe sends one status request and lists the unit as `Mitsubishi` and the MAC's last four hex digits |
+| Unit ID | `melec:<mac>`, the reply's `MAC` as 12 lowercase hex digits |
+| `cfg` | `ip`; `wide` once the unit has shown a horizontal vane position, `meter` and `energy` once it has reported power or energy above 0, so its capabilities stay the same across restarts; `key` (optional, 32 hex digits) in place of the default key, for an interface that needs another (none seen) |
+| A new address | Entering the new address finds the unit again, and the unit moves there at its next poll. The guide asks people to reserve the address in the router |
+| Polls | Every 30 s, one request at a time and 1 s apart, 6 s timeout. A request whose connection fails outright is sent once more a second later, as a maintained client does: every request reads, or sets absolute values |
+| OTA self-test | The units count as answering on the local network |
+
+### Transport and envelope
+
+- `POST http://<ip>/smart`, port 80, plain HTTP. Every request has its own connection (`Connection: close`), with `Content-Type: text/plain;chrset=UTF-8` spelled as every client known to work sends it.
 - Request body: `<?xml version="1.0" encoding="UTF-8"?><ESV>BASE64</ESV>`. The reply uses the same wrapper.
 - **AES-128-CBC.**
   - The key is ASCII `unregistered` padded with four NUL bytes.
   - The BASE64 decodes to a 16-byte random IV followed by the ciphertext.
-  - Padding is ISO/IEC 7816-4 (`0x80`, then zeros).
-  - Keep an optional per-unit key override; the key may sit in the adapter's NVRAM.
+  - The bridge pads with ISO/IEC 7816-4 (`0x80`, then zeros, always adding a block). A reply ends at `</LSV>`, whatever follows (one client allows for stray bytes there); without it, the padding is dropped either way.
+  - A reply that doesn't decrypt to text starting with a tag came from another device or needs another key: the probe reports nothing found.
 - **Plaintext:**
-  - Status request: `<CSV></CSV>`.
-  - Command: `<CSV><CODE><VALUE>hex</VALUE>…</CODE></CSV>`.
-  - Reply: `<LSV>` holding `MAC`, `SERIAL`, `APP_VER`, `RSSI`, `PROFILECODE/VALUE` (identify frames, including the `0xC9` capabilities) and `CODE/VALUE` (state frames). Scan it by tag.
+  - Status request: `<CSV></CSV>`. The vendor app sends `<CSV><CONNECT>ON</CONNECT></CSV>`, but `CONNECT` is a stored setting (see [Never send](#never-send-1)); a maintained client documents that the status comes back the same without it.
+  - Command: `<CSV><CODE><VALUE>hex</VALUE></CODE></CSV>`. Its reply is a status.
+  - Reply: `<LSV>` holding `MAC`, `SERIAL`, `APP_VER`, `RSSI`, `PROFILECODE/VALUE` (identify frames, including the `0xC9` capabilities) and `CODE/VALUE` (state frames). The bridge scans it by tag. A reply without a `MAC` isn't an interface's.
+  - Every reply must carry the unit's own MAC. Another one means another interface took the address: the poll fails with "Another interface answers here". After any failed request, a command first reads the status again, so it never goes to an interface that took the address.
 - **Frames.** Each is a 22-byte CN105 frame:
   - `FC`, a packet type, `01 30`, `10`, a group code, 15 data bytes, then a checksum.
-  - The checksum is `(0x100 − sum(bytes 1..20)) & 0xFF`.
+  - The checksum is `(0x100 − sum(bytes 1..20)) & 0xFF`. A frame with a wrong checksum or length is skipped.
   - Offsets count from `FC` = 0.
 
 ### State groups (packet type `0x62`)
 
 | Group | Contents |
 |---|---|
-| `0x02` settings | 8 power; 9 mode `&7` (1 heat, 2 dry, 3 cool, 7 fan, 0 or 8 auto); 10 legacy setpoint; 11 fan (0 auto, 1, 2, 3, 5, 6); 12 vertical vane (0 auto, 1–5, 7 swing); 15 horizontal vane (low nibble; 12 swing); 16 setpoint `(x−0x80)/2` (0 = absent, use 10) |
-| `0x03` temperatures | 11 room `(x−0x80)/2` (else 8: `10+x`); 10 outdoor (`0x00` and `0x01` mean none) |
+| `0x02` settings | 8 power; 9 mode; 10 legacy setpoint (`31 − (x & 0x0F)`, plus 0.5 when `x & 0x10`); 11 fan (0 auto, 1, 2, 3, 5, 6); 12 vertical vane (0 auto, 1–5, 7 swing); 15 horizontal vane (low nibble: 0 auto, 1–9, 12 swing); 16 setpoint `(x−0x80)/2` (0 = absent, use 10) |
+| `0x03` temperatures | 11 room `(x−0x80)/2` (else 8: `10+x`); 10 outdoor `(x−0x80)/2` (`0x00` and `0x01` mean none) |
 | `0x04` errors | 9–10 code, `0x8000` = none |
-| `0x06` operation | 9 compressor running; 10–11 power W; 12–13 energy in 100 Wh steps |
-| `0x09` run state | Defrost and similar flags; auto's heating or cooling |
-| `0xC9` capabilities (identify, `0x7B`) | Cooling-only, no dry, no fan mode, no auto fan, vane and swing bits, fan-level bits, outdoor sensor, setpoint ranges. Missing on some units: then 16–31 °C, five levels, every mode |
+| `0x06` operation | 9 compressor running; 10–11 power W, big-endian; 12–13 energy in 100 Wh steps |
+| `0x09` run state | 8 defrost and similar flags; 10 auto's heating or cooling |
+| `0xC9` capabilities (identify, `0x7B`) | 12: `0x02` cooling only, `0x20` vertical vane, `0x40` swing, `0x10` fan bit A. 13: `0x01` no dry, `0x02` no fan mode, `0x04` ranges below, `0x08` fan bit B, `0x10` no auto fan. 14: `0x02` fan bit C, `0x20` outdoor sensor. 15–20: cool, heat and auto minimum and maximum, `(x−0x80)/2`. Fan speeds from `(A<<2)+(B<<1)+C`: 1→1, 2→2, 0→3, 4→4, else 5 |
+
+A reply missing a group, or whose frame for it was skipped, keeps that group's last values. Capabilities stay once read; a unit without `0xC9` gets 16–31 °C, five speeds and every mode.
 
 ### Commands (packet type `0x41`, group `0x01`)
 
-- Flag bytes 6–7 name the fields that apply: power, mode, setpoint, fan, vertical vane, horizontal vane. Byte 7 always carries `0x02`.
-- Values sit at 8 power, 9 mode (write auto as 8), 10 legacy setpoint, 11 fan, 12 vertical vane, 18 horizontal vane and 19 enhanced setpoint `0x80+2t`. Byte 20 is `0x41`.
-- The adapter answers with a status that can still show old values for about 5 s. Overlay the sent values until the unit reports them.
+- Byte 6 flags: `0x01` power, `0x02` mode, `0x04` setpoint, `0x08` fan, `0x10` vertical vane (`0x40`, the lock, is never set). Byte 7: `0x01` horizontal vane, and `0x02` always.
+- Values: 8 power, 9 mode (auto written as 8), 10 legacy setpoint `31 − t` (whole degrees, 16–31), 11 fan, 12 vertical vane, 18 horizontal vane, 19 setpoint `0x80 + 2t` (0 for a unit without the half-degree byte, which gets whole degrees), 20 `0x41`.
+- Fields without their flag carry the unit's current values, which it ignores; byte 16 (the lock) stays 0. The host tests compare whole frames with those a maintained client's tests fix.
+- A change the unit can't take (a fan level it lacks, a setpoint in fan mode, the heating setpoint while it cools) is dropped from the frame, and a command with nothing left isn't sent.
+- **Lag.** The status after a command can still show the old values for about 5 s. What the command asked for, as encoded (clamped and rounded), is laid over the polls until the unit shows it, for 8 s at most, and the next command builds on it, so mode then setpoint in quick succession works.
 
 ### Mapping to `kb_kinds`
 
 | `kb_caps_t` / `kb_state_t` | From |
 |---|---|
-| `power`, `mode` | `0x02` bytes 8, 9 (auto read as 0 or 8; mask the i-See bit) |
-| `modes` | `0xC9`: cool and auto always; heat unless cooling-only (some Taiwanese and US units are); dry and fan unless flagged absent. Without `0xC9`, all five |
+| `power`, `mode` | `0x02` bytes 8, 9. 1 heat, 2 dry, 3 cool, 7 fan, 0 or 8 auto; 9–11 are heat, dry and cool with i-See on; `0x19` and `0x1B` (auto while heating or cooling) read as auto |
+| `modes` | `0xC9`: cool and auto always; heat unless cooling-only; dry and fan unless flagged absent |
 | `setpoint[]` | `0x02` byte 16, else byte 10. One setpoint for every mode but fan, as in `kb_int_mhi` |
-| `setpoint_min/max/step` | `0xC9` ranges (e.g. heat 10–31, cool and dry 16–31). `kb_caps_t` has one range: the union, with the unit flooring per mode, or the cool range only (to decide). Step 0.5 with the enhanced byte, else 1. Without `0xC9`, 16–31 in 0.5 steps |
-| `fan_auto`, `fan_quiet`, `fan_levels`, `fan` | `0x02` byte 11: 0 auto, then the settable values 1, 2, 3, 5, 6. Two readings, to decide: `fan_quiet` plus levels 1–4 (muart: 1 = quiet), or levels 1–5 (pymitsubishi and Home Assistant). Three- and four-speed units drop values per `0xC9` |
-| `swing_v` | `0x02` byte 12 == 7. Swing off returns to the last fixed position, else auto |
-| `swing_h` | `0x02` byte 15 low nibble == 12. Offer it only once the unit has shown a wide vane (learned, like MHI's `lr`) |
+| `setpoint_min/max/step` | The union of the `0xC9` ranges (heating's only on units that heat); a command is clamped to the range of the mode it runs in, dry using cooling's. Step 0.5 with the half-degree byte, else 1 |
+| `fan_auto`, `fan_quiet`, `fan_levels`, `fan` | 0 is auto, unless `0xC9` says the unit has none. Five speeds: quiet plus levels 1–4, written 1, then 2, 3, 5, 6. Four: levels 2, 3, 5, 6 (inferred). Three: 2, 3, 5 (seen). Two: 2, 5 (inferred). One: no fan control. A reading snaps to the nearest value |
+| `swing_v` | `0x02` byte 12 == 7 (when `0xC9` lists swing). Off returns to the last position other than swing, auto at first |
+| `swing_h` | `0x02` byte 15 low nibble == 12, offered once the unit has shown a horizontal position other than 0 (`wide`). Off returns to the last position other than swing |
 | `room_temp` | `0x03` byte 11, else byte 8 |
-| `outdoor_temp` | `0x03` byte 10, skipping `0x00` and `0x01`. Only when `0xC9` flags an outdoor sensor |
-| `compressor` | `0x06` byte 9; `0x09` refines auto into heating or cooling |
-| `power_w`, `power_meter` | `0x06` bytes 10–11, big-endian W. Some units always send 0: set `power_meter` only after a non-zero reading |
-| `energy_wh`, `caps.energy` | `0x06` bytes 12–13 × 100 Wh, passed to `kb_unit_set_energy`, which handles a counter that rolls over or restarts. Sampled, not confirmed: whether every unit counts, and when it resets |
-| Error | `0x04` bytes 9–10 ≠ `0x8000`: `kb_unit_set_error`, English log style |
+| `outdoor_temp` | `0x03` byte 10, when `0xC9` lists an outdoor sensor |
+| `compressor` | `0x06` byte 9 |
+| `power_w`, `power_meter` | `0x06` bytes 10–11. Some units always send 0: `power_meter` only after a reading above 0 |
+| `energy_wh`, `caps.energy` | `0x06` bytes 12–13 × 100 Wh, passed to `kb_unit_set_energy`, which handles a counter that rolls over or restarts. Offered once the counter has read above 0, and read only from a reply that carries the group with a count above 0, so a reply without it never looks like a restart |
+| Firmware on the unit page | `APP_VER` |
+| Errors | `0x04` bytes 9–10, logged when they change (`error code 1234`), as `kb_int_mhi` does |
 
-**Multi-split.** On a multi-split, the outdoor unit's draw is reported on the first indoor unit, and `/smart` has no flag that says the unit is part of one. `caps.energy` must exclude shared outdoor meters, so the energy and power rows need either a per-unit choice on the unit page ("Part of a multi-split") or a decision to offer them only when the person confirms a single split. MELCloud Home's `isMultiSplitSystem` gives the answer for units on that account, once matched.
+**Multi-split (awaiting the user's confirmation).** On a multi-split the outdoor unit's draw is reported on the first indoor unit, and `/smart` has no flag that tells. The bridge offers the readings as they come and the guide says so; a per-unit "Part of a multi-split" choice can follow if reports show it's needed. MELCloud Home's `isMultiSplitSystem` will answer it for units on that account, once matched.
 
 ### Never send
 
 - `CONNECT` or `ECHONET`: stored cloud settings.
 - `RESET`.
 - `0x07` remote temperature: it overrides the sensor and is linked to adapter hangs.
-- The prohibit flags.
+- The prohibit flags, and group `0x08` commands.
 - Any of the adapter's password-protected web pages.
+
+### Logs
+
+`poll` tag, English: `Mitsubishi Electric: interface <mac> found at <ip> (firmware <version>)` on a probe, `<unit>: interface moved to <ip> (was <ip>)`, `<unit>: error code <code>` when the unit's error changes, and the request failures on the unit page ("No answer", "No connection", "Answer not readable", "Another interface answers here").
 
 ### Limits and cost
 
 | Item | Value |
 |---|---|
-| Polling | Every 30 s, one request at a time, about 1 s apart |
-| Request timeouts | About 2 s to connect, 5 s to read |
-| Outages | 10–45 s and up to 20 minutes, so forgive failures for about a minute |
+| Polling | Every 30 s, one request at a time, 1 s apart |
+| Request timeout | 6 s; 5 s for a probe |
+| Outages | Seen lasting 10–45 s and up to 20 minutes; kb_core marks a unit offline after three failed polls |
 | TLS | None |
-| Reply size | About 1.5 KB |
+| Reply size | About 1.5 KB; the bridge accepts up to 6 KB |
 | Discovery | None. Add by IP, and reserve the address in the router |
-| Energy | Live W and a 100 Wh counter where the unit reports them. On a multi-split, the outdoor unit's draw lands on the first indoor unit |
+| Energy | Live W and a 100 Wh counter where the unit reports them |
+
+### What testers should report
+
+- The adapter model and its firmware (the unit page shows it), and whether Enter IP Address finds it.
+- Whether modes, setpoint, fan levels (in particular quiet and the top level), and both swings act as on the remote.
+- Whether the bridge shows a change made with the remote within a poll, and whether a command flickers back to the old value.
+- Whether the power and energy rows appear, and whether their values match MELCloud; whether the unit is part of a multi-split.
 
 ---
 
@@ -435,7 +466,7 @@ A firmware update can close `/smart` on an adapter that is online. One firmware 
 | Poll | 1 HTTPS GET per unit, ~1 KB (est.) | 1 HTTPS GET for the account, 2.5–3.5 KB per unit | 1 HTTP POST per unit, ~1.5 KB, AES |
 | Room temperature | No (room M8 hub only) | Yes | Yes |
 | Energy | No | Hourly Wh, fed to kb_core as today's sum; no W | Live W and a 100 Wh counter (unit-dependent; shared on multi-splits) |
-| Bridges | Full | Full (PSRAM for big accounts) | Could run reduced; full only for the beta |
+| Bridges | Full | Full (PSRAM for big accounts) | Full |
 | Rough size | 1.5–2k lines | 2.5–3.3k lines | 2–2.5k lines |
 
 ## Confidence
@@ -454,4 +485,4 @@ A firmware update can close `/smart` on an adapter that is online. One firmware 
 
 - Taiwan: the 三菱電機空調 2.0.1 App Store bundle, read as described under [Source](#source).
 - MELCloud Home: andrew-blake/melcloudhome (MIT), aiomelcloudhome (MIT; used by Home Assistant core) and homebridge-melcloud-home (Apache-2.0).
-- `/smart`: pymitsubishi and its Home Assistant integration (MIT), homebridge-mitsubishi-electric-aircon (Apache-2.0), MAC-577IF2-E-research (MIT), and the muart documentation (no licence: facts only, in our own words).
+- `/smart`: pymitsubishi and its Home Assistant integration (MIT; its tests fix the command frames the host tests compare), homebridge-mitsubishi-electric-aircon (Apache-2.0), MAC-577IF2-E-research (MIT), and the muart documentation (no licence: facts only, in our own words).

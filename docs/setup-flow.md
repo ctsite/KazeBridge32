@@ -197,8 +197,10 @@ A SkyFi adapter asks for its password instead, in a password field.
 
 ### probe (bottom sheet)
 
-- Title "Add by IP Address", for a device that search can't find, for example on another subnet. It is opened from the one "Enter IP Address" row; with more than one brand that can look at an address, the sheet first lists them ("Brand", one row each with its mark, a tick on the chosen one), and Look Up waits for a choice. With one, it needs no choice.
+- Title "Add by IP Address", for a device that search can't find, for example on another subnet, or of a brand that announces nothing (Mitsubishi Electric's Wi-Fi interfaces). It is opened from the one "Enter IP Address" row; with more than one brand that can look at an address, the sheet first lists them ("Brand", one row each with its mark, a tick on the chosen one), and Look Up waits for a choice. With one, it needs no choice.
 - One address field ("Look Up"). While the bridge asks, a spinner and "Looking at <address>…". Found: the sheet closes and the device appears in the list. Not found: "Nothing answered at <address>."
+- Under the field, the chosen brand may say where its address is found (`probeTip.<integration>` in the string tables): for Mitsubishi Electric, that search can't find its interfaces, that the router's device list shows the address, and to reserve it there.
+- Entering a new address for a Mitsubishi Electric unit already added moves the unit there.
 
 ### pair
 

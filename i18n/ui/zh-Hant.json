@@ -207,6 +207,7 @@
  "acctOther": "橋接器已登入另一個 {brand} 帳號（{user}）。要改用這個帳號，請先登出原本的帳號。",
  "acctAlert": "請重新登入 {brand}：經由雲端控制的裝置目前沒有回應。",
  "probeOpen": "輸入 IP 位址",
+ "probeTip.melec": "搜尋找不到三菱電機的 Wi-Fi 介面。介面的位址可以在路由器的裝置清單裡找到；請在路由器裡固定這個位址，以免改變。",
  "probeTitle": "用 IP 位址加入",
  "probeLead": "搜尋不到的裝置，例如在另一個子網路的空調，可以用這個方式加入。",
  "probeLabel": "IP 位址",

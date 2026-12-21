@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Mitsubishi Electric"
+
+    config KB_INT_MELEC
+        bool "Mitsubishi Electric air conditioners through their Wi-Fi interface"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+endmenu

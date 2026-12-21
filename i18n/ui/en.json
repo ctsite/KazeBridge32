@@ -213,6 +213,7 @@
  "acctOther": "The bridge is signed in to another {brand} account ({user}). Sign out of it first to use this one.",
  "acctAlert": "Sign in to {brand} again: its devices reached through the cloud aren’t answering.",
  "probeOpen": "Enter IP Address",
+ "probeTip.melec": "Search can’t find Mitsubishi Electric’s Wi-Fi interfaces. Your router’s list of devices shows the interface’s address; reserve it there so it stays the same.",
  "probeTitle": "Add by IP Address",
  "probeLead": "For a unit that search can’t find, for example one on another subnet.",
  "probeLabel": "IP address",

@@ -739,8 +739,11 @@ SHEETS.probe = function (sh) {
         '<span class="tx t1">' + esc(g.brand) + '</span>' + (on ? '<span style="color:var(--accent)">' + ic('tick', 20) + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
+  // A brand may say where its address is found (probeTip.<integration>).
+  var tip = sh.id ? 'probeTip.' + sh.id : '';
   h += '<label class="lbl" for="pra">' + T('probeLabel') + '</label>' + inp('pra', {cls: 'in', mode: 'url', ph: t('probePh'), bad: !!sh.err, max: 63}) +
-    (sh.busy ? '<div class="live" style="margin-top:10px">' + spin(16) + '<span>' + T('probing', {address: sh.addr}) + '</span></div>' : errLine(sh.err));
+    (sh.busy ? '<div class="live" style="margin-top:10px">' + spin(16) + '<span>' + T('probing', {address: sh.addr}) + '</span></div>' : errLine(sh.err)) +
+    (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '');
   return h + sheetBtns(t('probeBtn'), null, {type: 'submit', off: !sh.id || !(S.v.pra || '').trim() || sh.busy}) + '</form>';
 };
 A.probeGo = function () {

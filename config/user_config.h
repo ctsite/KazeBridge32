@@ -38,6 +38,7 @@
 #define KB_INT_AIRMON 1          // Mitsubishi Heavy Industries (Taiwan): AIRMON cloud account
 #define KB_INT_DYSON 1           // Dyson fans, purifiers and Hot+Cool heaters (account once, then local)
 #define KB_INT_MELECTW 1         // Mitsubishi Electric (Taiwan): cloud account of Mitsubishi Electric Taiwan's app
+#define KB_INT_MELEC 1           // Mitsubishi Electric: the local Wi-Fi interface (MAC-5x7, MAC-5x8)
 
 // ---- Smart home platforms -------------------------------------------------
 // HomeKit is always built in. Matter needs 8 MB of flash; 0 leaves it out

@@ -67,6 +67,7 @@ OPTIONS = {
     "KB_INT_AIRMON": ("bool", "CONFIG_KB_INT_AIRMON", None),
     "KB_INT_DYSON": ("bool", "CONFIG_KB_INT_DYSON", None),
     "KB_INT_MELECTW": ("bool", "CONFIG_KB_INT_MELECTW", None),
+    "KB_INT_MELEC": ("bool", "CONFIG_KB_INT_MELEC", None),
     # Smart home platforms
     "KB_MATTER": ("bool", None, None),
     # Web UI languages
@@ -232,7 +233,8 @@ def split_list(s):
 def check_values(v, langs_path=LANGUAGES):
     """Checks that need more than the type, with messages for people."""
     if not any(v[k] for k in ("KB_INT_DAIKIN", "KB_INT_PANASONIC", "KB_INT_HITACHI", "KB_INT_EXOSITE",
-                              "KB_INT_MHI", "KB_INT_AIRMON", "KB_INT_DYSON", "KB_INT_MELECTW")):
+                              "KB_INT_MHI", "KB_INT_AIRMON", "KB_INT_DYSON", "KB_INT_MELECTW",
+                              "KB_INT_MELEC")):
         raise ConfigError("at least one brand (KB_INT_*) must stay on")
     default, known = language_codes(langs_path)
     picked = split_list(v["KB_UI_LANGUAGES"])
@@ -530,7 +532,8 @@ def selftest():
         expect("#undef KB_INT_DAIKIN\n#define KB_INT_DAIKIN 0\n#undef KB_INT_PANASONIC\n#define KB_INT_PANASONIC 0\n"
                "#undef KB_INT_HITACHI\n#define KB_INT_HITACHI 0\n#undef KB_INT_EXOSITE\n#define KB_INT_EXOSITE 0\n"
                "#undef KB_INT_MHI\n#define KB_INT_MHI 0\n#undef KB_INT_AIRMON\n#define KB_INT_AIRMON 0\n"
-               "#undef KB_INT_DYSON\n#define KB_INT_DYSON 0\n#undef KB_INT_MELECTW\n#define KB_INT_MELECTW 0\n",
+               "#undef KB_INT_DYSON\n#define KB_INT_DYSON 0\n#undef KB_INT_MELECTW\n#define KB_INT_MELECTW 0\n"
+               "#undef KB_INT_MELEC\n#define KB_INT_MELEC 0\n",
                False)  # no brand left
         expect('#undef KB_UI_LANGUAGES\n#define KB_UI_LANGUAGES "xx-nope"\n', False)
         expect('#undef KB_WIFI_PASSWORD\n#define KB_WIFI_PASSWORD "secret12"\n', False)  # no SSID

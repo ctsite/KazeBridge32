@@ -56,9 +56,11 @@ Two ways in, depending on the Wi-Fi part fitted to the air conditioner. Both wer
 | App | Where | Works | Notes |
 |---|---|---|---|
 | [三菱電機空調](https://apps.apple.com/tw/app/id6762345623) | Taiwan | Cloud account, untested | Air conditioners with Mitsubishi Electric Taiwan's IoT module (IoT模組) |
-| MELCloud Home, MELCloud, MELView | Europe, Australia, New Zealand | Not yet | Wi-Fi interfaces such as the MAC-577IF-E: planned, through their local interface where it answers |
+| MELCloud Home, MELCloud, MELView | Europe, Australia, New Zealand | Local network, untested | Wi-Fi interfaces MAC-567IF-E, MAC-577IF(2)-E, MAC-587IF-E, MAC-568IF-E, MAC-578IF-E and MAC-588IF-E. Not the MAC-597IF-E, which has no local interface (its MELCloud Home sign-in is planned) |
 
 **三菱電機空調.** The module talks only to its cloud, so the bridge signs in with the app's email address or mobile number and password (Apple, Google and Facebook sign-in can't be used) and marks the units as reached through the cloud. The cloud reports no room temperature, so Apple Home shows the target temperature in its place, and no energy use. This integration was built from the app alone, without a unit: if you have one, please try it and [report](https://github.com/ctsite/KazeBridge32/issues) what works and what doesn't, with the bridge's log of the sign-in.
+
+**Wi-Fi interfaces (MELCloud and others).** The bridge talks to the interface on your network, without any account, so add it under **Enter IP Address** with the brand Mitsubishi Electric: the interface doesn't announce itself, so a search can't find it. Its address is in your router's list of devices, or on the interface's own page. Reserve that address in your router; if it changes anyway, enter the new one the same way and the bridge moves the unit there. The interface keeps working with its app. Power and energy appear when the unit reports them; on a multi-split system the first indoor unit reports the whole system's use. Built from other open-source projects, without a unit: please [report](https://github.com/ctsite/KazeBridge32/issues) how it works, with the adapter model and the firmware shown on the unit's page.
 
 ## Exosite
 
