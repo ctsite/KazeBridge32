@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON) and a HOTAI dehumidifier through Exosite's cloud run on real devices; Dyson, new in 0.6, and the other Daikin adapters are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
