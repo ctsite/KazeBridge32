@@ -237,7 +237,7 @@
       ['airmon', false], ['dyson', false]].map(function (g) {
       var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
-        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson', keeps_password: g[0] !== 'dyson',
+        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson', keeps_password: g[0] !== 'dyson', cloud: ['hitachi', 'exosite', 'airmon'].indexOf(g[0]) >= 0,
           regions: g[0] === 'dyson' ? DYSON_REGIONS : undefined, region: g[0] === 'dyson' ? a.region || null : undefined} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',

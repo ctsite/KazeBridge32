@@ -65,6 +65,7 @@ static const kb_account_decl_t s_account = {
     .user_label = "email",
     .password_max = 64,
     .keeps_tls = true, // the MQTT connection
+    .cloud_only = true,
 };
 
 static const kb_integration_t s_hitachi = {

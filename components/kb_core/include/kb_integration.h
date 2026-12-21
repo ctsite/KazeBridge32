@@ -97,6 +97,9 @@ typedef struct {
     // page says so. Every other account keeps it, because its session
     // expires and the bridge must sign in again by itself.
     bool token_only;
+    // Every unit of the account is reached through the service's cloud,
+    // never on the local network; the page says so at sign-in.
+    bool cloud_only;
     // The countries or regions the service asks for at sign-in, as ISO
     // 3166-1 alpha-2 codes separated by commas ("AU,AT,TW"), or NULL when
     // it asks for none. The page offers them in a list, named in its own

@@ -70,6 +70,7 @@ static const kb_account_decl_t s_account = {
     .password_max = 64,
     // Requests take a TLS slot each and give it back; MQTT is plain TCP.
     .keeps_tls = false,
+    .cloud_only = true,
 };
 
 static const kb_integration_t s_airmon = {

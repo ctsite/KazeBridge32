@@ -148,6 +148,7 @@
  "acctAgain": "重新登入",
  "acctTitle": "登入 {brand}",
  "acctLead": "橋接器會用這個帳號找出你的 {brand} 裝置，在區網連不到時也透過它控制。",
+ "acctLeadCloud": "橋接器會用這個帳號找出你的 {brand} 裝置，並透過 {brand} 的雲端控制它們。",
  "acctLead.dyson": "橋接器會從這個帳號讀取你的 Dyson 裝置和它們的區網密碼，之後只在區網內控制它們。",
  "acctLead.melectw": "橋接器會用這個帳號找出你的三菱電機冷氣，並透過三菱電機的雲端控制它們。",
  "acctPriv": "{brand} 的登入會過期，橋接器要能自己重新登入，所以密碼會存在這台橋接器裡，也只會傳給 {brand} 的伺服器。",

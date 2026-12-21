@@ -87,4 +87,4 @@ KazeBridge32 is free software: you can redistribute it and/or modify it under th
 
 SPDX-License-Identifier: `GPL-3.0-or-later`
 
-KazeBridge32 is an independent project and is not affiliated with or endorsed by Daikin Industries, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young or Mitsubishi Electric. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Mitsubishi Electric, Smart M-Air, Apple Home, HomeKit and Matter are trademarks of their respective owners.
+KazeBridge32 is an independent project and is not affiliated with or endorsed by Daikin Industries, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson or Mitsubishi Electric. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, Apple Home, HomeKit and Matter are trademarks of their respective owners.

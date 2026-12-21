@@ -153,6 +153,7 @@
  "acctAgain": "Sign In Again",
  "acctTitle": "Sign In to {brand}",
  "acctLead": "The bridge uses this account to find your {brand} devices, and to reach them when they can’t be reached on your network.",
+ "acctLeadCloud": "The bridge uses this account to find your {brand} devices, and controls them through {brand}’s cloud.",
  "acctLead.dyson": "The bridge reads your Dyson devices and their local passwords from this account, then controls them on your network only.",
  "acctLead.melectw": "The bridge uses this account to find your Mitsubishi Electric air conditioners, and controls them through Mitsubishi Electric’s cloud.",
  "acctPriv": "{brand}’s sign-in expires, so your password is kept on this bridge to sign in again by itself. It’s sent only to {brand}’s servers.",

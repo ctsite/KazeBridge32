@@ -226,10 +226,10 @@ class Bridge:
         if sc["integrations"] == "all" and not self.reduced():
             self.integrations += [
                 {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
-                {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email"},
-                {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email"},
+                {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email", "cloud": True},
+                {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email", "cloud": True},
                 {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
-                {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email"},
+                {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email", "cloud": True},
                 # Sign-in takes a code Dyson emails (account.code).
                 # Its password isn't kept (account.keeps_password).
                 {"id": "dyson", "brand": "Dyson", "probe": False, "account": "email", "code": True,
@@ -471,7 +471,8 @@ class Bridge:
                 a = self.accounts[g["id"]]
                 # The user name only goes to a signed-in page, as on the bridge.
                 acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
-                        "code": bool(g.get("code")), "keeps_password": not g.get("token_only")}
+                        "code": bool(g.get("code")), "keeps_password": not g.get("token_only"),
+                        "cloud": bool(g.get("cloud"))}
                 if g.get("regions"):
                     acct.update(regions=g["regions"], region=a.get("region"))
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,

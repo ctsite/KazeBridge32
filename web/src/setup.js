@@ -588,7 +588,7 @@ SHEETS.acct = function (sh) {
   }
   var ready = (S.v.acu || '').length && (S.v.acp || '').length && (!a.regions || S.v.acr);
   var lead = 'acctLead.' + sh.id;
-  return sheetHead(t('acctTitle', {brand: g.brand}), t(lead in BASE ? lead : 'acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
+  return sheetHead(t('acctTitle', {brand: g.brand}), t(lead in BASE ? lead : a.cloud ? 'acctLeadCloud' : 'acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
     (a.regions ? '<label class="lbl" for="acr">' + T('acctRegion') + '</label><select id="acr" class="in" data-i="v" autocomplete="country">' +
       regionOpts(a.regions, S.v.acr) + '</select>' : '') +
     '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : ul === 'email_phone' ? 'acctEmailPhone' : 'acctUser') + '</label>' +
