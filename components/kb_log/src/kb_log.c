@@ -177,6 +177,65 @@ static void capture(const char *line)
     store(level, tag, tag_len, msg, msg_len);
 }
 
+// A line may arrive in pieces: the Wi-Fi driver writes the prefix
+// ("W (123) wifi:") and the message in two calls. A prefix with nothing
+// after its tag is held until the same task writes the message; a prefixed
+// line from that task drops it. Other pieces stay lines of their own, as
+// Matter's are (it writes its prefix and line break around the hook).
+static char s_part[LINE_BUF];
+static size_t s_part_len;
+static TaskHandle_t s_part_task;
+
+static bool has_prefix(const char *s)
+{
+    return s[0] && strchr("IWEDV", s[0]) && s[1] == ' ' && s[2] == '(';
+}
+
+// "W (123) wifi:", nothing but spaces and line breaks after the tag's colon.
+static bool prefix_only(const char *s)
+{
+    const char *p = has_prefix(s) ? strstr(s, ") ") : NULL;
+    p = p ? strchr(p + 2, ':') : NULL;
+    if (!p) {
+        return false;
+    }
+    for (p++; *p; p++) {
+        if (*p != ' ' && *p != '\r' && *p != '\n') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void assemble(TaskHandle_t self, const char *piece)
+{
+    size_t n = strlen(piece);
+    if (!n) {
+        return;
+    }
+    if (s_part_len && s_part_task == self && !has_prefix(piece)) {
+        while (s_part_len > 0 && (s_part[s_part_len - 1] == '\n' || s_part[s_part_len - 1] == '\r')) {
+            s_part_len--;
+        }
+        size_t room = sizeof(s_part) - 1 - s_part_len;
+        memcpy(s_part + s_part_len, piece, n < room ? n : room);
+        s_part[s_part_len + (n < room ? n : room)] = '\0';
+        s_part_len = 0;
+        capture(s_part);
+        return;
+    }
+    if (s_part_task == self) {
+        s_part_len = 0;
+    }
+    if (prefix_only(piece) && n < sizeof(s_part)) {
+        memcpy(s_part, piece, n + 1);
+        s_part_len = n;
+        s_part_task = self;
+        return;
+    }
+    capture(piece);
+}
+
 static int hook_vprintf(const char *fmt, va_list args)
 {
     va_list copy;
@@ -194,7 +253,7 @@ static int hook_vprintf(const char *fmt, va_list args)
     }
     s_writer = self;
     vsnprintf(s_line, sizeof(s_line), fmt, copy);
-    capture(s_line);
+    assemble(self, s_line);
     s_writer = NULL;
     xSemaphoreGive(s_lock);
     va_end(copy);
