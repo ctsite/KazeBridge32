@@ -203,7 +203,7 @@ The lists have no model and no MAC. `Data` null or absent reads as no devices.
 ### Polls and limits
 
 - A poll every 60 s per unit, at least 500 ms between requests bridge-wide, and none for 60 s after HTTP 429. No rate limit is known.
-- Every request runs in one cloud task (8 KB stack, gone after two idle minutes) and takes a TLS slot for its duration. A poll that can't get its turn within 6 s is skipped, not failed.
+- Every request runs in one cloud task (8 KB stack, gone after two idle minutes). The requests of one job share one connection and one TLS slot, held until the job ends: a device list refused for no family, the token renewal and the list again cost one TLS handshake (about 2 s on the chip) instead of three, which brought this integration's part of a search, for an account in no family, from about 11 s to about 5 s (measured on an ESP32-S3, 2026-12-21; the cloud kept the connection open). When the cloud closes the connection after an answer, or has closed the kept one before reading the next request, the bridge connects again, once. A poll that can't get its turn within 6 s is skipped, not failed.
 - Cost: one HTTPS request per unit per minute; the session keeps no memory between requests beyond the tokens.
 
 ### Never send

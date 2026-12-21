@@ -264,9 +264,39 @@ static void report(kb_account_state_t state, const char *err)
 
 // One request. On ESP_OK, *status and *resp (malloc'd, NUL-terminated) hold
 // the answer; a reply longer than RESP_CAP is an error.
-static esp_err_t https(esp_http_client_method_t method, const char *path, const char *body, const char *token,
-                       int *status, char **resp, char *err, size_t err_len)
+// One connection for the requests of one job, such as a device list, the
+// token renewal it asks for and the list again: one TLS handshake, about
+// 2 s on the chip, instead of one per request. It holds a TLS slot until
+// the job ends. The cloud may close it after any answer; the next request
+// then connects again.
+typedef struct {
+    esp_http_client_handle_t c;
+    bool slot;  // holds a TLS slot
+    bool open;  // connected, and the last answer allows another request
+} conn_t;
+
+static void conn_close(conn_t *k)
 {
+    if (k->c) {
+        esp_http_client_close(k->c);
+        esp_http_client_cleanup(k->c);
+        k->c = NULL;
+    }
+    if (k->slot) {
+        kb_core_tls_release();
+        k->slot = false;
+    }
+    k->open = false;
+}
+
+// A request on `k`, or on a connection of its own when `k` is NULL.
+static esp_err_t https(conn_t *k, esp_http_client_method_t method, const char *path, const char *body,
+                       const char *token, int *status, char **resp, char *err, size_t err_len)
+{
+    conn_t own = {0};
+    if (!k) {
+        k = &own;
+    }
     *resp = NULL;
     int64_t now = esp_timer_get_time();
     if (now < g.paused_until_us) {
@@ -285,29 +315,38 @@ static esp_err_t https(esp_http_client_method_t method, const char *path, const 
         snprintf(err, err_len, "out of memory");
         return ESP_ERR_NO_MEM;
     }
-    if (!kb_core_tls_acquire(TLS_WAIT_MS)) {
+    if (!k->slot && !kb_core_tls_acquire(TLS_WAIT_MS)) {
         free(buf);
         free(auth);
         snprintf(err, err_len, "no TLS slot free");
         return ESP_ERR_TIMEOUT;
     }
+    k->slot = true;
     char url[192];
     snprintf(url, sizeof(url), ME_API_BASE "%s", path);
-    char agent[48]; // the app description holds at most 31 characters of version
-    snprintf(agent, sizeof(agent), "KazeBridge32/%s", version());
-    esp_http_client_config_t cfg = {
-        .url = url,
-        .method = method,
-        .timeout_ms = HTTP_TIMEOUT_MS,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .user_agent = agent,
-        .buffer_size = 1024,
-        .buffer_size_tx = 2048, // the bearer token goes in a header
-        .disable_auto_redirect = true,
-    };
-    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!k->c) {
+        char agent[48]; // the app description holds at most 31 characters of version
+        snprintf(agent, sizeof(agent), "KazeBridge32/%s", version());
+        esp_http_client_config_t cfg = {
+            .url = url,
+            .method = method,
+            .timeout_ms = HTTP_TIMEOUT_MS,
+            .crt_bundle_attach = esp_crt_bundle_attach,
+            .user_agent = agent,
+            .buffer_size = 1024,
+            .buffer_size_tx = 2048, // the bearer token goes in a header
+            .disable_auto_redirect = true,
+        };
+        k->c = esp_http_client_init(&cfg);
+        k->open = false;
+    } else {
+        // Same host: the connection stays.
+        esp_http_client_set_url(k->c, url);
+        esp_http_client_set_method(k->c, method);
+    }
+    esp_http_client_handle_t c = k->c;
     if (!c) {
-        kb_core_tls_release();
+        conn_close(k);
         free(buf);
         free(auth);
         snprintf(err, err_len, "out of memory");
@@ -316,19 +355,35 @@ static esp_err_t https(esp_http_client_method_t method, const char *path, const 
     esp_http_client_set_header(c, "Accept", "application/json");
     if (body) {
         esp_http_client_set_header(c, "Content-Type", "application/json");
+    } else {
+        esp_http_client_delete_header(c, "Content-Type");
     }
     if (auth) {
         sprintf(auth, "Bearer %s", token);
         esp_http_client_set_header(c, "Authorization", auth);
+    } else {
+        esp_http_client_delete_header(c, "Authorization");
     }
     int blen = body ? (int)strlen(body) : 0;
-    g.last_us = esp_timer_get_time();
-    esp_err_t e = esp_http_client_open(c, blen);
-    if (e == ESP_OK && blen && esp_http_client_write(c, body, blen) != blen) {
-        e = ESP_FAIL;
-    }
-    if (e == ESP_OK && esp_http_client_fetch_headers(c) < 0) {
-        e = ESP_FAIL;
+    bool reused = k->open;
+    esp_err_t e;
+    for (;;) {
+        g.last_us = esp_timer_get_time();
+        e = esp_http_client_open(c, blen);
+        if (e == ESP_OK && blen && esp_http_client_write(c, body, blen) != blen) {
+            e = ESP_FAIL;
+        }
+        if (e == ESP_OK && esp_http_client_fetch_headers(c) < 0) {
+            e = ESP_FAIL;
+        }
+        if (e == ESP_OK || !reused) {
+            break;
+        }
+        // The cloud closed the connection kept from the last answer before
+        // reading this request: connect again, once.
+        ESP_LOGI(TAG_HTTP, ME_BRAND " cloud closed the kept connection; connecting again");
+        esp_http_client_close(c);
+        reused = false;
     }
     size_t len = 0;
     bool too_long = false;
@@ -348,9 +403,15 @@ static esp_err_t https(esp_http_client_method_t method, const char *path, const 
         }
         buf[len] = '\0';
     }
-    esp_http_client_close(c);
-    esp_http_client_cleanup(c);
-    kb_core_tls_release();
+    // Kept only after a whole answer that allows another request.
+    k->open = e == ESP_OK && !too_long && esp_http_client_is_complete_data_received(c) &&
+              esp_http_client_is_persistent_connection(c);
+    if (!k->open) {
+        esp_http_client_close(c);
+    }
+    if (k == &own) {
+        conn_close(k);
+    }
     g.last_us = esp_timer_get_time();
     if (auth) {
         memset(auth, 0, strlen(auth));
@@ -384,7 +445,7 @@ static bool login_refused(int status)
     return status >= 400 && status < 500 && status != 408 && status != 429;
 }
 
-static esp_err_t do_login(const char *user, const char *password, bool own, char *err, size_t err_len)
+static esp_err_t do_login(conn_t *k, const char *user, const char *password, bool own, char *err, size_t err_len)
 {
     ensure_device_key();
     lock();
@@ -398,7 +459,7 @@ static esp_err_t do_login(const char *user, const char *password, bool own, char
     }
     int status = 0;
     char *resp = NULL;
-    esp_err_t e = https(HTTP_METHOD_POST, ME_PATH_LOGIN, body, NULL, &status, &resp, err, err_len);
+    esp_err_t e = https(k, HTTP_METHOD_POST, ME_PATH_LOGIN, body, NULL, &status, &resp, err, err_len);
     wipe_free(body);
     if (e == ESP_ERR_NOT_FINISHED) {
         return ESP_FAIL; // paused: the cloud is unreachable for now
@@ -440,7 +501,7 @@ static esp_err_t do_login(const char *user, const char *password, bool own, char
 }
 
 // Sign in again with the stored login.
-static esp_err_t login_stored(char *err, size_t err_len)
+static esp_err_t login_stored(conn_t *k, char *err, size_t err_len)
 {
     int64_t now = esp_timer_get_time();
     lock();
@@ -467,7 +528,7 @@ static esp_err_t login_stored(char *err, size_t err_len)
         return ESP_ERR_INVALID_STATE;
     }
     ESP_LOGI(TAG, ME_BRAND ": signing in to the cloud with the stored account");
-    esp_err_t e = do_login(u, p, false, err, err_len);
+    esp_err_t e = do_login(k, u, p, false, err, err_len);
     cJSON_Delete(doc);
     if (e == ESP_OK) {
         report(KB_ACCOUNT_CONNECTED, NULL);
@@ -490,7 +551,7 @@ static esp_err_t login_stored(char *err, size_t err_len)
     return e;
 }
 
-static esp_err_t do_refresh(char *err, size_t err_len)
+static esp_err_t do_refresh(conn_t *k, char *err, size_t err_len)
 {
     lock();
     char *rt = dup_locked(g.refresh);
@@ -512,7 +573,7 @@ static esp_err_t do_refresh(char *err, size_t err_len)
     }
     int status = 0;
     char *resp = NULL;
-    esp_err_t e = https(HTTP_METHOD_POST, ME_PATH_REFRESH, body, at, &status, &resp, err, err_len);
+    esp_err_t e = https(k, HTTP_METHOD_POST, ME_PATH_REFRESH, body, at, &status, &resp, err, err_len);
     wipe_free(body);
     wipe_free(at);
     if (e != ESP_OK) {
@@ -541,7 +602,7 @@ static esp_err_t do_refresh(char *err, size_t err_len)
     return e;
 }
 
-static esp_err_t ensure_session(char *err, size_t err_len)
+static esp_err_t ensure_session(conn_t *k, char *err, size_t err_len)
 {
     lock();
     bool stopped = g.stopped, have = g.access != NULL, loaded = g.tokens_loaded;
@@ -556,7 +617,7 @@ static esp_err_t ensure_session(char *err, size_t err_len)
         have = g.access != NULL;
         unlock();
     }
-    return have ? ESP_OK : login_stored(err, err_len);
+    return have ? ESP_OK : login_stored(k, err, err_len);
 }
 
 // A request with the access token; a refusal of the token renews it, or
@@ -564,11 +625,11 @@ static esp_err_t ensure_session(char *err, size_t err_len)
 // device list refused for no family, even with a renewed token (one issued
 // before the family was made may not reach it), unless the sign-in said
 // the account is in one.
-static esp_err_t call(job_t *job)
+static esp_err_t call_on(conn_t *k, job_t *job)
 {
     esp_err_t e = ESP_FAIL;
     for (int attempt = 0; attempt < 2; attempt++) {
-        e = ensure_session(job->err, sizeof(job->err));
+        e = ensure_session(k, job->err, sizeof(job->err));
         if (e != ESP_OK) {
             return e;
         }
@@ -581,7 +642,7 @@ static esp_err_t call(job_t *job)
         }
         wipe_free(job->resp);
         job->resp = NULL;
-        e = https(job->method, job->path, job->body, token, &job->status, &job->resp, job->err, sizeof(job->err));
+        e = https(k, job->method, job->path, job->body, token, &job->status, &job->resp, job->err, sizeof(job->err));
         wipe_free(token);
         if (e != ESP_OK) {
             return e;
@@ -600,7 +661,7 @@ static esp_err_t call(job_t *job)
         }
         if (token_refused && attempt == 0) {
             ESP_LOGI(TAG, ME_BRAND ": the access token expired (code %s)", code[0] ? code : "none");
-            if (do_refresh(job->err, sizeof(job->err)) != ESP_OK) {
+            if (do_refresh(k, job->err, sizeof(job->err)) != ESP_OK) {
                 lock();
                 free_tokens();
                 g.tokens_loaded = true; // don't reuse the stored, expired ones
@@ -610,7 +671,7 @@ static esp_err_t call(job_t *job)
         }
         if (no_family && attempt == 0) {
             ESP_LOGI(TAG, ME_BRAND ": refused for no family (code %s); renewing the token once", code);
-            if (do_refresh(job->err, sizeof(job->err)) == ESP_OK) {
+            if (do_refresh(k, job->err, sizeof(job->err)) == ESP_OK) {
                 continue;
             }
         }
@@ -633,6 +694,14 @@ static esp_err_t call(job_t *job)
     return e;
 }
 
+static esp_err_t call(job_t *job)
+{
+    conn_t k = {0};
+    esp_err_t e = call_on(&k, job);
+    conn_close(&k);
+    return e;
+}
+
 // ---- The cloud task ------------------------------------------------------------------
 
 static void worker(void *arg)
@@ -644,7 +713,7 @@ static void worker(void *arg)
             g.job = NULL;
             job->err[0] = '\0';
             if (job->type == JOB_LOGIN) {
-                job->result = do_login(job->user, job->password, true, job->err, sizeof(job->err));
+                job->result = do_login(NULL, job->user, job->password, true, job->err, sizeof(job->err));
             } else {
                 job->result = call(job);
             }
@@ -661,7 +730,7 @@ static void worker(void *arg)
             if (xSemaphoreTake(g.gate, 0) == pdTRUE) {
                 g.bg_login = false;
                 char err[64];
-                ensure_session(err, sizeof(err));
+                ensure_session(NULL, err, sizeof(err));
                 xSemaphoreGive(g.gate);
             }
             continue;
