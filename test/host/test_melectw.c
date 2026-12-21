@@ -59,6 +59,16 @@ static void test_envelope(void)
 
     CHECK(!me_code_is_token("40019"));
     CHECK(!me_code_is_token(""));
+
+    // A device list refused for an account in no family.
+    root = reply("no_family.json", &r);
+    CHECK(!r.success);
+    CHECK(me_refusal_no_family(403, r.code));
+    CHECK(!me_refusal_no_family(401, r.code));
+    CHECK(!me_code_is_token(r.code));
+    cJSON_Delete(root);
+    CHECK(!me_refusal_no_family(403, "40302"));
+    CHECK(!me_refusal_no_family(403, NULL));
     CHECK(me_reply_parse("not json", &r) == NULL);
     CHECK(me_reply_parse(NULL, &r) == NULL);
     // A number for a code reads as its digits.
@@ -101,6 +111,7 @@ static void test_sign_in(void)
     CHECK(me_parse_tokens(r.data, &access, &refresh));
     CHECK_STR(access, "access-token-fake-0001");
     CHECK_STR(refresh, "refresh-token-fake-0001");
+    CHECK_INT(me_parse_has_family(r.data), 0);
     free(access);
     free(refresh);
     cJSON_Delete(root);
@@ -108,6 +119,10 @@ static void test_sign_in(void)
     CHECK(r.success && !r.pascal);
     CHECK(me_parse_tokens(r.data, &access, &refresh));
     CHECK_STR(access, "access-token-fake-0002");
+    CHECK_INT(me_parse_has_family(r.data), -1);
+    o = cJSON_Parse("{\"hasGroup\":true}");
+    CHECK_INT(me_parse_has_family(o), 1);
+    cJSON_Delete(o);
     free(access);
     free(refresh);
     cJSON_Delete(root);

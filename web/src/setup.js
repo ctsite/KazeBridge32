@@ -259,6 +259,12 @@ function skel(label, n) {
   return '<div role="status" aria-label="' + esc(label) + '">' + new Array((n || 2) + 1).join(r) + '</div>';
 }
 function noteRow(text, cls) { return '<div class="r"><span class="tx t2' + (cls ? ' ' + cls : '') + '" style="margin:0">' + esc(text) + '</span></div>'; }
+// An account whose device list came back empty; a brand may say where its
+// devices come from.
+function acctNone(id) {
+  var k = 'acctNone.' + id;
+  return t(k in BASE ? k : 'acctNone');
+}
 function acctIds(st) {
   return integrations().filter(function (g) { return g.account && (st ? (g.account.state || 'none') === st : true); });
 }
@@ -288,7 +294,7 @@ function acctSection(g, list, run) {
     var failed = S.disc && (S.disc.failed || []).indexOf(g.id) >= 0;
     rows += run ? skel(t('findingTextAny')) : failed ?
       '<div class="r"><span class="tx bad" style="margin:0">' + T('acctListFail', {brand: g.brand}) + '</span>' +
-        '<button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>' : noteRow(t('acctNone'));
+        '<button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>' : noteRow(acctNone(g.id));
   }
   return h + (rows ? card(rows, 't0') : '') + '</section>';
 }
@@ -625,7 +631,7 @@ function devsView(sh, g) {
   if (run) rows += skel(t('acctDevsWait', v), list.length ? 1 : 2);
   else if (!list.length) {
     rows += failed ? '<div class="r"><span class="tx bad" style="margin:0">' + T('acctListFail', v) + '</span>' +
-      '<button type="button" class="pill" data-a="devsAgain">' + T('searchAgain') + '</button></div>' : noteRow(t('acctNone'));
+      '<button type="button" class="pill" data-a="devsAgain">' + T('searchAgain') + '</button></div>' : noteRow(acctNone(sh.id));
   }
   // Something to add, or still looking: "Not Now" and "Add". Otherwise
   // the sheet has said all it can, and one button ends it.

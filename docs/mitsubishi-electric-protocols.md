@@ -8,7 +8,7 @@ Mitsubishi Electric air conditioners reach a network in three unrelated ways, de
 | [MELCloud Home](#part-2-melcloud-home) | European units on MAC-567/577/587/597 Wi-Fi interfaces with the **MELCloud Home** app | Cloud | MELCloud Home (Cognito behind an OAuth front) |
 | [Local `/smart`](#part-3-local-smart) | MAC-567/577/587 (Europe), MAC-568/578/588 (Australia, New Zealand) and some Japanese built-in units, whatever cloud they use | Local network, plain HTTP | None |
 
-This page is the spec of the `melectw` integration (`components/kb_int_melectw`, Part 1) and the research for the international one (Parts 2 and 3, not built yet). Part 1 was read from the Taiwanese app; apart from one refusal (see [Requests](#requests)), no reply of the service has been seen, and no unit has been reached. Reports from people with these units help (see [What testers should report](#what-testers-should-report)).
+This page is the spec of the `melectw` integration (`components/kb_int_melectw`, Part 1) and the research for the international one (Parts 2 and 3, not built yet). Part 1 was read from the Taiwanese app. On 2026-12-21 a bridge signed in to an account without devices (see [Sign-in](#sign-in) and [Device lists](#device-lists)); no unit has been reached. Reports from people with these units help (see [What testers should report](#what-testers-should-report)).
 
 Marking used below: **read** = read from the app or a reference's code; **inferred** = concluded from what was read, not seen on the wire; **unknown** = needs an account or a unit.
 
@@ -101,7 +101,7 @@ The app is proprietary. The bridge implements the protocol from this description
 - **GET with an id.** The id is appended to a path that ends in `/`, for example `UserDevice/GetAirConditioner/<device id>`. The bridge only uses ids of letters, digits, `-` and `_`, which need no escaping.
 - **Request bodies** use **camelCase** keys as the app's models name them (`deviceId`, `isPower`, `acMode`); absent fields are omitted (read).
 - **Replies** use **PascalCase** keys (`DeviceId`, `ACMode`): the app decodes them by lowering the first letter (read). The bridge reads keys without regard to case, so either works.
-- **Envelope:** `{"Status": {"Success", "Code", "Message"}, "Data": <payload>}`. Seen on the wire on 2026-12-21: a request without a token answers HTTP 401 with `{"Status":{"Success":false,"Code":"40101","Message":"…"}}`, the message saying that the access token is invalid or expired. The app also handles the codes `40019`, `40044`, `40064`, `40102` and `40301` (read; meanings unknown, 401xx presumably token problems). The bridge counts a reply as refused when the HTTP status isn't 2xx or `Success` is false, and treats HTTP 401 or a `401xx` code as a token refusal.
+- **Envelope:** `{"Status": {"Success", "Code", "Message"}, "Data": <payload>}`. Seen on the wire on 2026-12-21: a request without a token answers HTTP 401 with `{"Status":{"Success":false,"Code":"40101","Message":"…"}}`, the message saying that the access token is invalid or expired. Success carries the code `200` (seen). The app also handles the codes `40019`, `40044`, `40064`, `40102` and `40301` (read; 401xx presumably token problems, `40301` an account in no family, see [Device lists](#device-lists)). The bridge counts a reply as refused when the HTTP status isn't 2xx or `Success` is false, and treats HTTP 401 or a `401xx` code as a token refusal.
 - **No polling in the app.** The app reads a unit when its page opens or is pulled to refresh (read). The cloud keeps the module's last report.
 
 ### Sign-in
@@ -122,9 +122,9 @@ The app is proprietary. The bridge implements the protocol from this description
 | `notifyToken` | The push token. The bridge has none and sends `""`; whether the service accepts that is unknown |
 | `deviceModel`, `deviceSystemVersion` | Free text: the bridge names itself and its version rather than pose as a phone |
 
-Reply `Data`: `UserId`, `AccessToken`, `AccessTokenExpiresAt`, `RefreshToken`, `RefreshTokenExpiresAt` (expiry formats unknown, so the bridge doesn't read them) and `HasGroup`.
+Reply `Data`: `UserId`, `AccessToken`, `AccessTokenExpiresAt`, `RefreshToken`, `RefreshTokenExpiresAt` (expiry formats unknown, so the bridge doesn't read them) and `HasGroup`, whether the account is in a family (below); the bridge logs it. Seen on 2026-12-21: HTTP 200, about 600 bytes, PascalCase, `Success` true, code `200`.
 
-**Renewal.** `POST UserAuth/RefreshToken` with `{"refreshToken", "deviceKey"}` returns `Data` `{AccessToken, RefreshToken}`. The bridge sends the old access token with it too, keeps a new refresh token when one comes, and stores both. A token refusal renews and repeats the request once; when renewal is refused, the stored login signs in again, at most every ten minutes and never after the service rejected the stored password.
+**Renewal.** `POST UserAuth/RefreshToken` with `{"refreshToken", "deviceKey"}` returns `Data` `{AccessToken, RefreshToken}` (seen working on 2026-12-21). The bridge sends the old access token with it too, keeps a new refresh token when one comes, and stores both. A token refusal renews and repeats the request once; when renewal is refused, the stored login signs in again, at most every ten minutes and never after the service rejected the stored password.
 
 **Profile.** `GET General/GetUserInfo` returns `UserId`, `NickName`, `PhoneNumber`, `Email` and more. The bridge doesn't use it.
 
@@ -147,7 +147,9 @@ Reply `Data`: `UserId`, `AccessToken`, `AccessTokenExpiresAt`, `RefreshToken`, `
 | 8 | Lossnay |
 | 9 | dryer |
 
-The lists have no model and no MAC. An empty account's reply is unknown; `Data` null or absent reads as no devices.
+The lists have no model and no MAC. `Data` null or absent reads as no devices.
+
+**Families.** Devices belong to a family (`UserGroup`), which the app asks a new account to create or join before anything else ("create or join a family to manage devices together"). On 2026-12-21 both lists answered an account without devices HTTP 403 with code `40301`, read as "in no family" (inferred from the app's screen and `HasGroup`; the sign-in that would show `HasGroup` false came before the bridge logged it). The bridge renews the token once, in case one issued before the family was made doesn't reach it, then counts the account as having no devices, not as a list it couldn't read; the page tells the person to create or join a family in the app. Never create or join one from the bridge.
 
 ### Status
 
@@ -217,7 +219,8 @@ The protocol was read from the app and not seen on the wire, so the bridge logs 
 
 ### What testers should report
 
-- Whether sign-in works, and what the log says about it (the line `sign-in reply HTTP …`).
+- Whether sign-in works, and what the log says about it (the lines `sign-in reply HTTP …` and `signed in to the cloud; …`).
+- Whether an account in a family lists its devices, and whether one that has just made a family does without signing in again.
 - Whether the app on the phone stays signed in while the bridge uses the same account.
 - How many fan levels Apple Home or the bridge's page offers, and whether each matches a level in the app.
 - Whether swing, the setpoint range and half degrees match the app.

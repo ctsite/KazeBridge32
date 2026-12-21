@@ -119,6 +119,7 @@
  "srcLocal": "在你的區網裡",
  "noneHere": "這個網路裡沒有找到。",
  "acctNone": "這個帳號裡沒有裝置。",
+ "acctNone.melectw": "這個帳號裡沒有裝置。請先在「三菱電機空調」App 建立或加入家庭並加入冷氣，再重新搜尋。",
  "acctListFail": "無法從 {brand} 取得裝置清單。",
  "addN": "加入 {n} 台空調",
  "addAnyN": "加入 {n} 台裝置",

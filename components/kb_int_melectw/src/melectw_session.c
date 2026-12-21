@@ -403,9 +403,12 @@ static esp_err_t do_login(const char *user, const char *password, bool own, char
     log_reply("sign-in", status, resp, &r, root != NULL);
     char *access = NULL, *refresh = NULL;
     if (status == 200 && root && r.success && me_parse_tokens(r.data, &access, &refresh)) {
+        int family = me_parse_has_family(r.data);
         if (set_tokens(access, refresh, own)) {
             save_tokens();
-            ESP_LOGI(TAG, ME_BRAND ": signed in to the cloud");
+            ESP_LOGI(TAG, ME_BRAND ": signed in to the cloud; %s", family > 0 ? "the account is in a family"
+                                                                  : family == 0 ? "the account is in no family yet"
+                                                                                : "family not stated");
         } else {
             snprintf(err, err_len, "signed out");
             e = ESP_ERR_INVALID_STATE;
@@ -546,7 +549,9 @@ static esp_err_t ensure_session(char *err, size_t err_len)
 }
 
 // A request with the access token; a refusal of the token renews it, or
-// signs in again, and repeats the request once.
+// signs in again, and repeats the request once. ESP_ERR_NOT_ALLOWED: the
+// account belongs to no family, even with a renewed token (one issued
+// before the family was made may not reach it).
 static esp_err_t call(job_t *job)
 {
     esp_err_t e = ESP_FAIL;
@@ -572,6 +577,7 @@ static esp_err_t call(job_t *job)
         me_reply_t r;
         cJSON *root = me_reply_parse(job->resp, &r);
         bool token_refused = job->status == 401 || (root && !r.success && me_code_is_token(r.code));
+        bool no_family = root && !r.success && me_refusal_no_family(job->status, r.code);
         char code[ME_CODE_LEN];
         snprintf(code, sizeof(code), "%s", r.code);
         bool ok = job->status >= 200 && job->status < 300 && (!root || r.success);
@@ -589,6 +595,16 @@ static esp_err_t call(job_t *job)
                 unlock();
             }
             continue;
+        }
+        if (no_family && attempt == 0) {
+            ESP_LOGI(TAG, ME_BRAND ": refused for no family (code %s); renewing the token once", code);
+            if (do_refresh(job->err, sizeof(job->err)) == ESP_OK) {
+                continue;
+            }
+        }
+        if (no_family) {
+            snprintf(job->err, sizeof(job->err), "the account is in no family (code %s)", code);
+            return ESP_ERR_NOT_ALLOWED;
         }
         if (job->status == 429) {
             snprintf(job->err, sizeof(job->err), "HTTP 429, cloud paused for 60 s");
@@ -818,12 +834,18 @@ static void report_devices(const me_device_t *d, int n, bool ac_list, kb_found_c
     }
 }
 
+#define LIST_NO_FAMILY (-2)
+
+// The number of devices in a list, -1 when it couldn't be read, or
+// LIST_NO_FAMILY when the account is in no family, and so has none.
 static int read_list(const char *path, me_device_t *d, int max, char *err, size_t err_len)
 {
     job_t job;
     esp_err_t e = get(path, LIST_GATE_MS, &job);
     int n = -1;
-    if (e == ESP_OK) {
+    if (e == ESP_ERR_NOT_ALLOWED) {
+        n = LIST_NO_FAMILY;
+    } else if (e == ESP_OK) {
         me_reply_t r;
         cJSON *root = me_reply_parse(job.resp, &r);
         if (root && (r.data == NULL || cJSON_IsNull(r.data))) {
@@ -859,22 +881,31 @@ esp_err_t me_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
     int n_ac = read_list(ME_PATH_AC_LIST, d, MAX_DEVICES, err, sizeof(err));
     if (n_ac > 0) {
         report_devices(d, n_ac, true, found, ctx);
-    } else if (n_ac < 0) {
+    } else if (n_ac == -1) {
         ESP_LOGW(TAG, ME_BRAND ": air conditioner list not read: %s", err);
     }
-    int n_other = read_list(ME_PATH_OTHER_LIST, d, MAX_DEVICES, err, sizeof(err));
-    if (n_other > 0) {
-        report_devices(d, n_other, false, found, ctx);
-    } else if (n_other < 0) {
-        ESP_LOGW(TAG, ME_BRAND ": ventilation list not read: %s", err);
+    int n_other = 0;
+    if (n_ac != LIST_NO_FAMILY) {
+        // An account in no family has nothing in either list.
+        n_other = read_list(ME_PATH_OTHER_LIST, d, MAX_DEVICES, err, sizeof(err));
+        if (n_other > 0) {
+            report_devices(d, n_other, false, found, ctx);
+        } else if (n_other == -1) {
+            ESP_LOGW(TAG, ME_BRAND ": ventilation list not read: %s", err);
+        }
     }
     free(d);
+    if (n_ac == LIST_NO_FAMILY) {
+        ESP_LOGI(TAG, ME_BRAND ": the account is in no family, so it has no devices; "
+                               "they appear once it makes or joins one in the app");
+        return ESP_OK;
+    }
     if (n_ac >= 0) {
         ESP_LOGI(TAG, ME_BRAND ": %d air conditioners, %d other devices on the account", n_ac,
                  n_other > 0 ? n_other : 0);
     }
     // An empty list that couldn't be read is not an account without devices.
-    return n_ac < 0 && n_other <= 0 ? ESP_FAIL : ESP_OK;
+    return n_ac == -1 && n_other <= 0 ? ESP_FAIL : ESP_OK;
 }
 
 // ---- Units ---------------------------------------------------------------------
@@ -1026,7 +1057,7 @@ esp_err_t me_unit_apply(me_unit_t *u, const kb_change_t *chg)
     wipe_free(job.resp);
     if (e != ESP_OK) {
         kb_unit_set_error(u->unit, "The " ME_BRAND " cloud did not take the command: %s", job.err);
-        return e == ESP_ERR_NOT_FINISHED ? ESP_ERR_TIMEOUT : e;
+        return e == ESP_ERR_NOT_FINISHED ? ESP_ERR_TIMEOUT : e == ESP_ERR_NOT_ALLOWED ? ESP_FAIL : e;
     }
     u->ac = after;
     u->sent = after;

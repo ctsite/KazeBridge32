@@ -59,6 +59,11 @@ cJSON *me_reply_parse(const char *text, me_reply_t *out);
 // Whether a refusal means the access token is no longer good (code 401xx).
 bool me_code_is_token(const char *code);
 
+// Whether a refusal means the account belongs to no family (HTTP 403, code
+// 40301, seen on the device lists of an account without devices). Devices
+// live in a family, which the app asks a new account to create or join.
+bool me_refusal_no_family(int http_status, const char *code);
+
 // ---- Sign-in ---------------------------------------------------------------
 
 // JSON bodies; the caller frees them (they hold secrets). NULL when out of
@@ -71,6 +76,9 @@ char *me_refresh_body(const char *refresh_token, const char *device_key);
 // *refresh is NULL when the reply carries none. false without an access
 // token.
 bool me_parse_tokens(const cJSON *data, char **access, char **refresh);
+
+// HasGroup in a sign-in reply's Data: 1 in a family, 0 in none, -1 absent.
+int me_parse_has_family(const cJSON *data);
 
 // A random UUID string from 16 random bytes: "8-4-4-4-12" upper case.
 void me_uuid(const uint8_t random[16], char out[37]);

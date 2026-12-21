@@ -126,6 +126,11 @@ bool me_code_is_token(const char *code)
     return code && !strncmp(code, "401", 3);
 }
 
+bool me_refusal_no_family(int http_status, const char *code)
+{
+    return http_status == 403 && code && !strcmp(code, "40301");
+}
+
 // ---- Sign-in -------------------------------------------------------------------
 
 static char *print_delete(cJSON *o)
@@ -188,6 +193,12 @@ bool me_parse_tokens(const cJSON *data, char **access, char **refresh)
         return false;
     }
     return true;
+}
+
+int me_parse_has_family(const cJSON *data)
+{
+    const cJSON *v = item(data, "HasGroup");
+    return cJSON_IsBool(v) ? cJSON_IsTrue(v) : -1;
 }
 
 void me_uuid(const uint8_t random[16], char out[37])

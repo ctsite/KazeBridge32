@@ -121,6 +121,7 @@
  "srcLocal": "On your network",
  "noneHere": "None found on this network.",
  "acctNone": "No devices on this account.",
+ "acctNone.melectw": "No devices on this account. In the 三菱電機空調 app, create or join a family and add your air conditioners to it, then search again.",
  "acctListFail": "Couldn’t get the device list from {brand}.",
  "add1": "Add 1 Air Conditioner",
  "addN": "Add {n} Air Conditioners",
