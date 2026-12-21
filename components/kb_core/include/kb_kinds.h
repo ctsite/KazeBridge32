@@ -128,6 +128,13 @@ typedef struct {
     float voc;                        // volatile organic compounds, an index 0..10 (Dyson's)
     float no2;                        // nitrogen dioxide, an index 0..10 (Dyson's)
     float hcho;                       // formaldehyde, mg/m³
+    // Energy the unit has used, Wh. The total only grows: kb_core keeps it
+    // from the unit's meter (kb_unit_set_energy), which may start again from
+    // zero. Today and this month are by the unit's own calendar, as it
+    // reports them.
+    double energy_wh;
+    float energy_today_wh;
+    float energy_month_wh;
 } kb_state_t;
 
 // What a unit can do. Filled by the integration on every successful poll.
@@ -156,6 +163,10 @@ typedef struct {
     bool voc;
     bool no2;
     bool hcho;
+    // The unit meters its own energy use (energy_wh, and today's and this
+    // month's when it keeps them), not one shared with other units, as an
+    // outdoor unit's meter is on a multi-split system.
+    bool energy;
     // The parts a platform shows until the person chooses (kb_show_t);
     // show_default_set false keeps the parts shown before there was a
     // choice: the outdoor temperature and the air quality.
@@ -237,6 +248,20 @@ kb_activity_t kb_activity(kb_kind_t kind, const kb_state_t *st);
 
 // Snap a setpoint into the unit's range and step.
 float kb_caps_clamp_setpoint(const kb_caps_t *caps, float value);
+
+// An energy meter made into a total that only grows. A reading below half
+// the one before means the meter started again (it rolled over, or counts
+// per run or per month): what it had counted is kept in `base`. A smaller
+// drop is taken for a misreading and ignored. `last` is NAN before the
+// first reading.
+typedef struct {
+    double base;                      // Wh counted before the meter last started again
+    double last;                      // the last reading, Wh
+} kb_meter_t;
+
+void kb_meter_init(kb_meter_t *m);
+// The total for a reading (Wh), or NAN for a reading that isn't one.
+double kb_meter_total(kb_meter_t *m, double reading);
 
 #ifdef __cplusplus
 }

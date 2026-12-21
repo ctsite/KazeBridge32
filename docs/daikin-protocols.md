@@ -90,6 +90,13 @@ Unit IDs are `daikin:<adapter MAC, 12 lowercase hex digits>`. SkyFi reports no M
 - Readings: room temperature `e_A00B/p_01` (whole degrees), humidity `e_A00B/p_02` (0–100, else absent), outdoor temperature `e_1003/e_A00D/p_01` (half degrees), all little-endian two's complement.
 - Compressor: run flag `e_1003/e_2006/p_01` and frequency `p_04` must agree. `00` with 0 Hz (or no frequency) is stopped; `01` with a frequency above 0 is running, but only on a single split (`dev_i` `is_multi=0`, `n_inu=1`), since otherwise the outdoor unit may run for another room. Anything else is unknown.
 - Live power: with `adp_i` `func/en_ipower=1` and the metadata step known, the 3-byte little-endian count `e_1003/e_A005/p_01` times the step, in watts.
+- Energy meter: `e_1003/e_A005/p_05`, a 3-byte little-endian count of `md.st` steps in kWh (`st` 241 = 0.1 kWh), which goes back to 0 past `md.mx` (`9F8601` = 99999, so after 9999.9 kWh). It belongs to the outdoor unit, so it is the unit's own only on a single split (`dev_i` `is_multi=0`, `n_inu=1`): only then does the unit report energy (`caps.energy`). kb_core turns the readings into a total that only grows ([architecture.md](architecture.md#energy)).
+- Energy per day and month: units with the meter read `{"requests":[{"op":2,"to":"/dsiot/edge/adr_0100.i_power.week_power?filter=pv"},{"op":2,"to":"/dsiot/edge/adr_0100.i_power.year_power?filter=pv"}]}` (about 500 bytes back) at the first poll and every 30 polls (a quarter of an hour), and four polls later after a failure. `i_power` alone answers `rsc` 4041, and the whole `/dsiot/edge` tree is about 27 KB, so neither is read; an adapter that refuses the narrow paths isn't asked again until the unit opens again.
+  - `week_power`: `datas`, the last 7 days in Wh (100 Wh steps), oldest first and today last; `datas2`, the 7 days before them; `today_runtime`, minutes.
+  - `year_power`: `this_year` and `previous_year`, kWh per month (whole kWh, cut down), January first; `this_year` has as many entries as months so far.
+  - The figures are the adapter's own, by its calendar. Today is `datas`' last entry. This month is the sum of the days since the 1st, or `this_year`'s last when that is more, until the 14th (the days since the 1st are all in the two lists); after that `this_year`'s last, never below the figure given before for the same month, since whole kWh cut down can be less than the days' sum.
+  - The date of the figures comes from the bridge's clock moved by `adp_d` `timz/tmdf` (the unit's offset from UTC in minutes, read with the adapter info). When it turns, the next poll reads again; if the adapter's days haven't moved on yet (its clock is behind), the figures stay the old day's and the read is tried four polls later, up to five times. No figure is made up in between, so Home Assistant sees today go back to zero once.
+  - The meter's count must be at most `md.mx`; `FFFFFF` or more is no reading, so it can't pass for a meter that started again.
 - Writes, each one request to the indoor resource, checked by its `rsc` (2xxx accepted; a reply without one counts as accepted):
   - settings: `e_3003/p_2D` = `02` plus the `e_3001` properties for the mode the unit is in after the change: mode, setpoint (`round(t × 2)` as 2-digit lowercase hex; the cooling setpoint also sends `p_0B=0A` and `p_0C=01`), fan speed, swing (first byte flipped, the rest kept, `0000` when there is none);
   - power: `e_3003/p_2D` = `00` (on) or `01` (off) plus `e_A002/p_01`;
@@ -124,7 +131,7 @@ With `CONFIG_KB_INT_DAIKIN_REDISCOVER`, a unit that failed 3 polls in a row with
 
 ### Not ported yet
 
-- Energy history (BRP069 `get_week_power`/`get_year_power`, dsiot `i_power`), which also needs the adapter clock.
+- BRP069 energy history (`get_week_power`/`get_year_power`), which also needs the adapter clock.
 - Zones (AirBase `get_zone_setting`, SkyFi `zones.cgi`/`setzone.cgi`).
 - Demand control (BRP069 `get_demand_control`).
 - dsiot motion detection (`e_3003/p_27`), outdoor unit quiet, the humidify mode (`0800`).

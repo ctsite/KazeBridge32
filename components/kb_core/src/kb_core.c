@@ -288,7 +288,7 @@ static cJSON *caps_to_json(const kb_caps_t *c)
     int flags = (c->fan_control << 0) | (c->fan_auto << 1) | (c->fan_quiet << 2) | (c->swing_v << 3) |
                 (c->swing_h << 4) | (c->room_temp << 5) | (c->outdoor_temp << 6) | (c->humidity << 7) |
                 (c->pm25 << 8) | (c->power_meter << 9) | (c->pm10 << 10) | (c->voc << 11) | (c->no2 << 12) |
-                (c->hcho << 13);
+                (c->hcho << 13) | (c->energy << 14);
     cJSON_AddNumberToObject(o, "flags", flags);
     if (c->show_default_set) {
         cJSON_AddNumberToObject(o, "show_def", c->show_default);
@@ -353,6 +353,7 @@ static bool caps_from_json(const cJSON *o, kb_caps_t *c)
     c->voc = (f >> 11) & 1;
     c->no2 = (f >> 12) & 1;
     c->hcho = (f >> 13) & 1;
+    c->energy = (f >> 14) & 1;
     const cJSON *sd = cJSON_GetObjectItemCaseSensitive(o, "show_def");
     if (cJSON_IsNumber(sd)) {
         c->show_default_set = true;
@@ -387,6 +388,14 @@ kb_unit_t *core_unit_from_doc(const char *key, cJSON *doc)
     kb_caps_init(&u->info.caps);
     u->info.caps_known = caps_from_json(cJSON_GetObjectItemCaseSensitive(doc, "caps"), &u->info.caps);
     u->day_key = day_key();
+    kb_meter_init(&u->meter);
+    const cJSON *meter = cJSON_GetObjectItemCaseSensitive(doc, "meter");
+    if (cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(meter, "last"))) {
+        u->meter.base = kb_json_num(meter, "base", 0);
+        u->meter.last = kb_json_num(meter, "last", 0);
+    }
+    u->meter_reading = NAN;
+    u->meter_saved_day = u->day_key;
     if (!cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(doc, "cfg"))) {
         kb_json_obj(doc, "cfg");
     }
@@ -526,6 +535,11 @@ static void shared_wake(void)
     if (g_core.cmd_task) {
         xTaskNotifyGive(g_core.cmd_task);
     }
+}
+
+void kb_unit_set_energy(kb_unit_t *unit, double meter_wh)
+{
+    unit->meter_reading = meter_wh;
 }
 
 void kb_unit_request_poll(kb_unit_t *unit)
@@ -670,6 +684,8 @@ static void run_command(kb_unit_t *u)
     }
 }
 
+static void meter_update(kb_unit_t *u, kb_state_t *st);
+
 static void run_poll(kb_unit_t *u)
 {
     core_lock();
@@ -683,6 +699,7 @@ static void run_poll(kb_unit_t *u)
 
     wait_gap(u);
     int64_t t0 = core_now_ms();
+    u->meter_reading = NAN;
     esp_err_t err = u->integ->poll(u, u->drv, &st, &caps);
     int64_t t1 = core_now_ms();
     u->last_req_end_ms = t1;
@@ -700,6 +717,7 @@ static void run_poll(kb_unit_t *u)
     core_lock();
     bool state_changed = false;
     if (err == ESP_OK) {
+        meter_update(u, &st);
         bool caps_changed = !u->info.caps_known || memcmp(&caps, &u->info.caps, sizeof(caps)) != 0;
         state_changed = !u->info.state_valid || caps_changed || memcmp(&st, &u->info.state, sizeof(st)) != 0;
         u->info.state = st;
@@ -751,6 +769,33 @@ static void run_poll(kb_unit_t *u)
         core_emit(KB_EV_STATE, id);
     }
     core_emit(KB_EV_HEALTH, id);
+}
+
+// The energy total from the meter reading the poll left, kept in the unit
+// document when the meter starts again and once a day otherwise: the total
+// must not step back after a restart. The total stands while a poll reads
+// no meter. Called with the core lock held.
+static void meter_update(kb_unit_t *u, kb_state_t *st)
+{
+    if (isnan(u->meter_reading)) {
+        return;
+    }
+    double base = u->meter.base;
+    st->energy_wh = kb_meter_total(&u->meter, u->meter_reading);
+    int dk = day_key();
+    if (u->removing || (base == u->meter.base && dk == u->meter_saved_day)) {
+        return;
+    }
+    cJSON *m = cJSON_CreateObject();
+    if (!m) {
+        return;
+    }
+    cJSON_AddNumberToObject(m, "base", u->meter.base);
+    cJSON_AddNumberToObject(m, "last", u->meter.last);
+    kb_json_set_item(u->doc, "meter", m);
+    if (kb_settings_save(u->key, u->doc) == ESP_OK) {
+        u->meter_saved_day = dk;
+    }
 }
 
 // Open the unit in the calling task. On failure the next try is

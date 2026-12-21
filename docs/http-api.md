@@ -296,7 +296,7 @@ A unit summary (in `/api/status` and the `unit` event):
 - `supported`: `false` for a unit whose integration or kind this firmware doesn't have ([compatibility](architecture.md#compatibility-across-versions)); its `state` is `null`.
 - `reason`: why an unsupported unit isn't run, when the firmware knows: `needs_full` for a unit a [reduced bridge](architecture.md#full-and-reduced-bridges) doesn't run (a Daikin adapter other than DSIOT, or a Panasonic, Hitachi or Exosite unit); else `null`.
 - `protocol`: as in a candidate, `""` when it isn't known.
-- `state`: `null` before the first answer. `mode` is a climate mode (`auto`, `cool`, `heat`, `dry`, `fan`); for other kinds it is `null` and `mode_name` carries the unit's own mode name. `fan` is `auto`, `quiet` or `1`…`10` (up to the unit's levels: five for most, ten for Dyson), or `null` for a unit without fan control. `activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. `power_w` is the power draw for units that measure it, else `null`. `features` holds the unit's features only (`caps.features`): `econo`, `comfort`, `streamer`, `led`, `powerful`, `nanoe`, `buzzer`, `night` (night mode), `focus` (focused airflow) and `monitor` (continuous monitoring). Units that measure them add `pm10` (µg/m³), `voc` and `no2` (indexes, 0–10), and `hcho` (formaldehyde, mg/m³), each `null` while the sensor gives no value; units without them leave the keys out.
+- `state`: `null` before the first answer. `mode` is a climate mode (`auto`, `cool`, `heat`, `dry`, `fan`); for other kinds it is `null` and `mode_name` carries the unit's own mode name. `fan` is `auto`, `quiet` or `1`…`10` (up to the unit's levels: five for most, ten for Dyson), or `null` for a unit without fan control. `activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. `power_w` is the power draw for units that measure it, else `null`. Units that meter their own energy (`caps.energy`) add `energy_wh` (the total, which only grows), `energy_today_wh` and `energy_month_wh` (by the unit's own calendar), whole Wh, each `null` while unknown. `features` holds the unit's features only (`caps.features`): `econo`, `comfort`, `streamer`, `led`, `powerful`, `nanoe`, `buzzer`, `night` (night mode), `focus` (focused airflow) and `monitor` (continuous monitoring). Units that measure them add `pm10` (µg/m³), `voc` and `no2` (indexes, 0–10), and `hcho` (formaldehyde, mg/m³), each `null` while the sensor gives no value; units without them leave the keys out.
 
 `GET /api/units/{id}` adds:
 
@@ -329,14 +329,16 @@ A unit summary (in `/api/status` and the `unit` event):
     "pm10": false,
     "voc": false,
     "no2": false,
-    "hcho": false
+    "hcho": false,
+    "power_meter": true,
+    "energy": true
   },
   "show": {"outdoor": true}
 }
 ```
 
 - `ip`, `mac`, `firmware`: `null` when not known; `model` is `""` then.
-- `caps.room`, `caps.outdoor`, `caps.humidity`, `caps.pm25`, `caps.pm10`, `caps.voc`, `caps.no2`, `caps.hcho`: which readings the unit reports. Units with a target humidity add `target_humidity_min`, `target_humidity_max` and `target_humidity_step`.
+- `caps.room`, `caps.outdoor`, `caps.humidity`, `caps.pm25`, `caps.pm10`, `caps.voc`, `caps.no2`, `caps.hcho`: which readings the unit reports. `caps.power_meter`: it reports its power draw; `caps.energy`: its own energy use (not a meter shared with other units). Units with a target humidity add `target_humidity_min`, `target_humidity_max` and `target_humidity_step`.
 - `show`: each [part](homekit-matter.md#shown-parts) the unit can show beside it in Apple Home (`outdoor`, `temp`, `humidity`, `air`, `night`, `focus`, `monitor`), and whether it is shown. Parts the unit lacks are left out; `{}` when it has none. Matter shows none of them.
 
 `GET /api/bridge`:

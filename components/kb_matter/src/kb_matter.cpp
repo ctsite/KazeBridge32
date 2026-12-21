@@ -16,8 +16,15 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <new>
+
+#include <app/clusters/electrical-power-measurement-server/ElectricalPowerMeasurementDelegate.h>
+#include <app/clusters/power-topology-server/PowerTopologyDelegate.h>
+#include <app/reporting/reporting.h>
 #include <app/server/Server.h>
 #include <crypto/CHIPCryptoPAL.h>
+#include <data_model_provider/clusters/electrical_energy_measurement/integration.h>
+#include <data_model_provider/clusters/electrical_power_measurement/integration.h>
 #include <esp_matter.h>
 #include <esp_matter_providers.h>
 #include <lib/support/Span.h>
@@ -25,6 +32,7 @@
 #include <platform/ESP32/ConfigurationManagerImpl.h>
 #include <platform/internal/GenericDeviceInstanceInfoProvider.h>
 #include <setup_payload/OnboardingCodesUtil.h>
+#include <system/SystemClock.h>
 
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
@@ -158,6 +166,115 @@ private:
     }
 };
 
+// ---- Energy ------------------------------------------------------------------
+//
+// A unit that meters its own energy (caps.energy) is also an Electrical
+// Sensor on its endpoint: Power Topology (TREE: the endpoint measures
+// itself, and it has no children), Electrical Energy Measurement with the
+// imported cumulative energy, and Electrical Power Measurement with the
+// active power when the unit meters that too.
+
+namespace EPM = ElectricalPowerMeasurement;
+namespace EEM = ElectricalEnergyMeasurement;
+using Nullable = chip::app::DataModel::Nullable<int64_t>;
+
+// Only SET topology lists endpoints.
+class TopologyDelegate : public PowerTopology::Delegate {
+public:
+    CHIP_ERROR GetAvailableEndpointAtIndex(size_t, chip::EndpointId &) override
+    {
+        return CHIP_ERROR_PROVIDER_LIST_EXHAUSTED;
+    }
+    CHIP_ERROR GetActiveEndpointAtIndex(size_t, chip::EndpointId &) override
+    {
+        return CHIP_ERROR_PROVIDER_LIST_EXHAUSTED;
+    }
+};
+
+// The meters report in 10 W and 0.1 kWh steps (Daikin's); the accuracy
+// says so as a fixed error.
+const EPM::Structs::MeasurementAccuracyRangeStruct::Type kPowerRanges[] = {
+    {.rangeMin = 0, .rangeMax = 20'000'000, .fixedMax = chip::MakeOptional(static_cast<int64_t>(10'000))},
+};
+const EPM::Structs::MeasurementAccuracyStruct::Type kPowerAccuracy = {
+    .measurementType = EPM::MeasurementTypeEnum::kActivePower,
+    .measured = true,
+    .minMeasuredValue = 0,
+    .maxMeasuredValue = 20'000'000, // mW
+    .accuracyRanges = chip::app::DataModel::List<const EPM::Structs::MeasurementAccuracyRangeStruct::Type>(kPowerRanges),
+};
+const EEM::Structs::MeasurementAccuracyRangeStruct::Type kEnergyRanges[] = {
+    {.rangeMin = 0, .rangeMax = 1'000'000'000'000, .fixedMax = chip::MakeOptional(static_cast<int64_t>(100'000))},
+};
+const EEM::Structs::MeasurementAccuracyStruct::Type kEnergyAccuracy = {
+    .measurementType = EEM::MeasurementTypeEnum::kElectricalEnergy,
+    .measured = true,
+    .minMeasuredValue = 0,
+    .maxMeasuredValue = 1'000'000'000'000, // mWh: a million kWh
+    .accuracyRanges = chip::app::DataModel::List<const EEM::Structs::MeasurementAccuracyRangeStruct::Type>(kEnergyRanges),
+};
+
+// Active power only; everything else is null.
+class PowerDelegate : public EPM::Delegate {
+public:
+    EPM::PowerModeEnum GetPowerMode() override { return EPM::PowerModeEnum::kAc; }
+    uint8_t GetNumberOfMeasurementTypes() override { return 1; }
+    CHIP_ERROR StartAccuracyRead() override { return CHIP_NO_ERROR; }
+    CHIP_ERROR GetAccuracyByIndex(uint8_t i, EPM::Structs::MeasurementAccuracyStruct::Type &out) override
+    {
+        VerifyOrReturnError(i == 0, CHIP_ERROR_PROVIDER_LIST_EXHAUSTED);
+        out = kPowerAccuracy;
+        return CHIP_NO_ERROR;
+    }
+    CHIP_ERROR EndAccuracyRead() override { return CHIP_NO_ERROR; }
+    CHIP_ERROR StartRangesRead() override { return CHIP_NO_ERROR; }
+    CHIP_ERROR GetRangeByIndex(uint8_t, EPM::Structs::MeasurementRangeStruct::Type &) override
+    {
+        return CHIP_ERROR_PROVIDER_LIST_EXHAUSTED;
+    }
+    CHIP_ERROR EndRangesRead() override { return CHIP_NO_ERROR; }
+    CHIP_ERROR StartHarmonicCurrentsRead() override { return CHIP_NO_ERROR; }
+    CHIP_ERROR GetHarmonicCurrentsByIndex(uint8_t, EPM::Structs::HarmonicMeasurementStruct::Type &) override
+    {
+        return CHIP_ERROR_PROVIDER_LIST_EXHAUSTED;
+    }
+    CHIP_ERROR EndHarmonicCurrentsRead() override { return CHIP_NO_ERROR; }
+    CHIP_ERROR StartHarmonicPhasesRead() override { return CHIP_NO_ERROR; }
+    CHIP_ERROR GetHarmonicPhasesByIndex(uint8_t, EPM::Structs::HarmonicMeasurementStruct::Type &) override
+    {
+        return CHIP_ERROR_PROVIDER_LIST_EXHAUSTED;
+    }
+    CHIP_ERROR EndHarmonicPhasesRead() override { return CHIP_NO_ERROR; }
+    Nullable none() { return Nullable(); }
+    Nullable GetVoltage() override { return none(); }
+    Nullable GetActiveCurrent() override { return none(); }
+    Nullable GetReactiveCurrent() override { return none(); }
+    Nullable GetApparentCurrent() override { return none(); }
+    Nullable GetActivePower() override { return mActivePower; }
+    Nullable GetReactivePower() override { return none(); }
+    Nullable GetApparentPower() override { return none(); }
+    Nullable GetRMSVoltage() override { return none(); }
+    Nullable GetRMSCurrent() override { return none(); }
+    Nullable GetRMSPower() override { return none(); }
+    Nullable GetFrequency() override { return none(); }
+    Nullable GetPowerFactor() override { return none(); }
+    Nullable GetNeutralCurrent() override { return none(); }
+
+    // With the stack lock held.
+    void SetActivePower(Nullable v)
+    {
+        if (v != mActivePower) {
+            mActivePower = v;
+            MatterReportingAttributeChangeCallback(mEndpointId, EPM::Id, EPM::Attributes::ActivePower::Id);
+        }
+    }
+
+private:
+    Nullable mActivePower;
+};
+
+TopologyDelegate s_topology;
+
 struct mt_unit_t {
     char id[KB_ID_LEN];
     uint16_t ep;
@@ -165,6 +282,9 @@ struct mt_unit_t {
     bool removed;
     bool pushed;          // what was last reported, to report changes only
     bool reachable;
+    bool energy;          // the endpoint is an Electrical Sensor too
+    bool rebuilt;         // built again for its energy meter, once at most
+    PowerDelegate *power; // its active power, when it has it
     kb_state_t state;
 };
 
@@ -386,7 +506,63 @@ static esp_err_t on_identify(identification::callback_type_t type, uint16_t endp
 
 // ---- Endpoints -------------------------------------------------------------------
 
-static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u)
+// The Electrical Sensor parts, for a unit with an energy meter.
+static void add_energy(mt_unit_t *m, endpoint_t *ep, const kb_caps_t *c)
+{
+    endpoint::electrical_sensor::config_t ec;
+    ec.power_topology.feature_flags = cluster::power_topology::feature::tree_topology::get_id();
+    ec.power_topology.delegate = &s_topology;
+    auto &eem = ec.with_electrical_energy_measurement();
+    eem.feature_flags = cluster::electrical_energy_measurement::feature::imported_energy::get_id() |
+                        cluster::electrical_energy_measurement::feature::cumulative_energy::get_id();
+    if (c->power_meter) {
+        m->power = new (std::nothrow) PowerDelegate();
+        if (m->power) {
+            auto &epm = ec.with_electrical_power_measurement();
+            epm.feature_flags = cluster::electrical_power_measurement::feature::alternating_current::get_id();
+            epm.delegate = m->power;
+        }
+    }
+    if (endpoint::electrical_sensor::add(ep, &ec) != ESP_OK) {
+        delete m->power;
+        m->power = NULL;
+        return;
+    }
+    m->energy = true;
+}
+
+// Before the endpoint is destroyed. esp-matter deletes the power cluster's
+// instance then without taking it out of the data model's registry (its
+// shutdown callback is empty, and so is the instance's destructor), which
+// would leave the registry pointing at freed memory. The other two clusters
+// unregister themselves.
+static void energy_stop(mt_unit_t *m, endpoint_t *ep)
+{
+    if (!m->power) {
+        return;
+    }
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+    cluster_t *cl = cluster::get(ep, EPM::Id);
+    auto *in = cl ? static_cast<EPM::Instance *>(cluster::get_delegate_managed_instance(cl)) : NULL;
+    if (in) {
+        in->Shutdown();
+    }
+}
+
+// After the endpoint is enabled, which constructs the energy cluster.
+static void energy_started(mt_unit_t *m)
+{
+    if (!m->energy) {
+        return;
+    }
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+    CHIP_ERROR err = EEM::SetMeasurementAccuracy(m->ep, kEnergyAccuracy);
+    if (err != CHIP_NO_ERROR) {
+        ESP_LOGW(TAG, "Endpoint %u: energy accuracy not set: %" CHIP_ERROR_FORMAT, m->ep, err.Format());
+    }
+}
+
+static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u, uint16_t resume_ep)
 {
     uint8_t flags = ENDPOINT_FLAG_DESTROYABLE | ENDPOINT_FLAG_BRIDGE;
     endpoint::bridged_node::config_t bc;
@@ -395,7 +571,7 @@ static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u)
     // cluster; add() alone does not, and without a Descriptor controllers
     // see the endpoint in the Aggregator's parts but not what it is, so
     // Apple Home showed the bridge with no devices (0.3.0 and earlier).
-    endpoint_t *ep = u->endpoint ? endpoint::bridged_node::resume(s_node, &bc, flags, u->endpoint, m) : NULL;
+    endpoint_t *ep = resume_ep ? endpoint::bridged_node::resume(s_node, &bc, flags, resume_ep, m) : NULL;
     if (!ep) {
         ep = endpoint::bridged_node::create(s_node, &bc, flags, m);
     }
@@ -457,6 +633,9 @@ static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u)
             }
         }
     }
+    if (u->caps.energy) {
+        add_energy(m, ep, &u->caps);
+    }
     endpoint::set_parent_endpoint(ep, s_aggregator);
     return ep;
 }
@@ -478,9 +657,10 @@ static void add_unit(const kb_unit_info_t *u)
     m->kind = u->kind;
     // As in esp-matter's bridge example: creating, enabling, reporting and
     // destroying take the stack lock themselves, and it is not recursive.
-    endpoint_t *ep = new_endpoint(m, u);
+    endpoint_t *ep = new_endpoint(m, u, u->endpoint);
     if (!ep) {
         ESP_LOGW(TAG, "%s: no endpoint for it", u->name);
+        delete m->power;
         free(m);
         return;
     }
@@ -491,12 +671,51 @@ static void add_unit(const kb_unit_info_t *u)
     if (endpoint::enable(ep) != ESP_OK) {
         // Not in the data model, so controllers would never see it.
         ESP_LOGW(TAG, "%s: endpoint %u couldn't be enabled", u->name, m->ep);
+        energy_stop(m, ep);
         endpoint::destroy(s_node, ep);
+        delete m->power;
         free(m);
         return;
     }
+    energy_started(m);
     s_units[s_n++] = m;
-    ESP_LOGI(TAG, "%s is endpoint %u", u->name, m->ep);
+    ESP_LOGI(TAG, "%s is endpoint %u%s", u->name, m->ep, m->energy ? ", with its energy" : "");
+}
+
+// Endpoints are built from the capabilities known when they are made, kept
+// from the last start. When a poll first finds a unit's energy meter (the
+// first start of a version that reads it), the endpoint is built again on
+// the same ID with the Electrical Sensor parts: once, since a meter that
+// goes missing later leaves them in place.
+static bool rebuild(int i, const kb_unit_info_t *u)
+{
+    mt_unit_t *m = s_units[i];
+    m->rebuilt = true;
+    endpoint_t *ep = endpoint::get(s_node, m->ep);
+    if (ep) {
+        energy_stop(m, ep);
+        endpoint::destroy(s_node, ep);
+    }
+    delete m->power;
+    m->power = NULL;
+    m->energy = false;
+    m->pushed = false;
+    ep = new_endpoint(m, u, m->ep);
+    if (!ep || endpoint::get_id(ep) != m->ep || endpoint::enable(ep) != ESP_OK) {
+        // Gone from the data model: the next change of units adds it again.
+        ESP_LOGW(TAG, "%s: endpoint %u couldn't be built again", u->name, m->ep);
+        if (ep) {
+            energy_stop(m, ep);
+            endpoint::destroy(s_node, ep);
+        }
+        delete m->power;
+        s_units[i] = s_units[--s_n];
+        free(m);
+        return false;
+    }
+    energy_started(m);
+    ESP_LOGI(TAG, "%s: endpoint %u built again%s", u->name, m->ep, m->energy ? ", with its energy" : "");
+    return true;
 }
 
 static void remove_at(int i)
@@ -506,14 +725,37 @@ static void remove_at(int i)
     m->removed = true;
     endpoint_t *ep = endpoint::get(s_node, m->ep);
     if (ep) {
+        energy_stop(m, ep);
         endpoint::destroy(s_node, ep);
     }
+    // The power cluster's instance goes with the endpoint; its delegate after.
+    delete m->power;
     free(m);
 }
 
 static void report(uint16_t ep, uint32_t cluster, uint32_t attr, esp_matter_attr_val_t v)
 {
     attribute::report(ep, cluster, attr, &v);
+}
+
+// Neither call below takes the stack lock itself, unlike attribute::report.
+static void push_energy(mt_unit_t *m, const kb_state_t *st)
+{
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+    if (m->power) {
+        m->power->SetActivePower(isnan(st->power_w) ? Nullable() : Nullable(llroundf(st->power_w * 1000.0f)));
+    }
+    if (isnan(st->energy_wh)) {
+        return;
+    }
+    EEM::Structs::EnergyMeasurementStruct::Type e;
+    e.energy = llround(st->energy_wh * 1000.0); // mWh
+    uint32_t epoch;
+    if (chip::System::Clock::GetClock_MatterEpochS(epoch) == CHIP_NO_ERROR) {
+        e.endTimestamp.SetValue(epoch);
+    }
+    e.endSystime.SetValue(static_cast<uint64_t>(chip::System::SystemClock().GetMonotonicMilliseconds64().count()));
+    EEM::NotifyCumulativeEnergyMeasured(m->ep, chip::app::DataModel::MakeNullable(e), chip::app::DataModel::NullNullable);
 }
 
 static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
@@ -531,6 +773,9 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
     }
     m->state = u->state;
     const kb_state_t *st = &u->state;
+    if (m->energy) {
+        push_energy(m, st);
+    }
     if (m->kind == KB_KIND_AIR_PURIFIER || m->kind == KB_KIND_VENTILATOR || m->kind == KB_KIND_FAN) {
         report(m->ep, FanControl::Id, FanControl::Attributes::FanMode::Id, esp_matter_enum8(st->power ? 3 : 0));
         report(m->ep, FanControl::Id, FanControl::Attributes::PercentCurrent::Id,
@@ -549,6 +794,17 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
         report(m->ep, Thermostat::Id, Thermostat::Attributes::OccupiedHeatingSetpoint::Id,
                esp_matter_int16(centi(setpoint_for(u, KB_MODE_HEAT))));
     }
+}
+
+// The unit's state to its endpoint, built again first when its energy
+// meter has just appeared.
+static void refresh(int i, const kb_unit_info_t *u)
+{
+    mt_unit_t *m = s_units[i];
+    if (u->state_valid && u->caps.energy && !m->energy && !m->rebuilt && !rebuild(i, u)) {
+        return;
+    }
+    push_state(m, u);
 }
 
 static void sync_units(void)
@@ -578,7 +834,7 @@ static void push_all(void)
     kb_unit_info_t *u = static_cast<kb_unit_info_t *>(malloc(sizeof(kb_unit_info_t)));
     for (int i = 0; u && i < s_n; i++) {
         if (kb_core_unit_find(s_units[i]->id, u)) {
-            push_state(s_units[i], u);
+            refresh(i, u);
         }
     }
     free(u);
@@ -597,10 +853,13 @@ static void matter_task(void *arg)
             push_all();
             continue;
         }
-        mt_unit_t *m = find_unit(it.id);
+        int i = 0;
+        while (i < s_n && strcmp(s_units[i]->id, it.id)) {
+            i++;
+        }
         kb_unit_info_t *u = static_cast<kb_unit_info_t *>(malloc(sizeof(kb_unit_info_t)));
-        if (m && u && kb_core_unit_find(it.id, u)) {
-            push_state(m, u);
+        if (i < s_n && u && kb_core_unit_find(it.id, u)) {
+            refresh(i, u);
         }
         free(u);
     }

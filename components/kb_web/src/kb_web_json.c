@@ -31,6 +31,16 @@ static void add_num(cJSON *o, const char *name, float v)
     }
 }
 
+// Energy in whole Wh: a lifetime total outgrows a float's precision.
+static void add_wh(cJSON *o, const char *name, double v)
+{
+    if (isnan(v)) {
+        cJSON_AddNullToObject(o, name);
+    } else {
+        cJSON_AddNumberToObject(o, name, round(v));
+    }
+}
+
 static void add_str_or_null(cJSON *o, const char *name, const char *v)
 {
     if (v && v[0]) {
@@ -97,6 +107,11 @@ static cJSON *state_json(const kb_unit_info_t *u)
     }
     cJSON_AddBoolToObject(o, "tank_full", st->tank_full);
     add_num(o, "power_w", caps->power_meter ? st->power_w : NAN);
+    if (caps->energy) {
+        add_wh(o, "energy_wh", st->energy_wh);
+        add_wh(o, "energy_today_wh", st->energy_today_wh);
+        add_wh(o, "energy_month_wh", st->energy_month_wh);
+    }
     cJSON *f = cJSON_AddObjectToObject(o, "features");
     for (int b = 0; b < KB_FEAT_COUNT_; b++) {
         uint32_t bit = 1u << b;
@@ -197,6 +212,8 @@ static cJSON *caps_json(const kb_unit_info_t *u)
     cJSON_AddBoolToObject(o, "voc", c->voc);
     cJSON_AddBoolToObject(o, "no2", c->no2);
     cJSON_AddBoolToObject(o, "hcho", c->hcho);
+    cJSON_AddBoolToObject(o, "power_meter", c->power_meter);
+    cJSON_AddBoolToObject(o, "energy", c->energy);
     return o;
 }
 

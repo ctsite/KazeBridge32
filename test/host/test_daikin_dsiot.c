@@ -4,6 +4,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "check.h"
 #include "daikin_dsiot_codec.h"
@@ -104,6 +105,11 @@ static void test_info(void)
     CHECK_FLOAT(u.md.sp_max[1], 30);
     CHECK(u.md.power_step_known);
     CHECK_FLOAT(u.md.power_step, 10);
+    CHECK(u.md.energy_step_known);
+    CHECK_FLOAT(u.md.energy_step, 0.1);
+    CHECK_INT(u.md.energy_max, 99999);
+    CHECK(u.info.tmdf_known);
+    CHECK_INT(u.info.tmdf, 480);
     CHECK_STR(u.st.model, "FTXM25");
 }
 
@@ -142,6 +148,8 @@ static void test_fill(void)
     CHECK_FLOAT(c.setpoint_step, 0.5);
     CHECK_INT(c.features, KB_FEAT_ECONO | KB_FEAT_COMFORT);
     CHECK(c.room_temp && c.humidity && c.outdoor_temp && c.power_meter);
+    CHECK(c.energy);
+    CHECK_FLOAT(dsiot_energy_meter_wh(&u.st, &u.md), 4200000);
 
     // A values-only poll replaces the values and keeps the metadata.
     read_unit(&u, true);
@@ -157,7 +165,31 @@ static void test_fill(void)
     CHECK_INT(s.compressor, KB_COMPRESSOR_STOPPED);
     CHECK_INT(s.features, 0);
     CHECK_FLOAT(s.power_w, 0);
+    CHECK_FLOAT(dsiot_energy_meter_wh(&u.st, &u.md), 4200100);
     CHECK_STR(u.st.model, "FTXM25");
+
+    // An outdoor unit's meter counts every unit of a multi-split system.
+    u.info.is_multi = 1;
+    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    CHECK(!c.energy && c.power_meter);
+    u.info.is_multi = 0;
+    u.info.n_inu = 2;
+    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    CHECK(!c.energy);
+    u.info.n_inu = 1;
+    // Without its step, the count means nothing.
+    u.md.energy_step_known = false;
+    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    CHECK(!c.energy);
+    CHECK(isnan(dsiot_energy_meter_wh(&u.st, &u.md)));
+    u.md.energy_step_known = true;
+    // Past the meter's own end, or FFFFFF: no reading, not a restart.
+    snprintf(u.st.pv[DP_ENERGY_METER], DSIOT_PV_LEN, "FFFFFF");
+    CHECK(isnan(dsiot_energy_meter_wh(&u.st, &u.md)));
+    snprintf(u.st.pv[DP_ENERGY_METER], DSIOT_PV_LEN, "A08601"); // 100000
+    CHECK(isnan(dsiot_energy_meter_wh(&u.st, &u.md)));
+    snprintf(u.st.pv[DP_ENERGY_METER], DSIOT_PV_LEN, "9F8601"); // 99999
+    CHECK_FLOAT(dsiot_energy_meter_wh(&u.st, &u.md), 9999900);
 
     // Running is only claimed for a single split.
     u.info.n_inu = 2;
@@ -352,6 +384,81 @@ static void test_plan(void)
     CHECK_INT(dsiot_write_json(&plan.settings, tiny, sizeof(tiny)), -1);
 }
 
+// The narrow history read: days to today and this year's months.
+static void test_history(void)
+{
+    size_t len;
+    char *text = load("dsiot_history.json", &len);
+    dsiot_hist_t h;
+    CHECK(dsiot_parse_history(text, len, &h));
+    free(text);
+    CHECK(h.week && h.year);
+    CHECK_INT(h.n_days, 14);
+    CHECK_FLOAT(h.day_wh[0], 400);
+    CHECK_FLOAT(h.day_wh[13], 700);
+    CHECK_INT(h.month, 12);
+    CHECK_FLOAT(h.month_kwh, 11);
+
+    float today, month;
+    // Past the 14th the days no longer cover the month: its whole kWh.
+    dsiot_history_totals(&h, 12, 21, &today, &month);
+    CHECK_FLOAT(today, 700);
+    CHECK_FLOAT(month, 11000);
+    // Until then the days since the 1st, when they are more.
+    dsiot_history_totals(&h, 12, 14, &today, &month);
+    CHECK_FLOAT(month, 11600);
+    dsiot_history_totals(&h, 12, 5, &today, &month);
+    CHECK_FLOAT(month, 11000);
+    // Another month than the year part's (the dates disagree): the year part.
+    dsiot_history_totals(&h, 11, 3, &today, &month);
+    CHECK_FLOAT(month, 11000);
+    // No date: the year part alone.
+    dsiot_history_totals(&h, 0, 0, &today, &month);
+    CHECK_FLOAT(month, 11000);
+    // Days alone make the month only when they cover all of it.
+    h.year = false;
+    dsiot_history_totals(&h, 12, 3, &today, &month);
+    CHECK_FLOAT(month, 2200);
+    dsiot_history_totals(&h, 12, 20, &today, &month);
+    CHECK(isnan(month));
+    h.week = false;
+    dsiot_history_totals(&h, 12, 3, &today, &month);
+    CHECK(isnan(today) && isnan(month));
+
+    // The month never goes back: on the 15th the whole kWh fall short of
+    // the 14 days' sum; a new month starts again.
+    dsiot_month_floor_t f = {0};
+    CHECK_FLOAT(dsiot_month_floor(&f, 12, 11600), 11600);
+    CHECK_FLOAT(dsiot_month_floor(&f, 12, 11000), 11600);
+    CHECK_FLOAT(dsiot_month_floor(&f, 12, 12000), 12000);
+    CHECK(isnan(dsiot_month_floor(&f, 12, NAN)));
+    CHECK_FLOAT(dsiot_month_floor(&f, 1, 300), 300);
+
+    // After the date turned: the same list (today grown) is still the old
+    // day; one moved on by a day is the new one.
+    dsiot_hist_t old = h, cur = h;
+    old.week = cur.week = true;
+    cur.day_wh[13] += 100;
+    CHECK(dsiot_history_same_day(&old, &cur));
+    for (int i = 0; i < 13; i++) {
+        cur.day_wh[i] = old.day_wh[i + 1];
+    }
+    cur.day_wh[13] = 0;
+    CHECK(!dsiot_history_same_day(&old, &cur));
+    // Days of nothing can't tell: taken as moved on.
+    memset(old.day_wh, 0, sizeof(old.day_wh));
+    memset(cur.day_wh, 0, sizeof(cur.day_wh));
+    CHECK(!dsiot_history_same_day(&old, &cur));
+
+    // Adapters without the history refuse the paths.
+    text = load("dsiot_history_4041.json", &len);
+    CHECK(!dsiot_parse_history(text, len, &h));
+    free(text);
+    // The request asks for the two narrow paths only.
+    CHECK(strstr(DSIOT_REQ_HISTORY, "adr_0100.i_power.week_power?filter=pv") != NULL);
+    CHECK(strstr(DSIOT_REQ_HISTORY, "adr_0100.i_power.year_power?filter=pv") != NULL);
+}
+
 int main(void)
 {
     test_decode();
@@ -359,5 +466,6 @@ int main(void)
     test_fill();
     test_partial();
     test_plan();
+    test_history();
     return check_done();
 }

@@ -372,7 +372,9 @@ static void unit_dt(const kb_unit_info_t *u, char *out, size_t len)
 
 // Clears what a unit leaves retained under dt: its LWT and its discovery
 // configs (the main entity and its sensors).
-static const char *const SENSORS[] = {"_temp", "_outdoor", "_pm25", "_humidity", "_pm10", "_voc", "_no2", "_hcho"};
+static const char *const SENSORS[] = {"_temp", "_outdoor", "_pm25",  "_humidity",     "_pm10",
+                                      "_voc",  "_no2",     "_hcho",  "_power",        "_energy",
+                                      "_energy_today", "_energy_month"};
 
 static void clear_unit_topics(const char *dt, const char *component, int qos)
 {
@@ -425,6 +427,14 @@ static void add_num(cJSON *o, const char *name, float v)
 {
     if (!isnan(v)) {
         cJSON_AddNumberToObject(o, name, roundf(v * 10) / 10);
+    }
+}
+
+// Energy in kWh, to the Wh.
+static void add_kwh(cJSON *o, const char *name, double wh)
+{
+    if (!isnan(wh)) {
+        cJSON_AddNumberToObject(o, name, round(wh) / 1000);
     }
 }
 
@@ -491,6 +501,11 @@ static cJSON *state_json(const kb_unit_info_t *u)
     }
     if (c->power_meter) {
         add_num(o, "PowerW", st->power_w);
+    }
+    if (c->energy) {
+        add_kwh(o, "EnergyTotal", st->energy_wh);
+        add_kwh(o, "EnergyToday", st->energy_today_wh);
+        add_kwh(o, "EnergyMonth", st->energy_month_wh);
     }
     cJSON_AddStringToObject(o, "Activity", kb_activity_name(kb_activity(u->kind, st)));
     return o;
@@ -631,8 +646,9 @@ static void topic_into(cJSON *o, const char *key, const char *dir, const char *d
     cJSON_AddStringToObject(o, key, buf);
 }
 
-static void ha_sensor(const kb_unit_info_t *u, const char *dt, const char *uid, const char *suffix, const char *name,
-                      const char *dev_class, const char *unit, const char *field, bool present)
+static void ha_sensor_class(const kb_unit_info_t *u, const char *dt, const char *uid, const char *suffix,
+                            const char *name, const char *dev_class, const char *unit, const char *field, bool present,
+                            const char *state_class)
 {
     char topic[176];
     snprintf(topic, sizeof(topic), "homeassistant/sensor/%s%s/config", dt, suffix);
@@ -649,13 +665,19 @@ static void ha_sensor(const kb_unit_info_t *u, const char *dt, const char *uid, 
     if (unit) {
         cJSON_AddStringToObject(o, "unit_of_measurement", unit);
     }
-    cJSON_AddStringToObject(o, "state_class", "measurement");
+    cJSON_AddStringToObject(o, "state_class", state_class);
     topic_into(o, "state_topic", "tele", dt, "STATE");
     char tmpl[64];
     snprintf(tmpl, sizeof(tmpl), "{{ value_json.%s }}", field);
     cJSON_AddStringToObject(o, "value_template", tmpl);
     ha_common(o, u, dt, uid, suffix);
     pub_json(topic, o, true);
+}
+
+static void ha_sensor(const kb_unit_info_t *u, const char *dt, const char *uid, const char *suffix, const char *name,
+                      const char *dev_class, const char *unit, const char *field, bool present)
+{
+    ha_sensor_class(u, dt, uid, suffix, name, dev_class, unit, field, present, "measurement");
 }
 
 static void ha_climate(const kb_unit_info_t *u, const char *dt, const char *uid, cJSON *o)
@@ -856,6 +878,14 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
     ha_sensor(u, dt, uid, "_voc", "VOC index", NULL, NULL, "VOC", c->voc);
     ha_sensor(u, dt, uid, "_no2", "NO2 index", NULL, NULL, "NO2", c->no2);
     ha_sensor(u, dt, uid, "_hcho", "Formaldehyde", NULL, "mg/m³", "HCHO", c->hcho);
+    ha_sensor(u, dt, uid, "_power", "Power", "power", "W", "PowerW", c->power_meter);
+    // The total feeds Home Assistant's energy dashboard; a day and a month
+    // start again from zero, which total_increasing reads as a new cycle.
+    ha_sensor_class(u, dt, uid, "_energy", "Energy", "energy", "kWh", "EnergyTotal", c->energy, "total_increasing");
+    ha_sensor_class(u, dt, uid, "_energy_today", "Energy today", "energy", "kWh", "EnergyToday", c->energy,
+                    "total_increasing");
+    ha_sensor_class(u, dt, uid, "_energy_month", "Energy this month", "energy", "kWh", "EnergyMonth", c->energy,
+                    "total_increasing");
 }
 
 // ---- Commands -----------------------------------------------------------------------

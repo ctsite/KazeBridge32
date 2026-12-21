@@ -213,6 +213,12 @@ esp_err_t kb_unit_save_cfg(kb_unit_t *unit);
 // Valid until the unit is removed; call from the integration's own tasks.
 kb_unit_t *kb_unit_find(const char *integration, const char *local_id);
 
+// The unit's energy meter as it reads now, Wh, from poll(). It may start
+// again from zero (it rolls over, or counts per run or per month): kb_core
+// keeps state.energy_wh, the total that only grows, and the unit document
+// keeps what it needs across restarts. Set caps.energy with it.
+void kb_unit_set_energy(kb_unit_t *unit, double meter_wh);
+
 // Ask kb_core to poll the unit soon (for example after a push hinted at a change).
 void kb_unit_request_poll(kb_unit_t *unit);
 // This unit can't run on this bridge, for a reason the UI explains

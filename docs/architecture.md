@@ -114,6 +114,10 @@ The interface is `kb_integration_t` in `components/kb_core/include/kb_integratio
 
 **Where integrations live.** In this repository, as ESP-IDF components. If an integration ever needs its own release cycle or a second consumer, move it to its own repository with `git subtree split`, which keeps its history, and pull it in through the ESP-IDF Component Manager (a git dependency in `idf_component.yml`, or the component registry). Don't use git submodules.
 
+### Energy
+
+A unit that meters its own energy sets `caps.energy`, and its poll passes the meter's reading to `kb_unit_set_energy`. Meters start again from zero (Daikin's rolls over at 10,000 kWh; other brands count per run or per month), so `kb_core` keeps the total that platforms see (`state.energy_wh`), which only grows: a reading below half the one before means the meter started again, and what it had counted is added to a base; a smaller drop is taken for a misreading and ignored. The base and the last reading are kept in the unit's document (`meter`: `{"base", "last"}`, Wh), saved when the meter starts again and once a day, so a restart neither loses the total nor counts it twice, and the unit's removal takes them away. An integration may also fill today's and this month's energy (`energy_today_wh`, `energy_month_wh`) when the unit keeps them, by the unit's own calendar. A meter shared with other units, such as an outdoor unit's on a multi-split system, isn't the unit's own and doesn't set `caps.energy`. The platforms: Matter makes the unit an Electrical Sensor too ([homekit-matter.md](homekit-matter.md#energy)), MQTT publishes it with sensors for Home Assistant ([mqtt.md](mqtt.md)), and the unit page shows it. HomeKit has no energy service.
+
 ## Full and reduced bridges
 
 A bridge offers every feature when its RAM and flash are enough for them, and a reduced set when they aren't (user's decision, 2026-12-17, after a classic ESP32 without PSRAM ran out of memory signing in to cloud accounts).

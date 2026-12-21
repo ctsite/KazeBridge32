@@ -43,6 +43,9 @@ struct kb_unit {
     int failures;
     int day_key;
     bool logged_offline;
+    kb_meter_t meter;             // the energy meter's total (kb_unit_set_energy); the unit's task
+    double meter_reading;         // set by the poll running now, NAN when none
+    int meter_saved_day;          // day_key when the unit document last took the meter
 };
 
 typedef struct {

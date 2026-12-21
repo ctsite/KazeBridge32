@@ -27,6 +27,8 @@ extern "C" {
 #define DSIOT_FR_DEV_I "/dsiot/edge.dev_i"
 #define DSIOT_FR_INDOOR "/dsiot/edge/adr_0100.dgc_status"
 #define DSIOT_FR_OUTDOOR "/dsiot/edge/adr_0200.dgc_status"
+#define DSIOT_FR_WEEK "/dsiot/edge/adr_0100.i_power.week_power"
+#define DSIOT_FR_YEAR "/dsiot/edge/adr_0100.i_power.year_power"
 
 // Request bodies. Status polls ask for values only (filter=pv); the
 // metadata (md: accepted modes, setpoint ranges, swing support, power
@@ -37,6 +39,7 @@ extern const char DSIOT_REQ_INFO[];    // adp_i, adp_d, dev_i
 extern const char DSIOT_REQ_STATUS[];  // indoor and outdoor status, values only
 extern const char DSIOT_REQ_MD_INDOOR[];
 extern const char DSIOT_REQ_MD_OUTDOOR[];
+extern const char DSIOT_REQ_HISTORY[]; // energy per day and per month, values only
 
 // The properties this integration reads or writes.
 typedef enum {
@@ -72,6 +75,7 @@ typedef enum {
     DP_COMP_FLAG,     // outdoor e_2006/p_01
     DP_COMP_HZ,       // outdoor e_2006/p_04, LE
     DP_POWER_METER,   // outdoor e_A005/p_01, 3-byte LE count of md.st steps
+    DP_ENERGY_METER,  // outdoor e_A005/p_05, kWh: 3-byte LE count of md.st steps, back to 0 past md.mx
     DP_COUNT
 } dsiot_prop_t;
 
@@ -99,6 +103,8 @@ typedef struct {
     int en_ipower;                    // adp_i func/en_ipower; -1 unknown
     int is_multi;                     // dev_i; -1 unknown
     int n_inu;                        // dev_i; -1 unknown
+    bool tmdf_known;
+    int tmdf;                         // adp_d timz/tmdf: the unit's offset from UTC, minutes
 } dsiot_info_t;
 
 // Metadata, read once. Unknown parts keep the permissive defaults the
@@ -115,7 +121,22 @@ typedef struct {
     uint16_t swing_ok;                // bit per swing property: md accepts swing (0x0F)
     bool power_step_known;
     float power_step;                 // W per count
+    bool energy_step_known;
+    float energy_step;                // kWh per count
+    uint32_t energy_max;              // the meter's highest count (md.mx); more is no reading
 } dsiot_md_t;
+
+// The adapter's energy history (DSIOT_REQ_HISTORY), by the unit's own
+// calendar. Days come in 100 Wh steps; months in whole kWh, cut down.
+#define DSIOT_HIST_DAYS 14
+typedef struct {
+    bool week;                        // week_power read
+    int n_days;
+    float day_wh[DSIOT_HIST_DAYS];    // the 14 days to today, oldest first: datas2, then datas
+    bool year;                        // year_power read
+    int month;                        // this_year's entries: the unit's month, 1 = January
+    float month_kwh;                  // this_year's last
+} dsiot_hist_t;
 
 void dsiot_status_init(dsiot_status_t *st);
 void dsiot_info_init(dsiot_info_t *info);
@@ -139,6 +160,29 @@ float dsiot_decode_signed_le(const char *hex);
 float dsiot_decode_setpoint(const char *hex);
 float dsiot_decode_step(long st);
 bool dsiot_mx_allows(const char *mx, unsigned code);
+
+// Read DSIOT_REQ_HISTORY's reply. False when it carries neither part.
+bool dsiot_parse_history(const char *json, size_t len, dsiot_hist_t *h);
+// Today's and this month's use, Wh, or NAN. `mon` and `mday` are the
+// date of the history (1-based, 0 unknown): until the 14th the days since
+// the 1st are all in it, and their sum stands for the month when it is more
+// than the month's whole kWh. Later only the whole kWh are known, so the
+// caller keeps the month from going back (dsiot_month_floor).
+void dsiot_history_totals(const dsiot_hist_t *h, int mon, int mday, float *today_wh, float *month_wh);
+
+// This month's figure, never below the last one for the same month.
+typedef struct {
+    int month;                        // 1-12, 0 none yet
+    float wh;
+} dsiot_month_floor_t;
+float dsiot_month_floor(dsiot_month_floor_t *f, int month, float month_wh);
+
+// Whether a new read still shows the day of the one before: its days are
+// the old ones, today's grown at most. A list that moved on by a day, or
+// that can't tell (days of nothing), isn't.
+bool dsiot_history_same_day(const dsiot_hist_t *old, const dsiot_hist_t *cur);
+// The energy meter's reading, Wh, or NAN.
+double dsiot_energy_meter_wh(const dsiot_status_t *st, const dsiot_md_t *md);
 
 // Fill the brand-neutral state and capabilities.
 void dsiot_fill(const dsiot_status_t *st, const dsiot_info_t *info, const dsiot_md_t *md, kb_state_t *state,

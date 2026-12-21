@@ -164,6 +164,16 @@ function airRow(s, c) {
   });
   return h + '</div></div>';
 }
+// What the unit uses: its power now, and the energy today and this
+// month when it keeps them.
+function enRow(s, c) {
+  var h = '<div class="cs"><div class="cap">' + T('enHd') + '</div><div class="aq">', kwh = function (x) { return x == null ? null : num(x / 1000); };
+  [c.power_meter && ['now', s.power_w == null ? null : num(Math.round(s.power_w))], c.energy && ['today', kwh(s.energy_today_wh)],
+    c.energy && ['month', kwh(s.energy_month_wh)]].forEach(function (x) {
+    if (x) h += '<span><b>' + (x[1] == null ? '—' : esc(x[1])) + '</b><span>' + esc(te('enL.', x[0])) + '</span></span>';
+  });
+  return h + '</div></div>';
+}
 // "Cooling to 26° · Room 27.5°" and the other kinds' equivalents.
 function activity(u) {
   var s = u.state;
@@ -375,6 +385,7 @@ function controls(u) {
   if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', x); });
   if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on, cl && run);
   if (airList(c).length > 1) h += airRow(s, c);
+  if (c.power_meter || c.energy) h += enRow(s, c);
   if ((c.features || []).length) h += featRow(c.features, s.features || {}, !live);
   return card(h, 'ctl');
 }

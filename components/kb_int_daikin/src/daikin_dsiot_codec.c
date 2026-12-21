@@ -19,6 +19,9 @@ const char DSIOT_REQ_STATUS[] = "{\"requests\":[{\"op\":2,\"to\":\"/dsiot/edge/a
                                 "{\"op\":2,\"to\":\"/dsiot/edge/adr_0200.dgc_status?filter=pv\"}]}";
 const char DSIOT_REQ_MD_INDOOR[] = "{\"requests\":[{\"op\":2,\"to\":\"/dsiot/edge/adr_0100.dgc_status\"}]}";
 const char DSIOT_REQ_MD_OUTDOOR[] = "{\"requests\":[{\"op\":2,\"to\":\"/dsiot/edge/adr_0200.dgc_status\"}]}";
+// The narrow paths answer in about 500 bytes; i_power alone answers 4041.
+const char DSIOT_REQ_HISTORY[] = "{\"requests\":[{\"op\":2,\"to\":\"" DSIOT_FR_WEEK "?filter=pv\"},"
+                                 "{\"op\":2,\"to\":\"" DSIOT_FR_YEAR "?filter=pv\"}]}";
 
 typedef struct {
     uint8_t outdoor;
@@ -59,6 +62,7 @@ static const prop_def_t PROPS[DP_COUNT] = {
     [DP_COMP_FLAG] = {1, "e_2006", "p_01"},
     [DP_COMP_HZ] = {1, "e_2006", "p_04"},
     [DP_POWER_METER] = {1, "e_A005", "p_01"},
+    [DP_ENERGY_METER] = {1, "e_A005", "p_05"},
 };
 
 static const char *const ROOT[2] = {"e_1002", "e_1003"};
@@ -113,6 +117,7 @@ void dsiot_md_init(dsiot_md_t *md)
 {
     memset(md, 0, sizeof(*md));
     md->power_step = 1.0f;
+    md->energy_max = 0xFFFFFE;
 }
 
 // ---- Reading the tree ---------------------------------------------------------------
@@ -354,6 +359,7 @@ bool dsiot_parse_info(const char *json, size_t len, dsiot_info_t *info)
     }
     if (dsiot_response(root, DSIOT_FR_ADP_D, &resp)) {
         get_str(resp, "name", info->name, sizeof(info->name));
+        info->tmdf_known = get_int(resp, "timz/tmdf", &info->tmdf) && info->tmdf >= -720 && info->tmdf <= 840;
         any = true;
     }
     if (dsiot_response(root, DSIOT_FR_DEV_I, &resp)) {
@@ -431,8 +437,140 @@ bool dsiot_parse_md(const char *json, size_t len, dsiot_md_t *md)
             }
             md->power_step_known = true;
         }
+        md->energy_step_known = false;
+        md->energy_max = 0xFFFFFE;
+        if (prop_node(resp, DP_ENERGY_METER, &node) && dj_get(node, "md", &mdn) && dj_get(mdn, "st", &st) &&
+            dj_long(st, &v)) {
+            // Without its step the count means nothing.
+            md->energy_step = dsiot_decode_step(v);
+            md->energy_step_known = md->energy_step > 0;
+            char mx[24];
+            if (md_str(node, "mx", mx, sizeof(mx)) && strlen(mx) == 6 && all_hex(mx, 6)) {
+                md->energy_max = (uint32_t)hexbyte(mx) | (uint32_t)hexbyte(mx + 2) << 8 | (uint32_t)hexbyte(mx + 4) << 16;
+            }
+        }
     }
     return any;
+}
+
+// Up to `cap` whole numbers from a node's pv array; -1 when it has none.
+static int pv_numbers(dj_t resp, const char *path, float *out, int cap)
+{
+    dj_t node, pv, it = {0};
+    if (!dsiot_node(resp, path, &node) || !dj_get(node, "pv", &pv) || !dj_is_arr(pv)) {
+        return -1;
+    }
+    int n = 0;
+    long v;
+    while (dj_next(pv, &it)) {
+        if (!dj_long(it, &v) || v < 0) {
+            return -1;
+        }
+        if (n < cap) {
+            out[n] = (float)v;
+        }
+        n++;
+    }
+    return n;
+}
+
+bool dsiot_parse_history(const char *json, size_t len, dsiot_hist_t *h)
+{
+    dj_t root, resp;
+    memset(h, 0, sizeof(*h));
+    if (!dj_root(json, len, &root)) {
+        return false;
+    }
+    if (dsiot_response(root, DSIOT_FR_WEEK, &resp) && !dsiot_rsc_refused(dsiot_rsc(root, DSIOT_FR_WEEK))) {
+        float older[7], recent[7];
+        int n2 = pv_numbers(resp, "datas2", older, 7);
+        int n1 = pv_numbers(resp, "datas", recent, 7);
+        if (n1 == 7) {
+            if (n2 == 7) {
+                memcpy(h->day_wh, older, sizeof(older));
+                h->n_days = 7;
+            }
+            memcpy(h->day_wh + h->n_days, recent, sizeof(recent));
+            h->n_days += 7;
+            h->week = true;
+        }
+    }
+    if (dsiot_response(root, DSIOT_FR_YEAR, &resp) && !dsiot_rsc_refused(dsiot_rsc(root, DSIOT_FR_YEAR))) {
+        float months[12];
+        int n = pv_numbers(resp, "this_year", months, 12);
+        if (n >= 1 && n <= 12) {
+            h->month = n;
+            h->month_kwh = months[n - 1];
+            h->year = true;
+        }
+    }
+    return h->week || h->year;
+}
+
+void dsiot_history_totals(const dsiot_hist_t *h, int mon, int mday, float *today_wh, float *month_wh)
+{
+    *today_wh = h->week ? h->day_wh[h->n_days - 1] : NAN;
+    *month_wh = h->year ? h->month_kwh * 1000.0f : NAN;
+    // Every day since the 1st, when the date is known, they are all in the
+    // list, and the year part (if any) agrees on the month.
+    if (!h->week || mday < 1 || mday > h->n_days || (h->year && mon != h->month)) {
+        return;
+    }
+    float sum = 0;
+    for (int i = h->n_days - mday; i < h->n_days; i++) {
+        sum += h->day_wh[i];
+    }
+    if (isnan(*month_wh) || sum > *month_wh) {
+        *month_wh = sum;
+    }
+}
+
+float dsiot_month_floor(dsiot_month_floor_t *f, int month, float month_wh)
+{
+    if (isnan(month_wh)) {
+        return month_wh;
+    }
+    if (month != f->month) {
+        f->month = month;
+        f->wh = month_wh;
+        return month_wh;
+    }
+    if (month_wh < f->wh) {
+        return f->wh;
+    }
+    f->wh = month_wh;
+    return month_wh;
+}
+
+bool dsiot_history_same_day(const dsiot_hist_t *old, const dsiot_hist_t *cur)
+{
+    if (!old->week || !cur->week || old->n_days != cur->n_days || cur->n_days < 3) {
+        return false;
+    }
+    int n = cur->n_days;
+    bool same = cur->day_wh[n - 1] >= old->day_wh[n - 1];
+    bool moved = cur->day_wh[n - 2] >= old->day_wh[n - 1];
+    for (int i = 0; i < n - 1; i++) {
+        same = same && cur->day_wh[i] == old->day_wh[i];
+    }
+    for (int i = 0; i < n - 2; i++) {
+        moved = moved && cur->day_wh[i] == old->day_wh[i + 1];
+    }
+    return same && !moved;
+}
+
+double dsiot_energy_meter_wh(const dsiot_status_t *st, const dsiot_md_t *md)
+{
+    const char *raw = st->pv[DP_ENERGY_METER];
+    if (!DSIOT_HAS(st, DP_ENERGY_METER) || !md->energy_step_known || strlen(raw) != 6 || !all_hex(raw, 6)) {
+        return NAN;
+    }
+    uint32_t count = (uint32_t)hexbyte(raw) | (uint32_t)hexbyte(raw + 2) << 8 | (uint32_t)hexbyte(raw + 4) << 16;
+    if (count > md->energy_max) {
+        return NAN; // FFFFFF, or past the meter's own end: no reading
+    }
+    // Steps of 0.1 kWh: rounded to whole Wh so the total doesn't drift.
+    return round((double)count * md->energy_step * 1000.0);
 }
 
 // ---- Value decoding --------------------------------------------------------------------
@@ -605,6 +743,9 @@ void dsiot_fill(const dsiot_status_t *st, const dsiot_info_t *info, const dsiot_
     // The step comes with the outdoor metadata; without it the count
     // means nothing.
     caps->power_meter = info->en_ipower == 1 && md->power_step_known;
+    // The meter is the outdoor unit's: on a multi-split system it counts
+    // every indoor unit, so it isn't this unit's.
+    caps->energy = info->en_ipower == 1 && info->is_multi == 0 && info->n_inu == 1 && !isnan(dsiot_energy_meter_wh(st, md));
 
     state->power = strcmp(st->pv[DP_POWER], "01") == 0;
     int mode = mode_from_pv(DSIOT_HAS(st, DP_MODE) ? st->pv[DP_MODE] : NULL);

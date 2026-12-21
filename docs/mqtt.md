@@ -69,7 +69,7 @@ Commands to a topic that is not one of this bridge's units are ignored.
  "FanSpeed": "auto", "SwingV": "OFF", "Econo": "OFF", "Activity": "cooling"}
 ```
 
-Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier), `PM10` (µg/m³), `VOC` and `NO2` (indexes, 0–10), `HCHO` (formaldehyde in mg/m³, to three places) and `PowerW` (units with a power meter). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. Readings are rounded to one decimal. `STATE` is published only once the unit has answered since the bridge started.
+Other kinds add `ModeName`, `Humidity`, `TargetHumidity`, `TankFull` (dehumidifier), `PM25` (air purifier), `PM10` (µg/m³), `VOC` and `NO2` (indexes, 0–10), `HCHO` (formaldehyde in mg/m³, to three places), `PowerW` (units with a power meter), and `EnergyTotal`, `EnergyToday` and `EnergyMonth` (units that meter their own energy: kWh to the Wh, the total only growing, today and this month by the unit's own calendar; each left out while unknown). A ventilator's `Temp` and `OutdoorTemp` are its indoor and outdoor air readings. `Activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. Readings are rounded to one decimal. `STATE` is published only once the unit has answered since the bridge started.
 
 The bridge's own `tele/<topic>/STATE` has its uptime (`UptimeSec`), free heap (`Heap`), Wi-Fi signal (`RSSI`) and unit count (`Units`).
 
@@ -88,6 +88,8 @@ When enabled (the default), each unit publishes retained discovery configs once 
 | `homeassistant/sensor/<topic>/<unit>_humidity/config` | humidity, for air purifiers, ventilators and fans, whose entity can't show it |
 | `homeassistant/sensor/<topic>/<unit>_pm10/config` | PM10 |
 | `homeassistant/sensor/<topic>/<unit>_voc/config`, `_no2`, `_hcho` | VOC index, NO₂ index (no device class or unit: Home Assistant's classes are concentrations), formaldehyde in mg/m³ |
+| `homeassistant/sensor/<topic>/<unit>_power/config` | power in W |
+| `homeassistant/sensor/<topic>/<unit>_energy/config`, `_energy_today`, `_energy_month` | energy in kWh, `state_class: total_increasing`: the total is the one for Home Assistant's energy dashboard; a new day or month reads as a meter that started again |
 
 A sensor config is published only when the unit has that reading, and cleared when it hasn't.
 
@@ -101,7 +103,7 @@ A sensor config is published only when the unit has that reading, and cleared wh
 
 **Discovery waits for the old topics to go.** Home Assistant refuses a config whose unique ID another discovery topic already has. So each connection first clears, for every unit, the retained `LWT` and discovery configs 0.2 versions published under `<prefix>_<unit>` (with QoS 0, so nothing waits in the outbox), and publishes discovery two seconds later; a unit that first answers after that gets its config when it does. This also tidies up after a bridge that went back to 0.2 and forward again. **Changing the device name** while connected clears the units' and the bridge's retained topics under the old name before reconnecting; changed while MQTT is off or disconnected, the old ones stay on the broker.
 
-**Removed units.** When a unit is removed, the bridge clears its retained `LWT` and its discovery configs (the main entity and the three sensors), and stops listening to its commands. It can only do that for units it has published since it started or since the MQTT settings last changed, because it keeps that list in RAM: a unit removed during a broker outage is cleared when the connection is back, but one removed while MQTT was off, or before a restart, leaves its retained topics on the broker.
+**Removed units.** When a unit is removed, the bridge clears its retained `LWT` and its discovery configs (the main entity and its sensors), and stops listening to its commands. It can only do that for units it has published since it started or since the MQTT settings last changed, because it keeps that list in RAM: a unit removed during a broker outage is cleared when the connection is back, but one removed while MQTT was off, or before a restart, leaves its retained topics on the broker.
 
 **Unsupported units.** A unit whose integration or kind this firmware doesn't support still gets its `LWT`, which stays `Offline`, but no `STATE` and no discovery config. Commands to it are refused ([architecture.md](architecture.md#compatibility-across-versions)).
 

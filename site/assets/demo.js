@@ -71,6 +71,12 @@
       fan: fan, swing_v: false, swing_h: false, activity: power ? ACTIVITY[mode] : 'off', pm25: null,
       tank_full: false, mode_name: null, power_w: null, features: {econo: false}};
   }
+  // A DSIOT adapter's meters: power now, and the energy today and this month.
+  function metered(s) {
+    s.power_w = s.power ? 820 : 0;
+    s.energy_wh = 1834600; s.energy_today_wh = s.power ? 2300 : 0; s.energy_month_wh = 48600;
+    return s;
+  }
   function other(power, name, extra) {
     var s = {power: power, mode: null, mode_name: name, setpoint: null, room: null, outdoor: null, humidity: null,
       target_humidity: null, fan: null, swing_v: false, swing_h: false, activity: power ? 'fan' : 'off',
@@ -85,7 +91,7 @@
   // the bridge names it by the end of its ID); an index the site's text
   // doesn't have yet falls back to the brand.
   var DEVICES = [
-    ['daikin:020000a10001', 0, 'climate', 'DSIOT', false, climate(true, 'cool', 26, 27.5, 'auto')],
+    ['daikin:020000a10001', 0, 'climate', 'DSIOT', false, metered(climate(true, 'cool', 26, 27.5, 'auto'))],
     ['daikin:020000a10002', 1, 'climate', 'BRP072C', false, climate(false, 'cool', 27, 28.5, '3')],
     ['daikin:020000a10003', 2, 'climate', 'BRP069', false, climate(true, 'dry', 25, 26.5, 'quiet')],
     ['panasonic:demo-dh-01', 3, 'dehumidifier', 'TaiSEIA', false,
@@ -169,6 +175,7 @@
   function caps(u) {
     var c = clone(CLIMATE_CAPS), k, x = (u.integration === 'dyson' ? DYSON_CAPS : KIND_CAPS)[u.kind] || {};
     for (k in x) c[k] = clone(x[k]);
+    c.power_meter = c.energy = u.state != null && u.state.energy_wh != null;
     return c;
   }
   // The parts Apple Home may show beside a unit, as the firmware decides
@@ -857,6 +864,10 @@
         var moves = s.mode !== 'fan' && s.mode !== 'dry' && !(u.integration === 'dyson' && s.mode === 'cool');
         var to = s.power && moves ? s.setpoint : 28.5, d = to - s.room;
         s.room = Math.abs(d) < 0.5 ? s.room : s.room + (d > 0 ? 0.5 : -0.5);
+      }
+      if (s.energy_wh != null) {
+        s.power_w = s.power ? 600 + 10 * Math.floor(Math.random() * 40) : 0;
+        if (s.power && Math.random() < 0.3) { s.energy_wh += 100; s.energy_today_wh += 100; s.energy_month_wh += 100; }
       }
       if (u.kind === 'dehumidifier' && s.humidity != null) {
         s.humidity = s.power ? Math.max(s.target_humidity || 40, s.humidity - 1) : Math.min(72, s.humidity + 1);

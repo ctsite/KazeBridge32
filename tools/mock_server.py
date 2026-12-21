@@ -399,6 +399,11 @@ class Bridge:
                      "outdoor": 31, "humidity": None, "target_humidity": None, "fan": ["auto", "quiet", "3"][n % 3],
                      "swing_v": False, "swing_h": False, "activity": "cooling", "pm25": None, "tank_full": False,
                      "mode_name": None, "power_w": None, "features": {"econo": False}}
+            if c["protocol"] == "DSIOT":
+                # Its outdoor unit meters power and energy, and keeps the
+                # energy per day and month.
+                state.update(power_w=820 if state["power"] else 0, energy_wh=1834600 + n * 250000,
+                             energy_today_wh=2300 if state["power"] else 0, energy_month_wh=48600 - n * 9000)
         slug = "".join(ch if ch.isalnum() else "_" for ch in c["name"].lower()) if c["name"].isascii() else "unit%d" % (n + 1)
         if c.get("reason") == "needs_full":
             # A stored unit a reduced bridge doesn't run: kept, not polled.
@@ -442,6 +447,8 @@ class Bridge:
                      "setpoint_step": 0.5, "features": ["econo"], "pm25": False},
         })
         d["caps"].update(KIND_CAPS.get(u.get("kind"), {}))
+        metered = "energy_wh" in (u.get("state") or {})
+        d["caps"].update(power_meter=metered, energy=metered)
         if u.get("caps"):
             d["caps"].update(u["caps"])
         d["show"] = show_parts(u.get("kind"), d["caps"], u.get("show") or {})
@@ -605,6 +612,12 @@ class Bridge:
                         u["last_ok"] = now()
                         if u["state"] and u["state"].get("room") is not None:
                             u["state"]["room"] = round(u["state"]["room"] + random.choice([-0.5, 0, 0.5]), 1)
+                        if u["state"] and "energy_wh" in u["state"]:
+                            st = u["state"]
+                            st["power_w"] = random.randrange(600, 1000, 10) if st["power"] else 0
+                            if st["power"] and random.random() < 0.3:
+                                for k in ("energy_wh", "energy_today_wh", "energy_month_wh"):
+                                    st[k] += 100
                         u["resp_ms"] = random.randint(120, 700)
                         ev = {"type": "unit", "unit": self.summary(u)}
                 if live:

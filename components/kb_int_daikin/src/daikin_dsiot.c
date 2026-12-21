@@ -6,11 +6,14 @@
 // buffer; nothing builds a JSON tree. A status poll asks for values only;
 // the metadata (accepted modes, setpoint ranges, swing support, power
 // step) comes with the unfiltered resources, read once and refreshed
-// rarely, one unit at a time across the bridge.
+// rarely, one unit at a time across the bridge. Units that meter their
+// power also keep their energy per day and per month: a small read of its
+// own every quarter of an hour.
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "daikin_dsiot_codec.h"
 #include "daikin_json.h"
@@ -23,6 +26,9 @@
 
 #define INFO_EVERY 60          // polls between two adapter info reads
 #define MD_EVERY 720           // polls between two metadata reads
+#define HIST_EVERY 30          // polls between two energy history reads
+#define HIST_RETRY 26          // after a failed one: four polls later
+#define HIST_WAITS 5           // reads that may still show the old day after the date turned
 #define RATE_LIMIT_WAIT_MS 2000
 #define WRITE_JSON_MAX 1024
 
@@ -35,6 +41,15 @@ typedef struct {
     bool md_outdoor_done;
     uint32_t info_age;
     uint32_t md_age;
+    dsiot_hist_t hist;
+    uint32_t hist_age;
+    bool hist_tried;
+    bool hist_none;            // the adapter keeps no history
+    int hist_mon;              // the date of the history; 0 unknown
+    int hist_mday;
+    bool hist_early;           // asked for a read since the date turned
+    uint8_t hist_waits;        // reads since then that still showed the old day
+    dsiot_month_floor_t month_floor;
 } dk_dsiot_t;
 
 // The metadata replies are the large ones: one at a time on the bridge.
@@ -200,6 +215,79 @@ static esp_err_t read_status(dk_dsiot_t *d, dk_http_t *h, char *err, size_t n)
     return ESP_OK;
 }
 
+// The unit's date: the bridge's clock moved to the unit's time zone.
+static void unit_date(const dk_dsiot_t *d, int *mon, int *mday)
+{
+    *mon = *mday = 0;
+    time_t now = time(NULL);
+    if (now > 1700000000 && d->info.tmdf_known) {
+        time_t t = now + (time_t)d->info.tmdf * 60;
+        struct tm tm;
+        gmtime_r(&t, &tm);
+        *mon = tm.tm_mon + 1;
+        *mday = tm.tm_mday;
+    }
+}
+
+// The energy per day and per month. A refusal (rsc 4041 on adapters
+// without it) stops the reads until the unit opens again; nothing here
+// fails the poll.
+static void read_history(dk_unit_t *u, dk_dsiot_t *d, dk_http_t *h)
+{
+    dk_reply_t r;
+    char err[KB_ERR_LEN] = "";
+    d->hist_tried = true;
+    d->hist_age = 0;
+    if (post(h, DSIOT_REQ_HISTORY, "dsiot history", &r, err, sizeof(err)) != ESP_OK) {
+        d->hist_age = HIST_RETRY;
+        return;
+    }
+    dsiot_hist_t hist;
+    if (dsiot_parse_history(r.body, r.len, &hist)) {
+        int mon, mday;
+        unit_date(d, &mon, &mday);
+        bool turned = d->hist_mday && mday && (mon != d->hist_mon || mday != d->hist_mday);
+        if (turned && d->hist_waits < HIST_WAITS && dsiot_history_same_day(&d->hist, &hist)) {
+            // The adapter's day hasn't turned yet (its clock is behind the
+            // bridge's): its figures are still the old day's.
+            d->hist = hist;
+            d->hist_waits++;
+            d->hist_age = HIST_RETRY;
+            return;
+        }
+        d->hist = hist;
+        d->hist_mon = mon;
+        d->hist_mday = mday;
+        d->hist_early = false;
+        d->hist_waits = 0;
+        return;
+    }
+    dj_t root;
+    int rsc = dj_root(r.body, r.len, &root) ? dsiot_rsc(root, DSIOT_FR_WEEK) : -1;
+    if (dsiot_rsc_refused(rsc)) {
+        ESP_LOGI(DK_TAG, "%s: no energy history (rsc %d)", kb_unit_id(u->unit), rsc);
+        d->hist_none = true;
+    } else {
+        d->hist_age = HIST_RETRY;
+    }
+}
+
+// Today's and this month's energy, the adapter's own figures as of the
+// last read. When the date turns, the next poll reads them again rather
+// than up to a quarter of an hour later, once.
+static void history_fill(dk_dsiot_t *d, kb_state_t *state)
+{
+    float month;
+    dsiot_history_totals(&d->hist, d->hist_mon, d->hist_mday, &state->energy_today_wh, &month);
+    state->energy_month_wh = dsiot_month_floor(&d->month_floor, d->hist.year ? d->hist.month : d->hist_mon, month);
+    int mon, mday;
+    unit_date(d, &mon, &mday);
+    if (d->hist_mday && mday && (mon != d->hist_mon || mday != d->hist_mday) && !d->hist_early) {
+        d->hist_early = true;
+        d->hist_age = HIST_EVERY - 1;
+    }
+}
+
 esp_err_t dk_dsiot_poll(dk_unit_t *u, kb_state_t *state, kb_caps_t *caps)
 {
     dk_dsiot_t *d = state_of(u);
@@ -239,6 +327,11 @@ esp_err_t dk_dsiot_poll(dk_unit_t *u, kb_state_t *state, kb_caps_t *caps)
     if (e == ESP_OK && !(indoor && outdoor && d->st.indoor)) {
         e = read_status(d, h, err, sizeof(err));
     }
+    // Like the meter, only for a unit that is the only one on its outdoor unit.
+    if (e == ESP_OK && d->info.en_ipower == 1 && d->info.is_multi == 0 && d->info.n_inu == 1 && !d->hist_none &&
+        (!d->hist_tried || ++d->hist_age >= HIST_EVERY)) {
+        read_history(u, d, h);
+    }
     dk_http_free(h);
     if (e != ESP_OK) {
         if (err[0]) {
@@ -247,6 +340,10 @@ esp_err_t dk_dsiot_poll(dk_unit_t *u, kb_state_t *state, kb_caps_t *caps)
         return e;
     }
     dsiot_fill(&d->st, &d->info, &d->md, state, caps);
+    if (caps->energy) {
+        kb_unit_set_energy(u->unit, dsiot_energy_meter_wh(&d->st, &d->md));
+        history_fill(d, state);
+    }
     kb_unit_set_info(u->unit, NULL, NULL, NULL, NULL, d->st.model[0] ? d->st.model : d->info.type);
     return ESP_OK;
 }

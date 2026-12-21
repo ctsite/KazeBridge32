@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <math.h>
+
 #include "check.h"
 #include "kb_kinds.h"
 
@@ -116,8 +118,39 @@ static void test_show(void)
     CHECK_INT(kb_feature_from_name("monitor"), KB_FEAT_MONITOR);
 }
 
+// A meter that starts again, rolls over or misreads still gives a total
+// that only grows.
+static void test_meter(void)
+{
+    kb_meter_t m;
+    kb_meter_init(&m);
+    CHECK(isnan(kb_meter_total(&m, NAN)));
+    CHECK_FLOAT(kb_meter_total(&m, 1520300), 1520300);
+    CHECK_FLOAT(kb_meter_total(&m, 1520400), 1520400);
+    // A small drop is a misreading: the total stands, and so does the meter.
+    CHECK_FLOAT(kb_meter_total(&m, 1520200), 1520400);
+    CHECK_FLOAT(kb_meter_total(&m, 1520500), 1520500);
+    // A rollover at 9999.9 kWh: what was counted is kept.
+    CHECK_FLOAT(kb_meter_total(&m, 9999900), 9999900);
+    CHECK_FLOAT(kb_meter_total(&m, 100), 9999900 + 100);
+    CHECK_FLOAT(kb_meter_total(&m, 2000), 9999900 + 2000);
+    // A meter that counts per run starts each run from zero.
+    kb_meter_init(&m);
+    CHECK_FLOAT(kb_meter_total(&m, 500), 500);
+    CHECK_FLOAT(kb_meter_total(&m, 1250), 1250);
+    CHECK_FLOAT(kb_meter_total(&m, 0), 1250);
+    CHECK_FLOAT(kb_meter_total(&m, 250), 1500);
+    // No reading leaves the total as it was.
+    CHECK_FLOAT(kb_meter_total(&m, NAN), 1500);
+    CHECK_FLOAT(kb_meter_total(&m, -1), 1500);
+    kb_state_t st;
+    kb_state_init(&st);
+    CHECK(isnan(st.energy_wh) && isnan(st.energy_today_wh) && isnan(st.energy_month_wh));
+}
+
 int main(void)
 {
+    test_meter();
     test_merge();
     test_apply_and_activity();
     test_names();

@@ -114,6 +114,30 @@ void kb_state_init(kb_state_t *st)
     st->voc = NAN;
     st->no2 = NAN;
     st->hcho = NAN;
+    st->energy_wh = NAN;
+    st->energy_today_wh = NAN;
+    st->energy_month_wh = NAN;
+}
+
+void kb_meter_init(kb_meter_t *m)
+{
+    m->base = 0;
+    m->last = NAN;
+}
+
+double kb_meter_total(kb_meter_t *m, double reading)
+{
+    if (isnan(reading) || reading < 0) {
+        return isnan(m->last) ? NAN : m->base + m->last;
+    }
+    if (!isnan(m->last) && reading < m->last) {
+        if (reading > m->last / 2) {
+            return m->base + m->last;
+        }
+        m->base += m->last;
+    }
+    m->last = reading;
+    return m->base + reading;
 }
 
 const char *kb_show_name(uint32_t single_bit)
