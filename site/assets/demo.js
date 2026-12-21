@@ -34,6 +34,13 @@
     swing_v: true, swing_h: false, room: true, outdoor: true, humidity: false, setpoint_min: 18, setpoint_max: 32,
     setpoint_step: 0.5, features: ['econo'], pm25: false
   };
+  // What a brand's climate units lack: Mitsubishi Electric Taiwan's cloud
+  // reports no room or outdoor temperature, MELCloud Home no outdoor one;
+  // neither has Econo.
+  var INTEG_CAPS = {
+    melectw: {room: false, outdoor: false, features: []},
+    melec: {outdoor: false, features: []}
+  };
   var KIND_CAPS = {
     dehumidifier: {modes: [], mode_names: L.modes[0], fan: [], swing_v: false, room: false, outdoor: false,
       humidity: true, features: [], target_humidity_min: 40, target_humidity_max: 70, target_humidity_step: 5},
@@ -71,6 +78,11 @@
       fan: fan, swing_v: false, swing_h: false, activity: power ? ACTIVITY[mode] : 'off', pm25: null,
       tank_full: false, mode_name: null, power_w: null, features: {econo: false}};
   }
+  function noTemps(s, room) {
+    s.outdoor = null;
+    if (room) s.room = null;
+    return s;
+  }
   // A DSIOT adapter's meters: power now, and the energy today and this month.
   function metered(s) {
     s.power_w = s.power ? 820 : 0;
@@ -105,10 +117,21 @@
     ['mhi:020000a10010', 'MHI 0010', 'climate', 'WF-RAC', false, climate(false, 'cool', 25, 27.5, 'auto')],
     ['airmon:020000c10001', 9, 'climate', 'AIRMON', true, climate(false, 'cool', 26, 28, 'auto')],
     ['dyson:XXX-XX-DEMO0001', 11, 'air_purifier', 'Dyson', false, dyson(true, null, null, 24.5, 'auto', {hcho: 0.004})],
-    ['dyson:XXX-XX-DEMO0002', 10, 'climate', 'Dyson', false, dyson(false, 'heat', 22, 19.5, '4', {})]
+    ['dyson:XXX-XX-DEMO0002', 10, 'climate', 'Dyson', false, dyson(false, 'heat', 22, 19.5, '4', {})],
+    // Mitsubishi Electric Taiwan's cloud reports no room or outdoor
+    // temperature; a MELCloud Home unit no outdoor temperature.
+    ['melectw:020000d10001', 12, 'climate', 'IoT Module', true, noTemps(climate(false, 'cool', 26, null, 'auto'), true)],
+    ['melec:020000b30001', 13, 'climate', 'MELCloud Home', true, noTemps(climate(true, 'heat', 22, 20.5, 'auto'), false)],
+    // Found only by Enter IP Address: the interface has no name, so the
+    // bridge names it by the end of its MAC.
+    ['melec:020000b30002', 'Mitsubishi 0002', 'climate', 'Wi-Fi Interface', false, noTemps(climate(false, 'cool', 25, 26.5, 'auto'), false)],
+    // A heat pump (air to water) on the account: listed, not supported.
+    ['melec:020000b30003', 'Ecodan', 'climate', 'MELCloud Home', true, noTemps(climate(false, 'heat', 45, null, 'auto'), true), 'unsupported_type']
   ];
+  var PROBE_ONLY = {'melec:020000b30002': true};
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
-    mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON', dyson: 'Dyson'};
+    mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON', dyson: 'Dyson',
+    melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric'};
   function nameOf(d) {
     return typeof d[1] === 'string' ? d[1] : L.names[d[1]] || BRAND[d[0].split(':')[0]];
   }
@@ -135,7 +158,8 @@
       started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
-        exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null}},
+        exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null},
+        melectw: {state: 'none', user: null}, melec: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null},
       fw: {version: VERSION, previous: null, slot: 'ota_0', channel: 'stable', ota: {phase: 'idle', pct: null, error: null, version: null}}
@@ -165,8 +189,8 @@
   function candFrom(i) {
     var d = DEVICES[i], integ = d[0].split(':')[0];
     return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: nameOf(d), protocol: d[3],
-      ip: d[4] ? null : '192.0.2.' + (41 + i), status: 'ready', credential: null, credential_ok: false,
-      reason: null, cloud: d[4], added: !!unit(d[0])};
+      ip: d[4] ? null : '192.0.2.' + (41 + i), status: d[6] ? 'unsupported' : 'ready', credential: null, credential_ok: false,
+      reason: d[6] || null, cloud: d[4], added: !!unit(d[0])};
   }
   function unit(id) {
     for (var i = 0; i < B.units.length; i++) if (B.units[i].id === id) return B.units[i];
@@ -175,6 +199,7 @@
   function caps(u) {
     var c = clone(CLIMATE_CAPS), k, x = (u.integration === 'dyson' ? DYSON_CAPS : KIND_CAPS)[u.kind] || {};
     for (k in x) c[k] = clone(x[k]);
+    if (u.kind === 'climate') for (k in INTEG_CAPS[u.integration] || {}) c[k] = clone(INTEG_CAPS[u.integration][k]);
     c.power_meter = c.energy = u.state != null && u.state.energy_wh != null;
     if (u.cool_only) c.modes = c.modes.filter(function (m) { return m !== 'heat' && m !== 'auto'; });
     return c;
@@ -238,10 +263,10 @@
 
   function info() {
     var ints = [['daikin', true], ['panasonic', false], ['hitachi', false], ['exosite', false], ['mhi', true],
-      ['airmon', false], ['dyson', false]].map(function (g) {
+      ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true]].map(function (g) {
       var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
-        account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson', keeps_password: g[0] !== 'dyson', cloud: ['hitachi', 'exosite', 'airmon'].indexOf(g[0]) >= 0, units: n,
+        account: a ? {user_label: g[0] === 'melectw' ? 'email_phone' : 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson', keeps_password: g[0] !== 'dyson', cloud: ['hitachi', 'exosite', 'airmon', 'melectw'].indexOf(g[0]) >= 0, units: n,
           regions: g[0] === 'dyson' ? DYSON_REGIONS : undefined, region: g[0] === 'dyson' ? a.region || null : undefined} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
@@ -426,6 +451,8 @@
     found.push(9);
     if (B.accounts.airmon.state === 'connected') found.push(10);
     found.push(11, 12);
+    if (B.accounts.melectw.state === 'connected') found.push(13);
+    if (B.accounts.melec.state === 'connected') found.push(14, 16);
     B.cands = [];
     emit({type: 'discovery', running: true});
     function add(i) {
@@ -490,7 +517,7 @@
         B.cands = B.cands.filter(function (c) { return c.integration !== gid || c.status === 'ready'; });
         later(1600, function () {
           DEVICES.forEach(function (x, i) {
-            if (x[0].split(':')[0] === gid && !B.cands.some(function (c) { return c.id === x[0]; })) B.cands.push(candFrom(i));
+            if (x[0].split(':')[0] === gid && !PROBE_ONLY[x[0]] && !B.cands.some(function (c) { return c.id === x[0]; })) B.cands.push(candFrom(i));
           });
           if (ours) B.disc = false;
           emit({type: 'discovery', running: B.disc});
@@ -668,7 +695,15 @@
         B.disc = true;
         B.probe = {integration: body.integration, address: String(body.address).slice(0, 63), result: 'running'};
         later(1500, function () {
-          B.probe.result = 'not_found';
+          // Only Mitsubishi Electric's interfaces answer an address here.
+          var at = -1;
+          DEVICES.forEach(function (d, i) { if (PROBE_ONLY[d[0]] && d[0].split(':')[0] === body.integration) at = i; });
+          if (at >= 0) {
+            var c = candFrom(at);
+            c.ip = B.probe.address;
+            B.cands = B.cands.filter(function (x) { return x.id !== c.id; }).concat([c]);
+          }
+          B.probe.result = at >= 0 ? 'found' : 'not_found';
           B.disc = false;
           emit({type: 'discovery', running: false});
         });
@@ -681,6 +716,8 @@
           if (KEEPS_TLS[gid] && !integUnits(gid) && !keepFits(gid)) { limited++; return; }
           for (var i = 0; i < DEVICES.length; i++) if (DEVICES[i][0] === id) {
             var nu = unitFrom(i);
+            // Added at the address it was found at.
+            B.cands.forEach(function (c) { if (c.id === id && c.ip) nu.ip = c.ip; });
             B.units.push(nu);
             added++;
             log('I', 'poll', 'added ' + nu.name + ' (' + (nu.protocol || 'cloud') + ')');

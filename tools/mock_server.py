@@ -234,6 +234,12 @@ class Bridge:
                 # Its password isn't kept (account.keeps_password).
                 {"id": "dyson", "brand": "Dyson", "probe": False, "account": "email", "code": True,
                  "token_only": True, "regions": DYSON_REGIONS},
+                # Mitsubishi Electric Taiwan signs in with an email address
+                # or a mobile number; Mitsubishi Electric adds interfaces
+                # by address, or lists a MELCloud Home account's units.
+                {"id": "melectw", "brand": "Mitsubishi Electric Taiwan", "probe": False, "account": "email_phone",
+                 "cloud": True},
+                {"id": "melec", "brand": "Mitsubishi Electric", "probe": True, "account": "email"},
             ]
             start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
                      "error": ("error", "me@example.com")}[sc["accounts"]]
@@ -350,19 +356,29 @@ class Bridge:
                 ("dyson:mock-tp-0001", "Dyson TP04", "Dyson", "192.0.2.81", "needs_credential", {"type": "account"}, False),
                 ("dyson:mock-hp-0002", "Dyson HP04", "Dyson", "192.0.2.82", "needs_credential", {"type": "account"}, False),
             ],
+            "melectw": [
+                ("melectw:mock-ac-01", "Dining Room", "IoT Module", None, "ready", None, True),
+            ],
+            # A MELCloud Home account's units; heat pumps are listed, not
+            # supported.
+            "melec": [
+                ("melec:020000b30001", "Lounge", "MELCloud Home", None, "ready", None, True),
+                ("melec:mock-atw-01", "Heat Pump", "MELCloud Home", None, "unsupported", None, True),
+            ],
         }[integration]
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
                  "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
-                 "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON", "dyson": "Dyson"}[integration]
+                 "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON", "dyson": "Dyson",
+                 "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric"}[integration]
         out = []
         for cid, name, proto, ip, status, cred, cloud in base:
             out.append({
                 "id": cid, "integration": integration, "brand": brand,
                 "kind": kinds.get(cid.split(":")[1], "climate"), "name": name, "protocol": proto, "ip": ip,
                 "status": status, "credential": cred, "credential_ok": False,
-                "reason": "cloud_only" if status == "unsupported" and integration == "daikin" else None,
+                "reason": {"daikin": "cloud_only", "melec": "unsupported_type"}.get(integration) if status == "unsupported" else None,
                 "cloud": cloud, "added": False,
             })
             if self.reduced() and integration == "daikin" and proto and proto != "DSIOT":
@@ -1198,6 +1214,11 @@ class Handler(BaseHTTPRequestHandler):
                         mac = "020000b2%04d" % n
                         c.update(id="mhi:" + mac, integration="mhi", brand=g["brand"], name="MHI " + mac[-4:].upper(),
                                  protocol="WF-RAC")
+                    elif g["id"] == "melec":
+                        # An interface has no name: the brand and the MAC's end.
+                        mac = "020000b3%04d" % n
+                        c.update(id="melec:" + mac, integration="melec", brand=g["brand"],
+                                 name="Mitsubishi " + mac[-4:].upper(), protocol="Wi-Fi Interface")
                     b.candidates.append(c)
                 b.probe = dict(b.probe, result=b.sc["probe"])
                 b.disc_running = False

@@ -14,6 +14,7 @@
   --on-color: #ffffff;
   --room: #e6eef0;
   --room-cool: #d9ebf5;
+  --beta-bg: #e1f1f4;
   --warn-bg: #fff7e6;
   --warn-ink: #5c4300;
   --warn-rule: #ecd5a3;
@@ -39,6 +40,7 @@
     --on-color: #0f1619;
     --room: #152024;
     --room-cool: #122a38;
+    --beta-bg: #173a42;
     --warn-bg: #2a2313;
     --warn-ink: #f2dba6;
     --warn-rule: #4b3e1e;
@@ -223,6 +225,9 @@ section.band { padding-top: 72px; }
 .chip-account { border-color: var(--brand); color: var(--link); }
 .chip-cloud { border-color: var(--brand); color: var(--link); border-style: dotted; }
 .chip-partial { border-style: dashed; }
+.chip-beta { border-color: transparent; background: var(--beta-bg); color: var(--link); }
+h4 .chip { margin-left: 2px; vertical-align: 0.1em; }
+.beta-note { margin: 10px 0 0; color: var(--muted); font-size: 15px; max-width: 52em; }
 .brands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 18px 0 0; padding: 0; list-style: none; }
 .brands li { padding: 22px 24px; border: 1px solid var(--rule); border-radius: 18px; }
 .brands p { margin-top: 8px; color: var(--muted); font-size: 16px; }
