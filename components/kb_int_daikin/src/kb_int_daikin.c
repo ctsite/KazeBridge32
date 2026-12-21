@@ -722,6 +722,9 @@ static const kb_integration_t DAIKIN = {
     .unit_stack = UNIT_STACK,
     .unit_stack_for = dk_stack_for,
     .runs_reduced = dk_runs_reduced,
+    // Some adapters report heating on units that only cool (the reference
+    // plugin's climateCoolingOnly).
+    .offers_cool_only = true,
     .min_gap_ms = DK_GAP_DSIOT_MS,
     .poll_ms = 30000,
     .account = NULL,

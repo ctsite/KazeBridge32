@@ -697,14 +697,20 @@ static float power_of(const dsiot_status_t *st, const dsiot_md_t *md)
     return (float)count * md->power_step;
 }
 
-void dsiot_fill(const dsiot_status_t *st, const dsiot_info_t *info, const dsiot_md_t *md, kb_state_t *state,
-                kb_caps_t *caps)
+void dsiot_fill(const dsiot_status_t *st, const dsiot_info_t *info, const dsiot_md_t *md, bool cool_only,
+                kb_state_t *state, kb_caps_t *caps)
 {
     kb_caps_init(caps);
     for (int m = 0; m < KB_MODE_COUNT; m++) {
         if (mode_has(md, m)) {
             caps->modes |= KB_MODE_BIT(m);
         }
+    }
+    // Marked as cooling only: Heat and Auto go before the swing and the
+    // setpoint limits are read from the modes, so the heating slot's wider
+    // range doesn't widen the cooling one.
+    if (cool_only && (caps->modes & KB_MODE_BIT(KB_MODE_COOL))) {
+        caps->modes &= ~(KB_MODE_BIT(KB_MODE_HEAT) | KB_MODE_BIT(KB_MODE_AUTO));
     }
     for (int m = 0; m < KB_MODE_COUNT; m++) {
         if (DSIOT_HAS(st, FAN_PROP[m])) {

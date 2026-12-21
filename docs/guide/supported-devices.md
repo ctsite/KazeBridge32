@@ -18,6 +18,10 @@ A Daikin unit that works only through Daikin's cloud still appears in the list, 
 
 **Electricity.** A unit with a DSIOT adapter that shows its electricity use in the Daikin app also shows it on its page: the power now, and the energy today and this month. Over MQTT, Home Assistant gets sensors for power and energy, the total for its energy dashboard. With Matter the unit also reports its power and total energy, for controllers that show them; this is new in 0.7.0 and untried with a controller, so please [report](https://github.com/ctsite/KazeBridge32/issues) what your Matter app shows, or anything that looks wrong. On a multi-split system, where one outdoor unit serves several rooms, a unit shows the outdoor unit's power but no energy, since the meter counts every room.
 
+**Cooling only.** Some adapters report heating and Auto on units that only cool. On such a unit's page, turn on **Cooling only** under Unit type: Heat and Auto then leave the page, the home app and Home Assistant.
+
+**Outdoor temperature.** In Apple Home with HomeKit, a unit shows its outdoor temperature beside it unless you turn it off on its page. With Matter it is off until you turn it on there (new in 0.7.0); it then appears as a temperature sensor of its own, for up to 8 units per bridge.
+
 ## Panasonic
 
 | App | Where | Works | Notes |

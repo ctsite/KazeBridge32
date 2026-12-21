@@ -453,8 +453,13 @@ class Bridge:
         d["caps"].update(power_meter=metered, energy=metered)
         if u.get("caps"):
             d["caps"].update(u["caps"])
-        d["show"] = show_parts(u.get("kind"), d["caps"], u.get("show") or {})
+        if u.get("cool_only"):
+            d["caps"]["modes"] = [m for m in d["caps"]["modes"] if m not in ("heat", "auto")]
+        d["show"] = show_parts(u.get("kind"), d["caps"], u.get("show") or {}, self.platform)
         d["caps"].pop("show_default", None)
+        # Daikin offers to mark an air conditioner as cooling only.
+        if u.get("integration") == "daikin" and u.get("kind", "climate") == "climate":
+            d["cool_only"] = bool(u.get("cool_only"))
         return d
 
     def unit(self, uid):
@@ -491,6 +496,8 @@ class Bridge:
             "platforms": ["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"],
             "platform_kinds": {p: PLATFORM_KINDS[p] for p in (["homekit", "matter"] if self.sc["platforms"] == "both"
                                                               else ["homekit"])},
+            "platform_parts_max": {p: 8 if p == "matter" else None
+                                   for p in (["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"])},
             "admin": self.admin, "admin_set": self.admin == "set", "logged_in": logged_in, "integrations": ints,
             "edition": "reduced" if self.reduced() else "full",
             "edition_reason": self.sc["edition"] if self.reduced() else None,
@@ -738,7 +745,10 @@ DYSON = {
 
 # The parts a home app may show beside a unit, as kb_show_available and
 # kb_show_effective decide them: {"air": true, "humidity": false}.
-def show_parts(kind, caps, chosen):
+def show_parts(kind, caps, chosen, platform=None):
+    # Matter shows only the outdoor temperature, and only once turned on.
+    if platform == "matter":
+        return {"outdoor": chosen.get("outdoor") is True} if caps.get("outdoor") else {}
     has = []
     if caps.get("outdoor"):
         has.append("outdoor")
@@ -1661,8 +1671,13 @@ class Handler(BaseHTTPRequestHandler):
         has = self.b.detail(u)["show"]
         if "name" in d and not (d.get("name") or "").strip():
             return self.err(400, "bad_request")
-        if "name" not in d and not isinstance(show, dict):
+        cool = d.get("cool_only")
+        if "name" not in d and not isinstance(show, dict) and not isinstance(cool, bool):
             return self.err(400, "bad_request")
+        if "cool_only" in d and not isinstance(cool, bool):
+            return self.err(400, "bad_request")
+        if isinstance(cool, bool) and "cool_only" not in self.b.detail(u):
+            return self.err(409, "unsupported")
         if show is not None and (not isinstance(show, dict) or
                                  any(k not in has or not isinstance(v, bool) for k, v in show.items())):
             return self.err(400, "bad_request")
@@ -1671,6 +1686,8 @@ class Handler(BaseHTTPRequestHandler):
         if show:
             u.setdefault("show", {}).update(show)
             self.b.log("I", "hap", "%s: accessory updated" % u["name"])
+        if isinstance(cool, bool):
+            u["cool_only"] = cool
         self.b.emit({"type": "units"})
         self.send(200, {})
 

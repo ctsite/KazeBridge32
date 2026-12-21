@@ -185,9 +185,10 @@ bool dsiot_history_same_day(const dsiot_hist_t *old, const dsiot_hist_t *cur);
 // The energy meter's reading, Wh, or NAN.
 double dsiot_energy_meter_wh(const dsiot_status_t *st, const dsiot_md_t *md);
 
-// Fill the brand-neutral state and capabilities.
-void dsiot_fill(const dsiot_status_t *st, const dsiot_info_t *info, const dsiot_md_t *md, kb_state_t *state,
-                kb_caps_t *caps);
+// Fill the brand-neutral state and capabilities; a unit marked as cooling
+// only offers no Heat or Auto, and its limits are those of its cooling.
+void dsiot_fill(const dsiot_status_t *st, const dsiot_info_t *info, const dsiot_md_t *md, bool cool_only,
+                kb_state_t *state, kb_caps_t *caps);
 
 // ---- Writes ----------------------------------------------------------------------
 

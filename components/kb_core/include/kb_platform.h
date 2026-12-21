@@ -54,6 +54,13 @@ typedef struct {
     // Units of other kinds stay on the bridge, and the page says why they
     // don't appear in the home app (`platform_kinds` in GET /api/info).
     uint32_t kinds;
+    // The parts beside a unit (KB_SHOW_*) it shows; 0 = every part. Of
+    // those, the ones it shows only once the person turned them on, and
+    // for how many units at most (0 = no limit): Matter makes each such
+    // part a device of its own, from endpoints kept apart from the units'.
+    uint32_t parts;
+    uint32_t parts_opt_in;
+    int parts_max;
 } kb_platform_t;
 
 #define KB_KIND_BIT(kind) (1u << (unsigned)(kind))
@@ -61,6 +68,18 @@ typedef struct {
 static inline bool kb_platform_shows(const kb_platform_t *p, kb_kind_t kind)
 {
     return !p || !p->kinds || (p->kinds & KB_KIND_BIT(kind)) != 0;
+}
+
+// The parts a platform shows beside a unit, from the unit's kind, its
+// capabilities and the person's choices (kb_show_effective).
+static inline uint32_t kb_platform_parts(const kb_platform_t *p, kb_kind_t kind, const kb_caps_t *caps, uint32_t on,
+                                         uint32_t off)
+{
+    uint32_t s = kb_show_effective(kind, caps, on, off);
+    if (p && p->parts) {
+        s &= p->parts;
+    }
+    return p ? s & ~(p->parts_opt_in & ~on) : s;
 }
 
 esp_err_t kb_platform_register(const kb_platform_t *platform);

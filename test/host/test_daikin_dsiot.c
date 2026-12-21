@@ -120,7 +120,7 @@ static void test_fill(void)
     kb_state_t s;
     kb_caps_t c;
     kb_state_init(&s);
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     CHECK(s.power);
     CHECK_INT(s.mode, KB_MODE_COOL);
     CHECK_FLOAT(s.setpoint[KB_MODE_COOL], 25);
@@ -151,9 +151,21 @@ static void test_fill(void)
     CHECK(c.energy);
     CHECK_FLOAT(dsiot_energy_meter_wh(&u.st, &u.md), 4200000);
 
+    // Marked as cooling only: no Heat or Auto, the cooling slot's limits,
+    // and no horizontal swing, which its metadata allows only for heating.
+    // The state stays as the unit reports it.
+    dsiot_fill(&u.st, &u.info, &u.md, true, &s, &c);
+    CHECK_INT(c.modes, KB_MODE_BIT(KB_MODE_COOL) | KB_MODE_BIT(KB_MODE_DRY) | KB_MODE_BIT(KB_MODE_FAN));
+    CHECK_FLOAT(c.setpoint_min, 18);
+    CHECK_FLOAT(c.setpoint_max, 32);
+    CHECK(c.swing_v);
+    CHECK(!c.swing_h);
+    CHECK_INT(s.mode, KB_MODE_COOL);
+    CHECK_FLOAT(s.setpoint[KB_MODE_HEAT], 21);
+
     // A values-only poll replaces the values and keeps the metadata.
     read_unit(&u, true);
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     CHECK_INT(s.mode, KB_MODE_HEAT);
     CHECK_FLOAT(s.setpoint[KB_MODE_HEAT], 21.5);
     CHECK_INT(s.fan, KB_FAN_LEVEL(3));
@@ -170,16 +182,16 @@ static void test_fill(void)
 
     // An outdoor unit's meter counts every unit of a multi-split system.
     u.info.is_multi = 1;
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     CHECK(!c.energy && c.power_meter);
     u.info.is_multi = 0;
     u.info.n_inu = 2;
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     CHECK(!c.energy);
     u.info.n_inu = 1;
     // Without its step, the count means nothing.
     u.md.energy_step_known = false;
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     CHECK(!c.energy);
     CHECK(isnan(dsiot_energy_meter_wh(&u.st, &u.md)));
     u.md.energy_step_known = true;
@@ -196,12 +208,12 @@ static void test_fill(void)
     u.st.have |= 1ull << DP_COMP_FLAG;
     snprintf(u.st.pv[DP_COMP_FLAG], DSIOT_PV_LEN, "01");
     snprintf(u.st.pv[DP_COMP_HZ], DSIOT_PV_LEN, "2400");
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     CHECK_INT(s.compressor, KB_COMPRESSOR_UNKNOWN);
     // Flag and frequency disagree.
     u.info.n_inu = 1;
     snprintf(u.st.pv[DP_COMP_HZ], DSIOT_PV_LEN, "0000");
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     CHECK_INT(s.compressor, KB_COMPRESSOR_UNKNOWN);
 }
 
@@ -228,7 +240,7 @@ static void test_partial(void)
     kb_state_t s;
     kb_caps_t c;
     kb_state_init(&s);
-    dsiot_fill(&st, &info, &md, &s, &c);
+    dsiot_fill(&st, &info, &md, false, &s, &c);
     CHECK(!s.power);
     CHECK_INT(s.mode, KB_MODE_AUTO);
     CHECK(isnan(s.setpoint[KB_MODE_AUTO]));
@@ -269,7 +281,7 @@ static void test_plan(void)
     kb_state_t s;
     kb_caps_t c;
     kb_state_init(&s);
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     kb_change_t chg;
     dsiot_plan_t plan;
     char why[128];
@@ -323,7 +335,7 @@ static void test_plan(void)
 
     // Swing flips the first byte and keeps the stored position.
     read_unit(&u, true); // heating: p_07 "00020000", p_08 "000000"
-    dsiot_fill(&u.st, &u.info, &u.md, &s, &c);
+    dsiot_fill(&u.st, &u.info, &u.md, false, &s, &c);
     kb_change_init(&chg);
     chg.mask = KB_CHG_SWING_V | KB_CHG_SWING_H;
     chg.swing_v = true;

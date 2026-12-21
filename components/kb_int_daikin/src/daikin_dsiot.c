@@ -339,7 +339,7 @@ esp_err_t dk_dsiot_poll(dk_unit_t *u, kb_state_t *state, kb_caps_t *caps)
         }
         return e;
     }
-    dsiot_fill(&d->st, &d->info, &d->md, state, caps);
+    dsiot_fill(&d->st, &d->info, &d->md, kb_unit_cool_only(u->unit), state, caps);
     if (caps->energy) {
         kb_unit_set_energy(u->unit, dsiot_energy_meter_wh(&d->st, &d->md));
         history_fill(d, state);

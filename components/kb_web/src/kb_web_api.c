@@ -489,12 +489,18 @@ static esp_err_t units_path(web_ctx_t *ctx)
         res = web_json(ctx->req, 200, json_unit_detail(u));
     } else if (!action[0] && m == HTTP_PATCH) {
         // {"name"} renames; {"show": {"humidity": true}} chooses the parts
-        // the home apps show, among those the unit has.
+        // the home apps show, among those the unit has; {"cool_only"} marks
+        // an air conditioner as cooling only, where its integration offers it.
         cJSON *b = web_read_json(ctx->req);
         const char *in = kb_json_str(b, "name", NULL);
         const cJSON *show = cJSON_GetObjectItemCaseSensitive(b, "show");
+        const cJSON *cool = cJSON_GetObjectItemCaseSensitive(b, "cool_only");
         uint32_t on = 0, off = 0, has = kb_show_available(u->kind, &u->caps);
-        bool good = in ? in[0] != '\0' : cJSON_IsObject(show);
+        if (u->endpoint_outdoor) {
+            has |= KB_SHOW_OUTDOOR; // a Matter sensor kept while its reading is missing
+        }
+        bool good = in ? in[0] != '\0' : cJSON_IsObject(show) || cJSON_IsBool(cool);
+        good = good && (!cool || cJSON_IsBool(cool));
         const cJSON *it, *parts = cJSON_IsObject(show) ? show : NULL;
         cJSON_ArrayForEach(it, parts)
         {
@@ -508,9 +514,14 @@ static esp_err_t units_path(web_ctx_t *ctx)
         }
         if (!good) {
             res = bad(ctx);
+        } else if (cool && !kb_core_cool_only_offered(u)) {
+            res = web_error(ctx->req, 409, "unsupported");
         } else {
             esp_err_t e = ESP_OK;
-            if (in) {
+            if (cool && cJSON_IsTrue(cool) != u->cool_only) {
+                e = kb_core_unit_set_cool_only(id, cJSON_IsTrue(cool));
+            }
+            if (e == ESP_OK && in) {
                 char name[KB_NAME_LEN];
                 utf8_copy(name, sizeof(name), in);
                 e = kb_core_unit_rename(id, name);

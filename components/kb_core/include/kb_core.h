@@ -56,6 +56,8 @@ typedef struct {
     char mqtt[33];               // ASCII topic part, fixed when the unit was added
     uint16_t aid;                // HomeKit accessory ID, stable
     uint16_t endpoint;           // Matter endpoint ID, stable
+    uint16_t endpoint_outdoor;   // Matter endpoint ID of its outdoor temperature sensor, stable; 0 = none yet
+    bool cool_only;              // marked as cooling only (kb_integration_t.offers_cool_only)
     bool supported;              // this firmware has the unit's integration and kind
     char unsupported[12];        // why not, when the firmware knows: "needs_full"; else ""
     bool cloud;                  // reached through a vendor cloud
@@ -139,6 +141,17 @@ esp_err_t kb_core_unit_remove(const char *id);
 
 // Store the Matter endpoint a platform gave the unit (kept for good).
 esp_err_t kb_core_unit_set_endpoint(const char *id, uint16_t endpoint);
+// The same for the endpoint of its outdoor temperature sensor.
+esp_err_t kb_core_unit_set_endpoint_outdoor(const char *id, uint16_t endpoint);
+
+// Mark an air conditioner as cooling only, or not: Heat and Auto leave its
+// capabilities at once and stay out after each poll; turning it off brings
+// them back with the next poll, which this asks for. ESP_ERR_NOT_SUPPORTED
+// when its integration doesn't offer it or it isn't an air conditioner.
+esp_err_t kb_core_unit_set_cool_only(const char *id, bool on);
+// Whether a unit may be marked so (its integration offers it, and it is an
+// air conditioner).
+bool kb_core_cool_only_offered(const kb_unit_info_t *u);
 
 // Units the OTA self-test waits for: those that answered over the local
 // network. Fills `ids` (comma-separated) and returns how many.

@@ -176,12 +176,15 @@
     var c = clone(CLIMATE_CAPS), k, x = (u.integration === 'dyson' ? DYSON_CAPS : KIND_CAPS)[u.kind] || {};
     for (k in x) c[k] = clone(x[k]);
     c.power_meter = c.energy = u.state != null && u.state.energy_wh != null;
+    if (u.cool_only) c.modes = c.modes.filter(function (m) { return m !== 'heat' && m !== 'auto'; });
     return c;
   }
   // The parts Apple Home may show beside a unit, as the firmware decides
   // them (kb_show_available, kb_show_effective): {"air": true}.
   function showParts(u) {
     var c = caps(u), has = [], def, o = {}, k = u.kind;
+    // Matter shows only the outdoor temperature, and only once turned on.
+    if (B.platform === 'matter') return c.outdoor ? {outdoor: !!(u.show && u.show.outdoor === true)} : {};
     if (c.outdoor) has.push('outdoor');
     if (c.room && k !== 'climate') has.push('temp');
     if (c.humidity && k !== 'dehumidifier') has.push('humidity');
@@ -204,6 +207,7 @@
     d.ip = u.ip; d.mac = u.mac; d.firmware = u.firmware; d.model = ''; d.integration = u.integration;
     d.updated_at = Math.floor(u.last_ok / 1000); d.resp_ms = u.resp_ms; d.last_error = null; d.last_error_s = null;
     d.mqtt_topic = u.mqtt_topic; d.caps = caps(u); d.show = showParts(u);
+    if (u.integration === 'daikin' && (u.kind || 'climate') === 'climate') d.cool_only = !!u.cool_only;
     return d;
   }
   function uptime() { return Math.floor((now() - B.started) / 1000); }
@@ -242,7 +246,7 @@
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: B.fw.version, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
-      platform: B.platform, platforms: ['homekit', 'matter'], platform_kinds: PLATFORM_KINDS, admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
+      platform: B.platform, platforms: ['homekit', 'matter'], platform_kinds: PLATFORM_KINDS, platform_parts_max: {homekit: null, matter: 8}, admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
       edition: 'full', edition_reason: null};
   }
   function bridgeSummary() {
@@ -710,12 +714,15 @@
         return ok();
       }
       if (method === 'PATCH' && !what) {
-        var parts = showParts(u), sh = body && body.show;
+        var parts = showParts(u), sh = body && body.show, cool = body && body.cool_only;
         if (!body || ('name' in body && !(typeof body.name === 'string' && body.name.trim())) ||
-            (!('name' in body) && !sh) || (sh && (typeof sh !== 'object' ||
+            (!('name' in body) && !sh && typeof cool !== 'boolean') || ('cool_only' in body && typeof cool !== 'boolean') ||
+            (sh && (typeof sh !== 'object' ||
               Object.keys(sh).some(function (p) { return !(p in parts) || typeof sh[p] !== 'boolean'; })))) {
           return err(400, 'bad_request');
         }
+        if (typeof cool === 'boolean' && !('cool_only' in detail(u))) return err(409, 'unsupported');
+        if (typeof cool === 'boolean') u.cool_only = cool;
         if ('name' in body) u.name = body.name.trim().slice(0, 63);
         if (sh) {
           u.show = u.show || {};

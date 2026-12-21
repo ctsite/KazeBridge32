@@ -400,17 +400,34 @@ function featRow(list, cur, off) {
 }
 
 // How the unit appears in the home app: what it is there, then each part
-// it can show beside that, with a switch. Matter shows the unit alone.
+// it can show beside that, with a switch. Matter shows only the outdoor
+// temperature, as a sensor of its own, and only once it is turned on.
 function presCard(u) {
-  var mt = S.info.platform === 'matter', sh = u.show || {}, names = mt ? [] : Object.keys(sh), app = t(mt ? 'appMtName' : 'appHk');
+  var mt = S.info.platform === 'matter', sh = u.show || {}, names = Object.keys(sh), app = t(mt ? 'appMtName' : 'appHk');
   var h = row(t('presAs'), te(mt ? 'mtAs.' : 'hkAs.', u.kind));
   names.forEach(function (x) {
     var on = S.shPend && S.shPend.id === u.id && x in S.shPend.v ? S.shPend.v[x] : sh[x];
     h += '<div class="f"><label for="sh-' + esc(x) + '">' + esc(te('show.', x)) + '</label>' + sw(on, 'show', x, null, 'sh-' + x) + '</div>';
   });
+  var max = (S.info.platform_parts_max || {}).matter;
   return hd(t('presHd', {app: app})) + card(h, 't0') +
-    '<p class="note">' + T(mt ? 'presMt' : names.length ? 'presLead' : 'presNone', {app: app}) + '</p>';
+    '<p class="note">' + T(mt ? (names.length ? 'presMtParts' : 'presMt') : names.length ? 'presLead' : 'presNone', {app: app, n: max || 0}) + '</p>';
 }
+// Cooling only, for units whose adapter reports heating they don't have:
+// Heat and Auto leave the page, the home app and MQTT.
+function coolCard(u) {
+  var on = S.coolPend && S.coolPend.id === u.id ? S.coolPend.v : u.cool_only;
+  return hd(t('coolHd')) + card('<div class="f"><label for="cool-o">' + T('coolOnly') + '</label>' + sw(on, 'cool', '', null, 'cool-o') + '</div>', 't0') +
+    '<p class="note">' + T('coolNote') + '</p>';
+}
+A.cool = function () {
+  var u = S.ud, v = !(S.coolPend && S.coolPend.id === u.id ? S.coolPend.v : u.cool_only);
+  S.coolPend = {id: u.id, v: v};
+  api('PATCH', '/api/units/' + enc(u.id), {cool_only: v}).then(function (r) {
+    if (!r.ok) { S.coolPend = null; fail(r); R(); return; }
+    loadUnit(u.id).then(function () { S.coolPend = null; R(); });
+  });
+};
 // A part on or off: saved at once; the home app rebuilds the accessory.
 A.show = function (x) {
   var u = S.ud, cur = S.shPend && S.shPend.id === u.id && x in S.shPend.v ? S.shPend.v[x] : (u.show || {})[x], b = {};
@@ -470,7 +487,8 @@ V.unit = function () {
   if (u.cloud) html += '<p class="note">' + ic('cloud', 14) + ' ' + T('cloudNote') + '</p>';
   if (u.supported !== false && platHides(u.kind)) html += hideNote();
   if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
-  else html += controls(u) + '<p class="note">' + T('findHint') + '</p>' + (platHides(u.kind) || !S.info.platform ? '' : presCard(u));
+  else html += controls(u) + '<p class="note">' + T('findHint') + '</p>' + (u.cool_only != null ? coolCard(u) : '') +
+    (platHides(u.kind) || !S.info.platform ? '' : presCard(u));
   html += hd(t('connHd')) + card(row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + row(t('ck.mac'), u.mac) + row(t('ck.afw'), u.firmware) +
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +

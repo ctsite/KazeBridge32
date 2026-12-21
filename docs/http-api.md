@@ -69,6 +69,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
   "platform": "homekit",
   "platforms": ["homekit", "matter"],
   "platform_kinds": {"homekit": null, "matter": ["climate", "air_purifier", "ventilator", "fan"]},
+  "platform_parts_max": {"homekit": null, "matter": 8},
   "edition": "full",
   "edition_reason": null,
   "admin": "unset",
@@ -88,6 +89,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
 - `ip`, `wifi_ssid`: the station's address and network, or `null` before joining.
 - `hotspot`: the setup hotspot's name, or `null` while it is off.
 - `platform_kinds`: for each platform in `platforms`, the unit kinds it shows in the home app, or `null` for every kind. The page warns about units the chosen platform leaves out (a dehumidifier with Matter); they stay on the bridge and in MQTT.
+- `platform_parts_max`: for each platform, how many units may show the parts it shows only when turned on (Matter's outdoor temperature sensors, each an endpoint of its own), or `null` for no limit.
 - `platform`: `homekit`, `matter`, or `null` before one is chosen. `platforms` lists the ones this image carries (a 4 MB build has no Matter). An image with one platform reports it as chosen from the start.
 - `edition`: `full` or `reduced` ([architecture.md](architecture.md#full-and-reduced-bridges)). `edition_reason` says why a bridge is reduced, `flash` (the 4 MB build) or `no_psram`, and is `null` when it is full. `integrations` lists only what the edition runs, so a reduced bridge lists Daikin alone.
 - `integrations[].account`: `null` when the integration has no account. `user_label` names the sign-in's user field, which the page labels and types to match: `email`, `phone`, `email_phone` (either; Mitsubishi Electric Taiwan) or another value for a user name. `state` is `none`, `connecting`, `connected` or `error`. `code` is `true` for a brand whose sign-in takes a code the service emails (Dyson), so the page asks for it in a second step. `keeps_password` is `true` when the bridge keeps the account's password to sign in again by itself, because the brand's session expires, and `false` for a brand that runs on what its sign-in handed out (Dyson); the sign-in sheet says which. `cloud` is `true` for a brand whose units are all reached through its cloud (Hitachi, Exosite, AIRMON, Mitsubishi Electric Taiwan), so the sheet doesn't promise the local network. `units` counts the units a sign-out removes: those that live on the account, fewer than the integration's own `units` when it also reaches units without the account (Mitsubishi Electric's added by address). `user` is the signed-in account's user name, sent only to a page with a session (`null` otherwise), because `/api/info` answers anyone. A brand whose service asks at sign-in for the country the account was registered in (Dyson) adds `regions`, the ISO 3166 codes it accepts (`["AE", "AT", ...]`), and `region`, the one the kept account was signed in with, or `null`.
@@ -225,7 +227,7 @@ The bridge's name and IP address settings ([settings-page.md](settings-page.md#s
 | `GET` | `/api/bridge` | Bridge information, below |
 | `GET` | `/api/bridge/debug` | `text/plain`: the "Copy Information" block, English, without network name, BSSID, IP addresses, MAC and MQTT broker host |
 | `GET` | `/api/units/{id}` | Unit detail, below |
-| `PATCH` | `/api/units/{id}` | `{"name"}`: rename. A name longer than 63 bytes of UTF-8 is cut at a character boundary. The MQTT topic stays. `{"show": {"humidity": true, "air": false}}`: show or hide [parts](homekit-matter.md#shown-parts) beside the unit in Apple Home, each one of the unit's `show` keys with a boolean (`400 bad_request` otherwise); the accessory is rebuilt. Both may come together |
+| `PATCH` | `/api/units/{id}` | `{"name"}`: rename. A name longer than 63 bytes of UTF-8 is cut at a character boundary. The MQTT topic stays. `{"show": {"humidity": true, "air": false}}`: show or hide [parts](homekit-matter.md#shown-parts) beside the unit in the home app, each one of the unit's `show` keys with a boolean (`400 bad_request` otherwise); the accessory is rebuilt. `{"cool_only": true}`: mark an air conditioner as [cooling only](homekit-matter.md#cooling-only), or not, where the unit has `cool_only` (`409 unsupported` otherwise); Heat and Auto leave its `caps.modes` at once, and come back with the poll this asks for when turned off. Any of them may come together |
 | `DELETE` | `/api/units/{id}` | Remove the unit from the bridge and from HomeKit or Matter |
 | `POST` | `/api/units/{id}/poll` | Poll now (`202`); the result arrives as a `unit` event and a log line |
 | `POST` | `/api/units/{id}/command` | `{"power", "mode", "mode_name", "setpoint", "fan", "swing_v", "swing_h", "target_humidity", "features": {"econo": true}}`, any subset → `202`. `mode` is for climate units, `mode_name` (one of `caps.mode_names`) for the other kinds. `400 {"error": "bad_request"}` for an empty or malformed body or an unknown value, `409 {"error": "offline"}` when the unit is not responding, `409 {"error": "unsupported"}` for a value the unit doesn't offer. The unit's task writes the change a moment later; the result arrives as a `unit` event, carrying the new state once the unit took it and the old state when it didn't |
@@ -333,9 +335,13 @@ A unit summary (in `/api/status` and the `unit` event):
     "power_meter": true,
     "energy": true
   },
-  "show": {"outdoor": true}
+  "show": {"outdoor": true},
+  "cool_only": false
 }
 ```
+
+- `show`: the parts the running platform can show beside the unit, among those the unit has, and whether each is shown now: every part with HomeKit; with Matter only `outdoor`, `true` only once turned on ([homekit-matter.md](homekit-matter.md#matter)).
+- `cool_only`: present only for an air conditioner of an integration that offers it (Daikin); `true` while it is marked as cooling only, and `caps.modes` then lacks `heat` and `auto`.
 
 - `ip`, `mac`, `firmware`: `null` when not known; `model` is `""` then.
 - `caps.room`, `caps.outdoor`, `caps.humidity`, `caps.pm25`, `caps.pm10`, `caps.voc`, `caps.no2`, `caps.hcho`: which readings the unit reports. `caps.power_meter`: it reports its power draw; `caps.energy`: its own energy use (not a meter shared with other units). Units with a target humidity add `target_humidity_min`, `target_humidity_max` and `target_humidity_step`.

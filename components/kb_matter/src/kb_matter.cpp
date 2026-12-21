@@ -69,9 +69,12 @@ extern "C" IRAM_ATTR void *__wrap__Z22esp_matter_mem_reallocPvj(void *ptr, size_
 }
 
 // Every unit gets an endpoint, next to the root and the aggregator, which
-// count among the dynamic endpoints too.
+// count among the dynamic endpoints too. The rest are for the parts the
+// person turns on (an outdoor temperature sensor), so a part never takes a
+// unit's endpoint.
 static_assert(CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT >= CONFIG_KB_MAX_UNITS + 2,
               "Matter needs an endpoint per unit plus two: see tools/kb_config.py");
+#define MT_PARTS_MAX (CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT - 2 - CONFIG_KB_MAX_UNITS)
 
 // The longest a commissioning window may stay open on a commissioned
 // device (Matter 5.4.2.3).
@@ -286,6 +289,9 @@ struct mt_unit_t {
     bool energy;          // the endpoint is an Electrical Sensor too
     bool rebuilt;         // built again for its energy meter, once at most
     PowerDelegate *power; // its active power, when it has it
+    uint32_t shape;       // the thermostat's modes and limits when built
+    uint16_t out_ep;      // its outdoor temperature sensor's endpoint, 0 = none
+    bool out_full;        // refused one for want of endpoints (logged once)
     kb_state_t state;
 };
 
@@ -301,6 +307,7 @@ node_t *s_node;
 endpoint_t *s_aggregator;
 mt_unit_t *s_units[CONFIG_KB_MAX_UNITS];
 int s_n;
+int s_parts; // part endpoints in use, MT_PARTS_MAX at most
 QueueHandle_t s_q;
 bool s_started;
 uint32_t s_passcode;
@@ -380,19 +387,36 @@ static esp_err_t load_codes(void)
 
 // ---- Mapping --------------------------------------------------------------------
 
-// Thermostat SystemMode: 0 off, 1 auto, 3 cool, 4 heat, 7 fan only, 8 dry.
-static uint8_t system_mode(const kb_state_t *st)
+static bool has_mode(const kb_unit_info_t *u, kb_mode_t m)
 {
+    return !u->caps_known || !u->caps.modes || (u->caps.modes & KB_MODE_BIT(m));
+}
+
+// Thermostat SystemMode: 0 off, 1 auto, 3 cool, 4 heat, 7 fan only, 8 dry.
+// A mode the endpoint doesn't offer (Heat set from the remote on a unit
+// marked as cooling only) shows as Cool, or Heat on a unit without it.
+static uint8_t system_mode(const kb_unit_info_t *u)
+{
+    const kb_state_t *st = &u->state;
     if (!st->power) {
         return 0;
     }
     switch ((kb_mode_t)st->mode) {
     case KB_MODE_AUTO:
-        return 1;
+        if (has_mode(u, KB_MODE_AUTO)) {
+            return 1;
+        }
+        break;
     case KB_MODE_COOL:
-        return 3;
+        if (has_mode(u, KB_MODE_COOL)) {
+            return 3;
+        }
+        break;
     case KB_MODE_HEAT:
-        return 4;
+        if (has_mode(u, KB_MODE_HEAT)) {
+            return 4;
+        }
+        break;
     case KB_MODE_FAN:
         return 7;
     case KB_MODE_DRY:
@@ -400,11 +424,7 @@ static uint8_t system_mode(const kb_state_t *st)
     default:
         return 1;
     }
-}
-
-static bool has_mode(const kb_unit_info_t *u, kb_mode_t m)
-{
-    return !u->caps_known || !u->caps.modes || (u->caps.modes & KB_MODE_BIT(m));
+    return has_mode(u, KB_MODE_COOL) ? 3 : 4;
 }
 
 static int16_t centi(float c)
@@ -612,7 +632,7 @@ static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u, uint16_t 
                                       (cool ? cluster::thermostat::feature::cooling::get_id() : 0) |
                                       (aut && heat && cool ? cluster::thermostat::feature::auto_mode::get_id() : 0);
         tc.thermostat.control_sequence_of_operation = heat && cool ? 4 : cool ? 0 : 2;
-        tc.thermostat.system_mode = system_mode(&u->state);
+        tc.thermostat.system_mode = system_mode(u);
         tc.thermostat.features.heating.occupied_heating_setpoint = centi(setpoint_for(u, KB_MODE_HEAT));
         tc.thermostat.features.cooling.occupied_cooling_setpoint = centi(setpoint_for(u, KB_MODE_COOL));
         tc.thermostat.features.auto_mode.min_setpoint_dead_band = 0;
@@ -640,6 +660,129 @@ static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u, uint16_t 
     endpoint::set_parent_endpoint(ep, s_aggregator);
     return ep;
 }
+
+// What a thermostat is built with: the modes it offers and its limits. A
+// change (a unit marked as cooling only, or limits first read) builds the
+// endpoint again. 0 for other kinds, and while the capabilities are not
+// known.
+static uint32_t shape_of(const kb_unit_info_t *u)
+{
+    if (u->kind != KB_KIND_CLIMATE || !u->caps_known) {
+        return 0;
+    }
+    uint32_t v[] = {(uint32_t)has_mode(u, KB_MODE_HEAT) | (uint32_t)has_mode(u, KB_MODE_COOL) << 1 |
+                        (uint32_t)has_mode(u, KB_MODE_AUTO) << 2,
+                    (uint32_t)(uint16_t)centi(u->caps.setpoint_min), (uint32_t)(uint16_t)centi(u->caps.setpoint_max)};
+    uint32_t h = 2166136261u;
+    for (uint32_t x : v) {
+        h = (h ^ x) * 16777619u;
+    }
+    return h | 1u;
+}
+
+// At most n - 1 bytes of s, never cutting a character in two.
+static void utf8_cut(char *out, size_t n, const char *s)
+{
+    size_t len = strlen(s);
+    if (len >= n) {
+        len = n - 1;
+        while (len && ((unsigned char)s[len] & 0xC0) == 0x80) {
+            len--;
+        }
+    }
+    memcpy(out, s, len);
+    out[len] = '\0';
+}
+
+// A part's UniqueID: the part's name, then the unit's ID, or a hash of it
+// where both don't fit in 32 characters, so two parts never share one.
+static void part_unique_id(const char *part, const char *id, char *out, size_t n)
+{
+    size_t lp = strlen(part), li = strlen(id);
+    if (lp + 1 + li < n) {
+        memcpy(out, part, lp);
+        out[lp] = ':';
+        memcpy(out + lp + 1, id, li + 1);
+        return;
+    }
+    uint64_t h = 14695981039346656037ull;
+    for (const char *c = id; *c; c++) {
+        h = (h ^ (uint8_t)*c) * 1099511628211ull;
+    }
+    snprintf(out, n, "%s:%016llx", part, (unsigned long long)h);
+}
+
+// The outdoor temperature as a device of its own, for a unit whose page
+// turned it on: an endpoint from the parts' budget, never a unit's. The
+// same ID as last time, so a controller sees the same sensor again.
+static void outdoor_add(mt_unit_t *m, const kb_unit_info_t *u)
+{
+    if (s_parts >= MT_PARTS_MAX) {
+        if (!m->out_full) {
+            ESP_LOGW(TAG, "%s: no room for its outdoor temperature (%d sensors at most)", u->name, MT_PARTS_MAX);
+            m->out_full = true;
+        }
+        return;
+    }
+    uint8_t flags = ENDPOINT_FLAG_DESTROYABLE | ENDPOINT_FLAG_BRIDGE;
+    endpoint::bridged_node::config_t bc;
+    part_unique_id("outdoor", u->id, bc.bridged_device_basic_information.unique_id,
+                   sizeof(bc.bridged_device_basic_information.unique_id));
+    endpoint_t *ep =
+        u->endpoint_outdoor ? endpoint::bridged_node::resume(s_node, &bc, flags, u->endpoint_outdoor, NULL) : NULL;
+    if (!ep) {
+        ep = endpoint::bridged_node::create(s_node, &bc, flags, NULL);
+    }
+    if (!ep) {
+        ESP_LOGW(TAG, "%s: no endpoint for its outdoor temperature", u->name);
+        return;
+    }
+    cluster_t *info = cluster::get(ep, BridgedDeviceBasicInformation::Id);
+    if (info) {
+        // The unit's name and the device's own name for the sensor, else
+        // an English one, as the unit's other names.
+        char full[KB_NAME_LEN + 40], name[33];
+        snprintf(full, sizeof(full), "%s %s", u->name, u->caps.name_outdoor[0] ? u->caps.name_outdoor : "Outdoor");
+        utf8_cut(name, sizeof(name), full);
+        cluster::bridged_device_basic_information::attribute::create_node_label(info, name, strlen(name));
+    }
+    endpoint::temperature_sensor::config_t tc;
+    float t = u->state.outdoor_temp;
+    tc.temperature_measurement.measured_value = isnan(t) ? nullable<int16_t>() : nullable<int16_t>(centi(t));
+    endpoint::temperature_sensor::add(ep, &tc);
+    endpoint::set_parent_endpoint(ep, s_aggregator);
+    uint16_t id = endpoint::get_id(ep);
+    if (endpoint::enable(ep) != ESP_OK) {
+        ESP_LOGW(TAG, "%s: endpoint %u for its outdoor temperature couldn't be enabled", u->name, id);
+        endpoint::destroy(s_node, ep);
+        return;
+    }
+    if (id != u->endpoint_outdoor) {
+        kb_core_unit_set_endpoint_outdoor(u->id, id);
+    }
+    m->out_ep = id;
+    m->out_full = false;
+    m->pushed = false; // its reachability and reading with the next state
+    s_parts++;
+    ESP_LOGI(TAG, "%s: outdoor temperature is endpoint %u", u->name, id);
+}
+
+static void outdoor_remove(mt_unit_t *m)
+{
+    if (!m->out_ep) {
+        return;
+    }
+    endpoint_t *ep = endpoint::get(s_node, m->out_ep);
+    if (ep) {
+        endpoint::destroy(s_node, ep);
+    }
+    ESP_LOGI(TAG, "Endpoint %u removed", m->out_ep);
+    m->out_ep = 0;
+    s_parts--;
+}
+
+// Whether the unit's outdoor temperature sensor should exist.
+static bool outdoor_wanted(const kb_unit_info_t *u, const mt_unit_t *m);
 
 static void add_unit(const kb_unit_info_t *u)
 {
@@ -679,19 +822,24 @@ static void add_unit(const kb_unit_info_t *u)
         return;
     }
     energy_started(m);
+    m->shape = shape_of(u);
     s_units[s_n++] = m;
     ESP_LOGI(TAG, "%s is endpoint %u%s", u->name, m->ep, m->energy ? ", with its energy" : "");
 }
 
 // Endpoints are built from the capabilities known when they are made, kept
-// from the last start. When a poll first finds a unit's energy meter (the
-// first start of a version that reads it), the endpoint is built again on
-// the same ID with the Electrical Sensor parts: once, since a meter that
-// goes missing later leaves them in place.
-static bool rebuild(int i, const kb_unit_info_t *u)
+// from the last start, and built again on the same ID when they change:
+// when a poll first finds a unit's energy meter (the first start of a
+// version that reads it), with the Electrical Sensor parts, once, since a
+// meter that goes missing later leaves them in place; and when the
+// thermostat's modes or limits change (shape_of).
+static bool rebuild(int i, const kb_unit_info_t *u, bool for_energy)
 {
     mt_unit_t *m = s_units[i];
-    m->rebuilt = true;
+    if (for_energy) {
+        m->rebuilt = true;
+    }
+    m->shape = shape_of(u);
     endpoint_t *ep = endpoint::get(s_node, m->ep);
     if (ep) {
         energy_stop(m, ep);
@@ -710,6 +858,7 @@ static bool rebuild(int i, const kb_unit_info_t *u)
             endpoint::destroy(s_node, ep);
         }
         delete m->power;
+        outdoor_remove(m);
         s_units[i] = s_units[--s_n];
         free(m);
         return false;
@@ -724,6 +873,7 @@ static void remove_at(int i)
     mt_unit_t *m = s_units[i];
     s_units[i] = s_units[--s_n];
     m->removed = true;
+    outdoor_remove(m);
     endpoint_t *ep = endpoint::get(s_node, m->ep);
     if (ep) {
         energy_stop(m, ep);
@@ -765,6 +915,10 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
     if (!m->pushed || reachable != m->reachable) {
         report(m->ep, BridgedDeviceBasicInformation::Id, BridgedDeviceBasicInformation::Attributes::Reachable::Id,
                esp_matter_bool(reachable));
+        if (m->out_ep) {
+            report(m->out_ep, BridgedDeviceBasicInformation::Id,
+                   BridgedDeviceBasicInformation::Attributes::Reachable::Id, esp_matter_bool(reachable));
+        }
     }
     bool same = m->pushed && memcmp(&m->state, &u->state, sizeof(kb_state_t)) == 0;
     m->pushed = true;
@@ -776,6 +930,11 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
     const kb_state_t *st = &u->state;
     if (m->energy) {
         push_energy(m, st);
+    }
+    if (m->out_ep) {
+        report(m->out_ep, TemperatureMeasurement::Id, TemperatureMeasurement::Attributes::MeasuredValue::Id,
+               esp_matter_nullable_int16(isnan(st->outdoor_temp) ? nullable<int16_t>()
+                                                                 : nullable<int16_t>(centi(st->outdoor_temp))));
     }
     if (m->kind == KB_KIND_AIR_PURIFIER || m->kind == KB_KIND_VENTILATOR || m->kind == KB_KIND_FAN) {
         report(m->ep, FanControl::Id, FanControl::Attributes::FanMode::Id, esp_matter_enum8(st->power ? 3 : 0));
@@ -793,7 +952,7 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
     report(m->ep, Thermostat::Id, Thermostat::Attributes::LocalTemperature::Id,
            esp_matter_nullable_int16(isnan(st->room_temp) ? nullable<int16_t>()
                                                           : nullable<int16_t>(centi(st->room_temp))));
-    report(m->ep, Thermostat::Id, Thermostat::Attributes::SystemMode::Id, esp_matter_enum8(system_mode(st)));
+    report(m->ep, Thermostat::Id, Thermostat::Attributes::SystemMode::Id, esp_matter_enum8(system_mode(u)));
     if (has_mode(u, KB_MODE_COOL)) {
         report(m->ep, Thermostat::Id, Thermostat::Attributes::OccupiedCoolingSetpoint::Id,
                esp_matter_int16(centi(setpoint_for(u, KB_MODE_COOL))));
@@ -804,13 +963,39 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
     }
 }
 
-// The unit's state to its endpoint, built again first when its energy
-// meter has just appeared.
+// Once the person turned it on (Matter shows it only then) and the unit
+// reported an outdoor temperature. Then it stays, across restarts too
+// (its endpoint ID is kept), while the reading is missing: an outdoor
+// unit that stops reporting for a while makes some integrations drop the
+// capability, and a controller would take a removed endpoint for a device
+// gone from the home. It reports null meanwhile; only the person's choice
+// or the unit's removal takes it away.
+static bool outdoor_wanted(const kb_unit_info_t *u, const mt_unit_t *m)
+{
+    if (!(u->show_on & KB_SHOW_OUTDOOR)) {
+        return false;
+    }
+    return m->out_ep || u->endpoint_outdoor ||
+           (u->caps_known &&
+            (kb_platform_parts(kb_matter_platform(), u->kind, &u->caps, u->show_on, u->show_off) & KB_SHOW_OUTDOOR));
+}
+
+// The unit's state to its endpoints: the unit's, built again first when its
+// energy meter has just appeared or its thermostat changed, and its outdoor
+// sensor's, added or removed as the person chose.
 static void refresh(int i, const kb_unit_info_t *u)
 {
     mt_unit_t *m = s_units[i];
-    if (u->state_valid && u->caps.energy && !m->energy && !m->rebuilt && !rebuild(i, u)) {
+    bool energy = u->state_valid && u->caps.energy && !m->energy && !m->rebuilt;
+    bool shape = u->caps_known && shape_of(u) != m->shape;
+    if ((energy || shape) && !rebuild(i, u, energy)) {
         return;
+    }
+    bool out = outdoor_wanted(u, m);
+    if (out && !m->out_ep) {
+        outdoor_add(m, u);
+    } else if (!out && m->out_ep) {
+        outdoor_remove(m);
     }
     push_state(m, u);
 }
@@ -1092,6 +1277,11 @@ static const kb_platform_t s_platform = {
     .mem_base = 0,
     .mem_per_unit = 0,
     .kinds = MT_KINDS,
+    // Only the outdoor temperature so far, as a sensor of its own; off until
+    // the person turns it on, so an update adds nothing to a home.
+    .parts = KB_SHOW_OUTDOOR,
+    .parts_opt_in = KB_SHOW_OUTDOOR,
+    .parts_max = MT_PARTS_MAX,
 };
 
 extern "C" const kb_platform_t *kb_matter_platform(void)

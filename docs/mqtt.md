@@ -75,7 +75,7 @@ The bridge's own `tele/<topic>/STATE` has its uptime (`UptimeSec`), free heap (`
 
 ## Home Assistant discovery (proposed)
 
-When enabled (the default), each unit publishes retained discovery configs once it has first answered, because its capabilities come with that answer:
+When enabled (the default), each unit publishes retained discovery configs once it has first answered, because its capabilities come with that answer, and again when the capabilities its climate config carries change (modes, fan speeds, swing, setpoint range: a unit marked as cooling only):
 
 | Topic | Entity |
 |---|---|
@@ -94,7 +94,7 @@ When enabled (the default), each unit publishes retained discovery configs once 
 A sensor config is published only when the unit has that reading, and cleared when it hasn't.
 
 - The main entity takes the device's name (`name: null`). A sensor takes the device's own name for it when the device gives one, such as a name from a Panasonic command list, and otherwise `Indoor temperature`, `Outdoor temperature` or `PM2.5`, so indoor and outdoor stay apart.
-- A `climate` entity offers `off` and the unit's modes, sent as `HAMode`, the setpoint (`SetTemp`) with the unit's range and step, the fan speeds (`FanSpeed`) and the up-and-down swing (`SwingV`) when the unit has them, and the `Activity` as its action.
+- A `climate` entity offers `off` and the unit's modes, sent as `HAMode`, which shows a mode the unit doesn't offer (Heat set from the remote on a unit marked [cooling only](homekit-matter.md#cooling-only)) as `cool` while `Mode` keeps the unit's own, the setpoint (`SetTemp`) with the unit's range and step, the fan speeds (`FanSpeed`) and the up-and-down swing (`SwingV`) when the unit has them, and the `Activity` as its action.
 - A `humidifier` entity switches power and sets the target humidity, and offers the unit's mode names as modes (`ModeName`).
 - A `fan` entity offers the unit's mode names as preset modes and, when the fan speed can be set, a speed range from 1 to the unit's number of speeds, sent as `FanSpeed`; automatic speed shows as no percentage. A unit that oscillates gets the oscillation switch, sent as `SwingH` (or `SwingV` when it only swings up and down).
 - Unique IDs are `kazebridge32_<XXXX>_<unit>`, plus the sensor's suffix. They don't contain the device topic, so they stay the same under a new device name or layout. Tried with Home Assistant on 2026-12-18: the entities work under the new topics. Whether it keeps everything set on an entity (its entity ID, area, name) when its config moves to a new discovery topic wasn't checked one by one. The device entry names the brand (or the integration), the model (or the protocol) and the firmware, and points at the bridge with `via_device`.

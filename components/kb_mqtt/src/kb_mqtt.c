@@ -80,6 +80,7 @@ typedef struct {
     bool online;
     bool lwt_sent;
     bool disc_sent;  // discovery config published in the current session
+    uint32_t disc_caps; // disc_caps_of when it was published
     bool state_sent; // state_hash holds the last STATE published
     uint32_t state_hash;
 } tracked_t;
@@ -404,12 +405,20 @@ static void cap_name(const char *in, char *out, size_t len)
     out[0] = (char)toupper((unsigned char)out[0]);
 }
 
+// Home Assistant's mode, among those the config lists: a mode the unit
+// doesn't offer (Heat set from the remote on a unit marked as cooling
+// only) shows as Cool there; STATE keeps the unit's own.
 static const char *ha_mode(const kb_unit_info_t *u)
 {
     if (!u->state.power) {
         return "off";
     }
-    switch ((kb_mode_t)u->state.mode) {
+    kb_mode_t mode = (kb_mode_t)u->state.mode;
+    uint32_t modes = u->caps_known ? u->caps.modes : 0;
+    if (modes && !(modes & KB_MODE_BIT(mode)) && (modes & KB_MODE_BIT(KB_MODE_COOL))) {
+        return "cool";
+    }
+    switch (mode) {
     case KB_MODE_COOL:
         return "cool";
     case KB_MODE_HEAT:
@@ -824,6 +833,24 @@ static const char *ha_component(kb_kind_t k)
     }
 }
 
+// What of the capabilities the climate config carries: when it changes (a
+// unit marked as cooling only), Home Assistant gets the config again.
+static uint32_t disc_caps_of(const kb_unit_info_t *u)
+{
+    const kb_caps_t *c = &u->caps;
+    uint32_t v[] = {c->modes,
+                    (uint32_t)c->room_temp | (uint32_t)c->humidity << 1 | (uint32_t)c->fan_control << 2 |
+                        (uint32_t)c->fan_auto << 3 | (uint32_t)c->fan_quiet << 4 | (uint32_t)c->swing_v << 5 |
+                        (uint32_t)c->swing_h << 6 | (uint32_t)c->fan_levels << 8,
+                    (uint32_t)lroundf(c->setpoint_min * 10), (uint32_t)lroundf(c->setpoint_max * 10),
+                    (uint32_t)lroundf(c->setpoint_step * 10)};
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < sizeof(v) / sizeof(v[0]); i++) {
+        h = (h ^ v[i]) * 16777619u;
+    }
+    return h;
+}
+
 static void publish_discovery(const kb_unit_info_t *u, bool remove)
 {
     char dt[72], uid[64], topic[176];
@@ -837,6 +864,7 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
     tracked_t *t = track(u);
     if (t) {
         t->disc_sent = true;
+        t->disc_caps = disc_caps_of(u);
     }
     if (!present) {
         pub(topic, "", true);
@@ -1403,8 +1431,9 @@ static void mqtt_task(void *arg)
                         tracked_t *t = track(u);
                         publish_lwt(u, false);
                         // A unit that first answers after the session
-                        // started gets its config now.
-                        if (discovered && t && !t->disc_sent) {
+                        // started gets its config now, and one whose
+                        // capabilities changed gets it again.
+                        if (discovered && t && (!t->disc_sent || t->disc_caps != disc_caps_of(u))) {
                             publish_discovery(u, false);
                         }
                         publish_state(u, false);

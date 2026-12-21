@@ -4,6 +4,7 @@
 
 #include "check.h"
 #include "kb_kinds.h"
+#include "kb_platform.h"
 
 static void test_merge(void)
 {
@@ -116,6 +117,20 @@ static void test_show(void)
     CHECK_INT(kb_fan_from_name("10"), KB_FAN_L10);
     CHECK_STR(kb_fan_name(KB_FAN_LEVEL(7)), "7");
     CHECK_INT(kb_feature_from_name("monitor"), KB_FEAT_MONITOR);
+
+    // Matter shows only the outdoor temperature, and only once the person
+    // turned it on: a paired home gets nothing new from an update, and a
+    // choice made with HomeKit carries over.
+    kb_platform_t hk = {.id = "homekit"};
+    kb_platform_t mt = {.id = "matter", .parts = KB_SHOW_OUTDOOR, .parts_opt_in = KB_SHOW_OUTDOOR, .parts_max = 8};
+    kb_caps_init(&c);
+    c.outdoor_temp = c.humidity = true;
+    CHECK_INT(kb_platform_parts(&hk, KB_KIND_CLIMATE, &c, 0, 0), KB_SHOW_OUTDOOR);
+    CHECK_INT(kb_platform_parts(NULL, KB_KIND_CLIMATE, &c, 0, 0), KB_SHOW_OUTDOOR);
+    CHECK_INT(kb_platform_parts(&mt, KB_KIND_CLIMATE, &c, 0, 0), 0);
+    CHECK_INT(kb_platform_parts(&mt, KB_KIND_CLIMATE, &c, KB_SHOW_OUTDOOR | KB_SHOW_HUMIDITY, 0), KB_SHOW_OUTDOOR);
+    CHECK_INT(kb_platform_parts(&mt, KB_KIND_CLIMATE, &c, 0, KB_SHOW_OUTDOOR), 0);
+    CHECK_INT(kb_platform_parts(&hk, KB_KIND_CLIMATE, &c, KB_SHOW_HUMIDITY, KB_SHOW_OUTDOOR), KB_SHOW_HUMIDITY);
 }
 
 // A meter that starts again, rolls over or misreads still gives a total

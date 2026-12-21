@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Matter on the classic ESP32, whose unit limit is 12: twelve units, the
+# root and the aggregator, and eight outdoor temperature sensors
+# (sdkconfig.defaults.matter).
+CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT=22

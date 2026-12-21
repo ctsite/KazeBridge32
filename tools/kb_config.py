@@ -379,10 +379,11 @@ def kconfig_lines(v):
     http = any(v[k].startswith("http://") for k in ("KB_OTA_URL", "KB_OTA_BETA_URL"))
     lines = {"CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP": "CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y" if http else None}
     # Matter counts its root and aggregator among the dynamic endpoints,
-    # next to one per unit; without a unit limit the defaults' 26 apply.
+    # next to one per unit and up to eight for outdoor temperature sensors;
+    # without a unit limit the defaults' count applies.
     units = v["KB_MAX_UNITS"]
     sym = "CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT"
-    lines[sym] = "%s=%d" % (sym, units + 2) if units else None
+    lines[sym] = "%s=%d" % (sym, units + 2 + min(units, 8)) if units else None
     for key, (kind, sym, auto) in OPTIONS.items():
         if not sym:
             continue
@@ -553,7 +554,7 @@ def selftest():
         assert "CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT" not in text, text
         generate(d / "out2", sc, dict(v, KB_MAX_UNITS=30), files)
         text = sc.read_text(encoding="utf-8")
-        assert "CONFIG_KB_MAX_UNITS=30" in text and "CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT=32" in text, text
+        assert "CONFIG_KB_MAX_UNITS=30" in text and "CONFIG_ESP_MATTER_MAX_DYNAMIC_ENDPOINT_COUNT=40" in text, text
 
         # Strings that need escaping reach C and sdkconfig intact.
         odd = 'a"b\\c $x #y \u00e9\u6c34'

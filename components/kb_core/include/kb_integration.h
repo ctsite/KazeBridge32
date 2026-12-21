@@ -133,6 +133,10 @@ typedef struct kb_integration {
     // signed out. NULL: every unit of the integration. An integration that
     // also reaches units without the account keeps those.
     bool (*needs_account)(const cJSON *cfg);
+    // The person may mark an air conditioner as cooling only, for adapters
+    // that report heating and Auto on units that only cool (Daikin): those
+    // modes then leave the unit's capabilities everywhere.
+    bool offers_cool_only;
     uint32_t min_gap_ms;          // default minimum gap between two requests to one unit
     uint32_t poll_ms;             // default interval between status polls
     const kb_account_decl_t *account; // NULL when the integration has no account
@@ -233,6 +237,11 @@ void kb_unit_set_energy(kb_unit_t *unit, double meter_wh);
 
 // Ask kb_core to poll the unit soon (for example after a push hinted at a change).
 void kb_unit_request_poll(kb_unit_t *unit);
+// The person marked the unit as cooling only (offers_cool_only). kb_core
+// takes Heat and Auto out of the capabilities after each poll; an
+// integration that derives more from the modes (setpoint limits, swing)
+// leaves them out itself.
+bool kb_unit_cool_only(const kb_unit_t *unit);
 // This unit can't run on this bridge, for a reason the UI explains
 // ("needs_full": a reduced bridge doesn't run its protocol). kb_core stops
 // polling it and keeps it, as it keeps units of unknown integrations.

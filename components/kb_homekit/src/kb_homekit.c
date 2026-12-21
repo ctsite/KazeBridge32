@@ -161,24 +161,26 @@ static bool has_mode(const kb_caps_t *c, bool known, kb_mode_t m)
     return !known || !c->modes || (c->modes & KB_MODE_BIT(m));
 }
 
-// HeaterCooler target: 0 auto, 1 heat, 2 cool.
+// HeaterCooler target: 0 auto, 1 heat, 2 cool. A mode the accessory
+// doesn't offer (dry and fan, which HomeKit has no state for, or Heat set
+// from the remote on a unit marked as cooling only) shows as one it does.
 static uint8_t target_state(const kb_unit_info_t *u)
 {
     bool known = u->caps_known;
-    switch ((kb_mode_t)u->state.mode) {
-    case KB_MODE_HEAT:
+    kb_mode_t mode = (kb_mode_t)u->state.mode;
+    if (mode == KB_MODE_HEAT && has_mode(&u->caps, known, KB_MODE_HEAT)) {
         return 1;
-    case KB_MODE_COOL:
-        return 2;
-    case KB_MODE_AUTO:
-        return 0;
-    default:
-        // Dry and fan have no HomeKit state: show one the accessory offers.
-        if (has_mode(&u->caps, known, KB_MODE_AUTO)) {
-            return 0;
-        }
-        return has_mode(&u->caps, known, KB_MODE_COOL) ? 2 : 1;
     }
+    if (mode == KB_MODE_COOL && has_mode(&u->caps, known, KB_MODE_COOL)) {
+        return 2;
+    }
+    if (mode == KB_MODE_AUTO && has_mode(&u->caps, known, KB_MODE_AUTO)) {
+        return 0;
+    }
+    if (has_mode(&u->caps, known, KB_MODE_AUTO)) {
+        return 0;
+    }
+    return has_mode(&u->caps, known, KB_MODE_COOL) ? 2 : 1;
 }
 
 static uint8_t current_state(const kb_unit_info_t *u)

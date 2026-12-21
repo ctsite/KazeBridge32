@@ -247,6 +247,8 @@ static void info_from_doc(kb_unit_info_t *info, const cJSON *doc)
     strlcpy(info->mqtt, kb_json_str(doc, "mqtt", ""), sizeof(info->mqtt));
     info->aid = (uint16_t)kb_json_num(doc, "aid", 0);
     info->endpoint = (uint16_t)kb_json_num(doc, "ep", 0);
+    info->endpoint_outdoor = (uint16_t)kb_json_num(doc, "ep_out", 0);
+    info->cool_only = kb_json_bool(doc, "cool_only", false);
     info->cloud = kb_json_bool(doc, "cloud", false);
     info->show_on = info->show_off = 0;
     const cJSON *it;
@@ -548,6 +550,20 @@ void kb_unit_request_poll(kb_unit_t *unit)
     unit_wake(unit, false);
 }
 
+bool kb_unit_cool_only(const kb_unit_t *unit)
+{
+    return unit->info.cool_only;
+}
+
+// A unit marked as cooling only keeps Cool, Dry and Fan: Heat and Auto go,
+// as long as Cool stays (a unit that reports no Cool keeps what it has).
+static void cool_only_mask(kb_kind_t kind, kb_caps_t *caps)
+{
+    if (kind == KB_KIND_CLIMATE && (caps->modes & KB_MODE_BIT(KB_MODE_COOL))) {
+        caps->modes &= ~(KB_MODE_BIT(KB_MODE_HEAT) | KB_MODE_BIT(KB_MODE_AUTO));
+    }
+}
+
 // ---- Health ------------------------------------------------------------------
 
 static void health_success(kb_unit_t *u, uint32_t resp_ms)
@@ -718,6 +734,9 @@ static void run_poll(kb_unit_t *u)
     bool state_changed = false;
     if (err == ESP_OK) {
         meter_update(u, &st);
+        if (u->info.cool_only) {
+            cool_only_mask(u->info.kind, &caps);
+        }
         bool caps_changed = !u->info.caps_known || memcmp(&caps, &u->info.caps, sizeof(caps)) != 0;
         state_changed = !u->info.state_valid || caps_changed || memcmp(&st, &u->info.state, sizeof(st)) != 0;
         u->info.state = st;
@@ -1487,6 +1506,60 @@ esp_err_t kb_core_unit_set_endpoint(const char *id, uint16_t endpoint)
     return err;
 }
 
+esp_err_t kb_core_unit_set_endpoint_outdoor(const char *id, uint16_t endpoint)
+{
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    esp_err_t err = ESP_ERR_NOT_FOUND;
+    if (u) {
+        u->info.endpoint_outdoor = endpoint;
+        kb_json_set_num(u->doc, "ep_out", endpoint);
+        err = kb_settings_save(u->key, u->doc);
+    }
+    core_unlock();
+    return err;
+}
+
+bool kb_core_cool_only_offered(const kb_unit_info_t *u)
+{
+    const kb_integration_t *in = kb_core_integration_find(u->integration);
+    return in && in->offers_cool_only && u->kind == KB_KIND_CLIMATE;
+}
+
+esp_err_t kb_core_unit_set_cool_only(const char *id, bool on)
+{
+    core_lock();
+    kb_unit_t *u = core_find_unit(id);
+    if (!u) {
+        core_unlock();
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (!u->integ || !u->integ->offers_cool_only || u->info.kind != KB_KIND_CLIMATE) {
+        core_unlock();
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    if (on) {
+        kb_json_set_bool(u->doc, "cool_only", true);
+    } else {
+        cJSON_DeleteItemFromObjectCaseSensitive(u->doc, "cool_only");
+    }
+    esp_err_t err = kb_settings_save(u->key, u->doc);
+    u->info.cool_only = on;
+    if (on && u->info.caps_known) {
+        // Gone at once; the poll below brings the limits that depend on them.
+        cool_only_mask(u->info.kind, &u->info.caps);
+        kb_json_set_item(u->doc, "caps", caps_to_json(&u->info.caps));
+        kb_settings_save(u->key, u->doc);
+    }
+    if (u->running) {
+        u->poll_now = true;
+        unit_wake(u, false);
+    }
+    core_unlock();
+    core_emit(KB_EV_STATE, id);
+    return err;
+}
+
 int kb_core_local_units(char *ids, size_t len)
 {
     int n = 0;
@@ -1526,6 +1599,13 @@ esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb 
     if (u->info.health.state == KB_HEALTH_OFFLINE) {
         core_unlock();
         return ESP_ERR_INVALID_STATE;
+    }
+    if ((change->mask & KB_CHG_MODE) && u->info.kind == KB_KIND_CLIMATE && u->info.caps_known && u->info.caps.modes &&
+        !(u->info.caps.modes & KB_MODE_BIT(change->mode))) {
+        // A mode the unit doesn't offer (Heat on one marked as cooling only),
+        // whichever app or page asks.
+        core_unlock();
+        return ESP_ERR_NOT_SUPPORTED;
     }
     // A level above the unit's fastest becomes its fastest, here once, so
     // no integration sees one it doesn't have (levels 6..10 came with

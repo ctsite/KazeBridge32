@@ -247,15 +247,26 @@ cJSON *json_unit_detail(const kb_unit_info_t *u)
     snprintf(topic, sizeof(topic), "%s/%s", device, u->mqtt);
     cJSON_AddStringToObject(o, "mqtt_topic", topic);
     cJSON_AddItemToObject(o, "caps", caps_json(u));
-    // The parts the home apps show beside the main service, among those
-    // the unit has: {"humidity": false, "air": true}.
+    // The parts the running home app shows beside the main service, among
+    // those the unit has and the app can show: {"humidity": false, "air": true}.
     cJSON *show = cJSON_AddObjectToObject(o, "show");
-    uint32_t has = kb_show_available(u->kind, &u->caps), shown = kb_unit_shows(u);
+    const kb_platform_t *p = kb_platform_active();
+    uint32_t has = kb_show_available(u->kind, &u->caps), shown = kb_platform_parts(p, u->kind, &u->caps, u->show_on, u->show_off);
+    if (p && p->parts_opt_in && u->endpoint_outdoor && (p->parts_opt_in & KB_SHOW_OUTDOOR)) {
+        // Matter keeps the sensor while the reading is missing, so its
+        // switch stays too.
+        has |= KB_SHOW_OUTDOOR;
+        shown |= u->show_on & KB_SHOW_OUTDOOR;
+    }
+    has &= p && p->parts ? p->parts : ~0u;
     for (int b = 0; b < KB_SHOW_COUNT_; b++) {
         uint32_t bit = 1u << b;
         if (has & bit) {
             cJSON_AddBoolToObject(show, kb_show_name(bit), (shown & bit) != 0);
         }
+    }
+    if (kb_core_cool_only_offered(u)) {
+        cJSON_AddBoolToObject(o, "cool_only", u->cool_only);
     }
     return o;
 }
@@ -376,6 +387,16 @@ cJSON *json_info(const web_ctx_t *ctx)
     }
     cJSON *plats = cJSON_AddArrayToObject(o, "platforms");
     cJSON *pk = cJSON_AddObjectToObject(o, "platform_kinds");
+    // How many units may show the parts it shows only when turned on.
+    cJSON *pm = cJSON_AddObjectToObject(o, "platform_parts_max");
+    for (int i = 0; i < kb_platform_count(); i++) {
+        const kb_platform_t *p = kb_platform_get(i);
+        if (p->parts_max) {
+            cJSON_AddNumberToObject(pm, p->id, p->parts_max);
+        } else {
+            cJSON_AddNullToObject(pm, p->id);
+        }
+    }
     for (int i = 0; i < kb_platform_count(); i++) {
         const kb_platform_t *p = kb_platform_get(i);
         cJSON_AddItemToArray(plats, cJSON_CreateString(p->id));
