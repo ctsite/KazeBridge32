@@ -693,7 +693,11 @@ V.info = function () {
     row(t('bi.img'), f.image_size && f.slot_size ? t('imgV', {a: kb(f.image_size), b: kb(f.slot_size), p: Math.round(f.image_size * 100 / f.slot_size)}) : null) + siteLink());
   h += grp(t('ig.run'), row(t('bk.up'), dur(ru.uptime_s + since(b.rx))) + row(t('bi.started'), ru.clock_synced === false ? t('notSynced') : when(ru.started_at)) +
     row(t('bi.reason'), te('rr.', ru.restart_reason || 'unknown')) + row(t('bi.boots'), ru.boot_count) +
+    (ru.brownouts ? row(t('bi.bo'), ru.brownout_at ? t('boLast', {n: tn('boCount', ru.brownouts), t: when(ru.brownout_at)}) : tn('boCount', ru.brownouts), 'warn') : '') +
     row(t('bi.clock'), t(ru.clock_synced ? 'synced' : 'unsynced')));
+  // Low voltage restarts the bridge and can corrupt its memory, so the
+  // crashes it causes look like the firmware's: say what to check.
+  if (ru.brownouts) h += '<div class="alert w"><span class="warn">' + ic('bang', 22) + '</span><span class="tx">' + T('boTip') + '</span></div>';
   h += grp(t('ig.hw'), row(t('bi.chip'), t('chipV', {chip: hw.chip, rev: hw.revision, cores: hw.cores, mhz: hw.mhz})) + row(t('bi.flash'), mb(hw.flash)) +
     row('PSRAM', hw.psram ? mb(hw.psram) : t('none')) + edRow() + row(t('bi.mac'), hw.mac ? t('macV', {mac: hw.mac, id: hw.bridge_id}) : null));
   h += grp(t('ig.mem'), row(t('bi.heap'), kb(me.heap_free)) + row(t('bi.low'), kb(me.heap_min)) + row(t('bi.big'), kb(me.heap_largest)) +

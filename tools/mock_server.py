@@ -73,6 +73,7 @@ SCENARIOS = {
     "sessions": (["drop", "keep"], "whether a restart ends login sessions"),
     "mqtt": (["ok", "error"], "MQTT connection result"),
     "command": (["ok", "ignored"], "unit controls: applied after a moment, or accepted but never confirmed by the unit"),
+    "power": (["steady", "brownouts"], "the bridge's power: steady, or three low-voltage restarts since it was connected"),
     "ws": (["on", "off"], "live updates over /api/ws, or refused so the page falls back to polling"),
     "tls_slots": (["4", "3"], "TLS slots of a full bridge; with 3, the connection limit (signed-in Hitachi and Exosite "
                   "accounts, MQTT over TLS) is reached with two of them"),
@@ -1595,7 +1596,9 @@ class Handler(BaseHTTPRequestHandler):
                          "matter": "mock" if b.sc["platforms"] == "both" else None, "homekit": "mock",
                          "image_size": 1500000, "slot_size": 3932160},
             "running": {"uptime_s": s["uptime_s"], "started_at": int(b.started), "restart_reason": b.restart_reason,
-                        "boot_count": b.boot_count, "clock_synced": True},
+                        "boot_count": b.boot_count, "clock_synced": True,
+                        "brownouts": 3 if b.sc["power"] == "brownouts" else 0,
+                        "brownout_at": int(b.started) - 600 if b.sc["power"] == "brownouts" else None},
             "hardware": {"chip": "ESP32", "revision": "3.1", "cores": 2, "mhz": 240,
                          "flash": 4194304 if b.sc["edition"] == "flash" else 8388608,
                          "psram": 0 if b.reduced() else 4194304, "mac": "02:00:00:00:0a:1b", "bridge_id": BRIDGE_ID},

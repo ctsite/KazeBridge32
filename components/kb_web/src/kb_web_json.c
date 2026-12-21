@@ -410,6 +410,13 @@ cJSON *json_bridge_info(void)
     }
     cJSON_AddStringToObject(run, "restart_reason", kb_sys_restart_reason());
     cJSON_AddNumberToObject(run, "boot_count", kb_sys_boot_count());
+    int64_t bo_at = 0;
+    cJSON_AddNumberToObject(run, "brownouts", kb_sys_brownouts(&bo_at));
+    if (bo_at) {
+        cJSON_AddNumberToObject(run, "brownout_at", (double)bo_at);
+    } else {
+        cJSON_AddNullToObject(run, "brownout_at");
+    }
     cJSON_AddBoolToObject(run, "clock_synced", kb_net_time_synced());
 
     cJSON *hw = cJSON_AddObjectToObject(o, "hardware");

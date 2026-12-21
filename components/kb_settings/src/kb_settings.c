@@ -8,9 +8,11 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "nvs.h"
@@ -23,6 +25,11 @@
 static const char *TAG = "boot";
 static SemaphoreHandle_t s_lock;
 static uint32_t s_boot_count;
+// Restarts for low voltage since the power was last connected, and when
+// the last one happened (0 until the clock is known).
+static uint32_t s_brownouts;
+static int64_t s_brownout_at;
+static bool s_brownout_pending; // this start was one, its time not yet kept
 static char s_recorded_reason[24];
 // Counts writes to the settings namespace, so readers can cache a
 // document's answer until any document changes.
@@ -89,8 +96,27 @@ static void sys_init(void)
         s_recorded_reason[0] = '\0';
     }
     nvs_erase_key(h, "reason");
+    // The chip tells a low-voltage restart apart; a crash that unsteady
+    // power causes looks like any other. Counted until the power is
+    // connected again, which is when someone has fixed it.
+    esp_reset_reason_t rr = esp_reset_reason();
+    if (rr == ESP_RST_POWERON) {
+        nvs_erase_key(h, "bo_n");
+        nvs_erase_key(h, "bo_at");
+    } else {
+        nvs_get_u32(h, "bo_n", &s_brownouts);
+        nvs_get_i64(h, "bo_at", &s_brownout_at);
+    }
+    if (rr == ESP_RST_BROWNOUT) {
+        s_brownouts++;
+        nvs_set_u32(h, "bo_n", s_brownouts);
+        s_brownout_at = 0;
+        nvs_erase_key(h, "bo_at");
+        s_brownout_pending = true;
+    }
     nvs_commit(h);
     nvs_close(h);
+    kb_sys_clock_known();
 }
 
 esp_err_t kb_settings_init(void)
@@ -348,6 +374,30 @@ void kb_sys_set_restart_reason(const char *reason)
 const char *kb_sys_recorded_restart_reason(void)
 {
     return s_recorded_reason;
+}
+
+void kb_sys_clock_known(void)
+{
+    time_t now = time(NULL);
+    if (!s_brownout_pending || now < 1700000000) {
+        return;
+    }
+    s_brownout_pending = false;
+    s_brownout_at = (int64_t)now - esp_timer_get_time() / 1000000;
+    nvs_handle_t h;
+    if (nvs_open(NS_SYS, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_i64(h, "bo_at", s_brownout_at);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+uint32_t kb_sys_brownouts(int64_t *last_at)
+{
+    if (last_at) {
+        *last_at = s_brownout_at;
+    }
+    return s_brownouts;
 }
 
 const char *kb_sys_restart_reason(void)

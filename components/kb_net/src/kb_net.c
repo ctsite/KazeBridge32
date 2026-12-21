@@ -707,6 +707,7 @@ void kb_net_set_time(int64_t epoch)
     struct timeval tv = {.tv_sec = (time_t)epoch};
     settimeofday(&tv, NULL);
     ESP_LOGI("boot", "Clock set from the browser");
+    kb_sys_clock_known();
 }
 
 void kb_net_set_tz_offset(int minutes_east)

@@ -93,6 +93,14 @@ const char *kb_sys_recorded_restart_reason(void);
 // (power_on, reset_button, restart, crash, watchdog, brownout, unknown).
 const char *kb_sys_restart_reason(void);
 
+// Restarts for low voltage (brownout) since the power was last connected;
+// *last_at gets the start time of the last one, 0 while the clock wasn't
+// known since it.
+uint32_t kb_sys_brownouts(int64_t *last_at);
+// The clock is set: keep the time of a low-voltage restart, if this start
+// was one. Cheap to call more than once.
+void kb_sys_clock_known(void);
+
 // Small persistent values for the firmware's own bookkeeping (OTA
 // self-test, previous version). Not settings: not in backups.
 esp_err_t kb_sys_set_str(const char *key, const char *value);

@@ -347,7 +347,8 @@ A unit summary (in `/api/status` and the `unit` event):
 {
   "firmware": {"version": "0.1.0", "slot": "ota_0", "built": "2026-12-15 10:00:00", "idf": "v5.5.5",
                "matter": "release/v1.6", "homekit": "3b1229f", "image_size": 1500000, "slot_size": 3932160},
-  "running": {"uptime_s": 187980, "started_at": 1765500000, "restart_reason": "power_on", "boot_count": 12, "clock_synced": true},
+  "running": {"uptime_s": 187980, "started_at": 1765500000, "restart_reason": "power_on", "boot_count": 12, "clock_synced": true,
+              "brownouts": 0, "brownout_at": null},
   "hardware": {"chip": "ESP32", "revision": "1.0", "cores": 2, "mhz": 240, "flash": 4194304, "psram": 0,
                "mac": "02:00:00:00:7f:3a", "bridge_id": "7F3A"},
   "memory": {"heap_free": 184320, "heap_min": 144384, "heap_largest": 110592, "psram_free": null},
@@ -362,6 +363,8 @@ A unit summary (in `/api/status` and the `unit` event):
 - `services.integrations[].account`: as in `/api/info`.
 
 `restart_reason`: `power_on`, `reset_button`, `update`, `rollback`, `platform_switch`, `restore`, `restart`, `watchdog`, `crash`, `brownout`, `unknown`.
+
+`brownouts`: restarts for low voltage since the power was last connected (a power-on start sets it to 0); `brownout_at`: the start time of the last one, `null` when there was none or the clock wasn't known since it. From 0.7.0.
 
 ## Logs
 

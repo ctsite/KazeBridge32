@@ -8,6 +8,7 @@
 #include "esp_log.h"
 #include "esp_netif_sntp.h"
 #include "kb_net_priv.h"
+#include "kb_settings.h"
 #include "mdns.h"
 
 static const char *TAG = "wifi";
@@ -125,6 +126,7 @@ static void on_sync(struct timeval *tv)
         g_net.sntp_synced = true;
         ESP_LOGI("boot", "Clock set by SNTP");
     }
+    kb_sys_clock_known();
 }
 
 void net_sntp_up(void)

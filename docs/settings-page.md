@@ -83,13 +83,15 @@ Cards at the top, each with its own "Save" button right under it where it has on
 | Group | Rows |
 |---|---|
 | Firmware | Version and running slot (`0.4.1`, slot `ota_0`). Build date and time. ESP-IDF version. `esp-matter` and `esp-homekit-sdk` versions. Image size against the app slot size, so the room left for future versions shows. Last, a link to the project site ([Firmware](#firmware)) |
-| Running | Uptime (2 d 4 h 13 min). Started: date and time of the last start, or "clock not synced" before SNTP has synced. Last restart reason. Boot count. Clock: synced or not |
+| Running | Uptime (2 d 4 h 13 min). Started: date and time of the last start, or "clock not synced" before SNTP has synced. Last restart reason. Boot count. Low-voltage restarts, only when there were any. Clock: synced or not |
 | Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. Edition: "Full", or "Reduced (no PSRAM)" or "Reduced (4 MB flash)", with a line on what a reduced bridge controls ([architecture.md](architecture.md#full-and-reduced-bridges)). MAC address (the base MAC), with the bridge ID taken from it |
 | Memory | Free heap, lowest since start, largest free block. Free PSRAM, when there is PSRAM |
 | Network | Wi-Fi network, signal (dBm and level), channel, BSSID. Hostname, as the bridge actually got it. IP address, subnet mask, gateway, DNS server, and whether they are automatic (DHCP) or static. Setup hotspot: on or off |
 | Services | Platform, with controllers or ecosystems. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
 
 **Last restart reason.** Power on, reset button, firmware update, rollback, platform switch, watchdog, crash, or power supply too weak (brownout). The chip reports every deliberate restart only as a software restart, so the firmware records its own reason just before restarting and shows that.
+
+**Low-voltage restarts** (user's request, 2026-12-21). The chip tells a restart for low voltage (brownout) apart, but the last restart reason keeps only the latest start, and unsteady power also corrupts memory, so its crashes look like the firmware's. The bridge therefore counts low-voltage restarts since the power was last connected (a power-on start, which is when someone has moved or replugged it, starts over at zero) and keeps the time of the last one once the clock is known. While the count isn't zero, the Running group shows it, as "3 since the power was connected, last at …", with a warning under the group: the power dropped too low; plug the bridge into the computer's own USB port or a USB charger, or try another cable. Every start with a count logs it as a `boot` warning.
 
 **Restart Bridge**, after a confirmation, restarts the bridge; the page waits for it and reloads.
 

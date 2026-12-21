@@ -181,6 +181,11 @@ void app_main(void)
     }
     ESP_LOGI(TAG, "KazeBridge32 %s on %s, start %u, restart reason %s", kb_ota_version(), kb_ota_chip_name(),
              (unsigned)kb_sys_boot_count(), kb_sys_restart_reason());
+    uint32_t brownouts = kb_sys_brownouts(NULL);
+    if (brownouts) {
+        ESP_LOGW(TAG, "%u low-voltage restart(s) since the power was connected: check the power supply and cable",
+                 (unsigned)brownouts);
+    }
     if (KB_CFG_CHANGED[0]) {
         ESP_LOGI(TAG, "Custom build options: %s", KB_CFG_CHANGED);
     }

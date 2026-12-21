@@ -254,7 +254,7 @@
       firmware: {version: B.fw.version, slot: B.fw.slot, built: cfg.built || '', idf: 'v5.5.5', matter: '', homekit: '',
         image_size: 1572864, slot_size: 3932160},
       running: {uptime_s: uptime(), started_at: Math.floor(B.started / 1000), restart_reason: B.reason,
-        boot_count: B.boot, clock_synced: true},
+        boot_count: B.boot, clock_synced: true, brownouts: 0, brownout_at: null},
       hardware: {chip: 'ESP32', revision: '3.1', cores: 2, mhz: 240, flash: 8388608, psram: 4194304, mac: '02:00:00:00:0a:1b',
         bridge_id: ID},
       memory: {heap_free: heap(), heap_min: 144384, heap_largest: 110592, psram_free: 3900000},
