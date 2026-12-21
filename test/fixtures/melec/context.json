@@ -1,0 +1,136 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "firstname": "Test",
+  "lastname": "User",
+  "email": "user@example.com",
+  "language": "en",
+  "country": "GB",
+  "buildings": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000b1",
+      "name": "Home",
+      "timezone": "Europe/London",
+      "airToAirUnits": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "givenDisplayName": "Living Room",
+          "displayIcon": "Lounge",
+          "unitSettings": null,
+          "settings": [
+            {"name": "RoomTemperature", "value": "21.5"},
+            {"name": "Power", "value": "True"},
+            {"name": "OperationMode", "value": "Heat"},
+            {"name": "ActualFanSpeed", "value": "Two"},
+            {"name": "SetFanSpeed", "value": "One"},
+            {"name": "VaneHorizontalDirection", "value": "LeftCentre"},
+            {"name": "VaneVerticalDirection", "value": "7"},
+            {"name": "InStandbyMode", "value": "False"},
+            {"name": "SetTemperature", "value": "22.5"},
+            {"name": "IsInError", "value": "False"},
+            {"name": "ErrorCode", "value": ""}
+          ],
+          "schedule": [],
+          "scheduleEnabled": false,
+          "isInError": false,
+          "connectedInterfaceIdentifier": "02000000A0A1",
+          "capabilities": {
+            "isMultiSplitSystem": false,
+            "isLegacyDevice": false,
+            "hasStandby": false,
+            "hasCoolOperationMode": true,
+            "hasHeatOperationMode": true,
+            "hasAutoOperationMode": true,
+            "hasDryOperationMode": true,
+            "hasAutomaticFanSpeed": true,
+            "hasAirDirection": true,
+            "hasSwing": true,
+            "hasExtendedTemperatureRange": true,
+            "hasEnergyConsumedMeter": true,
+            "numberOfFanSpeeds": 5,
+            "minTempCoolDry": 16,
+            "maxTempCoolDry": 31,
+            "minTempHeat": 10,
+            "maxTempHeat": 31,
+            "minTempAutomatic": 16,
+            "maxTempAutomatic": 31,
+            "hasDemandSideControl": false,
+            "hasHalfDegreeIncrements": true,
+            "supportsWideVane": false
+          },
+          "rssi": -50,
+          "timeZone": "Europe/London",
+          "isConnected": true,
+          "connectedInterfaceType": "melCloudWiFi",
+          "systemId": null
+        }
+      ],
+      "airToWaterUnits": []
+    }
+  ],
+  "guestBuildings": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "Shared",
+      "timezone": "Europe/London",
+      "airToAirUnits": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "givenDisplayName": "Living Room",
+          "settings": [],
+          "connectedInterfaceIdentifier": "02000000A0A1",
+          "capabilities": {},
+          "isConnected": true
+        },
+        {
+          "id": "00000000-0000-4000-8000-0000000000a2",
+          "givenDisplayName": "Bedroom",
+          "settings": [
+            {"name": "RoomTemperature", "value": "26"},
+            {"name": "Power", "value": "False"},
+            {"name": "OperationMode", "value": "3"},
+            {"name": "SetFanSpeed", "value": "0"},
+            {"name": "VaneHorizontalDirection", "value": "Auto"},
+            {"name": "VaneVerticalDirection", "value": "Five"},
+            {"name": "InStandbyMode", "value": "False"},
+            {"name": "SetTemperature", "value": "24"},
+            {"name": "IsInError", "value": "False"},
+            {"name": "ErrorCode", "value": ""}
+          ],
+          "connectedInterfaceIdentifier": "0011223344556677",
+          "capabilities": {
+            "isMultiSplitSystem": true,
+            "hasCoolOperationMode": true,
+            "hasHeatOperationMode": false,
+            "hasAutoOperationMode": false,
+            "hasDryOperationMode": true,
+            "hasAutomaticFanSpeed": true,
+            "hasAirDirection": false,
+            "hasSwing": false,
+            "hasEnergyConsumedMeter": true,
+            "numberOfFanSpeeds": 3,
+            "minTempCoolDry": 19,
+            "maxTempCoolDry": 30,
+            "minTempHeat": 10,
+            "maxTempHeat": 28,
+            "minTempAutomatic": 19,
+            "maxTempAutomatic": 28,
+            "hasHalfDegreeIncrements": false,
+            "supportsWideVane": false
+          },
+          "isConnected": false
+        }
+      ],
+      "airToWaterUnits": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000c1",
+          "givenDisplayName": "Heat Pump",
+          "settings": [{"name": "Power", "value": "True"}, {"name": "OperationMode", "value": "HotWater"}],
+          "macAddress": "02000000c0c1",
+          "ftcModel": 3,
+          "isConnected": true,
+          "capabilities": {"ftcModel": 3}
+        }
+      ]
+    }
+  ]
+}

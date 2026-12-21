@@ -572,7 +572,7 @@ SHEETS.acct = function (sh) {
     var app = t(S.info.platform === 'matter' ? 'appMt' : 'appHk');
     return sheetHead(t('acctOutTitle', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
       (sh.back && !sh.out ? '<p class="note">' + T('acctOne', {brand: g.brand}) + '</p>' : '') +
-      '<p class="note">' + Tn('acctOutLead', g.units || 0, {brand: g.brand, app: app}) + '</p>' +
+      '<p class="note">' + Tn('acctOutLead', (g.account && g.account.units != null ? g.account.units : g.units) || 0, {brand: g.brand, app: app}) + '</p>' +
       (sh.out || sh.back ? '<div class="row2" style="margin-top:22px">' + btn(t('back'), sh.out ? 'acctOutBack' : 'acctBack', {cls: 'b2'}) +
         btn(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}) + '</div>' : sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}));
   }

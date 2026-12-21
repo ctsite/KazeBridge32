@@ -129,6 +129,10 @@ typedef struct kb_integration {
     // Whether a reduced bridge runs this stored unit
     // (docs/architecture.md#full-and-reduced-bridges). NULL: every unit.
     bool (*runs_reduced)(const cJSON *cfg);
+    // Whether a stored unit lives on the account, and so goes when it is
+    // signed out. NULL: every unit of the integration. An integration that
+    // also reaches units without the account keeps those.
+    bool (*needs_account)(const cJSON *cfg);
     uint32_t min_gap_ms;          // default minimum gap between two requests to one unit
     uint32_t poll_ms;             // default interval between status polls
     const kb_account_decl_t *account; // NULL when the integration has no account

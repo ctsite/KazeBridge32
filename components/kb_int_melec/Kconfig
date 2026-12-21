@@ -10,4 +10,22 @@ menu "KazeBridge32 Mitsubishi Electric"
             Official images include every integration. Turn this off only in
             a custom build, for example to save flash.
 
+    config KB_INT_MELEC_SESSION_STACK
+        int "Stack of the MELCloud Home task (bytes)"
+        depends on KB_INT_MELEC
+        default 10240
+        help
+            The MELCloud Home task signs in and reads the account over HTTPS,
+            TLS handshakes included. The sign-in walks a dozen pages, which
+            leaves less room than other brands' sessions (8 KB): on the bench,
+            over plain HTTP, it used about 3.7 KB before the handshakes. It
+            exists only while requests come, and logs its unused stack once,
+            after its first request.
+
+    config KB_INT_MELEC_MAX_UNITS
+        int "Most units of one MELCloud Home account"
+        depends on KB_INT_MELEC
+        range 1 32
+        default 16
+
 endmenu

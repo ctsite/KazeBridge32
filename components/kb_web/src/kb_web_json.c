@@ -301,6 +301,7 @@ cJSON *json_account(const kb_integration_t *in, bool with_user)
     cJSON_AddBoolToObject(a, "code", in->account->code_step);
     cJSON_AddBoolToObject(a, "keeps_password", !in->account->token_only);
     cJSON_AddBoolToObject(a, "cloud", in->account->cloud_only);
+    cJSON_AddNumberToObject(a, "units", kb_core_account_units(in->id));
     add_str_or_null(a, "user", with_user ? user : NULL);
     if (in->account->regions) {
         // ["AT", "AU", ...] and the one the account was signed in with.

@@ -472,7 +472,8 @@ class Bridge:
                 # The user name only goes to a signed-in page, as on the bridge.
                 acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
                         "code": bool(g.get("code")), "keeps_password": not g.get("token_only"),
-                        "cloud": bool(g.get("cloud"))}
+                        "cloud": bool(g.get("cloud")),
+                        "units": sum(1 for u in self.units if u["integration"] == g["id"])}
                 if g.get("regions"):
                     acct.update(regions=g["regions"], region=a.get("region"))
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,

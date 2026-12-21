@@ -192,6 +192,7 @@ int kb_core_integration_count(void);
 const kb_integration_t *kb_core_integration_get(int index);
 const kb_integration_t *kb_core_integration_find(const char *id);
 int kb_core_integration_units(const char *id);   // units of that integration
+int kb_core_account_units(const char *id);       // those of them a sign-out removes
 
 typedef enum {
     KB_ACCOUNT_NONE = 0,     // not signed in

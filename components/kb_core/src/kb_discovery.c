@@ -581,8 +581,10 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
             memcpy(prefix, id, (size_t)(sep - id));
         }
         int ci = core_integ_index(prefix);
-        if (ci >= 0 && g_core.integ[ci]->account && kb_core_account_state(prefix, NULL, 0) == KB_ACCOUNT_NONE) {
-            // Found through an account that has signed out since.
+        if (ci >= 0 && g_core.integ[ci]->account && kb_core_account_state(prefix, NULL, 0) == KB_ACCOUNT_NONE &&
+            (!g_core.integ[ci]->needs_account || g_core.integ[ci]->needs_account(c->cfg))) {
+            // Found through an account that has signed out since. A unit
+            // the integration reaches without it (found by address) is fine.
             result = ESP_ERR_NOT_FOUND;
             continue;
         }

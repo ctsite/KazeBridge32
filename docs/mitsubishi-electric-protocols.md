@@ -8,7 +8,7 @@ Mitsubishi Electric air conditioners reach a network in three unrelated ways, de
 | [MELCloud Home](#part-2-melcloud-home) | European units on MAC-567/577/587/597 Wi-Fi interfaces with the **MELCloud Home** app | Cloud | MELCloud Home (Cognito behind an OAuth front) |
 | [Local `/smart`](#part-3-local-smart) | MAC-567/577/587 (Europe), MAC-568/578/588 (Australia, New Zealand) and some Japanese built-in units, whatever cloud they use | Local network, plain HTTP | None |
 
-This page is the spec of the `melectw` integration (`components/kb_int_melectw`, Part 1) and of the international one's local path (`components/kb_int_melec`, Part 3), with the research for its MELCloud Home sign-in (Part 2, not built yet). Part 1 was read from the Taiwanese app. On 2026-12-21 a bridge signed in to an account without devices (see [Sign-in](#sign-in) and [Device lists](#device-lists)); no unit has been reached. Reports from people with these units help (see [What testers should report](#what-testers-should-report)).
+This page is the spec of the `melectw` integration (`components/kb_int_melectw`, Part 1) and of the international one, `melec` (`components/kb_int_melec`): its MELCloud Home account (Part 2) and its local path (Part 3). Part 1 was read from the Taiwanese app; Part 2 from three open-source clients and their recordings, and run only against a stand-in. On 2026-12-21 a bridge signed in to a Taiwan account without devices (see [Sign-in](#sign-in) and [Device lists](#device-lists)); no unit has been reached on any path. Reports from people with these units help (see [What testers should report](#what-testers-should-report)).
 
 Marking used below: **read** = read from the app or a reference's code; **inferred** = concluded from what was read, not seen on the wire; **unknown** = needs an account or a unit.
 
@@ -18,12 +18,12 @@ The user's rule: one integration for several protocols when that works, separate
 
 | | Taiwan | International |
 |---|---|---|
-| Integration id | `melectw` (built) | `melec` (local `/smart` built; MELCloud Home not yet) |
+| Integration id | `melectw` (built) | `melec` (local `/smart` and MELCloud Home built) |
 | Brand shown | Mitsubishi Electric Taiwan | Mitsubishi Electric |
 | App line in the account picker (`app.<id>`) | 三菱電機空調 | MELCloud Home |
-| Protocols inside | Taiwan cloud | Local `/smart` (no account); later MELCloud Home (account) |
-| Add Devices | "Devices on a brand account" → picker row "Mitsubishi Electric Taiwan · 三菱電機空調" | "Enter IP Address" → brand Mitsubishi Electric; later also the picker row "Mitsubishi Electric · MELCloud Home" |
-| Unit ID | `melectw:<device id>`, the cloud's id in lower case (the API gives no MAC); one too long for `KB_ID_LEN` (48) is cut and ends in a hash of the whole | `melec:<mac>`, the adapter MAC as 12 lowercase hex digits, for both paths. If MELCloud Home's identifier proves not to be the MAC, cloud-only units take the cloud `id` |
+| Protocols inside | Taiwan cloud | Local `/smart` (no account) and MELCloud Home (account) |
+| Add Devices | "Devices on a brand account" → picker row "Mitsubishi Electric Taiwan · 三菱電機空調" | "Enter IP Address" → brand Mitsubishi Electric, or the picker row "Mitsubishi Electric · MELCloud Home" |
+| Unit ID | `melectw:<device id>`, the cloud's id in lower case (the API gives no MAC); one too long for `KB_ID_LEN` (48) is cut and ends in a hash of the whole | `melec:<mac>`, the adapter MAC as 12 lowercase hex digits, for both paths; a cloud unit whose identifier isn't 12 hex digits takes `melec:<cloud id>` (a UUID, 42 characters; Matter's UniqueID keeps the first 32) |
 
 **Distinct brand strings.** The page shows the brand alone in several places: the section of a signed-in account, the Accounts and integrations rows on Status, the "Signed in to <brand>" toast, and "The bridge keeps one <brand> account". Two integrations both called "Mitsubishi Electric" would read the same there. Brand strings live in C and must be ASCII, so the Taiwanese name can't be used; "Mitsubishi Electric Taiwan" is the app's publisher.
 
@@ -231,7 +231,7 @@ The protocol was read from the app and not seen on the wire, so the bridge logs 
 
 ## Part 2: MELCloud Home
 
-Mitsubishi Electric Europe's cloud (Android `com.me.melcloud.home.app`, iOS `mitsubishi.wifi.app`). It is not offered in Taiwan. Condensed from three open-source clients (see [Sources](#sources)); port behaviour and copy no code. Not built yet.
+Mitsubishi Electric Europe's cloud (Android `com.me.melcloud.home.app`, iOS `mitsubishi.wifi.app`). It is not offered in Taiwan. Built in `components/kb_int_melec/src/melec_home.c` (session, requests) and `melec_home_proto.c` (everything host-tested: PKCE, URLs, the login page, cookies, tokens, `/context`, commands, energy), from three open-source clients and their recorded sessions (see [Sources](#sources)); behaviour ported, no code copied. It has run only against a stand-in on the bench, never against the service: the first sign-in will be a tester's.
 
 ### Hosts
 
@@ -240,100 +240,106 @@ Mitsubishi Electric Europe's cloud (Android `com.me.melcloud.home.app`, iOS `mit
 | OAuth front | `https://auth.melcloudhome.com` (Duende IdentityServer) |
 | Login page | `https://live-melcloudhome.auth.eu-west-1.amazoncognito.com` (Cognito hosted UI) |
 | REST | `https://mobile.bff.melcloudhome.com` |
-| Push (optional) | `wss://ws.melcloudhome.com/?hash=…`, the hash from an AWS Lambda URL with the bearer token |
+| Push (not used) | `wss://ws.melcloudhome.com/?hash=…`, the hash from an AWS Lambda URL with the bearer token |
 
-All use Amazon-issued certificates.
+All use Amazon-issued certificates, which the certificate bundle carries. A bench build may point the OAuth front and the REST host elsewhere (`MH_AUTH_BASE`, `MH_API_BASE`).
 
-### Sign-in (read; the heaviest of any integration so far)
+### Sign-in
 
-OAuth 2.0 authorization code with PKCE (S256) and a pushed authorization request:
+OAuth 2.0 authorization code with PKCE (S256): public client `homemobile`, redirect `melcloudhome://`, scopes `openid profile email offline_access IdentityServerApi`. The bridge walks the service's pages as a browser would, about 12 HTTPS requests over two hosts on one connection per host:
 
-- public client `homemobile`;
-- redirect `melcloudhome://`;
-- scopes `openid profile email offline_access IdentityServerApi`;
-- the app's User-Agent.
+1. `POST /connect/par` (form: `client_id`, `code_challenge`, `code_challenge_method=S256`, `redirect_uri`, `response_type=code`, `scope`, `state`) answers 201 with a `request_uri` that lasts 600 s. One client skips this step and authorizes with plain parameters; the bridge uses it, as the app does.
+2. `GET /connect/authorize?client_id=homemobile&request_uri=…` and four 302s (`/Account/Login`, `/ExternalLogin/Challenge`, the Cognito `/oauth2/authorize` with a URL of about 1.2 KB, Cognito `/login`) reach the login page, about 12.6 KB, whose hidden `_csrf` is read. Nothing else on the page is parsed.
+3. The form goes to the page's own address: `_csrf`, `username`, `password`, `cognitoAsfData` empty, with the page as `Referer`.
+4. A 302 to `https://auth.melcloudhome.com/signin-oidc-meu?code=…`, then `/ExternalLogin/Callback`, then `/Redirect?RedirectUri=…`, a 2.3 KB page whose own address names the next step: its `RedirectUri` parameter, decoded once and resolved against the OAuth front.
+5. `GET /connect/authorize/callback?…` answers a 302 to `melcloudhome://?code=…&state=…`; the bridge checks the state.
+6. `POST /connect/token` (`grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`) answers the tokens.
 
-The steps:
+Cookies are kept per host (with port) for the walk only and sent back to the host that set them, path and domain ignored; a cookie is dropped by an empty value, `Max-Age=0` or an expiry in 1970. Redirects are followed by hand, 12 at most.
 
-1. `POST /connect/par` returns a `request_uri`.
-2. `GET /connect/authorize` follows about five 302s to the Cognito `/login` page, about 14 KB of HTML, from which `_csrf` is scraped.
-3. `POST` the form (`_csrf`, `username`, `password`, `cognitoAsfData` empty).
-4. About four more 302s lead to a ~2.3 KB page naming `/connect/authorize/callback`.
-5. The callback answers a 302 to `melcloudhome://?code=…`.
-6. `POST /connect/token` returns the tokens.
+What the bridge reads from the answers:
 
-That is about 12 HTTPS requests over two hosts. Cookies must be carried per host across redirects, which `esp_http_client` doesn't do by itself. A wrong password shows only as landing on the login page again.
+- **Refused.** After the form, the login page again (200 with `_csrf`) or a redirect back to the Cognito host: "email or password rejected", HTTP 403 `account_rejected` to the page.
+- **Other pages after the form** (a second factor, a locked account; no client handles them): the sign-in ends the same way, with its own log line, and the stored password isn't tried again.
+- **Service trouble.** HTTP 429 or 5xx at any step, or a login page without `_csrf`: the sign-in fails and may be tried again.
+- Every failure logs the step, the host, the status and the number of cookies held, never the account, cookies or tokens. A cookie the jar can't keep, and an answer over its size limit (32 KB for a page), log their own lines.
 
-**Tokens:**
+### Tokens and password
 
-- The access token is a JWT that lasts 3600 s.
-- **The refresh token rotates on every refresh**, and the old one dies.
-- The service revokes the sign-in every few weeks, so the stored password and the whole chain are needed again.
-- None of the clients handles MFA or a captcha.
+- The access token is a JWT of over 1 KB that lasts 3600 s. It stays in RAM and is renewed when less than 2 minutes remain.
+- Renewal: `POST /connect/token` with `grant_type=refresh_token`, `refresh_token`, `client_id`. **The refresh token rotates on every renewal**, and the old one dies.
+- **Storage (decision, 2026-12-21).** The refresh token alone is saved in the account's token document (`t_melec`, `{"refresh": …}`) at each renewal: about one small NVS write an hour, some 9k a year, which NVS spreads over its pages. After a restart the bridge renews from it, with no password sent. The other option, keeping it in RAM, would post the password after every restart.
+- **The password is kept** in the account document (the user's rule for brands that need it: [roadmap](roadmap.md)). The service ends a sign-in every few weeks (one client measured 18.5 and about 22 days); the renewal then answers HTTP 400 `invalid_grant`, the bridge forgets the refresh token and signs in again with the stored password. Any other refused renewal is the service's trouble, and the refresh token is kept.
+- **No sign-in loop.** A stored sign-in runs at most every 15 minutes. One that stops before the password goes out may run again after a minute. Once the service refuses the password, or answers a page the bridge can't, the bridge stops until someone signs in on the page.
+- **A 401 from the API** renews the token and repeats the request once. Another 401 right after is left alone: the service answers 401 in bursts with good tokens now and then.
 
-### REST (read)
+### REST
 
-- **State.** `GET /context` returns the whole account: buildings, `guestBuildings`, and per air-to-air unit:
-  - `id` (UUID), `givenDisplayName`, `connectedInterfaceIdentifier` (12 hex digits; air-to-water units carry `macAddress` instead), `connectedInterfaceType`;
-  - `settings` as name/value strings (`Power`, `OperationMode`, `SetTemperature`, `RoomTemperature`, `SetFanSpeed`, `VaneVerticalDirection`, `VaneHorizontalDirection`, `InStandbyMode`, `IsInError`, `ErrorCode`);
-  - `capabilities` (modes, `numberOfFanSpeeds`, ranges per mode, half degrees, swing, `supportsWideVane`, `hasEnergyConsumedMeter`, `isMultiSplitSystem`).
+Every request carries `Authorization: Bearer …` and `Accept: application/json`; answers come as `text/plain` holding JSON, parsed whatever the type. Requests from the bridge are spaced 0.5 s apart, one at a time for the whole account, in one session task (stack `CONFIG_KB_INT_MELEC_SESSION_STACK`, 10 KB) that ends after 2 idle minutes. No 429 from this API is recorded anywhere (one client probed 48 commands 0.5 s apart); the bridge still pauses 60 s after one.
 
-  That is about 2.5–3.5 KB per unit, so PSRAM is needed for larger accounts.
-- **Commands.** `PUT /monitor/ataunit/<id>` with all fields, `null` for unchanged ones:
+**`GET /context`** returns the whole account, read once for all its units at most every 55 s:
 
-  | Field | Values |
-  |---|---|
-  | `power` | |
-  | `operationMode` | `Heat`, `Cool`, `Automatic`, `Dry`, `Fan` |
-  | `setFanSpeed` | `Auto`, `One`–`Five` |
-  | `setTemperature` | 0.5 steps |
-  | `vaneVerticalDirection` | `Auto`, `Swing`, `One`–`Five` |
-  | `vaneHorizontalDirection` | `Auto`, `Swing`, `Left`, `LeftCentre`, `Centre`, `RightCentre`, `Right` |
-  | `temperatureIncrementOverride`, `inStandbyMode` | |
+- `buildings[]` (the account's own) and `guestBuildings[]` (shared with it), each with `airToAirUnits[]` (air conditioners) and `airToWaterUnits[]` (heat pumps). A unit may be in both; it counts once, by `id`.
+- An air-to-air unit: `id` (UUID), `givenDisplayName`, `isConnected`, `isInError`, `connectedInterfaceIdentifier` (12 hex digits in hand-anonymized samples; one client's scrubber also expects 16-digit EUI-64 forms), `settings[]` and `capabilities`. Heat pumps carry `macAddress` instead.
+- `settings[]` are name/value pairs, values always strings, as words or digits: `Power` (`True`/`False`), `OperationMode` (`Heat` 1, `Dry` 2, `Cool` 3, `Fan` 4, `Automatic` 5), `SetTemperature`, `RoomTemperature`, `SetFanSpeed` (`Auto` 0, `One`–`Five`), `ActualFanSpeed`, `VaneVerticalDirection` (`Auto` 0, `One`–`Five`, `Swing` as 6 or 7), `VaneHorizontalDirection` (`Auto` 0, `Left`, `LeftCentre`, `Centre`, `RightCentre`, `Right` 1–5, `Swing` 7; `Center` spellings accepted), `InStandbyMode`, `IsInError`, `ErrorCode`.
+- `capabilities`: `hasCoolOperationMode`, `hasHeatOperationMode`, `hasDryOperationMode`, `hasAutoOperationMode` (no flag for Fan, which every client assumes), `hasAutomaticFanSpeed`, `numberOfFanSpeeds`, `minTempCoolDry`/`maxTempCoolDry`, `minTempHeat`/`maxTempHeat`, `minTempAutomatic`/`maxTempAutomatic` (seen 16–31, 19–30, 10–31, 10–28), `hasHalfDegreeIncrements`, `hasSwing`, `hasAirDirection`, `supportsWideVane` (false in every sample, even on units with horizontal vane values), `hasEnergyConsumedMeter`, `isMultiSplitSystem`.
+- About 1.5 KB per unit, 0.33 KB more per schedule entry. The bridge reads up to 64 KB and `CONFIG_KB_INT_MELEC_MAX_UNITS` (16) units.
 
-  - Send one vane axis per request: both together are ignored on units without a wide vane.
-  - The reply is 200 with an empty body.
-  - Enum values come back as words or digits depending on the source (`7` means `Swing`, as in CN105), so coerce both.
-- **Energy.** `GET /telemetry/telemetry/energy/<id>?from&to&interval=Hour&measure=cumulative_energy_consumed_since_last_upload` returns hourly Wh buckets, labelled in UTC, with the current hour still growing. There are no live watts.
+**`PUT /monitor/ataunit/<id>`** sends a command: all eight keys, `null` for those left alone, as the app sends. The answer is 200 with no body.
 
-  kb_core already keeps the total that only grows (`kb_unit_set_energy` takes a meter that may start again from zero), so no ledger of the integration's own is needed. The meter fed to kb_core is the sum of today's buckets. It drops back at midnight, and kb_core counts a drop as a fresh start, so that also gives `energy_today_wh`.
+| Key | Values |
+|---|---|
+| `power` | `true`, `false` |
+| `operationMode` | `Heat`, `Cool`, `Automatic`, `Dry`, `Fan` |
+| `setFanSpeed` | `Auto`, `One`–`Five` |
+| `setTemperature` | number, 0.5 steps where `hasHalfDegreeIncrements`, else whole degrees; within the mode's range |
+| `vaneVerticalDirection` | `Auto`, `Swing`, `One`–`Five` |
+| `vaneHorizontalDirection` | `Auto`, `Swing`, `Left`, `LeftCentre`, `Centre`, `RightCentre`, `Right` |
+| `temperatureIncrementOverride`, `inStandbyMode` | always `null` |
 
-  Set `caps.energy` only when `hasEnergyConsumedMeter` is true and `isMultiSplitSystem` is false. On a multi-split, some indoor units report nothing, and a reading may not be the unit's own.
-- **Limits.** HTTP 429 when requests come too close. The clients space requests at least 0.5 s apart and poll `/context` every 60 s.
+- **One vane axis per request.** Both in one body draw a 200 and neither moves on units without a horizontal vane, so the horizontal one goes in a second request.
+- **Power with the mode.** A power-on carries the mode (a power-on without one can read as a mode conflict on a multi-split's outdoor unit). An off unit is said to refuse a mode alone with HTTP 400, so a mode chosen while off is kept and sent with the next power-on; until then the bridge shows the chosen mode. A mode the context didn't give is never sent.
+- **Stopping a swing** goes back to the last fixed position seen, or `Auto`.
+- **Lag.** The cloud's copy shows a command at once, before the unit confirms it, and a command right behind another may be taken and ignored; the unit's own report corrects the cloud 30–60 s later. The bridge lays its last command over the context for 15 s, and never drops a command because the cloud already shows its values.
+
+**Energy:** `GET /telemetry/telemetry/energy/<id>?from=<YYYY-MM-DD HH:MM>&to=…&interval=Hour&measure=cumulative_energy_consumed_since_last_upload`, both in UTC, answers `{"measureData":[{"values":[{"time","value"}]}]}` with one string value per hour, in Wh. The service sums only samples at or after `from`, so `from` is floored to the hour; it answers 24 hours from `from` at most, so the window is kept within 23 hours. Hours of 100 kWh or more (a 16-bit wrap seen as about 6553.6 kWh) are skipped.
+
+The bridge asks for today since local midnight every 15 minutes and feeds the sum to `kb_unit_set_energy`. It drops back at midnight, which kb_core counts as a fresh start ([architecture](architecture.md#energy)). In zones with a half-hour offset, local midnight falls inside an hour bucket, so "today" starts at the hour before. `caps.energy` only with `hasEnergyConsumedMeter` and not `isMultiSplitSystem`: on a multi-split the service may book the outdoor unit's energy to one indoor unit.
 
 ### Mapping
 
 | `kb_kinds` | From |
 |---|---|
-| modes | Five, from `capabilities` |
-| fan | Auto plus 1–5 |
-| setpoint | Ranges: heat 10–31, cool and dry 16–31 |
-| swing | `swing_v`; `swing_h` on wide-vane units |
-| `room_temp`, errors | From `settings` |
-| outdoor temperature | Not in `/context`: a separate report |
-| `energy_wh`, `caps.energy` | The day's hourly buckets through `kb_unit_set_energy`, as above; only with `hasEnergyConsumedMeter` and not `isMultiSplitSystem` |
-| `power_w`, `power_meter` | None (no live watts) |
+| modes | Fan always; Cool, Heat, Dry and Auto from `capabilities` (all when it is missing) |
+| setpoint | The widest range of the unit's modes; 0.5 or 1 step |
+| fan | Auto (when `hasAutomaticFanSpeed`); five speeds read as quiet and four levels, as on the local interface; fewer speeds as levels |
+| swing | `swing_v` with `hasSwing` or `hasAirDirection`; `swing_h` once the unit has shown a horizontal position, or with `supportsWideVane` |
+| `room_temp` | `RoomTemperature` |
+| outdoor temperature | None: not in `/context` (a separate report, not read) |
+| `energy_wh`, `caps.energy` | As above |
+| `power_w`, `power_meter` | None: no live watts |
 
-### Shape in `melec` (proposal)
+### In `melec`
 
-- **Discovery.** The account's units are listed with `connectedInterfaceIdentifier`.
-- **Local path.** A unit whose adapter answers `/smart` at a known address is polled locally; the cloud then serves only as a fallback. The address comes from "Enter IP Address" (the probe's `MAC` matches the cloud's), or later from an ARP sweep of the bridge's subnet. The sweep sends nothing to unknown devices beyond ARP.
-- **Cloud.** MAC-597 units stay cloud-only.
-- **Connections.** Poll only, so `keeps_tls` is false. Push would keep a connection that counts toward the limit; leave it for later.
-- **Token storage.** To decide, between two options. The first saves the rotating refresh token in NVS about hourly, around 9k writes a year. The second keeps it in RAM and signs in with the password after every restart.
+- **Discovery.** Signed in, the account's units are listed: air conditioners as ready, heat pumps as unsupported. A unit's ID is `melec:<mac>` from its `connectedInterfaceIdentifier` when that is 12 hex digits, so the same unit added by address is the same unit; otherwise `melec:<cloud id>`. Its settings keep the cloud `id` (`cloud_id`). The match on the MAC is unverified: no unredacted identifier was seen.
+- **Paths per unit.** A unit with an address is polled on the network; after three failed polls in a row it is polled through MELCloud Home, when the account has it, and the network is tried again every 5 minutes. A command that fails on the network goes through MELCloud Home. A unit added from the account has no address (MAC-597 has no local port) until a probe of its interface finds one. A unit added by address finds its cloud `id` by its MAC once the account is signed in. Units reached through the cloud are marked so on the page and polled every 60 s.
+- **One meter per unit.** A unit added from the account keeps the cloud's energy (`meter_src: "cloud"`) even once its interface answers, since two meters can't feed one total; one added by address keeps the interface's counter.
+- **Connections.** Poll only, so `keeps_tls` is false: each job takes a TLS slot and gives it back. Push would keep a connection that counts toward the limit.
+- **Reduced bridges** run no part of `melec`.
 
-**Unknown:**
+### What testers should report
 
-- whether `connectedInterfaceIdentifier` equals the adapter MAC that `/smart` reports, and is unique per indoor unit (inferred from its format and from the clients' anonymizer; the samples are anonymized, and they show one value for every unit);
-- if it isn't, the fallback: match on the address a person enters, and key the unit on the `/smart` MAC;
-- whether an account can be made outside Europe;
-- the behaviour of MAC-597 units.
+- Whether sign-in works, and if not, the log line that says where it stopped (`sign-in stopped at the …`).
+- Whether the account's units are listed, and whether a unit also added by address shows once.
+- Whether modes, the setpoint range, fan speeds and swing match the app, and how long a command takes to show there.
+- Whether the bridge stays signed in after a few weeks (the log says `signing in again with the stored account`).
+- Whether the energy row matches the app, and whether the unit is part of a multi-split.
 
 ---
 
 ## Part 3: Local `/smart`
 
-The spec of `melec`'s local path (`components/kb_int_melec`), built from open-source clients (see [Sources](#sources)). It hasn't reached a real unit yet: on 2026-12-21 a bridge probed a stand-in on a computer that answered with the test fixture, so HTTP, the envelope and the parser ran on the chip, but no unit's timing or replies. Reports help (see [What testers should report](#what-testers-should-report-1)).
+The spec of `melec`'s local path (`components/kb_int_melec`), built from open-source clients (see [Sources](#sources)). It hasn't reached a real unit yet: on 2026-12-21 a bridge probed a stand-in on a computer that answered with the test fixture, so HTTP, the envelope and the parser ran on the chip, but no unit's timing or replies. Reports help (see [What testers should report](#what-testers-should-report-2)).
 
 ### Coverage
 
@@ -460,14 +466,13 @@ A reply missing a group, or whose frame for it was skipped, keeps that group's l
 
 | | Taiwan cloud | MELCloud Home | `/smart` |
 |---|---|---|---|
-| Sign-in | 1 HTTPS POST, JSON | ~12 HTTPS requests, 2 hosts, cookies, 14 KB HTML scrape, PKCE | None |
-| Session | Tokens with refresh (rotation unknown); password kept | Rotating refresh token; re-sign-in every few weeks | None |
-| Kept TLS connection | None (no push) | None if poll-only (push would keep one) | None |
-| Poll | 1 HTTPS GET per unit, ~1 KB (est.) | 1 HTTPS GET for the account, 2.5–3.5 KB per unit | 1 HTTP POST per unit, ~1.5 KB, AES |
+| Sign-in | 1 HTTPS POST, JSON | ~12 HTTPS requests, 2 hosts, cookies, a 12.6 KB page, PKCE | None |
+| Session | Tokens with refresh (rotation unknown); password kept | Rotating refresh token, saved; re-sign-in every few weeks; password kept | None |
+| Kept TLS connection | None (no push) | None (poll only) | None |
+| Poll | 1 HTTPS GET per unit, ~1 KB (est.) | 1 HTTPS GET for the account, ~1.5 KB per unit | 1 HTTP POST per unit, ~1.5 KB, AES |
 | Room temperature | No (room M8 hub only) | Yes | Yes |
 | Energy | No | Hourly Wh, fed to kb_core as today's sum; no W | Live W and a 100 Wh counter (unit-dependent; shared on multi-splits) |
-| Bridges | Full | Full (PSRAM for big accounts) | Full |
-| Rough size | 1.5–2k lines | 2.5–3.3k lines | 2–2.5k lines |
+| Bridges | Full | Full | Full |
 
 ## Confidence
 
@@ -478,7 +483,7 @@ A reply missing a group, or whose frame for it was skipped, keeps that group's l
 | Taiwan: platform vendor (LifeGear / 達冠) | Medium-high (inferred from the bundle) |
 | Taiwan: no local control | Medium: nothing in the app, module unseen |
 | Taiwan: unit behaviour (fan numbering, ranges, latency, read-back) | Unknown |
-| MELCloud Home | High: three maintained clients agree. Risk: the service changes without notice |
+| MELCloud Home | High: three maintained clients agree, with recorded sessions. Unknown: whether `connectedInterfaceIdentifier` is the MAC `/smart` reports. Risk: the service changes its pages without notice |
 | `/smart` | High for listed adapters; firmware updates may close it |
 
 ## Sources

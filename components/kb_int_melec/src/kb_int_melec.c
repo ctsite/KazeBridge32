@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // kb_int_melec: the kb_integration_t for Mitsubishi Electric's Wi-Fi
-// interfaces (MAC-5x7 and MAC-5x8) on the local network. Their /smart
-// endpoint takes encrypted bus frames over plain HTTP. Units are added by
-// address only: nothing announces them. One request at a time per unit, a
-// second apart. Spec: docs/mitsubishi-electric-protocols.md, Part 3.
+// interfaces (MAC-5x7 and MAC-5x8) on the local network, and for the units
+// of a MELCloud Home account. The interfaces' /smart endpoint takes
+// encrypted bus frames over plain HTTP; nothing announces them, so they are
+// added by address. A unit added from the account is reached through
+// MELCloud Home until its interface gets an address (MAC-597 has no local
+// port), and a unit with an address falls back to MELCloud Home when the
+// interface stops answering. One request at a time per unit, a second
+// apart on the network. Spec: docs/mitsubishi-electric-protocols.md, Parts
+// 2 and 3.
 
 #include "kb_int_melec.h"
 
@@ -23,12 +28,20 @@
 #include "freertos/task.h"
 #include "kb_core.h"
 #include "melec_crypt.h"
+#include "melec_home.h"
+#include "melec_home_proto.h"
 #include "melec_proto.h"
 
 static const char *TAG = "poll";
 
 #define GAP_MS 1000                // between two requests to one interface
 #define POLL_MS 30000
+#define CLOUD_POLL_MS 60000        // the cloud's context is read once a minute
+// After this many failed polls on the network in a row, a unit with a
+// MELCloud Home account behind it is polled through the cloud, and the
+// network is tried again every LOCAL_RETRY_US.
+#define LOCAL_FAILS 3
+#define LOCAL_RETRY_US (5LL * 60 * 1000 * 1000)
 #define REQUEST_TIMEOUT_MS 6000    // the interfaces answer within a second or two
 #define PROBE_TIMEOUT_MS 5000
 #define UNIT_STACK 6144
@@ -54,6 +67,14 @@ typedef struct {
     melec_status_t sent;        // what the last commands asked for (KB_CHG_* in sent_mask),
     uint16_t sent_mask;         // laid over polls until the unit shows it
     int64_t sent_until_us;
+
+    // MELCloud Home
+    char cloud_id[MH_ID_LEN];   // "" until known
+    mh_unit_t *cloud;
+    bool cloud_meter;           // energy comes from the cloud (the unit was added from it)
+    int local_fails;            // polls on the network that failed in a row
+    int64_t local_retry_us;     // with the cloud serving: when to try the network again
+    bool via_cloud;             // the last answer came through the cloud
 } melec_unit_t;
 
 static int64_t now_us(void)
@@ -358,7 +379,8 @@ static esp_err_t unit_request(melec_unit_t *u, const char *plain, melec_status_t
 static esp_err_t melec_open(kb_unit_t *unit, cJSON *cfg, void **drv)
 {
     const char *ip = cfg_str(cfg, "ip");
-    if (!ip[0]) {
+    const char *cloud_id = cfg_str(cfg, "cloud_id");
+    if (!ip[0] && !cloud_id[0]) {
         kb_unit_set_error(unit, "No interface address stored");
         return ESP_ERR_INVALID_ARG;
     }
@@ -379,9 +401,26 @@ static esp_err_t melec_open(kb_unit_t *unit, cJSON *cfg, void **drv)
     u->meter_seen = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(cfg, "meter"));
     u->energy_seen = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(cfg, "energy"));
     kb_unit_set_gap(unit, GAP_MS);
+    // A unit added from the account keeps the cloud's energy, even once its
+    // interface gets an address: two meters can't feed one total.
+    const char *src = cfg_str(cfg, "meter_src");
+    u->cloud_meter = !strcmp(src, "cloud") || (!src[0] && !ip[0]);
+    if (u->cloud_meter && !src[0]) {
+        cfg_set_str(cfg, "meter_src", "cloud");
+        kb_unit_save_cfg(unit);
+    }
+    snprintf(u->cloud_id, sizeof(u->cloud_id), "%s", cloud_id);
+    if (u->cloud_id[0] && mh_unit_open(unit, u->cloud_id, u->cloud_meter, &u->cloud) != ESP_OK) {
+        u->cloud = NULL;
+    }
     char mac[KB_MAC_LEN];
     mac_colons(kb_unit_local_id(unit), mac);
-    kb_unit_set_info(unit, u->ip, mac[0] ? mac : NULL, MELEC_PROTOCOL_LOCAL, NULL, NULL);
+    kb_unit_set_info(unit, u->ip[0] ? u->ip : NULL, mac[0] ? mac : NULL, u->ip[0] ? MELEC_PROTOCOL_LOCAL : MH_PROTOCOL,
+                     NULL, NULL);
+    if (!u->ip[0]) {
+        kb_unit_set_poll_interval(unit, CLOUD_POLL_MS);
+        kb_unit_set_via_cloud(unit, true);
+    }
     *drv = u;
     return ESP_OK;
 }
@@ -389,7 +428,56 @@ static esp_err_t melec_open(kb_unit_t *unit, cJSON *cfg, void **drv)
 static void melec_close(kb_unit_t *unit, void *drv)
 {
     (void)unit;
-    free(drv);
+    melec_unit_t *u = drv;
+    if (u && u->cloud) {
+        mh_unit_close(u->cloud);
+    }
+    free(u);
+}
+
+// The unit's cloud half, when an account is signed in: from its stored id,
+// or looked up by its interface's MAC in the account (then stored).
+static bool cloud_ready(melec_unit_t *u)
+{
+    if (!mh_signed_in()) {
+        return false;
+    }
+    if (u->cloud) {
+        return true;
+    }
+    if (!u->cloud_id[0]) {
+        char id[MH_ID_LEN];
+        if (!mh_find(kb_unit_local_id(u->unit), id)) {
+            return false;
+        }
+        snprintf(u->cloud_id, sizeof(u->cloud_id), "%s", id);
+        cfg_set_str(u->cfg, "cloud_id", id);
+        kb_unit_save_cfg(u->unit);
+        ESP_LOGI(TAG, "%s: found in the MELCloud Home account", kb_unit_id(u->unit));
+    }
+    return mh_unit_open(u->unit, u->cloud_id, u->cloud_meter, &u->cloud) == ESP_OK;
+}
+
+// Whether to try the network first: a unit with an address, unless it has
+// failed there LOCAL_FAILS times in a row and the cloud serves it.
+static bool local_first(melec_unit_t *u)
+{
+    return u->ip[0] && (u->local_fails < LOCAL_FAILS || now_us() >= u->local_retry_us || !u->cloud || !mh_signed_in());
+}
+
+static void set_path(melec_unit_t *u, bool via_cloud)
+{
+    if (via_cloud != u->via_cloud) {
+        if (u->ip[0]) {
+            ESP_LOGI(TAG, "%s: %s", kb_unit_id(u->unit),
+                     via_cloud ? "no answer on the network; reached through MELCloud Home"
+                               : "answering on the network again");
+        }
+        u->via_cloud = via_cloud;
+        kb_unit_set_info(u->unit, NULL, NULL, via_cloud ? MH_PROTOCOL : MELEC_PROTOCOL_LOCAL, NULL, NULL);
+        kb_unit_set_poll_interval(u->unit, via_cloud ? CLOUD_POLL_MS : POLL_MS);
+    }
+    kb_unit_set_via_cloud(u->unit, via_cloud);
 }
 
 // The status with the last command laid over it, until the unit reports
@@ -407,24 +495,73 @@ static melec_status_t shown_status(melec_unit_t *u)
     return st;
 }
 
+// Poll through MELCloud Home; `local` is the network's failure, if any.
+static esp_err_t poll_cloud(melec_unit_t *u, esp_err_t local, const char *local_err, kb_state_t *state,
+                            kb_caps_t *caps)
+{
+    esp_err_t e = mh_unit_poll(u->cloud, state, caps);
+    if (e == ESP_OK) {
+        set_path(u, true);
+        if (!u->cloud_meter) {
+            // The interface's counter is this unit's meter: it stays offered.
+            caps->energy = u->energy_seen;
+        }
+        return ESP_OK;
+    }
+    if (local != ESP_OK && e == KB_POLL_SKIPPED) {
+        kb_unit_set_error(u->unit, "%s", local_err);
+        return local; // the network failed, and the cloud is busy
+    }
+    return e;
+}
+
 static esp_err_t melec_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_t *caps)
 {
     melec_unit_t *u = drv;
     char ip[KB_IP_LEN];
     if (move_take(kb_unit_local_id(unit), ip) && strcmp(ip, u->ip) != 0) {
-        ESP_LOGI(TAG, "%s: interface moved to %s (was %s)", kb_unit_id(unit), ip, u->ip);
+        if (u->ip[0]) {
+            ESP_LOGI(TAG, "%s: interface moved to %s (was %s)", kb_unit_id(unit), ip, u->ip);
+        } else {
+            ESP_LOGI(TAG, "%s: interface found at %s", kb_unit_id(unit), ip);
+        }
         snprintf(u->ip, sizeof(u->ip), "%s", ip);
         cfg_set_str(u->cfg, "ip", ip);
         kb_unit_save_cfg(unit);
         kb_unit_set_info(unit, u->ip, NULL, NULL, NULL, NULL);
+        u->local_fails = 0;
+    }
+    if (!local_first(u)) {
+        if (u->cloud) {
+            return poll_cloud(u, ESP_OK, "", state, caps);
+        }
+        if (!cloud_ready(u)) {
+            kb_unit_set_error(unit, "MELCloud Home account not signed in");
+            return ESP_ERR_INVALID_STATE;
+        }
+        return poll_cloud(u, ESP_OK, "", state, caps);
     }
     char err[KB_ERR_LEN];
     melec_status_t fresh;
     esp_err_t e = unit_request(u, MELEC_STATUS_REQUEST, &fresh, err, sizeof(err));
     if (e != ESP_OK) {
+        if (++u->local_fails >= LOCAL_FAILS) {
+            u->local_retry_us = now_us() + LOCAL_RETRY_US;
+            if (cloud_ready(u)) {
+                return poll_cloud(u, e, err, state, caps);
+            }
+        }
+        if (u->via_cloud && !mh_signed_in()) {
+            // Signed out: the network is the only path left.
+            u->via_cloud = false;
+            kb_unit_set_info(unit, NULL, NULL, MELEC_PROTOCOL_LOCAL, NULL, NULL);
+            kb_unit_set_poll_interval(unit, POLL_MS);
+            kb_unit_set_via_cloud(unit, false);
+        }
         kb_unit_set_error(unit, "%s", err);
         return e;
     }
+    u->local_fails = 0;
     if (u->st.app_ver[0]) {
         kb_unit_set_info(unit, NULL, NULL, NULL, u->st.app_ver, NULL);
     }
@@ -436,11 +573,19 @@ static esp_err_t melec_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_ca
     }
     // Some units send 0 for ever: the counter is offered once it moves,
     // and read only from a reply that carries it.
-    caps->energy = u->energy_seen;
-    if (fresh.have_op && fresh.energy_100wh > 0) {
-        kb_unit_set_energy(unit, (double)fresh.energy_100wh * 100.0);
+    if (u->cloud_meter) {
+        // Added from the account: the cloud's meter, read now and then.
+        caps->energy = false;
+        if (u->cloud || cloud_ready(u)) {
+            mh_unit_energy(u->cloud, state, caps);
+        }
+    } else {
+        caps->energy = u->energy_seen;
+        if (fresh.have_op && fresh.energy_100wh > 0) {
+            kb_unit_set_energy(unit, (double)fresh.energy_100wh * 100.0);
+        }
     }
-    kb_unit_set_via_cloud(unit, false);
+    set_path(u, false);
     return ESP_OK;
 }
 
@@ -448,6 +593,14 @@ static esp_err_t melec_apply(kb_unit_t *unit, void *drv, const kb_state_t *curre
 {
     (void)current;
     melec_unit_t *u = drv;
+    if (!u->ip[0] || (u->via_cloud && mh_signed_in())) {
+        // Polled through the cloud: commands go the same way.
+        if (!u->cloud && !cloud_ready(u)) {
+            kb_unit_set_error(unit, "MELCloud Home account not signed in");
+            return ESP_ERR_INVALID_STATE;
+        }
+        return mh_unit_apply(u->cloud, change);
+    }
     char err[KB_ERR_LEN] = "";
     esp_err_t e = ESP_OK;
     melec_status_t fresh;
@@ -477,6 +630,12 @@ static esp_err_t melec_apply(kb_unit_t *unit, void *drv, const kb_state_t *curre
             u->sent_until_us = now_us() + OVERLAY_US;
         }
     }
+    if (e != ESP_OK && cloud_ready(u)) {
+        // The interface didn't answer: the account can still carry it.
+        ESP_LOGI(TAG, "%s: command not taken on the network (%s); sending it through MELCloud Home",
+                 kb_unit_id(unit), err[0] ? err : "no answer");
+        return mh_unit_apply(u->cloud, change);
+    }
     if (e != ESP_OK) {
         kb_unit_set_error(unit, "%s", err[0] ? err : "Command failed");
     }
@@ -487,6 +646,14 @@ static bool melec_runs_reduced(const cJSON *cfg)
 {
     (void)cfg;
     return false;
+}
+
+// A unit added by address works without the account and stays after a
+// sign-out; one with no address lives on it.
+static bool melec_needs_account(const cJSON *cfg)
+{
+    const char *ip = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cfg, "ip"));
+    return !ip || !ip[0];
 }
 
 // ---- Adding by address --------------------------------------------------------------
@@ -537,23 +704,57 @@ static esp_err_t melec_probe(const char *address, uint32_t timeout_ms, kb_found_
     return ESP_OK;
 }
 
+// ---- MELCloud Home account ----------------------------------------------------------
+
+static esp_err_t melec_sign_in(const char *user, const char *password, const char *code, cJSON *doc, char *err,
+                               size_t err_len)
+{
+    (void)code;
+    // kb_core keeps the user and password in the account document: the
+    // service ends sign-ins every few weeks, and only the password starts
+    // a new one. The tokens go to the token document.
+    return mh_sign_in(user, password, doc, err, err_len);
+}
+
+static esp_err_t melec_account_start(cJSON *doc)
+{
+    return mh_start(doc);
+}
+
+static void melec_account_stop(void)
+{
+    mh_stop();
+}
+
+static const kb_account_decl_t ACCOUNT = {
+    .user_label = "email",
+    .password_max = 64,
+    // Every request takes a TLS slot and gives it back; nothing is pushed.
+    .keeps_tls = false,
+};
+
 static const kb_integration_t MELEC = {
     .id = MELEC_INTEGRATION_ID,
     .brand = MELEC_BRAND,
     .unit_stack = UNIT_STACK,
     .runs_reduced = melec_runs_reduced,
+    .needs_account = melec_needs_account,
     .min_gap_ms = GAP_MS,
     .poll_ms = POLL_MS,
-    .account = NULL,
-    .discover = NULL,
+    .account = &ACCOUNT,
+    .discover = mh_discover,
     .probe = melec_probe,
     .open = melec_open,
     .poll = melec_poll,
     .apply = melec_apply,
     .close = melec_close,
+    .account_sign_in = melec_sign_in,
+    .account_start = melec_account_start,
+    .account_stop = melec_account_stop,
 };
 
 const kb_integration_t *kb_int_melec(void)
 {
+    mh_init();
     return &MELEC;
 }

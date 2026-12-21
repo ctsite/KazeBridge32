@@ -1701,6 +1701,26 @@ int kb_core_integration_units(const char *id)
     return n;
 }
 
+int kb_core_account_units(const char *id)
+{
+    int i = core_integ_index(id);
+    if (i < 0) {
+        return 0;
+    }
+    const kb_integration_t *in = g_core.integ[i];
+    int n = 0;
+    core_lock();
+    for (int u = 0; u < g_core.n_units; u++) {
+        kb_unit_t *un = g_core.units[u];
+        if (strcmp(un->info.integration, id) == 0 &&
+            (!in->needs_account || in->needs_account(cJSON_GetObjectItemCaseSensitive(un->doc, "cfg")))) {
+            n++;
+        }
+    }
+    core_unlock();
+    return n;
+}
+
 typedef struct {
     const kb_integration_t *integ;
     char user[96];
@@ -1890,14 +1910,17 @@ esp_err_t kb_core_account_sign_out(const char *integration, int *removed)
     // Its units go too (user's decision, 2026-12-19), the same way as when
     // each is removed on its own: HomeKit, Matter and MQTT drop them. The
     // session is stopped first, as it is when units are removed after a
-    // sign-out by hand.
+    // sign-out by hand. Units the integration reaches without the account
+    // (added by address) stay.
     int n = 0;
     for (;;) {
         char id[KB_ID_LEN] = "";
         core_lock();
         for (int u = 0; u < g_core.n_units; u++) {
-            if (strcmp(g_core.units[u]->info.integration, in->id) == 0) {
-                strlcpy(id, g_core.units[u]->info.id, sizeof(id));
+            kb_unit_t *un = g_core.units[u];
+            if (strcmp(un->info.integration, in->id) == 0 &&
+                (!in->needs_account || in->needs_account(cJSON_GetObjectItemCaseSensitive(un->doc, "cfg")))) {
+                strlcpy(id, un->info.id, sizeof(id));
                 break;
             }
         }
