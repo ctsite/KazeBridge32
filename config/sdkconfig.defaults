@@ -65,7 +65,6 @@ CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
 CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
-CONFIG_MBEDTLS_HKDF_C=y
 CONFIG_MBEDTLS_SSL_RENEGOTIATION=y
 # The peer's certificate isn't needed once the handshake is done (only an
 # error message reads it): about 4 KB less per open connection.

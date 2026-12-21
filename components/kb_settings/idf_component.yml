@@ -1,0 +1,6 @@
+dependencies:
+  # cJSON, which ESP-IDF no longer carries from 6.0; public, as the
+  # component's headers use it.
+  espressif/cjson:
+    version: "^1.7.19"
+    require: public

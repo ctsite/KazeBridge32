@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A plain SHA-256 and HMAC-SHA256 (FIPS 180-4, RFC 2104) behind
-// hitachi_crypto.h, for the host tests. The firmware uses mbedTLS instead.
+// kb_crypto.h's SHA-256 and HMAC-SHA256 (FIPS 180-4, RFC 2104) in plain C,
+// for the host tests. The firmware runs them on mbedTLS instead
+// (components/kb_core/src/kb_crypto.c).
 
+#include <stdlib.h>
 #include <string.h>
 
-#include "hitachi_crypto.h"
+#include "kb_crypto.h"
 
 typedef struct {
     uint32_t h[8];
@@ -112,36 +114,57 @@ static void final(sha256_ctx *c, uint8_t out[32])
     }
 }
 
-void hi_sha256(const void *data, size_t len, uint8_t out[HI_SHA256_LEN])
+bool kb_sha256(const void *data, size_t len, uint8_t out[KB_SHA256_LEN])
 {
     sha256_ctx c;
     init(&c);
     update(&c, data, len);
     final(&c, out);
+    return true;
 }
 
-void hi_hmac_sha256(const uint8_t *key, size_t key_len, const void *msg, size_t msg_len,
-                    uint8_t out[HI_SHA256_LEN])
+struct kb_hmac {
+    uint8_t ipad[64], opad[64];
+};
+
+kb_hmac_t *kb_hmac_sha256_new(const uint8_t *key, size_t key_len)
 {
+    kb_hmac_t *h = malloc(sizeof(*h));
+    if (!h) {
+        return NULL;
+    }
     uint8_t k[64] = {0};
     if (key_len > 64) {
-        hi_sha256(key, key_len, k);
+        kb_sha256(key, key_len, k);
     } else {
         memcpy(k, key, key_len);
     }
-    uint8_t ipad[64], opad[64];
     for (int i = 0; i < 64; i++) {
-        ipad[i] = k[i] ^ 0x36;
-        opad[i] = k[i] ^ 0x5c;
+        h->ipad[i] = k[i] ^ 0x36;
+        h->opad[i] = k[i] ^ 0x5c;
+    }
+    return h;
+}
+
+bool kb_hmac_sha256_run(kb_hmac_t *h, const void *msg, size_t len, uint8_t out[KB_SHA256_LEN])
+{
+    if (!h) {
+        return false;
     }
     uint8_t inner[32];
     sha256_ctx c;
     init(&c);
-    update(&c, ipad, 64);
-    update(&c, msg, msg_len);
+    update(&c, h->ipad, 64);
+    update(&c, msg, len);
     final(&c, inner);
     init(&c);
-    update(&c, opad, 64);
+    update(&c, h->opad, 64);
     update(&c, inner, 32);
     final(&c, out);
+    return true;
+}
+
+void kb_hmac_sha256_free(kb_hmac_t *h)
+{
+    free(h);
 }

@@ -22,20 +22,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The tests need only cJSON and mbedtls (the Mitsubishi Electric
-      # envelope's AES) from the pinned ESP-IDF, not the whole SDK.
-      - name: cJSON and mbedtls from the pinned ESP-IDF
+      # The tests need cJSON, which the firmware takes from the component
+      # manager (espressif/cjson, at the version dependencies.lock names),
+      # and ESP-IDF's AES (TF-PSA-Crypto's), not the whole SDK.
+      - name: cJSON, and AES from the pinned ESP-IDF
         run: |
           . tools/sdk_versions.sh
+          cjson="$(sed -n '/^  espressif\/cjson:/,/^  [a-z]/s/^    version: \(.*\)/\1/p' dependencies.lock)"
+          git clone --depth 1 --branch "v${cjson%%~*}" https://github.com/DaveGamble/cJSON.git "$RUNNER_TEMP/cJSON"
           idf="$RUNNER_TEMP/esp-idf"
           git clone --depth 1 --branch "$KB_IDF_VERSION" --filter=blob:none --sparse \
             https://github.com/espressif/esp-idf.git "$idf"
-          git -C "$idf" sparse-checkout set components/json components/mbedtls
-          git -C "$idf" submodule update --init --depth 1 components/json/cJSON components/mbedtls/mbedtls
+          git -C "$idf" sparse-checkout set components/mbedtls
+          git -C "$idf" submodule update --init --depth 1 components/mbedtls/mbedtls
+          git -C "$idf/components/mbedtls/mbedtls" submodule update --init --depth 1 tf-psa-crypto
           echo "IDF_PATH=$idf" >> "$GITHUB_ENV"
+          echo "CJSON_DIR=$RUNNER_TEMP/cJSON" >> "$GITHUB_ENV"
 
       - name: Run
-        run: make -C test/host IDF_PATH="$IDF_PATH"
+        run: make -C test/host IDF_PATH="$IDF_PATH" CJSON_DIR="$CJSON_DIR"
 
   web:
     name: Web UI bundle

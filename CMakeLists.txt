@@ -94,3 +94,11 @@ endif()
 idf_build_set_property(MINIMAL_BUILD ON)
 
 project(kazebridge32)
+
+if(KB_WITH_MATTER)
+    # ESP-IDF 6 turns every warning into an error, where 5.x did so only for
+    # -Wall's; esp-matter's own sources still warn of a string constant
+    # given to a char pointer, so only that stays a warning, and only there.
+    idf_component_get_property(matter_lib esp_matter COMPONENT_LIB)
+    target_compile_options(${matter_lib} PRIVATE -Wno-error=write-strings)
+endif()

@@ -11,8 +11,7 @@
 #include <string.h>
 
 #include "check.h"
-#include "mbedtls/aes.h"
-#include "mbedtls/base64.h"
+#include "kb_crypto.h"
 #include "melec_crypt.h"
 #include "melec_proto.h"
 
@@ -74,18 +73,12 @@ static void test_envelope(void)
         memcpy(plainb + n, "\x01\x00\x7f", 3);
         plainb[n + 3] = 0x80;
         memcpy(raw, IV, 16);
-        uint8_t chain[16];
-        memcpy(chain, IV, 16);
-        mbedtls_aes_context aes;
-        mbedtls_aes_init(&aes);
-        mbedtls_aes_setkey_enc(&aes, MELEC_DEFAULT_KEY, 128);
-        mbedtls_aes_crypt_cbc(&aes, MBEDTLS_AES_ENCRYPT, padded, chain, plainb, raw + 16);
-        mbedtls_aes_free(&aes);
-        size_t cap = (16 + padded + 2) / 3 * 4 + 32, len = 0;
+        kb_aes_cbc(true, MELEC_DEFAULT_KEY, MELEC_KEY_LEN, IV, plainb, padded, raw + 16);
+        size_t cap = kb_base64_len(16 + padded) + 32;
         char *env = malloc(cap);
         strcpy(env, "<ESV>");
-        mbedtls_base64_encode((unsigned char *)env + 5, cap - 12, &len, raw, 16 + padded);
-        strcpy(env + 5 + len, "</ESV>");
+        kb_base64_encode(env + 5, cap - 12, raw, 16 + padded);
+        strcpy(env + strlen(env), "</ESV>");
         plain = melec_unwrap(env, MELEC_DEFAULT_KEY);
         CHECK_STR(plain, xml);
         free(plain);

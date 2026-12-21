@@ -12,16 +12,27 @@
 
 CC ?= cc
 ROOT := ../..
-IDF_PATH ?= $(HOME)/esp/esp-idf-v5.5.5
-CJSON_DIR := $(IDF_PATH)/components/json/cJSON
+KB_SDK_DIR ?= $(HOME)/esp
+KB_IDF_VERSION := $(shell sed -n 's/^KB_IDF_VERSION="\(.*\)"/\1/p' $(ROOT)/tools/sdk_versions.sh)
+IDF_PATH ?= $(KB_SDK_DIR)/esp-idf-$(KB_IDF_VERSION)
+# cJSON comes from the component manager (espressif/cjson) since ESP-IDF 6,
+# so a firmware build fetches it; CI passes a copy of its own.
+CJSON_DIR ?= $(ROOT)/managed_components/espressif__cjson/cJSON
 BUILD := build
+
+# ESP-IDF's AES (TF-PSA-Crypto's), for the tests that need kb_aes_cbc.
+TFPSA := $(IDF_PATH)/components/mbedtls/mbedtls/tf-psa-crypto
+CRYPTO_AES_SRCS := common/kb_crypto_host_aes.c $(TFPSA)/platform/platform_util.c \
+                   $(addprefix $(TFPSA)/drivers/builtin/src/,aes.c aesce.c aesni.c)
+CRYPTO_AES_CFLAGS := -I$(TFPSA)/include -I$(TFPSA)/drivers/builtin/include -I$(TFPSA)/drivers/builtin/src -I$(TFPSA)/core
 
 CFLAGS := -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations -g -O0 \
           -fsanitize=address,undefined -fno-omit-frame-pointer \
           -DKB_HOST_TEST=1 \
           -I$(ROOT)/components/kb_core/include -I$(CJSON_DIR) -Istub -Icommon
 
-COMMON_SRCS := common/check.c $(CJSON_DIR)/cJSON.c $(ROOT)/components/kb_core/src/kb_kinds.c
+COMMON_SRCS := common/check.c $(CJSON_DIR)/cJSON.c $(ROOT)/components/kb_core/src/kb_kinds.c \
+               $(ROOT)/components/kb_core/src/kb_crypto_util.c common/kb_crypto_host.c
 
 TESTS :=
 .DEFAULT_GOAL := all

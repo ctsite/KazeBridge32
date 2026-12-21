@@ -6,8 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "mbedtls/aes.h"
-#include "mbedtls/base64.h"
+#include "kb_crypto.h"
 
 const uint8_t MELEC_DEFAULT_KEY[MELEC_KEY_LEN] = {'u', 'n', 'r', 'e', 'g', 'i', 's', 't', 'e', 'r', 'e', 'd', 0, 0, 0, 0};
 
@@ -28,26 +27,18 @@ char *melec_wrap(const char *plain, const uint8_t key[MELEC_KEY_LEN], const uint
     memcpy(buf, iv, 16);
     memcpy(data, plain, n);
     data[n] = 0x80;
-    mbedtls_aes_context aes;
-    mbedtls_aes_init(&aes);
-    uint8_t chain[16];
-    memcpy(chain, iv, 16);
-    int rc = mbedtls_aes_setkey_enc(&aes, key, 128);
-    if (!rc) {
-        rc = mbedtls_aes_crypt_cbc(&aes, MBEDTLS_AES_ENCRYPT, padded, chain, data, buf + 16);
-    }
-    mbedtls_aes_free(&aes);
+    bool ok = kb_aes_cbc(true, key, MELEC_KEY_LEN, iv, data, padded, buf + 16);
     free(data);
-    size_t raw = 16 + padded, b64_cap = (raw + 2) / 3 * 4 + 1, out_len = 0;
-    char *out = rc ? NULL : malloc(sizeof(XML_HEAD) - 1 + b64_cap + sizeof(XML_TAIL));
+    size_t raw = 16 + padded, b64_cap = kb_base64_len(raw) + 1;
+    char *out = ok ? malloc(sizeof(XML_HEAD) - 1 + b64_cap + sizeof(XML_TAIL)) : NULL;
     if (out) {
         memcpy(out, XML_HEAD, sizeof(XML_HEAD) - 1);
         char *b = out + sizeof(XML_HEAD) - 1;
-        if (mbedtls_base64_encode((unsigned char *)b, b64_cap, &out_len, buf, raw)) {
+        if (!kb_base64_encode(b, b64_cap, buf, raw)) {
             free(out);
             out = NULL;
         } else {
-            memcpy(b + out_len, XML_TAIL, sizeof(XML_TAIL));
+            memcpy(b + b64_cap - 1, XML_TAIL, sizeof(XML_TAIL));
         }
     }
     free(buf);
@@ -67,7 +58,7 @@ char *melec_unwrap(const char *body, const uint8_t key[MELEC_KEY_LEN])
     if (!buf) {
         return NULL;
     }
-    if (mbedtls_base64_decode(buf, cap, &raw, (const unsigned char *)a, b64_len) || raw < 32 || (raw - 16) % 16) {
+    if (!kb_base64_decode(buf, cap, &raw, a, b64_len) || raw < 32 || (raw - 16) % 16) {
         free(buf);
         return NULL;
     }
@@ -75,16 +66,10 @@ char *melec_unwrap(const char *body, const uint8_t key[MELEC_KEY_LEN])
     uint8_t iv[16];
     memcpy(iv, buf, 16);
     uint8_t *plain = malloc(n + 1);
-    mbedtls_aes_context aes;
-    mbedtls_aes_init(&aes);
-    int rc = plain ? mbedtls_aes_setkey_dec(&aes, key, 128) : -1;
-    if (!rc) {
-        rc = mbedtls_aes_crypt_cbc(&aes, MBEDTLS_AES_DECRYPT, n, iv, buf + 16, plain);
-    }
-    mbedtls_aes_free(&aes);
+    bool ok = plain && kb_aes_cbc(false, key, MELEC_KEY_LEN, iv, buf + 16, n, plain);
     free(buf);
     buf = plain;
-    if (rc) {
+    if (!ok) {
         free(buf);
         return NULL;
     }

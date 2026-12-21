@@ -345,8 +345,8 @@ A unit summary (in `/api/status` and the `unit` event):
 
 ```json
 {
-  "firmware": {"version": "0.1.0", "slot": "ota_0", "built": "2026-12-15 10:00:00", "idf": "v5.5.5",
-               "matter": "release/v1.6", "homekit": "613f0a7", "image_size": 1500000, "slot_size": 3932160},
+  "firmware": {"version": "0.1.0", "slot": "ota_0", "built": "2026-12-15 10:00:00", "idf": "v6.0.2",
+               "matter": "release/v1.6.1", "homekit": "613f0a7", "image_size": 1500000, "slot_size": 3932160},
   "running": {"uptime_s": 187980, "started_at": 1765500000, "restart_reason": "power_on", "boot_count": 12, "clock_synced": true,
               "brownouts": 0, "brownout_at": null},
   "hardware": {"chip": "ESP32", "revision": "1.0", "cores": 2, "mhz": 240, "flash": 4194304, "psram": 0,

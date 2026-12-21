@@ -251,7 +251,7 @@
   }
   function bridgeInfo() {
     return {
-      firmware: {version: B.fw.version, slot: B.fw.slot, built: cfg.built || '', idf: 'v5.5.5', matter: '', homekit: '',
+      firmware: {version: B.fw.version, slot: B.fw.slot, built: cfg.built || '', idf: 'v6.0.2', matter: '', homekit: '',
         image_size: 1572864, slot_size: 3932160},
       running: {uptime_s: uptime(), started_at: Math.floor(B.started / 1000), restart_reason: B.reason,
         boot_count: B.boot, clock_synced: true, brownouts: 0, brownout_at: null},

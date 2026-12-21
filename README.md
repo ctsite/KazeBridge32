@@ -64,7 +64,7 @@ python3 tools/mock_server.py        # the web UI against a mock API
 
 `tools/build.sh` builds into `build/<variant>` (or `$KB_BUILD_ROOT/<variant>`) and signs the app with a development key it creates in `keys/`, which is never committed. See [tools/README.md](tools/README.md) for the scripts.
 
-The host tests compile cJSON from `$IDF_PATH` (default `~/esp/esp-idf-v5.5.5`); the rest of the SDK isn't needed, and CI checks out only ESP-IDF's `components/json`.
+The host tests compile cJSON from `managed_components/` (a firmware build fetches it; `CJSON_DIR` names another copy) and ESP-IDF's AES from `$IDF_PATH` (default: the pinned ESP-IDF under `~/esp`); the rest of the SDK isn't needed, and CI checks out only ESP-IDF's `components/mbedtls`.
 
 Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT presets, your own update server and signing key) are configured in `config/user_config.h`, Tasmota style; see [custom builds](docs/guide/custom-builds.md).
 

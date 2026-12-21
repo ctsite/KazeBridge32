@@ -7,7 +7,7 @@
 #include <string.h>
 
 #include "kb_web_priv.h"
-#include "mbedtls/base64.h"
+#include "kb_crypto.h"
 #include "qrcode.h"
 
 static cJSON *s_result;
@@ -28,11 +28,9 @@ static void capture(esp_qrcode_handle_t qr)
             }
         }
     }
-    size_t olen = 0;
-    mbedtls_base64_encode(NULL, 0, &olen, bits, n);
-    char *b64 = malloc(olen + 1);
-    if (b64 && mbedtls_base64_encode((unsigned char *)b64, olen + 1, &olen, bits, n) == 0) {
-        b64[olen] = '\0';
+    size_t cap = kb_base64_len(n) + 1;
+    char *b64 = malloc(cap);
+    if (b64 && kb_base64_encode(b64, cap, bits, n)) {
         s_result = cJSON_CreateObject();
         cJSON_AddNumberToObject(s_result, "size", size);
         cJSON_AddStringToObject(s_result, "modules", b64);

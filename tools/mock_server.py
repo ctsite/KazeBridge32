@@ -1593,7 +1593,7 @@ class Handler(BaseHTTPRequestHandler):
         on = b.mqtt["enabled"] and bool(b.mqtt["host"])
         ints = [{k: g[k] for k in ("id", "brand", "units", "account")} for g in b.info("home", True)["integrations"]]
         self.send(200, {
-            "firmware": {"version": b.version, "slot": b.slot, "built": "2026-12-15 10:00:00", "idf": "v5.5-mock",
+            "firmware": {"version": b.version, "slot": b.slot, "built": "2026-12-15 10:00:00", "idf": "v6.0-mock",
                          "matter": "mock" if b.sc["platforms"] == "both" else None, "homekit": "mock",
                          "image_size": 1500000, "slot_size": 3932160},
             "running": {"uptime_s": s["uptime_s"], "started_at": int(b.started), "restart_reason": b.restart_reason,

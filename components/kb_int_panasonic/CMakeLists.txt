@@ -22,7 +22,7 @@ endif()
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS include
                        PRIV_INCLUDE_DIRS src
-                       REQUIRES kb_core json
+                       REQUIRES kb_core
                        PRIV_REQUIRES esp_http_client esp-tls mbedtls lwip esp_netif esp_timer log freertos)
 
 # The words command lists use (vocab/vocab.json), as a C table for

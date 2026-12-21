@@ -26,10 +26,9 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "kb_core.h"
+#include "kb_crypto.h"
 #include "lwip/inet.h"
 #include "lwip/netdb.h"
-#include "mbedtls/aes.h"
-#include "mbedtls/base64.h"
 #include "mdns.h"
 
 static const char *TAG = "poll";
@@ -251,18 +250,14 @@ static bool decrypt_cred(const char *b64, char *pass, size_t pass_len)
     size_t n = 0, cap = strlen(b64);
     unsigned char *raw = malloc(cap + 1);
     unsigned char *plain = malloc(cap + 1);
-    bool ok = raw && plain && mbedtls_base64_decode(raw, cap, &n, (const unsigned char *)b64, strlen(b64)) == 0 &&
+    bool ok = raw && plain && kb_base64_decode(raw, cap, &n, b64, strlen(b64)) &&
               n >= 16 && n % 16 == 0;
     if (ok) {
         unsigned char key[32], iv[16] = {0};
         for (int i = 0; i < 32; i++) {
             key[i] = (unsigned char)(i + 1);
         }
-        mbedtls_aes_context aes;
-        mbedtls_aes_init(&aes);
-        ok = mbedtls_aes_setkey_dec(&aes, key, 256) == 0 &&
-             mbedtls_aes_crypt_cbc(&aes, MBEDTLS_AES_DECRYPT, n, iv, raw, plain) == 0;
-        mbedtls_aes_free(&aes);
+        ok = kb_aes_cbc(false, key, sizeof(key), iv, raw, n, plain);
     }
     if (ok) {
         unsigned pad = plain[n - 1];

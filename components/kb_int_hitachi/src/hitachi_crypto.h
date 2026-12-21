@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The two hash functions the Hitachi integration signs with. The firmware
-// backs them with mbedTLS (hitachi_crypto.c); the host tests link their own
-// reference implementation instead, so the signing code stays testable.
+// The two hash functions the Hitachi integration signs with, on
+// kb_crypto.h (hitachi_crypto.c), so the signing code runs in the host
+// tests too.
 
 #pragma once
 

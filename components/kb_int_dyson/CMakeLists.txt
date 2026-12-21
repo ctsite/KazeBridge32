@@ -14,5 +14,5 @@ endif()
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS include
                        PRIV_INCLUDE_DIRS src
-                       REQUIRES kb_core json
+                       REQUIRES kb_core
                        PRIV_REQUIRES esp_http_client esp-tls esp_netif esp_timer mbedtls mdns log lwip)

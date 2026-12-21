@@ -14,9 +14,9 @@
 #include "daikin_priv.h"
 #include "daikin_udp.h"
 #include "kb_core.h"
+#include "kb_crypto.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "mbedtls/md5.h"
 #include "sdkconfig.h"
 
 #define DISC_MAX 16
@@ -69,7 +69,7 @@ void dk_uuid(char out[33])
         n = 47;
     }
     uint8_t hash[16];
-    mbedtls_md5(input, 16 + (size_t)n, hash);
+    kb_md5(input, 16 + (size_t)n, hash);
     hash[6] = (uint8_t)((hash[6] & 0x0f) | 0x30);
     hash[8] = (uint8_t)((hash[8] & 0x3f) | 0x80);
     for (int i = 0; i < 16; i++) {

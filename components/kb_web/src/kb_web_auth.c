@@ -13,8 +13,7 @@
 #include "freertos/semphr.h"
 #include "kb_settings.h"
 #include "kb_web_priv.h"
-#include "mbedtls/md.h"
-#include "mbedtls/pkcs5.h"
+#include "kb_crypto.h"
 
 #define PBKDF2_ITER 10000
 #define MAX_SESSIONS 4
@@ -65,8 +64,7 @@ static bool from_hex(const char *in, uint8_t *out, size_t n)
 
 static bool derive(const char *password, const uint8_t *salt, size_t salt_len, unsigned iter, uint8_t out[32])
 {
-    return mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, (const unsigned char *)password, strlen(password), salt,
-                                         salt_len, iter, 32, out) == 0;
+    return kb_pbkdf2_sha256(password, strlen(password), salt, salt_len, iter, out, 32);
 }
 
 // Read once and kept: every request asks.
