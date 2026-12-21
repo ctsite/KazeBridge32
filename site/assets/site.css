@@ -130,7 +130,7 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 /* The apps whose devices the bridge works with: their own icons, each a link to its row under Which devices. */
 .works { margin-top: 36px; }
 .works-h { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
-.app-icons { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.app-icons { display: flex; flex-wrap: wrap; gap: 10px; max-width: 368px; margin: 0; padding: 0; list-style: none; }
 .app-icons a { display: block; border-radius: 11px; }
 .app-icons img, .app-ico img { display: block; border-radius: 22.5%; box-shadow: 0 0 0 1px var(--rule); background: var(--sheet); }
 
@@ -450,7 +450,7 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
 @media (max-width: 640px) {
   body { font-size: 16px; }
   .works { margin-top: 28px; }
-  .app-icons { gap: 8px; }
+  .app-icons { gap: 8px; max-width: 328px; }
   .app-icons img { width: 40px; height: 40px; }
   .apps li { grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 14px 18px; }
   .app-icos img { width: 32px; height: 32px; }

@@ -28,7 +28,7 @@
     "tm": "KazeBridge32 is an independent project, not affiliated with or endorsed by Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson or Mitsubishi Electric. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, Apple Home, HomeKit, Matter and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
 
     "home_title": "KazeBridge32 | ESP32 AC bridge for HomeKit or Matter",
-    "home_desc": "Add HomeKit or Matter to Daikin, Mitsubishi, Taiwan Panasonic and Hitachi ACs and Dyson fans with one low-cost ESP32. Keep the official app.",
+    "home_desc": "Add HomeKit or Matter to compatible Daikin, Mitsubishi, Taiwan Panasonic and Hitachi ACs and Dyson fans with one low-cost ESP32. Keep the official app.",
     "h1": "Add HomeKit or Matter to your existing AC",
     "lede": "One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Dehumidifiers, air purifiers and fans from the supported brands work too. Keep using the official app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.",
     "cta_install": "Open installer",
@@ -58,7 +58,7 @@
     ],
 
     "local_h2": "Local network first",
-    "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Daikin needs no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Panasonic needs your account for the device list, then talks to the Wi-Fi module locally. Mitsubishi Heavy Industries’ WF-RAC adapter is reached locally too, with no account, and so are Mitsubishi Electric’s Wi-Fi interfaces in Europe, Australia and New Zealand, added by their address; signed in to MELCloud Home, the bridge goes through that cloud until you enter one. Hitachi, Mitsubishi Electric Taiwan’s IoT module, and the AIRMON controller for Mitsubishi Heavy Industries units in Taiwan, have no known local interface, so they go through their clouds, and Hotai’s dehumidifiers go through the cloud of their app. Dyson needs your account once, for each unit’s own password; after that its units are reached on your network too.",
+    "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Daikin needs no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Panasonic needs your account for the device list, then talks to the Wi-Fi module locally. Mitsubishi Heavy Industries’ WF-RAC adapter is reached locally too, with no account, and so are Mitsubishi Electric’s Wi-Fi interfaces in Europe, Australia and New Zealand, added by their IP address. If you sign in to MELCloud Home instead, the bridge goes through that cloud until you enter the interface’s address, and always for the MAC-597IF-E, which has no local interface. Hitachi, Mitsubishi Electric Taiwan’s IoT module, and the AIRMON controller for Mitsubishi Heavy Industries units in Taiwan, have no known local interface, so they go through their clouds, and Hotai’s dehumidifiers go through the cloud of their app. Dyson needs your account once, for each unit’s own password; after that its units are reached on your network too.",
     "flow": [
       ["Smart home app", "Apple Home, Google Home or Alexa"],
       ["KazeBridge32", "An ESP32 board on your Wi-Fi"],
@@ -66,7 +66,7 @@
     ],
     "flow_links": ["HomeKit or Matter", "Local network"],
     "privacy": [
-      ["Cloud only when needed", "A vendor’s cloud is used only for devices that offer no local way in, or as a fallback when the local path fails, and the bridge marks those units clearly."],
+      ["Cloud only when needed", "A vendor’s cloud is used only for devices the bridge can’t reach on your network, or as a fallback when the local path fails, and the bridge marks those units clearly."],
       ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account password is sent only to that service’s own cloud, to sign in."],
       ["Signed updates", "The bridge installs only releases signed by the project, and a bad update rolls itself back."],
       ["No tracking", "Neither the bridge nor this site uses analytics or external fonts."]
@@ -101,7 +101,7 @@
       ["Exosite (HOTAI 和泰)", "Appliances that Hotai (和泰興業), Daikin’s distributor in Taiwan, sells under its own HOTAI brand, set up in the HOTAI Smart Home app (和泰智慧家); so far, dehumidifiers. The app’s cloud runs on Exosite’s platform, hence the name on the bridge. No local interface is known, so they go through that cloud with your account (sign in under Exosite), and the bridge marks them as reached through the cloud. Thanks to peggy_200107 for helping test it."],
       ["Mitsubishi Heavy Industries", "Air conditioners from Mitsubishi Heavy Industries (a separate company from Mitsubishi Electric, which is listed below), two ways depending on their Wi-Fi part. With the WF-RAC adapter (the Smart M-Air app; Japan, Europe and other regions), the bridge finds them on your network and needs no account; it sends commands once its clock is set from the internet. In Taiwan, units with Up Young’s AIRMON controller (the AIRMON iLIVING app) go through AIRMON’s cloud with your account (sign in under AIRMON), and the bridge marks them as reached through the cloud. Thanks to Sunicer for helping test both."],
       ["Dyson", "Purifier fans and Hot+Cool heaters. Humidify+Cool units work as purifier fans; their humidifier settings aren’t offered yet. Your MyDyson account is used once, at sign-in, for the device list and each unit’s own password; after that the bridge talks to each unit on your home network, so they keep working when Dyson’s servers don’t. Hot+Cool heaters show as air conditioners in Apple Home and Matter, with heating and Dyson’s Cool (fan only) as their modes. Up to four units per bridge, on boards with PSRAM. Accounts from mainland China aren’t supported."],
-      ["Mitsubishi Electric", "Air conditioners from Mitsubishi Electric (not Mitsubishi Heavy Industries, above), three ways. In Taiwan, units with the IoT module (the 三菱電機空調 app) go through Mitsubishi Electric Taiwan’s cloud with your account. In Europe, Australia and New Zealand, the bridge controls units with a MAC-567IF-E to MAC-588IF-E Wi-Fi interface on your network, with no account: add each by its IP address. Signed in to MELCloud Home, it also lists your account’s units and reaches them through that cloud: always for the MAC-597IF-E, which has no local interface, and for the others until you enter their address, or when the interface doesn’t answer. Support is new: if you have one of these units, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."]
+      ["Mitsubishi Electric", "Air conditioners from Mitsubishi Electric (not Mitsubishi Heavy Industries, above), three ways. In Taiwan, units with the IoT module (the 三菱電機空調 app) go through Mitsubishi Electric Taiwan’s cloud with your account. In Europe, Australia and New Zealand, the bridge controls units with a MAC-567IF-E to MAC-588IF-E Wi-Fi interface on your network, with no account: add each by its IP address. When you sign in to MELCloud Home, the bridge also lists your account’s units and reaches them through that cloud: always for the MAC-597IF-E, which has no local interface, and for the others until you enter their address, or when the interface doesn’t answer. Support is new: if you have one of these units, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."]
     ],
     "apps_h3": "Which app do you use today?",
     "apps_p": "The app your devices were set up with says a lot about how the bridge can reach them. Find yours below. Whatever the app, setup searches your network, lists every unit it finds, and says why when one can’t be added.",
@@ -135,7 +135,7 @@
       ]],
       ["Mitsubishi Electric", [
         ["三菱電機空調 (Mitsubishi Electric Taiwan)", "Taiwan", "Cloud account", "Air conditioners with Mitsubishi Electric Taiwan’s IoT module. The module talks only to its cloud, so on the bridge you sign in under Mitsubishi Electric Taiwan with this app’s email address or mobile number and password, and these units are marked as reached through the cloud. Signing in with Apple, Google or Facebook isn’t supported.", "https://apps.apple.com/tw/app/id6762345623"],
-        ["MELCloud Home", "Europe", "Account + network", "Sign in under Mitsubishi Electric with this app’s email and password: the bridge lists the account’s air conditioners and reaches them through MELCloud Home. To control one on your network instead, also enter the IP address of its Wi-Fi interface (MAC-567IF-E, MAC-577IF(2)-E or MAC-587IF-E); the cloud then stays as the fallback. The MAC-597IF-E has no local interface and always goes through the cloud. Heat pumps (air to water) are listed but not supported.", "https://apps.apple.com/gb/app/id6450221505"],
+        ["MELCloud Home", "Europe", "Cloud account", "Sign in under Mitsubishi Electric with this app’s email and password: the bridge lists the account’s air conditioners and reaches them through MELCloud Home. To control one on your network instead, also enter the IP address of its Wi-Fi interface (MAC-567IF-E, MAC-577IF(2)-E or MAC-587IF-E); the cloud then stays as the fallback. The MAC-597IF-E has no local interface and always goes through the cloud. Heat pumps (air to water) are listed but not supported.", "https://apps.apple.com/gb/app/id6450221505"],
         ["MELCloud, MELView", "Europe, Australia, New Zealand", "On your network", "Air conditioners with the MAC-567IF-E, MAC-577IF(2)-E, MAC-587IF-E, MAC-568IF-E, MAC-578IF-E or MAC-588IF-E Wi-Fi interface, controlled on your network with no account. Search can’t find these interfaces, so add each under Enter IP Address.", "https://apps.apple.com/gb/app/id667989366"],
         ["Comfort, kumo cloud", "United States", "Not supported", "Other cloud services and adapters, which the bridge doesn’t speak.", ""]
       ]]
@@ -337,7 +337,7 @@
     ],
 
     "local_h2": "區網優先",
-    "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。大金不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，空調照樣能控制。Panasonic 需要帳號取得裝置清單，之後直接和區網裡的 Wi-Fi 模組溝通。三菱重工的 WF-RAC 模組也在區網直接控制，不需要帳號；歐洲、澳洲和紐西蘭三菱電機的 Wi-Fi 介面也一樣，輸入 IP 位址加入，登入 MELCloud Home 的話，在輸入位址之前會經由該雲端。日立、台灣三菱電機的 IoT 模組，以及台灣三菱重工冷氣加裝的 AIRMON 控制器，目前沒有已知的區網介面，所以要透過各自的雲端；和泰的除濕機也要透過其 App 的雲端。Dyson 只在登入時用一次帳號，取得每台裝置自己的密碼，之後也在區網裡直接控制。",
+    "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。大金不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，空調照樣能控制。Panasonic 需要帳號取得裝置清單，之後直接和區網裡的 Wi-Fi 模組溝通。三菱重工的 WF-RAC 模組也在區網直接控制，不需要帳號；歐洲、澳洲和紐西蘭的三菱電機 Wi-Fi 介面也一樣，輸入介面的 IP 位址就能加入。如果是登入 MELCloud Home 帳號，在輸入位址之前會先經由 MELCloud Home 的雲端；MAC-597IF-E 沒有區網介面，一律經由雲端。日立、台灣三菱電機的 IoT 模組，以及台灣三菱重工冷氣加裝的 AIRMON 控制器，目前沒有已知的區網介面，所以要透過各自的雲端；和泰的除濕機也要透過其 App 的雲端。Dyson 只在登入時用一次帳號，取得每台裝置自己的密碼，之後也在區網裡直接控制。",
     "flow": [
       ["智慧家庭 App", "Apple「家庭」、Google Home 或 Alexa"],
       ["KazeBridge32", "連上 Wi-Fi 的 ESP32 開發板"],
@@ -345,7 +345,7 @@
     ],
     "flow_links": ["HomeKit 或 Matter", "區網"],
     "privacy": [
-      ["必要時才用雲端", "只有在裝置沒有任何區網控制方式，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
+      ["必要時才用雲端", "只有在橋接器無法從區網連到裝置，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
       ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
       ["簽章更新", "橋接器只安裝本專案簽章的版本，更新出問題時會自動退回上一版。"],
       ["不追蹤", "橋接器和這個網站都不使用分析工具或外部字型。"]
@@ -414,7 +414,7 @@
       ]],
       ["三菱電機", [
         ["三菱電機空調", "台灣", "雲端帳號", "裝了台灣三菱電機 IoT 模組的冷氣。模組只和它的雲端連線，所以要在橋接器上選 Mitsubishi Electric Taiwan，用這個 App 的電子郵件或手機號碼和密碼登入；橋接器會標示這些冷氣是經由雲端控制。不支援 Apple、Google、Facebook 登入。", "https://apps.apple.com/tw/app/id6762345623"],
-        ["MELCloud Home", "歐洲", "帳號＋區網", "在橋接器上選 Mitsubishi Electric，用這個 App 的電子郵件和密碼登入，橋接器會列出帳號裡的冷氣，並經由 MELCloud Home 控制。想改在區網裡直接控制，再用「輸入 IP 位址」加入該台的 Wi-Fi 介面（MAC-567IF-E、MAC-577IF(2)-E 或 MAC-587IF-E），之後只有介面沒有回應時才經由雲端。MAC-597IF-E 沒有區網介面，一律經由雲端。熱泵（空氣對水）會列出，但不支援。", "https://apps.apple.com/gb/app/id6450221505"],
+        ["MELCloud Home", "歐洲", "雲端帳號", "在橋接器上選 Mitsubishi Electric，用這個 App 的電子郵件和密碼登入，橋接器會列出帳號裡的冷氣，並經由 MELCloud Home 控制。想改在區網裡直接控制，再用「輸入 IP 位址」加入該台的 Wi-Fi 介面（MAC-567IF-E、MAC-577IF(2)-E 或 MAC-587IF-E），之後只有介面沒有回應時才經由雲端。MAC-597IF-E 沒有區網介面，一律經由雲端。熱泵（空氣對水）會列出，但不支援。", "https://apps.apple.com/gb/app/id6450221505"],
         ["MELCloud、MELView", "歐洲、澳洲、紐西蘭", "區網直連", "裝 MAC-567IF-E、MAC-577IF(2)-E、MAC-587IF-E、MAC-568IF-E、MAC-578IF-E 或 MAC-588IF-E Wi-Fi 介面的冷氣，在區網裡直接控制，不需要帳號。搜尋找不到這種介面，所以要用「輸入 IP 位址」逐台加入。", "https://apps.apple.com/gb/app/id667989366"],
         ["Comfort、kumo cloud", "美國", "不支援", "其他的雲端服務和配件，橋接器不支援。", ""]
       ]]
@@ -616,7 +616,7 @@
     ],
 
     "local_h2": "ローカルネットワーク優先",
-    "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。ダイキンはアカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。パナソニックは機器の一覧を取得するためにアカウントが必要で、その後はネットワーク上の Wi-Fi モジュールと直接通信します。三菱重工の WF-RAC アダプターもアカウントなしでネットワーク内から直接操作します。ヨーロッパ、オーストラリア、ニュージーランドの三菱電機の Wi-Fi インターフェースも同じで、IP アドレスを入力して追加します。MELCloud Home にサインインした場合は、アドレスを入力するまでそのクラウドを経由します。日立、台湾三菱電機の IoT モジュール、台湾の三菱重工エアコン向け AIRMON コントローラーはローカルのインターフェースが知られていないため、それぞれのクラウドを経由します。和泰の除湿機も、そのアプリのクラウドを経由します。Dyson はサインイン時に一度だけアカウントを使って各機器のパスワードを取得し、その後はネットワーク内で直接操作します。",
+    "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。ダイキンはアカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。パナソニックは機器の一覧を取得するためにアカウントが必要で、その後はネットワーク上の Wi-Fi モジュールと直接通信します。三菱重工の WF-RAC アダプターもアカウントなしでネットワーク内から直接操作します。ヨーロッパ、オーストラリア、ニュージーランドの三菱電機の Wi-Fi インターフェースも同じで、IP アドレスを入力して追加します。MELCloud Home にサインインした場合は、アドレスを入力するまでそのクラウドを経由します。MAC-597IF-E にはローカルのインターフェースがないため、常にクラウド経由です。日立、台湾三菱電機の IoT モジュール、台湾の三菱重工エアコン向け AIRMON コントローラーはローカルのインターフェースが知られていないため、それぞれのクラウドを経由します。和泰の除湿機も、そのアプリのクラウドを経由します。Dyson はサインイン時に一度だけアカウントを使って各機器のパスワードを取得し、その後はネットワーク内で直接操作します。",
     "flow": [
       ["スマートホームアプリ", "Apple「ホーム」、Google Home、Alexa"],
       ["KazeBridge32", "Wi-Fi につながった ESP32 ボード"],
@@ -624,7 +624,7 @@
     ],
     "flow_links": ["HomeKit か Matter", "ローカルネットワーク"],
     "privacy": [
-      ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ローカルで操作する方法がない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
+      ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ブリッジがローカルで操作できない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
       ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。"],
       ["署名付きアップデート", "ブリッジはプロジェクトが署名したリリースだけをインストールし、問題のあるアップデートは自動で元に戻ります。"],
       ["トラッキングなし", "ブリッジもこのサイトも、アクセス解析や外部フォントを使いません。"]
@@ -659,7 +659,7 @@
       ["Exosite（和泰 HOTAI）", "台湾のダイキン総代理店である和泰興業（Hotai）が自社ブランド HOTAI で販売し、和泰智慧家（HOTAI Smart Home）アプリで設定する家電で、いまは除湿機に対応します。このアプリのクラウドは Exosite のプラットフォーム上にあるため、ブリッジでは Exosite と表示します。ローカルのインターフェースが知られていないため、アカウントを使ってこのクラウド経由で接続し（ブリッジでは Exosite を選んでサインイン）、クラウド経由であることを表示します。テストに協力してくださった peggy_200107 さんに感謝します。"],
       ["三菱重工", "三菱重工のエアコン（三菱電機とは別の会社です。三菱電機は下記）。付いている Wi-Fi 機器によって 2 通りあります。WF-RAC アダプター（Smart M-Air アプリ、日本やヨーロッパなど）のものは、ブリッジが自宅のネットワークで見つけ、アカウントは要りません。操作を送るのは、ブリッジがインターネットで時刻を合わせてからです。台湾で上洋（Up Young）の AIRMON コントローラー（AIRMON iLIVING アプリ）を付けたものは、アカウントを使って AIRMON のクラウド経由で接続し（ブリッジでは AIRMON を選んでサインイン）、クラウド経由であることを表示します。両方のテストに協力してくださった Sunicer さんに感謝します。"],
       ["Dyson", "空気清浄ファンと Hot+Cool（ファンヒーター）。Humidify+Cool（加湿空気清浄機）は空気清浄ファンとして使え、加湿の設定にはまだ対応していません。MyDyson のアカウントはサインイン時に一度だけ、機器の一覧と各機器のパスワードを取得するために使います。その後ブリッジは自宅のネットワークで各機器と直接通信するので、Dyson のサーバーが止まっても操作できます。Hot+Cool は Apple「ホーム」と Matter でエアコンとして表示され、モードは暖房と Dyson の Cool（送風のみ）です。1 台のブリッジにつき 4 台まで、PSRAM のあるボードが必要です。中国本土のアカウントには対応しません。"],
-      ["三菱電機", "三菱電機のエアコン（上の三菱重工とは別の会社です）。3 通りあります。台湾で IoT モジュールを付けたもの（三菱電機空調アプリ）は、アカウントを使って台湾三菱電機のクラウド経由で接続します。ヨーロッパ、オーストラリア、ニュージーランドで MAC-567IF-E〜MAC-588IF-E の Wi-Fi インターフェースを付けたものは、ブリッジが自宅のネットワークで直接操作し、アカウントは要りません。IP アドレスを入力して追加します。MELCloud Home にサインインすると、アカウントのエアコンも一覧に出て、クラウド経由で操作します。MAC-597IF-E はローカルのインターフェースがないので常にクラウド経由、そのほかは IP アドレスを入力するまでと、インターフェースが応答しないときです。対応は始まったばかりです。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"]
+      ["三菱電機", "三菱電機のエアコン（上の三菱重工とは別の会社です）。3 通りあります。台湾で IoT モジュールを付けたもの（三菱電機空調アプリ）は、アカウントを使って台湾三菱電機のクラウド経由で接続します。ヨーロッパ、オーストラリア、ニュージーランドで MAC-567IF-E〜MAC-588IF-E の Wi-Fi インターフェースを付けたものは、ブリッジが自宅のネットワークで直接操作し、アカウントは要りません。IP アドレスを入力して追加します。MELCloud Home にサインインすると、アカウントのエアコンも一覧に出て、クラウド経由で操作します。MAC-597IF-E にはローカルのインターフェースがないため、常にクラウド経由です。そのほかは、IP アドレスを入力するまでの間と、インターフェースが応答しないときだけクラウドを経由します。対応は始まったばかりです。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"]
     ],
     "apps_h3": "いま使っているアプリは？",
     "apps_p": "機器の設定に使ったアプリで、ブリッジがどう接続できるかがおおよそわかります。お使いのアプリを下から探してください。どのアプリでも、セットアップではネットワークを検索して見つかった機器をすべて表示し、追加できないものには理由を添えます。",
@@ -693,7 +693,7 @@
       ]],
       ["三菱電機", [
         ["三菱電機空調", "台湾", "クラウドのアカウント", "台湾三菱電機の IoT モジュールを付けたエアコン。モジュールはクラウドとしか通信しないため、ブリッジでは Mitsubishi Electric Taiwan を選んでこのアプリのメールアドレスまたは携帯電話番号とパスワードでサインインし、クラウド経由であることを表示します。Apple、Google、Facebook でのサインインには対応しません。", "https://apps.apple.com/tw/app/id6762345623"],
-        ["MELCloud Home", "ヨーロッパ", "アカウント＋ネットワーク", "ブリッジでは Mitsubishi Electric を選んで、このアプリのメールアドレスとパスワードでサインインします。アカウントのエアコンが一覧に出て、MELCloud Home 経由で操作します。自宅のネットワークで直接操作するには、「IP アドレスを入力」でその Wi-Fi インターフェース（MAC-567IF-E、MAC-577IF(2)-E、MAC-587IF-E）も追加します。その後は、インターフェースが応答しないときだけクラウドを使います。MAC-597IF-E はローカルのインターフェースがなく、常にクラウド経由です。ヒートポンプ（空気対水）は一覧に出ますが、対応しません。", "https://apps.apple.com/gb/app/id6450221505"],
+        ["MELCloud Home", "ヨーロッパ", "クラウドのアカウント", "ブリッジでは Mitsubishi Electric を選んで、このアプリのメールアドレスとパスワードでサインインします。アカウントのエアコンが一覧に出て、MELCloud Home 経由で操作します。自宅のネットワークで直接操作するには、「IP アドレスを入力」でその Wi-Fi インターフェース（MAC-567IF-E、MAC-577IF(2)-E、MAC-587IF-E）も追加します。その後は、インターフェースが応答しないときだけクラウドを使います。MAC-597IF-E はローカルのインターフェースがなく、常にクラウド経由です。ヒートポンプ（空気対水）は一覧に出ますが、対応しません。", "https://apps.apple.com/gb/app/id6450221505"],
         ["MELCloud、MELView", "ヨーロッパ、オーストラリア、ニュージーランド", "ネットワーク内で直接", "MAC-567IF-E、MAC-577IF(2)-E、MAC-587IF-E、MAC-568IF-E、MAC-578IF-E、MAC-588IF-E の Wi-Fi インターフェースを付けたエアコン。自宅のネットワークで直接操作し、アカウントは要りません。インターフェースは検索では見つからないため、「IP アドレスを入力」から 1 台ずつ追加します。", "https://apps.apple.com/gb/app/id667989366"],
         ["Comfort、kumo cloud", "アメリカ", "非対応", "別のクラウドサービスやアダプターで、ブリッジは対応していません。", ""]
       ]]

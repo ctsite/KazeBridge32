@@ -376,7 +376,7 @@ APP_KINDS = (
     ("cloud",),
     ("cloud", "yes"),
     ("account",),
-    ("cloud", "account", "yes", "no"),
+    ("cloud", "cloud", "yes", "no"),
 )
 
 # The App Store icons of each row's apps, in the same shape: files in
