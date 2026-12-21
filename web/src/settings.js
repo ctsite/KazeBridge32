@@ -896,10 +896,18 @@ function loadFw() {
     if (r.ok) S.fw = r.data;
   });
 }
-ENTER.fw = function () { loadFw().then(R); };
+// The tab shows what the chosen channel offers, its notes included, so it
+// asks the channel on arrival unless it asked a little while ago: each ask
+// costs the bridge a TLS connection.
+// After an install or upload too, once the bridge is idle again.
+function autoChk() {
+  var c = S.fwChk, f = S.fw;
+  if (f && !fwBusy() && S.scr === 'fw' && (!c || c.ch !== f.channel || Date.now() - c.at > 600000)) fwAsk();
+}
+ENTER.fw = function () { loadFw().then(function () { autoChk(); R(); }); };
 function fwPhase() { return S.up ? S.up.phase : S.fwHold ? 'restart' : S.fw && S.fw.ota && S.fw.ota.phase || 'idle'; }
 function fwBusy() { return /^(download|upload|verify|restart|confirm)$/.test(fwPhase()); }
-POLL.fw = [function () { return fwBusy() ? 2000 : 0; }, function () { return fwBusy() ? 2000 : 10000; }, loadFw];
+POLL.fw = [function () { return fwBusy() ? 2000 : 0; }, function () { return fwBusy() ? 2000 : 10000; }, function () { return loadFw().then(autoChk); }];
 EV.ota = function (m) { if (S.fw && !S.fwHold) S.fw.ota = m; };
 
 function rejText(e) {
@@ -912,6 +920,25 @@ function rejText(e) {
 // A source or a topic breaks only after a "/", never inside a word.
 function urlRow(k, v) {
   return v ? '<div class="r"><span class="k">' + esc(k) + '</span><span class="v url">' + esc(v).replace(/\//g, '/<wbr>') + '</span></div>' : '';
+}
+// What the chosen channel offers: its latest version with that version's
+// notes, whether or not it is newer, and Update only when it is.
+function relCard(f, chk) {
+  var run = S.busy.chk, h = '<div class="lh"><span>' + T('fwRelHd', {ch: te('ch.', f.channel)}) + '</span>' +
+    '<button type="button" class="tl" data-a="fwCheck"' + dis(run) + '>' + (run ? spin(16) + ' ' : '') + T('fwCheckAgain') + '</button></div>';
+  if (run || !chk) {
+    return h + card('<div role="status" aria-label="' + T('fwChecking') + '" class="rel"><i class="skl w40"></i><i class="skl"></i><i class="skl w70"></i></div>', 't0');
+  }
+  if (chk.err) return h + card('<div class="rel"><p class="bad" role="alert" style="margin:0">' + esc(chk.err) + '</p></div>', 't0');
+  var same = chk.latest === f.version, tag = chk.available ? 'new' : same ? 'run' : chk.newer ? 'nofile' : 'old';
+  var b = '<div class="rel"><div class="rv"><span class="t1">' + esc(chk.latest) + '</span><span class="bdg ' + (tag === 'new' ? 'bo' : 'bn') + '">' +
+    T('fwTag.' + tag) + '</span></div>';
+  var notes = chk.notes || [];
+  b += notes.length ? '<div class="tips">' + notes.map(function (n) { return '<div>' + esc(n) + '</div>'; }).join('') + '</div>' :
+    '<p class="note" style="margin:8px 0 0">' + T('fwNoNotes') + '</p>';
+  if (tag === 'new') b += btn(t('fwUpdate', {v: chk.latest}), 'fwInstall', {cls: 'mt'});
+  else b += '<p class="note" style="margin:12px 0 0">' + T('fwNote.' + tag) + '</p>';
+  return h + card(b + '</div>', 't0');
 }
 V.fw = function () {
   var f = S.fw, h = head(t('fwTitle'));
@@ -943,15 +970,9 @@ V.fw = function () {
       h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span><b>' + T('fwRejTitle') + '</b>' + esc(rejText(rej)) +
         '<br><span style="color:var(--sub)">' + T('fwStill', {v: f.version}) + '</span></span></div>';
     }
-    // The release notes wait for Install, which asks first.
-    if (chk && chk.available) {
-      h += '<div class="pc"><div style="font-size:17px;font-weight:600">' + T('fwAvail', {v: chk.latest}) + '</div>' +
-        btn(t('fwInstall', {v: chk.latest}), 'fwInstall', {cls: 'sm mt'}) + '</div>';
-    }
-    h += '<div class="ac">' + btn(S.busy.chk ? t('fwChecking') : t('fwCheck'), 'fwCheck', {off: S.busy.chk, cls: chk && chk.available ? 'b2 sm' : 'sm'}) +
-      '<div class="upl">' + btn(t('fwUpload'), 'fwPick', {cls: 'b2 sm'}) +
+    h += relCard(f, chk);
+    h += '<div class="ac"><div class="upl">' + btn(t('fwUpload'), 'fwPick', {cls: 'b2 sm'}) +
       '<button type="button" class="ib" data-a="fwHelp" aria-label="' + T('fwHelpTitle') + '">' + ic('info', 24) + '</button></div></div>';
-    if (chk && !chk.available) h += '<p class="note">' + (chk.err ? esc(chk.err) : T('fwLatest')) + '</p>';
   }
   h += '<p class="note">' + T('fwSigned') + '</p>';
 
@@ -983,45 +1004,46 @@ I.fwCh = function (v) {
   S.fwChk = null;
   api('PUT', '/api/firmware/channel', {channel: v}).then(function (r) {
     S.busy.ch = false;
-    if (r.ok) S.fw = r.data; else fail(r);
+    if (r.ok) { S.fw = r.data; fwAsk(); } else fail(r);
     R();
   });
 };
-A.fwCheck = function () {
+// Asked by hand (Check Again), the outcome of the last install or upload
+// goes; asked by the page, after an update too, it stays.
+A.fwCheck = function () { fwAsk(true); };
+function fwAsk(hand) {
+  if (S.busy.chk || !S.fw) return;
+  var ch = S.fw.channel;
   S.busy.chk = true;
-  S.fwAck = S.fw && S.fw.version;
-  S.fwRej = null;
+  if (hand) { S.fwAck = S.fw.version; S.fwRej = null; }
   api('POST', '/api/firmware/check', undefined, {timeout: 30000}).then(function (r) {
     S.busy.chk = false;
     S.fwChk = r.ok ? r.data : {available: false, err: r.error === 'check_failed' ? t('e.check_failed') : errText(r)};
+    S.fwChk.ch = ch;
+    S.fwChk.at = Date.now();
     R();
   });
-};
-// Install shows the version's release notes and starts only from the
-// sheet's button (user's request, 2026-12-20). The sheet keeps its own
-// copy of the check, which a channel change or an upload clears.
+}
+// The notes are on the page already, so Update only asks once more
+// (user's request, 2026-12-21). It names the version whose notes were
+// shown, and the bridge installs only that one.
 A.fwInstall = function () {
   var c = S.fwChk;
   if (!c || !c.available) return;
-  S.sheet = {k: 'fwConfirm', v: c.latest, notes: c.notes || []};
-};
-SHEETS.fwConfirm = function (sh) {
-  var run = S.fw ? S.fw.version : '';
-  var h = sheetHead(t('fwConfTitle', {v: sh.v}), t('fwConfLead')) + '<div class="hd">' + T('fwNew') + '</div>';
-  h += sh.notes.length ? card('<div class="tips">' + sh.notes.map(function (n) { return '<div>' + esc(n) + '</div>'; }).join('') + '</div>', 't0') :
-    '<p class="note">' + T('fwNoNotes') + '</p>';
-  return h + '<p class="note">' + T('fwKeepPower', {v: run}) + '</p>' + sheetBtns(t('fwGo'), 'fwGo', {off: sh.busy});
+  ask(t('fwConfTitle', {v: c.latest}), t('fwConfLead'), t('fwGo'), 'fwGo');
+  S.sheet.v = c.latest;
 };
 A.fwGo = function () {
   var sh = S.sheet;
-  if (!sh || sh.k !== 'fwConfirm' || sh.busy) return;
-  sh.busy = true;
+  if (!sh || !sh.v || S.busy.ask) return;
+  S.busy.ask = true;
   R();
-  // The bridge installs only the version shown, which another channel or
-  // a newer release since the check would have changed: then read the
-  // firmware state again (the channel may have changed elsewhere, which no
-  // event reports) and check again.
+  // Another channel or a newer release since the check changes the
+  // latest version: then read the firmware state again (the channel may
+  // have changed elsewhere, which no event reports) and check again, so
+  // the page shows the notes of what would be installed.
   api('POST', '/api/firmware/install', {version: sh.v}).then(function (r) {
+    S.busy.ask = false;
     if (S.sheet === sh) S.sheet = null;
     if (r.ok) {
       S.fwChk = null;
@@ -1030,7 +1052,7 @@ A.fwGo = function () {
     } else if (r.error === 'changed') {
       S.fwChk = null;
       toast(t('fwChanged'));
-      loadFw().then(function () { A.fwCheck(); R(); });
+      loadFw().then(function () { fwAsk(); R(); });
     } else fail(r);
     R();
   });
@@ -1042,7 +1064,7 @@ function fwUpload(file) {
   // A factory image (-factory.bin) is for a first install over USB: it
   // holds the bootloader and partition table too, and the bridge would
   // only call it not firmware.
-  if (/-factory\.bin$/i.test(file.name)) { S.fwRej = {error: 'factory'}; S.fwChk = null; R(); return; }
+  if (/-factory\.bin$/i.test(file.name)) { S.fwRej = {error: 'factory'}; R(); return; }
   S.fwAck = S.fw && S.fw.version;
   S.fwRej = null;
   S.fwChk = null;

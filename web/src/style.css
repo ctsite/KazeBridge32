@@ -274,6 +274,17 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .prog i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s; }
 .prog.ind i { width: 35%; animation: ind 1.4s ease-in-out infinite; }
 @keyframes ind { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.rel { padding: 14px 16px 16px; }
+.rv { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rv .t1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.rv .bdg { margin: 0; }
+.bn { color: var(--sub); background: var(--fill); }
+.rel .tips { padding: 6px 0 0; }
+.rel .b { margin-top: 14px; }
+.skl { display: block; height: 11px; width: 100%; border-radius: 6px; background: var(--fill); animation: pulse 1.4s ease-in-out infinite; }
+.skl + .skl { margin-top: 12px; }
+.skl.w40 { width: 40%; height: 18px; }
+.skl.w70 { width: 70%; }
 .pc { margin-top: 16px; background: var(--card); border-radius: 16px; padding: 18px 16px; }
 .pc .hdr { font-size: 15px; font-weight: 600; margin: 0; }
 
@@ -304,7 +315,7 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 @keyframes blow { 50% { transform: translateY(3px); opacity: .55; } }
 @keyframes bob { 50% { transform: translateY(-1.5px); } }
 @media (prefers-reduced-motion: reduce) {
-  .scr, .sheet, .menu, .live .on, .sk i, .hero.app .air, .ct.on .air, .ct.on .wv, .ct.spn svg, .fi.go svg { animation: none; }
+  .scr, .sheet, .menu, .live .on, .sk i, .skl, .hero.app .air, .ct.on .air, .ct.on .wv, .ct.spn svg, .fi.go svg { animation: none; }
   .pwr { transition: none; }
   .prog.ind i { animation: none; width: 100%; opacity: .45; }
   .spin { animation-duration: 2.4s; }

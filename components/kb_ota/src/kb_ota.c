@@ -734,6 +734,8 @@ esp_err_t kb_ota_check(cJSON **result)
     cJSON_AddStringToObject(o, "latest", s.latest);
     bool newer = kb_version_compare(s.latest, kb_ota_version()) > 0;
     cJSON_AddBoolToObject(o, "available", newer && s.asset_url[0]);
+    // The page tells an older release from one with no file for this build.
+    cJSON_AddBoolToObject(o, "newer", newer);
     cJSON *notes = cJSON_AddArrayToObject(o, "notes");
     const char *body = kb_json_str(rel, "body", "");
     // Bullets of the release body ("- " or "* ").

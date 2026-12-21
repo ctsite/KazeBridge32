@@ -107,7 +107,8 @@
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
         exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
-        telemetry_s: 60, ha_discovery: true, state: 'connected', error: null}
+        telemetry_s: 60, ha_discovery: true, state: 'connected', error: null},
+      fw: {version: VERSION, previous: null, slot: 'ota_0', channel: 'stable', ota: {phase: 'idle', pct: null, error: null, version: null}}
     };
     for (var i = 0; i < 6; i++) B.units.push(unitFrom(i));
     bootLog();
@@ -171,7 +172,7 @@
     emit(ev);
   }
   function bootLog() {
-    log('I', 'boot', 'KazeBridge32 ' + VERSION + ', ESP32, restart reason: ' + B.reason);
+    log('I', 'boot', 'KazeBridge32 ' + B.fw.version + ', ESP32, restart reason: ' + B.reason);
     log('I', 'wifi', 'got IP ' + IP + ', RSSI -57 dBm');
     log('I', B.platform === 'homekit' ? 'hap' : 'matter', (B.platform === 'homekit' ? 'HomeKit' : 'Matter') + ' bridge started, 2 controllers');
     if (B.mqtt.enabled) log('I', 'mqtt', 'connected to ' + B.mqtt.host + ':' + B.mqtt.port);
@@ -190,17 +191,17 @@
         account: a ? {user_label: 'email', state: a.state, user: B.loggedIn ? a.user : null} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
-      version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
+      version: B.fw.version, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
       platform: B.platform, platforms: ['homekit', 'matter'], platform_kinds: PLATFORM_KINDS, admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
       edition: 'full', edition_reason: null};
   }
   function bridgeSummary() {
-    return {version: VERSION, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384,
+    return {version: B.fw.version, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384,
       platform: B.platform, controllers: ctl(), mqtt: mqttState(), hotspot: false};
   }
   function bridgeInfo() {
     return {
-      firmware: {version: VERSION, slot: 'ota_0', built: cfg.built || '', idf: 'v5.5.5', matter: '', homekit: '',
+      firmware: {version: B.fw.version, slot: B.fw.slot, built: cfg.built || '', idf: 'v5.5.5', matter: '', homekit: '',
         image_size: 1572864, slot_size: 3932160},
       running: {uptime_s: uptime(), started_at: Math.floor(B.started / 1000), restart_reason: B.reason,
         boot_count: B.boot, clock_synced: true},
@@ -273,8 +274,61 @@
 
   function ok(data, status) { return {status: status || 200, data: data || {}}; }
   function firmware() {
-    return {version: VERSION, slot: 'ota_0', previous: null, source: 'kazebridge32.ctsite.cc/firmware',
-      channel: 'stable', channels: ['stable'], chip: 'ESP32', build: 'esp32', ota: {phase: 'idle', pct: null, error: null, version: null}};
+    var f = B.fw;
+    return {version: f.version, slot: f.slot, previous: f.previous, source: 'kazebridge32.ctsite.cc/firmware',
+      channel: f.channel, channels: ['stable', 'beta'], chip: 'ESP32', build: 'esp32', ota: clone(f.ota)};
+  }
+  // What a channel offers: the site's own release files, read from the
+  // site this demo is part of, so the notes are the real ones. The bullets
+  // are read as the bridge reads them (kb_ota.c).
+  function channelRelease(ch) {
+    var none = {latest: B.fw.version, notes: []};
+    if (!window.fetch) return Promise.resolve(none);
+    return fetch('../firmware/' + (ch === 'beta' ? 'beta' : 'release') + '.json', {cache: 'no-cache'}).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
+      if (!j || !j.tag_name) return none;
+      var notes = String(j.body || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) {
+        return /^[-*] ./.test(l);
+      }).slice(0, 12).map(function (l) { return l.slice(2, 160); });
+      return {latest: String(j.tag_name).replace(/^v/, ''), notes: notes};
+    }, function () { return none; });
+  }
+  // Release order as the bridge compares: a pre-release comes before its release.
+  function newer(a, b) {
+    var pa = a.split('-'), pb = b.split('-'), x = pa[0].split('.'), y = pb[0].split('.');
+    for (var i = 0; i < 3; i++) if ((+x[i] || 0) !== (+y[i] || 0)) return (+x[i] || 0) > (+y[i] || 0);
+    if (!pa[1] !== !pb[1]) return !pa[1];
+    var r = (pa[1] || '').split('.'), q = (pb[1] || '').split('.');
+    for (i = 0; i < Math.max(r.length, q.length); i++) {
+      if (r[i] === q[i]) continue;
+      if (r[i] == null || q[i] == null) return q[i] == null;
+      return /^\d+$/.test(r[i]) && /^\d+$/.test(q[i]) ? +r[i] > +q[i] : r[i] > q[i];
+    }
+    return false;
+  }
+  // An update in the demo: the download, the checks and a restart, as on a
+  // bridge, ending on the version the channel offered.
+  function demoInstall(v) {
+    var f = B.fw, pct = 0;
+    function ota(o) { for (var k in o) f.ota[k] = o[k]; emit(clone({type: 'ota', phase: f.ota.phase, pct: f.ota.pct, error: null, version: v})); }
+    log('I', 'ota', 'downloading ' + v);
+    ota({phase: 'download', pct: 0, version: v});
+    var step = setInterval(function () {
+      pct += 20;
+      if (pct <= 100) return ota({pct: pct});
+      clearInterval(step);
+      ota({phase: 'verify', pct: null});
+      later(900, function () {
+        ota({phase: 'restart'});
+        log('I', 'ota', 'image ' + v + ' verified, restarting');
+        restart('update', function () {
+          f.previous = f.version; f.version = v; f.slot = f.slot === 'ota_0' ? 'ota_1' : 'ota_0';
+          f.ota.phase = 'confirm';
+          later(2500, function () { f.ota.phase = 'done'; log('I', 'ota', 'running ' + v + ', marked valid'); emit({type: 'ota', phase: 'done', pct: null, error: null, version: v}); });
+        });
+      });
+    }, 500);
   }
   function err(status, e) { return {status: status, data: {error: e}}; }
 
@@ -395,7 +449,7 @@
   function backup() {
     var d = new Date(), docs = {net: {ssid: L.ssid}, mqtt: {host: B.mqtt.host, port: B.mqtt.port}};
     B.units.forEach(function (u, i) { docs['u' + pad(i)] = {id: u.id, name: u.name}; });
-    var doc = {kazebridge32_backup: 1, bridge_id: ID, firmware: VERSION, created_at: Math.floor(now() / 1000), docs: docs};
+    var doc = {kazebridge32_backup: 1, bridge_id: ID, firmware: B.fw.version, created_at: Math.floor(now() / 1000), docs: docs};
     return {status: 200, blob: new Blob([JSON.stringify(doc, null, 1)], {type: 'application/json'}),
       headers: {'Content-Disposition': 'attachment; filename="kazebridge32-' + ID.toLowerCase() + '-' +
         d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json"'}};
@@ -467,11 +521,23 @@
       case 'GET /api/firmware':
         return ok(firmware());
       case 'PUT /api/firmware/channel':
-        // Official images offer the Stable channel only, for now.
-        return body && body.channel === 'stable' ? ok(firmware()) : err(400, 'bad_channel');
+        if (!body || ['stable', 'beta'].indexOf(body.channel) < 0) return err(400, 'bad_channel');
+        if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');
+        B.fw.channel = body.channel;
+        return ok(firmware());
       case 'POST /api/firmware/check':
-        return new Promise(function (done) { later(900, function () { done(ok({latest: VERSION, available: false, notes: []})); }); });
-      case 'POST /api/firmware/install': return err(409, 'busy');
+        return channelRelease(B.fw.channel).then(function (r) {
+          var n = newer(r.latest, B.fw.version);
+          return new Promise(function (done) { later(600, function () { done(ok({latest: r.latest, available: n, newer: n, notes: r.notes})); }); });
+        });
+      case 'POST /api/firmware/install':
+        if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');
+        return channelRelease(B.fw.channel).then(function (r) {
+          if (body && body.version && body.version !== r.latest) return err(409, 'changed');
+          if (!newer(r.latest, B.fw.version)) return err(502, 'check_failed');
+          demoInstall(r.latest);
+          return ok({}, 202);
+        });
       case 'POST /api/restart':
         log('I', 'boot', 'restart requested from the settings page');
         restart('restart');

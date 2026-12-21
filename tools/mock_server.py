@@ -97,6 +97,19 @@ FABRICS = [
 VERSION = "0.1.0"
 PREVIOUS = "0.0.9"
 LATEST = "0.2.0"
+# What each channel offers: its latest version and that version's notes.
+RELEASES = {
+    "stable": (LATEST, ["Mock release note: faster reconnects", "Mock release note: new log lines",
+                        "Mock release note: fixes a made-up bug"]),
+    "beta": ("0.3.0-beta.1", ["Mock beta note: a new brand to try", "Mock beta note: energy readings over Matter"]),
+}
+
+
+def version_key(v):
+    """Release order as the firmware compares (kb_version_compare): a pre-release sorts before its release."""
+    core, _, pre = v.partition("-")
+    nums = [int(x) if x.isdigit() else 0 for x in core.split(".")]
+    return (nums, 0 if pre else 1, [int(x) if x.isdigit() else x for x in pre.split(".")] if pre else [])
 HOSTNAME = "kazebridge32-%s" % BRIDGE_ID.lower()
 HOTSPOT_NET = (0xC0A80400, 0xFFFFFF00)
 
@@ -1736,11 +1749,12 @@ class Handler(BaseHTTPRequestHandler):
         u = self.b.sc["update"]
         if u == "check_failed":
             return self.err(502, "check_failed")
-        if u == "latest" or self.b.version == LATEST:
-            return self.send(200, {"latest": self.b.version, "available": False, "notes": []})
-        self.send(200, {"latest": LATEST, "available": True,
-                        "notes": ["Mock release note: faster reconnects", "Mock release note: new log lines",
-                                  "Mock release note: fixes a made-up bug"]})
+        ch = self.firmware_view()["channel"]
+        latest, notes = RELEASES[ch]
+        if u == "latest" and ch == "stable":
+            latest, notes = self.b.version, []
+        newer = version_key(latest) > version_key(self.b.version)
+        self.send(200, {"latest": latest, "available": newer, "newer": newer, "notes": notes})
 
     def ota_event(self):
         o = self.b.ota
@@ -1783,11 +1797,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.b.ota["phase"] in ("download", "upload", "verify", "restart", "confirm"):
             return self.err(409, "busy")
         # The page names the version whose notes it showed.
+        latest = RELEASES[self.firmware_view()["channel"]][0]
         v = (self.json_body() or {}).get("version")
-        if v is not None and v != LATEST:
+        if v is not None and v != latest:
             return self.err(409, "changed")
-        self.b.log("I", "ota", "downloading %s" % LATEST)
-        self.install(LATEST, "download")
+        if version_key(latest) <= version_key(self.b.version):
+            return self.err(502, "check_failed")
+        self.b.log("I", "ota", "downloading %s" % latest)
+        self.install(latest, "download")
         self.send(202, {})
 
     def post_api_firmware_upload(self):
