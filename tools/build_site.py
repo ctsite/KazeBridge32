@@ -372,21 +372,61 @@ APP_KINDS = (
     ("cloud", "no"),
     ("cloud",),
     ("cloud", "yes"),
+    ("account",),
 )
 
+# The App Store icons of each row's apps, in the same shape: files in
+# assets/apps/, named in site.json's "app_alt". Rows the bridge doesn't
+# support show none. The hero shows each icon once, in this order.
+APP_ICONS = (
+    (("daikin-mobile-controller",), ("onecta",), ("onecta",), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
+    (("panasonic-smart-app",), ()),
+    (("aircloud-home",), ()),
+    (("hotai-smart-home",),),
+    (("airmon-iliving",), ("smart-m-air",)),
+    (("mydyson",),),
+)
+ICON_PX = 144
 
-def apps_html(t):
-    if len(t["apps"]) != len(APP_KINDS):
-        raise SystemExit("site.json: apps has %d brands, APP_KINDS %d" % (len(t["apps"]), len(APP_KINDS)))
-    out = []
-    for (brand, rows), kinds in zip(t["apps"], APP_KINDS):
-        if len(rows) != len(kinds):
-            raise SystemExit("site.json: apps of %s has %d rows, APP_KINDS %d" % (brand, len(rows), len(kinds)))
+
+def app_icon(t, a, slug, size):
+    return ('<img src="%sapps/%s.png" width="%d" height="%d" alt="%s" decoding="async">'
+            % (a, slug, size, size, esc(t["app_alt"][slug])))
+
+
+def app_strip(t, a):
+    """The hero's row of app icons, each a link to its row in the table."""
+    seen, items = set(), []
+    for rows in APP_ICONS:
+        for slugs in rows:
+            for slug in slugs:
+                if slug not in seen:
+                    seen.add(slug)
+                    items.append('<li><a href="#app-%s" title="%s">%s</a></li>'
+                                 % (slug, esc(t["app_alt"][slug]), app_icon(t, a, slug, 44)))
+    return ('<div class="works"><p class="works-h" id="works-h">%s</p><ul class="app-icons" aria-labelledby="works-h">%s</ul></div>'
+            % (esc(t["works"]), "".join(items)))
+
+
+def apps_html(t, a):
+    if len(t["apps"]) != len(APP_KINDS) or len(APP_ICONS) != len(APP_KINDS):
+        raise SystemExit("site.json: apps has %d brands, APP_KINDS %d, APP_ICONS %d"
+                         % (len(t["apps"]), len(APP_KINDS), len(APP_ICONS)))
+    out, anchored = [], set()
+    for (brand, rows), kinds, icons in zip(t["apps"], APP_KINDS, APP_ICONS):
+        if len(rows) != len(kinds) or len(rows) != len(icons):
+            raise SystemExit("site.json: apps of %s has %d rows, APP_KINDS %d, APP_ICONS %d"
+                             % (brand, len(rows), len(kinds), len(icons)))
         items = []
-        for (name, where, status, text, url), kind in zip(rows, kinds):
+        for (name, where, status, text, url), kind, slugs in zip(rows, kinds, icons):
             link = ('<a class="store" href="%s" rel="noopener">%s</a>' % (esc(url), esc(t["apps_store"]))) if url else ""
-            items.append('<li><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</li>'
-                         % (esc(name), chip(status, kind),
+            # The hero's icons link to the first row that shows each.
+            ids = [s for s in slugs if s not in anchored]
+            anchored.update(ids)
+            marks = "".join('<span class="app-ico"%s>%s</span>' % (' id="app-%s"' % s if s in ids else "", app_icon(t, a, s, 40))
+                            for s in slugs)
+            items.append('<li><div class="app-icos" aria-hidden="true">%s</div><div><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</div></li>'
+                         % (marks, esc(name), chip(status, kind),
                             '<p class="app-where">%s</p>' % esc(where) if where else "", rich(text), link))
         out.append('<section class="app-brand"><h4>%s</h4><ul class="apps">%s</ul></section>' % (esc(brand), "".join(items)))
     return "".join(out)
@@ -396,6 +436,7 @@ def home_page(t, lang, release):
     ldir = lang["site"]["dir"]
     up = rel(ldir.count("/"))
     install = page_href(up, ldir, "install/")
+    assets = up + "assets/"
 
     flow_icons = (ICON_APP, ICON_BOARD, ICON_UNIT)
     flow = []
@@ -442,6 +483,7 @@ def home_page(t, lang, release):
         <a href="#devices">{cta_devices}</a>
         <a href="#demo">{cta_demo}</a>
       </div>
+      {works}
     </div>
     <div class="room">
       {unit}
@@ -563,7 +605,7 @@ def home_page(t, lang, release):
         flow="\n      ".join(flow), privacy=pairs(t["privacy"]), feat_h2=esc(t["feat_h2"]),
         feat_p=rich(t["feat_p"]), feats=pairs(t["feats"]), dev_h2=esc(t["dev_h2"]), dev_p=rich(t["dev_p"]),
         daikin_h3=esc(t["daikin_h3"]), daikin_p=rich(t["daikin_p"]), daikin=daikin, next_h3=esc(t["next_h3"]),
-        brands=brands, apps_h3=esc(t["apps_h3"]), apps_p=rich(t["apps_p"]), apps=apps_html(t),
+        brands=brands, apps_h3=esc(t["apps_h3"]), apps_p=rich(t["apps_p"]), apps=apps_html(t, assets), works=app_strip(t, assets),
         steps_h2=esc(t["steps_h2"]), steps_p=rich(t["steps_p"]), steps=pairs(t["steps"]),
         steps_cta=esc(t["steps_cta"]), plat_h2=esc(t["plat_h2"]), plat_p=rich(t["plat_p"]), plats=plats,
         docs_h2=esc(t["docs_h2"]), docs_p=rich(t["docs_p"]), docs=docs, docs_lang=docs_lang,

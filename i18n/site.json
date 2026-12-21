@@ -24,14 +24,15 @@
     "foot_issues": "Report a problem",
     "foot_roadmap": "Roadmap",
     "foot_license": "Licence",
-    "tm": "KazeBridge32 is an independent project, not affiliated with or endorsed by Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries or Up Young. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Apple Home, HomeKit, Matter and the other names on this page are trademarks of their respective owners.",
+    "tm": "KazeBridge32 is an independent project, not affiliated with or endorsed by Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young or Dyson. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Apple Home, HomeKit, Matter and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
 
     "home_title": "KazeBridge32 | ESP32 AC bridge for HomeKit or Matter",
-    "home_desc": "Add HomeKit or Matter to Daikin, Mitsubishi Heavy Industries and Taiwan-market Panasonic and Hitachi ACs with one low-cost ESP32. Keep the official app.",
+    "home_desc": "Add HomeKit or Matter to Daikin, Mitsubishi Heavy Industries and Taiwan-market Panasonic and Hitachi ACs, and to Dyson fans, with one low-cost ESP32. Keep the official app.",
     "h1": "Add HomeKit or Matter to your existing AC",
     "lede": "One low-cost ESP32 can bridge several compatible Wi-Fi air conditioners. Keep using the official app and remote. You only flash the ESP32, so there’s no need to open your AC, change its firmware or run a Homebridge server.",
     "cta_install": "Open installer",
     "cta_devices": "Check compatibility",
+    "works": "Works with devices set up in these apps",
     "tile_room": "Living Room",
     "tile_via": "Through KazeBridge32, local network first",
     "unit_alt": "A wall-mounted air conditioner blowing cool air, and its tile in a smart home app.",
@@ -56,7 +57,7 @@
     ],
 
     "local_h2": "Local network first",
-    "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Daikin needs no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Panasonic needs your account for the device list, then talks to the Wi-Fi module locally. Mitsubishi Heavy Industries’ WF-RAC adapter is reached locally too, with no account. Hitachi, and the AIRMON controller for Mitsubishi Heavy Industries units in Taiwan, have no known local interface, so they go through their clouds, and Hotai’s dehumidifiers go through the cloud of their app.",
+    "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Daikin needs no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Panasonic needs your account for the device list, then talks to the Wi-Fi module locally. Mitsubishi Heavy Industries’ WF-RAC adapter is reached locally too, with no account. Hitachi, and the AIRMON controller for Mitsubishi Heavy Industries units in Taiwan, have no known local interface, so they go through their clouds, and Hotai’s dehumidifiers go through the cloud of their app. Dyson needs your account once, for each unit’s own password; after that its units are reached on your network too.",
     "flow": [
       ["Smart home app", "Apple Home, Google Home or Alexa"],
       ["KazeBridge32", "An ESP32 board on your Wi-Fi"],
@@ -65,7 +66,7 @@
     "flow_links": ["HomeKit or Matter", "Local network"],
     "privacy": [
       ["Cloud only when needed", "A vendor’s cloud is used only for devices that offer no local way in, or as a fallback when the local path fails, and the bridge marks those units clearly."],
-      ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Panasonic, Hitachi, Exosite (HOTAI Smart Home) or AIRMON account password is sent only to that service’s own cloud, to sign in."],
+      ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON or Dyson account password is sent only to that service’s own cloud, to sign in."],
       ["Signed updates", "The bridge installs only releases signed by the project, and a bad update rolls itself back."],
       ["No tracking", "Neither the bridge nor this site uses analytics or external fonts."]
     ],
@@ -74,7 +75,7 @@
     "feat_p": "One small board replaces a Homebridge server for your air conditioners, and sets itself up from your phone.",
     "feats": [
       ["Install from your browser", "Plug the board into a computer and install the firmware from this site. The installer can hand over your Wi-Fi details in the same step."],
-      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. Then, on your home network, protect the bridge with a password, choose from the devices it finds or sign in to your Panasonic, Hitachi, Exosite (HOTAI Smart Home) or AIRMON account, and pair with the code shown. In English, 繁體中文 or 日本語."],
+      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. Then, on your home network, protect the bridge with a password, choose from the devices it finds or sign in to your Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON or Dyson account, and pair with the code shown. In English, 繁體中文 or 日本語."],
       ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again."],
       ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password."],
       ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter."],
@@ -92,12 +93,13 @@
       ["AirBase and SkyFi ducted systems", "", "SkyFi units are added by address, with their password if they have one."],
       ["Cloud-only adapters", "Not possible", "Recognised and explained during setup, but they can’t be added: they have no local interface."]
     ],
-    "next_h3": "Panasonic, Hitachi and Exosite (Taiwan), and Mitsubishi Heavy Industries",
+    "next_h3": "Panasonic, Hitachi and Exosite (Taiwan), Mitsubishi Heavy Industries and Dyson",
     "brands": [
       ["Panasonic", "Air conditioners, dehumidifiers, air purifiers, heat exchangers (ERV) and electric fans with the CZ-T006 or CZ-T007 Wi-Fi module. Status and commands go to the module on your network. Your Panasonic account provides the device list and names, and the cloud steps in when the local path fails. Washers, dryers and other appliances on your account are listed too, but can’t be added."],
       ["Hitachi", "Air conditioners. No local interface is known, so they go through Hitachi’s cloud with your account, and the bridge marks them as reached through the cloud. A local path will take over if one turns up. Models in the airCloud Go app are not supported."],
       ["Exosite (HOTAI 和泰)", "Appliances that Hotai (和泰興業), Daikin’s distributor in Taiwan, sells under its own HOTAI brand, set up in the HOTAI Smart Home app (和泰智慧家); so far, dehumidifiers. The app’s cloud runs on Exosite’s platform, hence the name on the bridge. No local interface is known, so they go through that cloud with your account (sign in under Exosite), and the bridge marks them as reached through the cloud. Thanks to peggy_200107 for helping test it."],
-      ["Mitsubishi Heavy Industries", "Air conditioners from Mitsubishi Heavy Industries (not Mitsubishi Electric, a separate company whose units aren’t supported), two ways depending on their Wi-Fi part. With the WF-RAC adapter (the Smart M-Air app; Japan, Europe and other regions), the bridge finds them on your network and needs no account; it sends commands once its clock is set from the internet. In Taiwan, units with Up Young’s AIRMON controller (the AIRMON iLIVING app) go through AIRMON’s cloud with your account (sign in under AIRMON), and the bridge marks them as reached through the cloud. Thanks to Sunicer for helping test both."]
+      ["Mitsubishi Heavy Industries", "Air conditioners from Mitsubishi Heavy Industries (not Mitsubishi Electric, a separate company whose units aren’t supported), two ways depending on their Wi-Fi part. With the WF-RAC adapter (the Smart M-Air app; Japan, Europe and other regions), the bridge finds them on your network and needs no account; it sends commands once its clock is set from the internet. In Taiwan, units with Up Young’s AIRMON controller (the AIRMON iLIVING app) go through AIRMON’s cloud with your account (sign in under AIRMON), and the bridge marks them as reached through the cloud. Thanks to Sunicer for helping test both."],
+      ["Dyson", "Purifier fans, Hot+Cool heaters and Humidify+Cool units. Your MyDyson account is used once, at sign-in, for the device list and each unit’s own password; after that the bridge talks to each unit on your home network, so they keep working when Dyson’s servers don’t. Hot+Cool heaters show as air conditioners in Apple Home and Matter, with heating and Dyson’s Cool (fan only) as their modes. Up to four units per bridge, on boards with PSRAM. Accounts from mainland China aren’t supported."]
     ],
     "apps_h3": "Which app do you use today?",
     "apps_p": "The app your devices were set up with says a lot about how the bridge can reach them. Find yours below. Whatever the app, setup searches your network, lists every unit it finds, and says why when one can’t be added.",
@@ -124,15 +126,19 @@
       ["Mitsubishi Heavy Industries", [
         ["AIRMON iLIVING", "Taiwan", "Cloud account", "Air conditioners with Up Young’s AIRMON controller on the indoor unit’s CNS connector. No local interface is known, so on the bridge you sign in under AIRMON with this app’s email and password, and these units are marked as reached through the cloud. Signing in with Google or Apple isn’t supported.", "https://apps.apple.com/tw/app/id6499217888"],
         ["Smart M-Air", "Japan, Europe and other regions", "On your network", "Air conditioners with the WF-RAC Wi-Fi adapter. The bridge finds them on your network and controls them directly, with no account.", "https://apps.apple.com/gb/app/id1488902826"]
+      ]],
+      ["Dyson", [
+        ["MyDyson", "Outside mainland China", "Account + network", "Purifier fans, Hot+Cool heaters and Humidify+Cool units with Wi-Fi. Sign in on the bridge once with this app’s email and password and the code Dyson emails you: the bridge reads the device list and each unit’s own password, then controls the units on your network. Needs a board with PSRAM.", "https://apps.apple.com/app/id993135524"]
       ]]
     ],
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW (Panasonic Smart App)", "aircloud-home": "雲端智慧控 (airCloud Home)", "hotai-smart-home": "和泰智慧家 (HOTAI Smart Home)", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson"},
 
     "steps_h2": "Set up in four steps",
     "steps_p": "No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome, Edge or Firefox.",
     "steps": [
       ["Install", "Connect the board to your computer by USB and press Connect on the install page."],
       ["Join Wi-Fi", "Enter your Wi-Fi in the installer. Or join the `KazeBridge32-XXXX` hotspot from your phone and pick your 2.4 GHz network there."],
-      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Panasonic, Hitachi, Exosite (HOTAI Smart Home) or AIRMON account to list theirs. Choose the ones to add."],
+      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON or Dyson account to list theirs. Choose the ones to add."],
       ["Pair", "Choose Apple Home or Matter, then enter or scan the code the page shows. Your devices appear in the app."]
     ],
     "steps_cta": "Go to the installer",
@@ -187,7 +193,7 @@
     "hw_btn": "Which board should I buy?",
     "hw_lede": "What the bridge can do depends on the board’s memory.",
     "hw_rows": [
-      ["ESP32-S3 N16R8 or N8R8", "**Recommended.** Everything: Daikin, Panasonic, Hitachi, Exosite and Mitsubishi Heavy Industries, Apple Home or Matter, and MQTT with TLS."],
+      ["ESP32-S3 N16R8 or N8R8", "**Recommended.** Everything: Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries and Dyson, Apple Home or Matter, and MQTT with TLS."],
       ["Classic ESP32 WROVER with 8 MB of flash or more", "Everything, as above."],
       ["Boards without PSRAM: classic ESP32 WROOM, ESP32-C6, and ESP32-S3 with R2", "Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS."],
       ["Classic ESP32 with 4 MB of flash", "Reduced, and Apple Home only."]
@@ -286,14 +292,15 @@
     "foot_issues": "回報問題",
     "foot_roadmap": "開發藍圖",
     "foot_license": "授權條款",
-    "tm": "KazeBridge32 是獨立專案，與大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋均無關聯，也未經其認可。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Apple「家庭」、HomeKit、Matter 及本頁提到的其他名稱，均為各自所有者的商標。",
+    "tm": "KazeBridge32 是獨立專案，與大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson 均無關聯，也未經其認可。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Apple「家庭」、HomeKit、Matter 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。",
 
     "home_title": "KazeBridge32｜用 ESP32 將冷氣接入 HomeKit 或 Matter",
-    "home_desc": "用一片平價 ESP32 為相容的大金、三菱重工、台灣 Panasonic 和日立冷氣加上 HomeKit 或 Matter，和泰（HOTAI）除濕機也能加入 HomeKit。保留原廠韌體、App 和遙控器。",
+    "home_desc": "用一片平價 ESP32 為相容的大金、三菱重工、台灣 Panasonic 和日立冷氣加上 HomeKit 或 Matter，和泰（HOTAI）除濕機和 Dyson 風扇也能加入。保留原廠韌體、App 和遙控器。",
     "h1": "不用改機，讓冷氣支援 HomeKit 或 Matter",
     "lede": "一片平價的 ESP32 就能橋接多台相容的 Wi-Fi 冷氣。只要把 KazeBridge32 安裝在 ESP32 上，不必拆機、改寫冷氣的原廠韌體或架設 Homebridge。原廠 App 和遙控器也能繼續使用。",
     "cta_install": "前往安裝頁",
     "cta_devices": "查詢相容機種",
+    "works": "支援用這些 App 設定的裝置",
     "tile_room": "客廳",
     "tile_via": "透過 KazeBridge32，優先走你家的區網",
     "unit_alt": "一台吹出冷風的壁掛式空調，以及它在智慧家庭 App 裡的控制卡片。",
@@ -318,7 +325,7 @@
     ],
 
     "local_h2": "區網優先",
-    "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。大金不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，空調照樣能控制。Panasonic 需要帳號取得裝置清單，之後直接和區網裡的 Wi-Fi 模組溝通。三菱重工的 WF-RAC 模組也在區網直接控制，不需要帳號。日立，以及台灣三菱重工冷氣加裝的 AIRMON 控制器，目前沒有已知的區網介面，所以要透過各自的雲端；和泰的除濕機也要透過其 App 的雲端。",
+    "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。大金不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，空調照樣能控制。Panasonic 需要帳號取得裝置清單，之後直接和區網裡的 Wi-Fi 模組溝通。三菱重工的 WF-RAC 模組也在區網直接控制，不需要帳號。日立，以及台灣三菱重工冷氣加裝的 AIRMON 控制器，目前沒有已知的區網介面，所以要透過各自的雲端；和泰的除濕機也要透過其 App 的雲端。Dyson 只在登入時用一次帳號，取得每台裝置自己的密碼，之後也在區網裡直接控制。",
     "flow": [
       ["智慧家庭 App", "Apple「家庭」、Google Home 或 Alexa"],
       ["KazeBridge32", "連上 Wi-Fi 的 ESP32 開發板"],
@@ -327,7 +334,7 @@
     "flow_links": ["HomeKit 或 Matter", "區網"],
     "privacy": [
       ["必要時才用雲端", "只有在裝置沒有任何區網控制方式，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
-      ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。Panasonic、日立、Exosite（和泰智慧家）或 AIRMON 的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
+      ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。Panasonic、日立、Exosite（和泰智慧家）、AIRMON 或 Dyson 的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
       ["簽章更新", "橋接器只安裝本專案簽章的版本，更新出問題時會自動退回上一版。"],
       ["不追蹤", "橋接器和這個網站都不使用分析工具或外部字型。"]
     ],
@@ -336,7 +343,7 @@
     "feat_p": "一片小小的開發板，就能取代為空調架設的 Homebridge 伺服器，而且用手機就能設定好。",
     "feats": [
       ["用瀏覽器安裝", "把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。"],
-      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的 Panasonic、日立、Exosite（和泰智慧家）或 AIRMON 帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
+      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的 Panasonic、日立、Exosite（和泰智慧家）、AIRMON 或 Dyson 帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
       ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。"],
       ["管理頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時紀錄，並以管理密碼保護。"],
       ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。"],
@@ -354,12 +361,13 @@
       ["AirBase 與 SkyFi 吊隱式系統", "", "SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。"],
       ["只能用雲端的網路卡", "無法支援", "設定時會辨識並說明原因，但無法加入：它們沒有區網介面。"]
     ],
-    "next_h3": "台灣的 Panasonic（國際牌）、日立、Exosite，以及三菱重工",
+    "next_h3": "台灣的 Panasonic（國際牌）、日立、Exosite，以及三菱重工和 Dyson",
     "brands": [
       ["Panasonic", "搭配 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。狀態和指令直接送到區網裡的模組；Panasonic 帳號提供裝置清單和名稱，區網連線失敗時由雲端接手。帳號裡的洗衣機、乾衣機等其他家電也會列出，但無法加入。"],
       ["日立", "冷氣。目前沒有已知的區網介面，所以會用你的帳號透過日立雲端連線，橋接器也會標示這些空調是經由雲端控制。日後若找到區網控制方式，會優先改用區網。使用 airCloud Go App 的機種不支援。"],
       ["Exosite（和泰 HOTAI）", "和泰興業（大金在台灣的總代理，常稱「和泰大金」）以 HOTAI 自有品牌（貼牌）推出、用和泰智慧家 App 設定的家電，目前支援除濕機。這個 App 的雲端架在 Exosite 平台上，所以在橋接器上叫 Exosite。目前沒有已知的區網介面，所以會用你的帳號透過這個雲端連線（在橋接器上選 Exosite 登入），橋接器也會標示這些除濕機是經由雲端控制。感謝 peggy_200107 協助測試。"],
-      ["三菱重工", "三菱重工的冷氣（不是三菱電機，那是另一家公司，不支援）。依加裝的 Wi-Fi 配件分成兩種：加裝 WF-RAC 模組（Smart M-Air App，日本、歐洲等地）的，橋接器會在區網裡找到，不需要帳號，但要等橋接器從網際網路校時後才會送出指令。在台灣加裝代理商上洋的 AIRMON 控制器（AIRMON iLIVING App）的，會用你的帳號透過 AIRMON 的雲端連線（在橋接器上選 AIRMON 登入），橋接器也會標示這些冷氣是經由雲端控制。感謝 Sunicer 協助測試這兩種。"]
+      ["三菱重工", "三菱重工的冷氣（不是三菱電機，那是另一家公司，不支援）。依加裝的 Wi-Fi 配件分成兩種：加裝 WF-RAC 模組（Smart M-Air App，日本、歐洲等地）的，橋接器會在區網裡找到，不需要帳號，但要等橋接器從網際網路校時後才會送出指令。在台灣加裝代理商上洋的 AIRMON 控制器（AIRMON iLIVING App）的，會用你的帳號透過 AIRMON 的雲端連線（在橋接器上選 AIRMON 登入），橋接器也會標示這些冷氣是經由雲端控制。感謝 Sunicer 協助測試這兩種。"],
+      ["Dyson", "空氣清淨風扇、冷暖風扇（Hot+Cool）和加濕清淨風扇（Humidify+Cool）。MyDyson 帳號只在登入時用一次，取得裝置清單和每台裝置自己的密碼；之後橋接器直接在家裡的區網和裝置溝通，Dyson 的伺服器停擺時照樣能控制。冷暖風扇在 Apple「家庭」和 Matter 裡顯示為冷氣，模式是暖氣和 Dyson 的涼風（只送風）。每台橋接器最多 4 台，需要有 PSRAM 的開發板。不支援中國大陸的帳號。"]
     ],
     "apps_h3": "你現在用哪個 App？",
     "apps_p": "設定裝置時用的 App，大致說明了橋接器能怎麼連到它們。在下面找找你的 App。不論是哪個 App，設定時都會搜尋區網、列出找到的每台裝置，無法加入的也會說明原因。",
@@ -386,15 +394,19 @@
       ["三菱重工", [
         ["AIRMON iLIVING", "台灣", "雲端帳號", "室內機 CNS 接頭加裝了上洋 AIRMON 控制器的冷氣。目前沒有已知的區網介面，所以要在橋接器上選 AIRMON，用這個 App 的電子郵件和密碼登入；橋接器會標示這些冷氣是經由雲端控制。不支援 Google、Apple 登入。", "https://apps.apple.com/tw/app/id6499217888"],
         ["Smart M-Air", "日本、歐洲與其他地區", "區網直連", "裝 WF-RAC Wi-Fi 模組的冷氣。橋接器會在區網裡找到並直接控制，不需要帳號。", "https://apps.apple.com/tw/app/id1488902826"]
+      ]],
+      ["Dyson", [
+        ["MyDyson", "中國大陸以外", "帳號＋區網", "有 Wi-Fi 的空氣清淨風扇、冷暖風扇（Hot+Cool）和加濕清淨風扇（Humidify+Cool）。在橋接器上用這個 App 的電子郵件、密碼和 Dyson 寄來的驗證碼登入一次，橋接器就會讀取裝置清單和每台裝置自己的密碼，之後在區網裡直接控制。需要有 PSRAM 的開發板。", "https://apps.apple.com/tw/app/id993135524"]
       ]]
     ],
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson"},
 
     "steps_h2": "四個步驟就設定好",
     "steps_p": "不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome、Edge 或 Firefox 的電腦。",
     "steps": [
       ["安裝", "用 USB 把開發板接上電腦，在安裝頁按「連線」。"],
       ["連上 Wi-Fi", "在安裝程式裡輸入 Wi-Fi；或用手機連上 `KazeBridge32-XXXX` 熱點，在那裡選擇 2.4 GHz 網路。"],
-      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入 Panasonic、日立、Exosite（和泰智慧家）或 AIRMON 帳號，就會列出帳號裡的裝置。勾選要加入的即可。"],
+      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入 Panasonic、日立、Exosite（和泰智慧家）、AIRMON 或 Dyson 帳號，就會列出帳號裡的裝置。勾選要加入的即可。"],
       ["配對", "選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。"]
     ],
     "steps_cta": "前往安裝頁",
@@ -449,7 +461,7 @@
     "hw_btn": "該買哪種開發板？",
     "hw_lede": "橋接器能做什麼，取決於開發板的記憶體。",
     "hw_rows": [
-      ["ESP32-S3 N16R8 或 N8R8", "**建議。**全部功能：大金、Panasonic、日立、Exosite、三菱重工，Apple「家庭」或 Matter，加密的 MQTT。"],
+      ["ESP32-S3 N16R8 或 N8R8", "**建議。**全部功能：大金、Panasonic、日立、Exosite、三菱重工、Dyson，Apple「家庭」或 Matter，加密的 MQTT。"],
       ["傳統 ESP32 WROVER，快閃記憶體 8 MB 以上", "全部功能，同上。"],
       ["沒有 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6，以及 R2 的 ESP32-S3", "精簡版：只支援使用 DSIOT 網路卡（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。"],
       ["只有 4 MB 快閃記憶體的傳統 ESP32", "精簡版，而且只能用 Apple「家庭」。"]
@@ -548,14 +560,15 @@
     "foot_issues": "問題を報告",
     "foot_roadmap": "ロードマップ",
     "foot_license": "ライセンス",
-    "tm": "KazeBridge32 は独立したプロジェクトで、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）とは関係がなく、承認も受けていません。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Apple「ホーム」、HomeKit、Matter など、このページに記載の名称は各所有者の商標です。",
+    "tm": "KazeBridge32 は独立したプロジェクトで、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson とは関係がなく、承認も受けていません。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Apple「ホーム」、HomeKit、Matter など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。",
 
     "home_title": "KazeBridge32｜ESP32 でエアコンを HomeKit や Matter に接続",
-    "home_desc": "手頃な価格の ESP32 でダイキン、三菱重工、台湾向けのパナソニック・日立の対応機種を HomeKit や Matter に接続。純正アプリやリモコンも引き続き使えます。",
+    "home_desc": "手頃な価格の ESP32 でダイキン、三菱重工、台湾向けのパナソニック・日立の対応機種や Dyson のファンを HomeKit や Matter に接続。純正アプリやリモコンも引き続き使えます。",
     "h1": "エアコンを改造せずに HomeKit や Matter に対応",
     "lede": "手頃な価格の ESP32 1 台で、複数の対応 Wi-Fi エアコンをまとめて接続できます。書き込むのは ESP32 だけ。エアコンの分解やファームウェアの変更、Homebridge サーバーの用意は不要です。純正アプリやリモコンもそのまま使えます。",
     "cta_install": "インストールページへ",
     "cta_devices": "対応機種を確認",
+    "works": "これらのアプリで設定した機器に対応",
     "tile_room": "リビング",
     "tile_via": "KazeBridge32 経由、ローカルネットワーク優先",
     "unit_alt": "冷たい風を送る壁掛けエアコンと、スマートホームアプリでの操作パネル。",
@@ -580,7 +593,7 @@
     ],
 
     "local_h2": "ローカルネットワーク優先",
-    "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。ダイキンはアカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。パナソニックは機器の一覧を取得するためにアカウントが必要で、その後はネットワーク上の Wi-Fi モジュールと直接通信します。三菱重工の WF-RAC アダプターもアカウントなしでネットワーク内から直接操作します。日立と、台湾の三菱重工エアコン向け AIRMON コントローラーはローカルのインターフェースが知られていないため、それぞれのクラウドを経由します。和泰の除湿機も、そのアプリのクラウドを経由します。",
+    "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。ダイキンはアカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。パナソニックは機器の一覧を取得するためにアカウントが必要で、その後はネットワーク上の Wi-Fi モジュールと直接通信します。三菱重工の WF-RAC アダプターもアカウントなしでネットワーク内から直接操作します。日立と、台湾の三菱重工エアコン向け AIRMON コントローラーはローカルのインターフェースが知られていないため、それぞれのクラウドを経由します。和泰の除湿機も、そのアプリのクラウドを経由します。Dyson はサインイン時に一度だけアカウントを使って各機器のパスワードを取得し、その後はネットワーク内で直接操作します。",
     "flow": [
       ["スマートホームアプリ", "Apple「ホーム」、Google Home、Alexa"],
       ["KazeBridge32", "Wi-Fi につながった ESP32 ボード"],
@@ -589,7 +602,7 @@
     "flow_links": ["HomeKit か Matter", "ローカルネットワーク"],
     "privacy": [
       ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ローカルで操作する方法がない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
-      ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニック、日立、Exosite（和泰智慧家）、AIRMON のアカウントのパスワードは、ログインのためにそのサービスのクラウドにだけ送信されます。"],
+      ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson のアカウントのパスワードは、ログインのためにそのサービスのクラウドにだけ送信されます。"],
       ["署名付きアップデート", "ブリッジはプロジェクトが署名したリリースだけをインストールし、問題のあるアップデートは自動で元に戻ります。"],
       ["トラッキングなし", "ブリッジもこのサイトも、アクセス解析や外部フォントを使いません。"]
     ],
@@ -598,7 +611,7 @@
     "feat_p": "小さなボード 1 枚が、エアコンのための Homebridge サーバーの代わりになります。設定はスマホだけで完了します。",
     "feats": [
       ["ブラウザーからインストール", "ボードをパソコンにつなぎ、このサイトからファームウェアをインストールします。Wi-Fi の設定も同時にブリッジへ渡せます。"],
-      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、パナソニック、日立、Exosite（和泰智慧家）、AIRMON のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
+      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
       ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。"],
       ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。"],
       ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。"],
@@ -616,12 +629,13 @@
       ["AirBase と SkyFi（ダクト式）", "", "SkyFi は IP アドレスで追加し、パスワードがあれば入力します。"],
       ["クラウド専用アダプター", "対応不可", "設定時に認識して理由を説明しますが、追加はできません。ローカルのインターフェースがないためです。"]
     ],
-    "next_h3": "台湾向けのパナソニック・日立・Exosite と、三菱重工",
+    "next_h3": "台湾向けのパナソニック・日立・Exosite と、三菱重工、Dyson",
     "brands": [
       ["パナソニック", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。状態の取得と操作はネットワーク上のモジュールに直接送ります。機器の一覧と名前はパナソニックのアカウントから取得し、ローカル通信に失敗したときはクラウドが代わります。アカウントにある洗濯機や衣類乾燥機など、その他の家電も一覧に表示されますが、追加はできません。"],
       ["日立", "エアコン。ローカルのインターフェースが知られていないため、アカウントを使って日立のクラウド経由で接続し、ブリッジはクラウド経由であることを表示します。ローカルで操作する方法が見つかれば、そちらを優先します。airCloud Go アプリの機種には対応しません。"],
       ["Exosite（和泰 HOTAI）", "台湾のダイキン総代理店である和泰興業（Hotai）が自社ブランド HOTAI で販売し、和泰智慧家（HOTAI Smart Home）アプリで設定する家電で、いまは除湿機に対応します。このアプリのクラウドは Exosite のプラットフォーム上にあるため、ブリッジでは Exosite と表示します。ローカルのインターフェースが知られていないため、アカウントを使ってこのクラウド経由で接続し（ブリッジでは Exosite を選んでサインイン）、クラウド経由であることを表示します。テストに協力してくださった peggy_200107 さんに感謝します。"],
-      ["三菱重工", "三菱重工のエアコン（三菱電機とは別の会社で、三菱電機のエアコンには対応しません）。付いている Wi-Fi 機器によって 2 通りあります。WF-RAC アダプター（Smart M-Air アプリ、日本やヨーロッパなど）のものは、ブリッジが自宅のネットワークで見つけ、アカウントは要りません。操作を送るのは、ブリッジがインターネットで時刻を合わせてからです。台湾で上洋（Up Young）の AIRMON コントローラー（AIRMON iLIVING アプリ）を付けたものは、アカウントを使って AIRMON のクラウド経由で接続し（ブリッジでは AIRMON を選んでサインイン）、クラウド経由であることを表示します。両方のテストに協力してくださった Sunicer さんに感謝します。"]
+      ["三菱重工", "三菱重工のエアコン（三菱電機とは別の会社で、三菱電機のエアコンには対応しません）。付いている Wi-Fi 機器によって 2 通りあります。WF-RAC アダプター（Smart M-Air アプリ、日本やヨーロッパなど）のものは、ブリッジが自宅のネットワークで見つけ、アカウントは要りません。操作を送るのは、ブリッジがインターネットで時刻を合わせてからです。台湾で上洋（Up Young）の AIRMON コントローラー（AIRMON iLIVING アプリ）を付けたものは、アカウントを使って AIRMON のクラウド経由で接続し（ブリッジでは AIRMON を選んでサインイン）、クラウド経由であることを表示します。両方のテストに協力してくださった Sunicer さんに感謝します。"],
+      ["Dyson", "空気清浄ファン、Hot+Cool（ファンヒーター）、Humidify+Cool（加湿空気清浄機）。MyDyson のアカウントはサインイン時に一度だけ、機器の一覧と各機器のパスワードを取得するために使います。その後ブリッジは自宅のネットワークで各機器と直接通信するので、Dyson のサーバーが止まっても操作できます。Hot+Cool は Apple「ホーム」と Matter でエアコンとして表示され、モードは暖房と Dyson の Cool（送風のみ）です。1 台のブリッジにつき 4 台まで、PSRAM のあるボードが必要です。中国本土のアカウントには対応しません。"]
     ],
     "apps_h3": "いま使っているアプリは？",
     "apps_p": "機器の設定に使ったアプリで、ブリッジがどう接続できるかがおおよそわかります。お使いのアプリを下から探してください。どのアプリでも、セットアップではネットワークを検索して見つかった機器をすべて表示し、追加できないものには理由を添えます。",
@@ -648,15 +662,19 @@
       ["三菱重工", [
         ["AIRMON iLIVING", "台湾", "クラウドのアカウント", "室内機の CNS コネクターに上洋（Up Young）の AIRMON コントローラーを付けたエアコン。ローカルのインターフェースが知られていないため、ブリッジでは AIRMON を選んでこのアプリのメールアドレスとパスワードでサインインし、クラウド経由であることを表示します。Google、Apple でのサインインには対応しません。", "https://apps.apple.com/tw/app/id6499217888"],
         ["Smart M-Air", "日本、ヨーロッパほか", "ネットワーク内で直接", "WF-RAC 無線 LAN アダプターを付けたエアコン。ブリッジが自宅のネットワークで見つけて直接操作し、アカウントは要りません。", "https://apps.apple.com/jp/app/id1488902826"]
+      ]],
+      ["Dyson", [
+        ["MyDyson", "中国本土以外", "アカウント＋ネットワーク", "Wi-Fi 付きの空気清浄ファン、Hot+Cool（ファンヒーター）、Humidify+Cool（加湿空気清浄機）。ブリッジでこのアプリのメールアドレスとパスワード、Dyson からメールで届くコードで一度サインインすると、ブリッジが機器の一覧と各機器のパスワードを読み取り、その後は自宅のネットワークで直接操作します。PSRAM のあるボードが必要です。", "https://apps.apple.com/jp/app/id993135524"]
       ]]
     ],
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson"},
 
     "steps_h2": "4 ステップで設定",
     "steps_p": "開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome、Edge、Firefox のいずれかが使えるパソコンだけです。",
     "steps": [
       ["インストール", "ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。"],
       ["Wi-Fi に接続", "インストーラーで Wi-Fi を入力します。または、スマホで `KazeBridge32-XXXX` ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。"],
-      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、パナソニック、日立、Exosite（和泰智慧家）、AIRMON のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。"],
+      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。"],
       ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。"]
     ],
     "steps_cta": "インストールページへ",
@@ -711,7 +729,7 @@
     "hw_btn": "どのボードを買えばいい？",
     "hw_lede": "ブリッジでできることは、ボードのメモリーで決まります。",
     "hw_rows": [
-      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
+      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、Dyson、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
       ["旧来の ESP32 WROVER（フラッシュ 8 MB 以上）", "すべての機能（上と同じ）。"],
       ["PSRAM のないボード：旧来の ESP32 WROOM、ESP32-C6、R2 の ESP32-S3", "機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。"],
       ["フラッシュ 4 MB の旧来の ESP32", "機能限定版で、Apple「ホーム」のみ。"]

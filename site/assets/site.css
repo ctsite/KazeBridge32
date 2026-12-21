@@ -125,6 +125,12 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 /* Chinese headlines break at punctuation and spaces, never inside a word */
 .cjk:not(.phrase) :is(.hero-copy h1, h2) { word-break: keep-all; overflow-wrap: anywhere; }
 .hero-copy .lede { margin-top: 22px; font-size: 19px; color: var(--muted); max-width: 32em; }
+/* The apps whose devices the bridge works with: their own icons, each a link to its row under Which devices. */
+.works { margin-top: 36px; }
+.works-h { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+.app-icons { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.app-icons a { display: block; border-radius: 11px; }
+.app-icons img, .app-ico img { display: block; border-radius: 22.5%; box-shadow: 0 0 0 1px var(--rule); background: var(--sheet); }
 
 .room {
   display: grid; justify-items: center; gap: 4px; padding: 34px 30px 24px; border-radius: 28px;
@@ -225,7 +231,9 @@ section.band { padding-top: 72px; }
 .app-brands { display: grid; gap: 28px; margin-top: 22px; }
 .app-brand h4 { margin: 0 0 10px; font-size: 18px; }
 .apps { margin: 0; padding: 0; list-style: none; background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; }
-.apps li { padding: 16px 24px; }
+.apps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; padding: 16px 24px; }
+.app-icos { display: grid; gap: 8px; align-content: start; padding-top: 2px; }
+.app-ico { scroll-margin-top: 96px; }
 .apps li + li { border-top: 1px solid var(--rule); }
 .apps p { margin: 4px 0 0; color: var(--muted); font-size: 16px; max-width: 52em; }
 .apps .app-name { margin: 0; color: inherit; font-size: 17px; }
@@ -434,6 +442,11 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }
+  .works { margin-top: 28px; }
+  .app-icons { gap: 8px; }
+  .app-icons img { width: 40px; height: 40px; }
+  .apps li { grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 14px 18px; }
+  .app-icos img { width: 32px; height: 32px; }
   .masthead { gap: 8px; flex-wrap: wrap; }
   .jump { gap: 0 18px; margin-top: 24px; }
   .checklist { grid-template-columns: 1fr; gap: 10px; }

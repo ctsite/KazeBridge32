@@ -9,6 +9,7 @@ The project website, published with GitHub Pages at <https://kazebridge32.ctsite
 | `install/index.html`, `zh-TW/install/`, `ja/install/` | Web installer | Generated |
 | `assets/site.css`, `assets/site.js`, `assets/icon.svg` | Shared style, the language menu, the repository link's counts, the mark | By hand |
 | `assets/boba.png` | The icon of the support links | By hand |
+| `assets/apps/<app>.png` | The App Store icons of the apps whose devices the bridge works with, 144×144, shown in the hero and the apps table (`APP_ICONS` in `tools/build_site.py`, names in `site.json`'s `app_alt`). They belong to the apps' makers, as the footer says | Taken from each app's App Store listing (its 144×144 artwork); fetch a new app's the same way |
 | `assets/install.js` | Installer options, the own-build file check, and reading the board before installing | By hand |
 | `assets/demo.js` | The demo's pretend bridge: answers the bridge page's API in the browser | By hand |
 | `assets/og-<language>.png`, `assets/og.png` | Link preview images, 1200×630: each language's with its headline (`h1`), and one without words for a language that has none | Rendered by `python3 tools/og_image.py` from `tools/og_image.html` with headless Chrome; run it after changing a headline, then `tools/build_site.py` |
