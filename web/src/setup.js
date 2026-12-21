@@ -437,15 +437,16 @@ function accountAlerts() {
       '<span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + T('acctAlert', {brand: g.brand}) + '</span>' + CHEV + '</button>';
   }).join('');
 }
-// Which app's account: people know their app better than the platform
-// behind it (HOTAI Smart Home, not Exosite), so each row leads with the
-// app's name from the tables (app.<integration>), the brand under it.
+// Which brand's account (user's wording, 2026-12-21): each row names the
+// brand, with the app whose account it is under it, from the tables
+// (app.<integration>), since the platform behind an app may not be the
+// name people know (HOTAI Smart Home runs on Exosite).
 A.acctPick = function () { S.sheet = {k: 'acctPick'}; };
 SHEETS.acctPick = function () {
   var rows = acctIds().map(function (g) {
     var on = (g.account.state || 'none') !== 'none', app = 'app.' + g.id;
     return '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '" data-from="pick">' + mono(g.brand) + '<span class="tx">' +
-      '<span class="t1">' + esc(app in BASE ? t(app) : g.brand) + '</span><span class="t2">' + esc(g.brand) + '</span>' +
+      '<span class="t1">' + esc(g.brand) + '</span>' + (app in BASE ? '<span class="t2">' + T('appOf', {app: t(app)}) + '</span>' : '') +
       (on ? '<span class="bdg bo">' + T('signedIn') + '</span>' : '') + '</span>' + CHEV + '</button>';
   }).join('');
   return sheetHead(t('pickTitle'), t('pickLead')) + card(rows, 't0 mt') +
