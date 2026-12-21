@@ -46,6 +46,15 @@ static const char *TAG_CLOUD = "cloud";
 #define HTTP_TIMEOUT_MS 15000
 #define MANIFEST_MAX (48 * 1024)
 #define CODE_VALID_US (20LL * 60 * 1000000)
+// Dyson's service, and the Cloudflare in front of it, answers too many
+// sign-in tries with HTTP 429 and goes on refusing for up to an hour
+// (Cloudflare's error 1015), and it locks an account after a few wrong
+// passwords, answering HTTP 401 even to the right one. Each try lengthens
+// either, so the bridge pauses Dyson sign-in by itself: an hour after a
+// 429, 15 minutes after two refused codes in a row. Kept in RAM only.
+#define PAUSE_AFTER_429_US (60LL * 60 * 1000000)
+#define PAUSE_AFTER_REFUSALS_US (15LL * 60 * 1000000)
+#define REFUSALS_BEFORE_PAUSE 2
 
 // Each unit keeps a TCP connection open, so a bridge runs a few of them at
 // most: sockets are shared with the web pages, HomeKit, MQTT and the
@@ -90,6 +99,8 @@ static char *s_challenge;    // the sign-in waiting for its emailed code
 static char s_challenge_user[96];
 static char s_challenge_region[4];
 static int64_t s_challenge_at;
+static int64_t s_pause_until; // no sign-in request before this (now_us), or 0
+static int s_refusals;        // codes refused in a row
 
 static int64_t now_us(void)
 {
@@ -299,6 +310,21 @@ static void forget_challenge(void)
     s_challenge_user[0] = '\0';
 }
 
+static void pause_sign_in(int64_t for_us)
+{
+    s_pause_until = now_us() + for_us;
+    s_refusals = 0;
+    forget_challenge();
+}
+
+// The service answered HTTP 429 at `step`.
+static esp_err_t too_many(const char *step, char *err, size_t err_len)
+{
+    pause_sign_in(PAUSE_AFTER_429_US);
+    snprintf(err, err_len, "too many tries (HTTP 429 at %s); sign-in paused for an hour", step);
+    return KB_ACCOUNT_TOO_MANY;
+}
+
 static esp_err_t ask_code(const char *user, const char *region, char *err, size_t err_len)
 {
     int st = 0;
@@ -309,8 +335,11 @@ static esp_err_t ask_code(const char *user, const char *region, char *err, size_
     free(r);
     r = NULL;
     if (e == ESP_OK && st != 200) {
+        if (st == 429) {
+            return too_many("version check", err, err_len);
+        }
         snprintf(err, err_len, "version check: HTTP %d", st);
-        return st == 429 ? KB_ACCOUNT_TOO_MANY : ESP_FAIL;
+        return ESP_FAIL;
     }
     cJSON *b = cJSON_CreateObject();
     cJSON_AddStringToObject(b, "email", user);
@@ -324,7 +353,7 @@ static esp_err_t ask_code(const char *user, const char *region, char *err, size_
         cJSON *o = cJSON_Parse(r);
         const char *s = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "accountStatus"));
         if (st == 429) {
-            e = KB_ACCOUNT_TOO_MANY;
+            e = too_many("account status", err, err_len);
         } else if (st != 200) {
             snprintf(err, err_len, "account status: HTTP %d", st);
             e = ESP_FAIL;
@@ -352,7 +381,7 @@ static esp_err_t ask_code(const char *user, const char *region, char *err, size_
         cJSON *o = cJSON_Parse(r);
         const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "challengeId"));
         if (st == 429) {
-            e = KB_ACCOUNT_TOO_MANY;
+            e = too_many("code request", err, err_len);
         } else if (st != 200 || !id) {
             snprintf(err, err_len, "code request: HTTP %d", st);
             e = ESP_FAIL;
@@ -378,6 +407,12 @@ static esp_err_t dyson_sign_in(const char *user, const char *password, const cha
         snprintf(err, err_len, "no country chosen");
         return ESP_FAIL;
     }
+    int64_t left = s_pause_until ? s_pause_until - now_us() : 0;
+    if (left > 0) {
+        snprintf(err, err_len, "sign-in paused after too many tries; %d min left", (int)((left + 59999999) / 60000000));
+        return KB_ACCOUNT_TOO_MANY;
+    }
+    s_pause_until = 0;
     if (!code) {
         // Never asked for twice by itself: Dyson stops sending codes to an
         // address that asks too often.
@@ -409,10 +444,16 @@ static esp_err_t dyson_sign_in(const char *user, const char *password, const cha
         cJSON *o = cJSON_Parse(r);
         const char *t = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "token"));
         if (st == 429) {
-            e = KB_ACCOUNT_TOO_MANY;
+            e = too_many("sign-in", err, err_len);
         } else if (st == 400 || st == 401 || st == 403) {
+            // The same answer for a wrong code, a wrong password and a
+            // locked account.
             snprintf(err, err_len, "code or password rejected (HTTP %d)", st);
             e = ESP_ERR_INVALID_ARG;
+            if (++s_refusals >= REFUSALS_BEFORE_PAUSE) {
+                pause_sign_in(PAUSE_AFTER_REFUSALS_US);
+                snprintf(err, err_len, "code or password rejected (HTTP %d) twice; sign-in paused for 15 min", st);
+            }
         } else if (st != 200 || !t) {
             snprintf(err, err_len, "sign-in: HTTP %d", st);
             e = ESP_FAIL;
@@ -428,6 +469,7 @@ static esp_err_t dyson_sign_in(const char *user, const char *password, const cha
         return e;
     }
     forget_challenge();
+    s_refusals = 0;
     e = https("GET", "/v3/manifest", NULL, token, &st, &r, MANIFEST_MAX);
     wipe_free(token);
     if (e == ESP_OK && st != 200) {
