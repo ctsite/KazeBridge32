@@ -22,15 +22,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The tests need only cJSON from the pinned ESP-IDF, not the whole SDK.
-      - name: cJSON from the pinned ESP-IDF
+      # The tests need only cJSON and mbedtls (the Mitsubishi Electric
+      # envelope's AES) from the pinned ESP-IDF, not the whole SDK.
+      - name: cJSON and mbedtls from the pinned ESP-IDF
         run: |
           . tools/sdk_versions.sh
           idf="$RUNNER_TEMP/esp-idf"
           git clone --depth 1 --branch "$KB_IDF_VERSION" --filter=blob:none --sparse \
             https://github.com/espressif/esp-idf.git "$idf"
-          git -C "$idf" sparse-checkout set components/json
-          git -C "$idf" submodule update --init --depth 1 components/json/cJSON
+          git -C "$idf" sparse-checkout set components/json components/mbedtls
+          git -C "$idf" submodule update --init --depth 1 components/json/cJSON components/mbedtls/mbedtls
           echo "IDF_PATH=$idf" >> "$GITHUB_ENV"
 
       - name: Run
