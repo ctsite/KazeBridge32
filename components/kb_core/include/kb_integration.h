@@ -29,6 +29,7 @@ typedef enum {
     KB_CRED_NONE = 0,
     KB_CRED_DIGITS,     // exactly `length` digits (Daikin BRP072C key: 13)
     KB_CRED_PASSWORD,   // free text up to `length` bytes (SkyFi password)
+    KB_CRED_ACCOUNT,    // the integration's account brings it: the page offers that sign-in
 } kb_cred_type_t;
 
 typedef struct {
@@ -86,7 +87,17 @@ typedef struct {
     // A signed-in account keeps a TLS connection open (a cloud session),
     // so it counts against the connection limit (kb_core_tls_keep_fits).
     bool keeps_tls;
+    // Sign-in takes a code the service sends (by email) after the user name
+    // and password: account_sign_in is called first without a code, sends
+    // for one and returns KB_ACCOUNT_CODE_SENT; the page then calls again
+    // with the code.
+    bool code_step;
 } kb_account_decl_t;
+
+// account_sign_in answers: the code is on its way (code_step), or the
+// service refuses to send more codes for now.
+#define KB_ACCOUNT_CODE_SENT ESP_ERR_NOT_FINISHED
+#define KB_ACCOUNT_TOO_MANY ESP_ERR_INVALID_STATE
 
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
 
@@ -152,9 +163,12 @@ typedef struct kb_integration {
     // Account (optional, only with `account` set). sign_in checks the
     // login and fills `doc` with what must be kept (it becomes the
     // account document; the password is kept in it too, so sign-in can be
-    // repeated). Return ESP_ERR_INVALID_ARG when the service rejected the
-    // login. start/stop run the account session around a sign-in.
-    esp_err_t (*account_sign_in)(const char *user, const char *password, cJSON *doc, char *err, size_t err_len);
+    // repeated, unless sign_in sets "pass" itself). Return
+    // ESP_ERR_INVALID_ARG when the service rejected the login (or the
+    // code). `code` is NULL, or the code the service sent (code_step).
+    // start/stop run the account session around a sign-in.
+    esp_err_t (*account_sign_in)(const char *user, const char *password, const char *code, cJSON *doc, char *err,
+                                 size_t err_len);
     esp_err_t (*account_start)(cJSON *doc);
     void (*account_stop)(void);
 } kb_integration_t;

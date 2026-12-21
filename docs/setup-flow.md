@@ -143,15 +143,17 @@ The choice is stored, and the platform starts at `pair`, once the devices are on
 
 ### discover
 
-The screen has one section per integration in the image, in the order `/api/info` lists them. Each section is headed by the brand's mark (its first letter on a tinted tile, not a vendor logo), its name, and how it finds devices: "On your network" or "Through your account". An image with one local integration drops the heading.
+The screen groups devices by how the bridge reaches them, not by brand (user's request, 2026-12-21, replacing one section per integration): with six brands and more, a section each for brands nobody uses filled the screen. Brands are marked with their first letter on a tinted tile, never a vendor logo.
 
-- **Title row.** While searching: "Searching for Devices" (or "…Air Conditioners" in a Daikin-only image). Then "Found N Devices". Below the lead line ("Connected to <network>. Choose which ones to add."), a single "Search Again" sits at the right of the list heading; it shows a spinner and is disabled while a search runs.
-- **A local section** (Daikin) shows skeleton rows while the search runs, then its devices, then "Enter IP Address", which opens the `probe` sheet for this brand. When nothing answered: "None found on this network."
-- **An account section** (Panasonic, Hitachi, Exosite) shows, until signed in, one line ("Sign in to list the devices on your <brand> account.") and a "Sign In" button that opens the `acct` sheet. While signing in: a spinner and "Signing in…". After sign-in: a "Signed in as <user>" row (tapping it offers sign-out), skeleton rows while the bridge reads the account's device list (a sign-in starts that by itself), then the account's devices. "No devices on this account." only when the list was read and is empty; when it couldn't be read, "Couldn't get the device list from <brand>." with "Search Again". If the account fails later: "Sign-in failed." with "Sign In Again".
-- **Device rows**, within a section ordered: ready to add, needing a key, already added, can't be used. Each row shows the device's own name, its protocol and address, and a cloud mark when the bridge reaches it through the vendor's cloud:
+- **Title row.** While searching: "Searching for Devices" (or "…Air Conditioners" in a Daikin-only image). Then "Found N Devices". Below the lead line ("Connected to <network>. Choose which ones to add."), "On your network" heads the first list, with a single "Search Again" at its right; it shows a spinner and is disabled while a search runs.
+- **On your network**: one list for every brand that searches the network (Daikin, Mitsubishi Heavy Industries, Dyson), and the devices of an account brand found there before its account is signed in. Rows name the brand before the protocol and address ("Daikin · DSIOT · 192.0.2.41") when the image has more than one brand. Skeleton rows while the search runs (one under the rows found so far), "None found on this network." when nothing answered. It ends with one "Enter IP Address" for every brand that can look at an address, which opens the `probe` sheet.
+- **A signed-in account** follows as its own section, in `/api/info` order: the brand's mark and name over "Signed in as <user>" (or "Signing in…", or "Sign-in failed." in red with "Sign In Again"), the whole heading a button that opens the `acct` sheet to sign out; then the account's devices, without the brand repeated in their rows. Skeleton rows while the bridge reads the account's device list (a sign-in starts that by itself). "No devices on this account." only when the list was read and is empty; when it couldn't be read, "Couldn't get the device list from <brand>." with "Search Again".
+- **Accounts not signed in** share one card under the lists, whatever their number: a cloud mark, "Devices on an app account", "Sign in with the account of the app you use for them, and they're listed here.", and "Sign In", which opens the `acctPick` sheet. In an image with a single account brand the card names it ("<brand> Account", "Sign in to list the devices on your <brand> account.") and opens its `acct` sheet directly. The card goes once every account is signed in.
+- **Device rows**, within a list ordered: ready to add, needing a key or a sign-in, already added, can't be used, and by brand in `/api/info` order within each. Each row shows the device's own name, its protocol and address, and a cloud mark when the bridge reaches it through the vendor's cloud:
   - **Ready**: a switch to include it. Ready devices start switched on.
   - **Needs adapter key** or **Needs password**: a warning badge and a button that opens the `key` sheet. No switch until the key is verified.
   - **Key verified**: a success badge and the switch, switched on.
+  - **Needs the brand's account**: a device found on the network whose password comes from its brand's account (a Dyson): a warning badge, "Needs your <brand> account", and "Sign In", which opens that brand's `acct` sheet. After the sign-in the device moves to the account's section, ready to add.
   - **Added**: a badge; it is already on this bridge.
   - **Cloud-only adapter**: dimmed, "Works only through its maker's cloud, which this bridge doesn't use." No switch. Listed so people understand why the unit is missing later.
   - **Not supported**: a device on a signed-in account that this firmware can't control, such as a washer, dimmed with "This firmware can't control it." No switch. Every device an account returns is listed (owner's decision, 2026-12-15).
@@ -173,11 +175,17 @@ This is the generic credential sheet, configured by the integration's declared c
 
 A SkyFi adapter asks for its password instead, in a password field.
 
+### acctPick (bottom sheet)
+
+- Title "Sign In with an App Account". Lead: "Choose the app you use for your devices. The bridge lists the devices on that account."
+- One row per brand that signs in, in `/api/info` order, led by the name of the app people use, from the string tables (`app.<integration>`: Panasonic Smart App, 雲端智慧控 (airCloud Home), 和泰智慧家 (HOTAI Smart Home), AIRMON iLIVING, MyDyson), with the brand's mark and name under it, since people know their app better than the platform behind it (HOTAI Smart Home runs on Exosite's). A brand without an app name in the tables shows its own name. A signed-in account carries a "Signed in" badge. A row opens the `acct` sheet, whose left button then reads "Back" and returns here. "Close" ends the list.
+
 ### acct (bottom sheet)
 
-- Title "Sign In to <brand>". Lead: the bridge uses this account to find the brand's devices, and to reach them when they can't be reached on the network.
+- Title "Sign In to <brand>". Lead: the bridge uses this account to find the brand's devices, and to reach them when they can't be reached on the network. A brand may say otherwise in the tables (`acctLead.<integration>`): Dyson's says the bridge reads the devices and their local passwords from the account and then controls them on the network only.
 - The integration's user field (email, phone number or username, with the matching keyboard) and a password field. "Cancel" and "Sign In" sit under the fields; "Sign In" shows "Signing in…" while the bridge waits for the vendor (up to 45 seconds).
-- Under the buttons, with a lock icon: "Your password is kept on this bridge and sent only to <brand>'s servers."
+- Under the buttons, with a lock icon: "Your password is kept on this bridge and sent only to <brand>'s servers." For a brand that keeps no password ("Your password is sent only to <brand>'s servers, and isn't kept on this bridge.").
+- **A brand whose sign-in takes an emailed code** (`account.code`, Dyson; user's request, 2026-12-21): the button reads "Continue" ("Sending code…" while it waits). Once the service sent the code, the sheet turns to "Enter the Code": "<brand> emailed a code to <user>. It can take a minute to arrive.", a numeric field with one-time-code autofill, "Back" (to the user name and password) and "Sign In", and "Send a New Code" under them. A wrong code or password: "That code or the password didn't work. Check both, or send a new code." When the service refuses more codes: "<brand> isn't sending more codes right now. Try again in a few minutes." The bridge never asks for a code by itself.
 - A brand may add a tip, taken from the string tables (`acctTip.<integration>`). Panasonic's: the app on the phone may be signed out while the bridge uses the same account, and a second account that the main one shares its devices with avoids that.
 - Errors in the sheet: the details were rejected; the brand's servers couldn't be reached.
 - Opened on a signed-in account, the sheet asks "Sign Out of <brand>?" and says what follows: "Its 3 devices are removed from this bridge and from Apple Home, along with their rooms and automations there." ("None of its devices are on this bridge." when it has none). Signing out removes them, as removing each would, so they leave HomeKit, Matter and MQTT too (user's decision, 2026-12-19, replacing "the devices stay on the bridge"). Only signing out does this: a rejected password or an expired session never removes anything. "Sign Out" is red.
@@ -185,8 +193,8 @@ A SkyFi adapter asks for its password instead, in a password field.
 
 ### probe (bottom sheet)
 
-- Title "Add by IP Address", for a device that search can't find, for example on another subnet. It is opened from a brand's section, so it needs no brand picker.
-- One address field ("Look Up"). While the bridge asks, a spinner and "Looking at <address>…". Found: the sheet closes and the device appears in its section. Not found: "Nothing answered at <address>."
+- Title "Add by IP Address", for a device that search can't find, for example on another subnet. It is opened from the one "Enter IP Address" row; with more than one brand that can look at an address, the sheet first lists them ("Brand", one row each with its mark, a tick on the chosen one), and Look Up waits for a choice. With one, it needs no choice.
+- One address field ("Look Up"). While the bridge asks, a spinner and "Looking at <address>…". Found: the sheet closes and the device appears in the list. Not found: "Nothing answered at <address>."
 
 ### pair
 

@@ -39,7 +39,8 @@ static void airmon_close(kb_unit_t *unit, void *drv)
     am_unit_close(drv);
 }
 
-static esp_err_t airmon_sign_in(const char *user, const char *password, cJSON *doc, char *err, size_t err_len)
+static esp_err_t airmon_sign_in(const char *user, const char *password, const char *code, cJSON *doc, char *err,
+                                size_t err_len)
 {
     // kb_core keeps the user and password in the account document; the
     // refresh token goes to the token document.

@@ -35,7 +35,8 @@ static void hitachi_close(kb_unit_t *unit, void *drv)
     hi_unit_close(drv);
 }
 
-static esp_err_t hitachi_sign_in(const char *user, const char *password, cJSON *doc, char *err, size_t err_len)
+static esp_err_t hitachi_sign_in(const char *user, const char *password, const char *code, cJSON *doc, char *err,
+                                 size_t err_len)
 {
     // kb_core keeps the user and password in the account document itself;
     // the refresh token goes to the token document.

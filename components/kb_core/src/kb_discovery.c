@@ -399,7 +399,9 @@ cJSON *kb_core_candidates_json(void)
         // whether it was a key or a password.
         if (c->credential.type != KB_CRED_NONE) {
             cJSON *cr = cJSON_AddObjectToObject(o, "credential");
-            cJSON_AddStringToObject(cr, "type", c->credential.type == KB_CRED_DIGITS ? "digits" : "password");
+            cJSON_AddStringToObject(cr, "type", c->credential.type == KB_CRED_DIGITS    ? "digits"
+                                                : c->credential.type == KB_CRED_ACCOUNT ? "account"
+                                                                                        : "password");
             cJSON_AddNumberToObject(cr, "length", c->credential.length);
         } else {
             cJSON_AddNullToObject(o, "credential");

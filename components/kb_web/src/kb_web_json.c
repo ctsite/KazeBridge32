@@ -254,6 +254,7 @@ cJSON *json_account(const kb_integration_t *in, bool with_user)
     kb_account_state_t st = kb_core_account_state(in->id, user, sizeof(user));
     cJSON_AddStringToObject(a, "user_label", in->account->user_label ? in->account->user_label : "email");
     cJSON_AddStringToObject(a, "state", kb_account_state_name(st));
+    cJSON_AddBoolToObject(a, "code", in->account->code_step);
     add_str_or_null(a, "user", with_user ? user : NULL);
     return a;
 }

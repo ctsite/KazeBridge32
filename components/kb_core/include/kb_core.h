@@ -191,9 +191,11 @@ typedef enum {
 const char *kb_account_state_name(kb_account_state_t s);
 
 esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password,
-                                  char *err, size_t err_len);
+                                  const char *code, char *err, size_t err_len);
 // ESP_ERR_NOT_ALLOWED: the account would go past the connection limit
-// (kb_core_tls_keep_fits); nothing is sent.
+// (kb_core_tls_keep_fits); nothing is sent. KB_ACCOUNT_CODE_SENT: the
+// service sent a code, to be passed in a second call (code_step);
+// KB_ACCOUNT_TOO_MANY: it refuses to send more for now.
 // Signing out also removes the integration's units, and so takes them out
 // of HomeKit, Matter and MQTT; *removed (may be NULL) is how many went.
 esp_err_t kb_core_account_sign_out(const char *integration, int *removed);

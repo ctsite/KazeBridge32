@@ -33,7 +33,8 @@ static void exosite_close(kb_unit_t *unit, void *drv)
     ex_unit_close(drv);
 }
 
-static esp_err_t exosite_sign_in(const char *user, const char *password, cJSON *doc, char *err, size_t err_len)
+static esp_err_t exosite_sign_in(const char *user, const char *password, const char *code, cJSON *doc, char *err,
+                                 size_t err_len)
 {
     // kb_core keeps the user and password in the account document; the
     // app that took the login goes there too, the token to the token

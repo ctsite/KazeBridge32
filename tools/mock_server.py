@@ -229,6 +229,8 @@ class Bridge:
                 {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email"},
                 {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
                 {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email"},
+                # Sign-in takes a code Dyson emails (account.code).
+                {"id": "dyson", "brand": "Dyson", "probe": False, "account": "email", "code": True},
             ]
             start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
                      "error": ("error", "me@example.com")}[sc["accounts"]]
@@ -336,12 +338,21 @@ class Bridge:
             "airmon": [
                 ("airmon:020000c10001", "Master Bedroom", "AIRMON", None, "ready", None, True),
             ],
+            # Found on the network by mDNS; until the account is signed in,
+            # their passwords are unknown and the page offers the sign-in.
+            "dyson": [
+                ("dyson:mock-tp-0001", "Pure Cool", "Dyson", "192.0.2.81", "ready", None, False),
+                ("dyson:mock-hp-0002", "Pure Hot+Cool", "Dyson", "192.0.2.82", "ready", None, False),
+            ] if self.accounts.get("dyson", {}).get("state") == "connected" else [
+                ("dyson:mock-tp-0001", "Dyson TP04", "Dyson", "192.0.2.81", "needs_credential", {"type": "account"}, False),
+                ("dyson:mock-hp-0002", "Dyson HP04", "Dyson", "192.0.2.82", "needs_credential", {"type": "account"}, False),
+            ],
         }[integration]
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
-                 "02000000e0010000000000aa": "dehumidifier"}
+                 "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
-                 "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON"}[integration]
+                 "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON", "dyson": "Dyson"}[integration]
         out = []
         for cid, name, proto, ip, status, cred, cloud in base:
             out.append({
@@ -441,7 +452,8 @@ class Bridge:
             if g["account"]:
                 a = self.accounts[g["id"]]
                 # The user name only goes to a signed-in page, as on the bridge.
-                acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None}
+                acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
+                        "code": bool(g.get("code"))}
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,
                          "units": sum(1 for u in self.units if u["integration"] == g["id"])})
         # After setup the bridge stays on its saved network while it tries
@@ -1035,6 +1047,9 @@ class Handler(BaseHTTPRequestHandler):
         for g in b.integrations:
             if g["account"]:
                 if b.accounts[g["id"]]["state"] != "connected":
+                    # Dyson's are found on the network too, waiting for the account.
+                    if g["id"] == "dyson":
+                        found += b.all_candidates(g["id"])
                     continue
                 if b.sc["devlist"] != "ok":
                     if b.sc["devlist"] == "failed":
@@ -1185,10 +1200,20 @@ class Handler(BaseHTTPRequestHandler):
         if gid in KEEPS_TLS and not b.tls_keep_fits(gid):
             b.log("W", "cloud", "%s account: not signed in, the connection limit is reached" % gid)
             return self.err(409, "connection_limit")
+        code_step = any(g["id"] == gid and g.get("code") for g in b.integrations)
+        if code_step and not d.get("code"):
+            # The first step: the service emails a code.
+            time.sleep(1.0)
+            if b.sc["account"] == "unreachable":
+                return self.err(504, "unreachable")
+            b.log("I", "cloud", "%s account: the service sent a code" % gid)
+            return self.send(202, {"step": "code"})
         a.update(state="connecting")
         b.emit({"type": "account", "integration": gid, "state": "connecting"})
         time.sleep(1.5)
         outcome = b.sc["account"]
+        if code_step and str(d.get("code")) == "000000":
+            outcome = "rejected"
         if outcome != "ok":
             a.update(state="error")
             b.emit({"type": "account", "integration": gid, "state": "error"})

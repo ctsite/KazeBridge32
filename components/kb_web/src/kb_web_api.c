@@ -537,16 +537,24 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
     cJSON *b = web_read_json(ctx->req);
     const char *user = kb_json_str(b, "user", NULL);
     const char *pass = kb_json_str(b, "password", NULL);
+    const char *code = kb_json_str(b, "code", NULL);
     if (!user || !pass || !user[0] || !pass[0]) {
         cJSON_Delete(b);
         return bad(ctx);
     }
     char why[64] = "";
-    esp_err_t err = kb_core_account_sign_in(integ, user, pass, why, sizeof(why));
+    esp_err_t err = kb_core_account_sign_in(integ, user, pass, code && code[0] ? code : NULL, why, sizeof(why));
     cJSON_Delete(b);
     switch (err) {
     case ESP_OK:
         return ok(ctx, 200);
+    case KB_ACCOUNT_CODE_SENT: {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "step", "code");
+        return web_json(ctx->req, 202, o);
+    }
+    case KB_ACCOUNT_TOO_MANY:
+        return web_error(ctx->req, 429, "too_many_codes");
     case ESP_ERR_INVALID_ARG:
         return web_error(ctx->req, 403, "account_rejected");
     case ESP_ERR_NOT_FOUND:

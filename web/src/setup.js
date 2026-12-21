@@ -232,61 +232,76 @@ function refreshInfo() {
   return api('GET', '/api/info', undefined, {quiet: 1}).then(function (r) { if (r.ok) setInfo(r.data); R(); });
 }
 
-// One section per integration, in the order /api/info lists them, each
-// showing how it finds devices: a local search with "Enter IP Address", or
-// an account to sign in to (docs/setup-flow.md#discover).
-function groups() {
-  var l = integrations().slice(), seen = {};
-  l.forEach(function (g) { seen[g.id] = 1; });
-  cands().forEach(function (c) {
-    if (!seen[c.integration]) { seen[c.integration] = 1; l.push({id: c.integration, brand: c.brand}); }
-  });
-  return l;
+// Devices are grouped by how the bridge reaches them, not by brand (user's
+// request, 2026-12-21): what answered on the network in one list, then each
+// signed-in account with its devices, then one card to sign in to another
+// app's account. Brands nobody uses take no room, however many the image
+// has (docs/setup-flow.md#discover).
+function viaAcct(c) {
+  var g = integration(c.integration), a = g && g.account;
+  return !!a && (a.state || 'none') !== 'none' && !(c.credential && c.credential.type === 'account');
 }
-// Within a section: what can be added first, then what needs a key, what
-// is added, and what can't be used.
+function intOrder(id) {
+  var l = integrations();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return i;
+  return l.length;
+}
+// What can be added first, then what needs a key or a sign-in, what is
+// added, and what can't be used; brands in /api/info order within each.
 function rank(c) { return selectable(c) ? 0 : c.added ? 2 : c.status === 'unsupported' ? 3 : 1; }
 function sorted(list) {
-  return list.map(function (c, i) { return [rank(c), i, c]; })
-    .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+  return list.map(function (c, i) { return [rank(c), intOrder(c.integration), i, c]; })
+    .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (x) { return x[3]; });
 }
-function skel(label) {
+// n skeleton rows (2 when not given) while a list loads.
+function skel(label, n) {
   var r = '<div class="r sk" aria-hidden="true"><span class="tile"></span><span class="tx"><i></i><i></i></span></div>';
-  return '<div role="status" aria-label="' + esc(label) + '">' + r + r + '</div>';
+  return '<div role="status" aria-label="' + esc(label) + '">' + new Array((n || 2) + 1).join(r) + '</div>';
+}
+function noteRow(text, cls) { return '<div class="r"><span class="tx t2' + (cls ? ' ' + cls : '') + '" style="margin:0">' + esc(text) + '</span></div>'; }
+function acctIds(st) {
+  return integrations().filter(function (g) { return g.account && (st ? (g.account.state || 'none') === st : true); });
 }
 
-function section(g, list, run, m) {
-  var a = g.account, st = a && (a.state || 'none'), rows = '';
-  var h = '<section class="sec">';
-  if (m || a) {
-    h += '<div class="sh">' + mono(g.brand) + '<span class="tx"><span class="t1">' + esc(g.brand) + '</span><span class="t2">' +
-      T(a ? 'srcAcct' : 'srcLocal') + '</span></span></div>';
+// Everything found on the network, every brand in one list.
+function netCard(list, run, m) {
+  var rows = sorted(list).map(candRow).join('');
+  if (!list.length) rows += run ? skel(t(m ? 'findingTextAny' : 'findingText')) : noteRow(t('noneHere'));
+  else if (run) rows += skel(t(m ? 'findingTextAny' : 'findingText'), 1);
+  if (integrations().some(function (g) { return g.probe; })) rows += link(t('probeOpen'), 'probe', '', '', ic('plus', 22));
+  return card(rows, 't0');
+}
+// A signed-in account: its name heads its devices; tapping it offers sign-out.
+function acctSection(g, list, run) {
+  var a = g.account, st = a.state, rows = '';
+  var sub = st === 'connecting' ? t('acctConnecting') : st === 'error' ? t('acctError') : t('acctAs', {user: a.user || ''});
+  var h = '<section class="sec"><button type="button" class="sh shb" data-a="acct" data-v="' + esc(g.id) + '">' + mono(g.brand) +
+    '<span class="tx"><span class="t1">' + esc(g.brand) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' + esc(sub) + '</span></span>' +
+    (st === 'connecting' ? spin(20) : CHEV) + '</button>';
+  if (st === 'error') {
+    rows += '<div class="r"><span class="tx bad" style="margin:0">' + T('acctError') + '</span>' +
+      '<button type="button" class="pill" data-a="acct" data-v="' + esc(g.id) + '">' + T('acctAgain') + '</button></div>';
   }
-  if (a) {
-    if (st === 'none') {
-      rows += '<div class="r"><span class="tx t2" style="margin:0">' + T('acctHint', {brand: g.brand}) + '</span>' +
-        '<button type="button" class="pill" data-a="acct" data-v="' + esc(g.id) + '">' + T('signIn') + '</button></div>';
-    } else if (st === 'connecting') {
-      rows += '<div class="r">' + spin(20) + '<span class="tx">' + T('acctConnecting') + '</span></div>';
-    } else if (st === 'error') {
-      rows += '<div class="r"><span class="tx bad">' + T('acctError') + '</span>' +
-        '<button type="button" class="pill" data-a="acct" data-v="' + esc(g.id) + '">' + T('acctAgain') + '</button></div>';
-    } else {
-      rows += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '"><span class="tx"><span class="t2" style="margin:0">' +
-        T('acctAs', {user: a.user || ''}) + '</span></span>' + CHEV + '</button>';
-    }
-  }
-  rows += sorted(list).map(candRow).join('');
-  if (!list.length && (!a || st === 'connected')) {
+  rows += sorted(list).map(function (c) { return candRow(c, true); }).join('');
+  if (!list.length && st === 'connected') {
     // "No devices on this account" only for a list that was read and came back empty.
-    var failed = a && S.disc && (S.disc.failed || []).indexOf(g.id) >= 0;
-    rows += run ? skel(t(m ? 'findingTextAny' : 'findingText')) : failed ?
+    var failed = S.disc && (S.disc.failed || []).indexOf(g.id) >= 0;
+    rows += run ? skel(t('findingTextAny')) : failed ?
       '<div class="r"><span class="tx bad" style="margin:0">' + T('acctListFail', {brand: g.brand}) + '</span>' +
-        '<button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>' :
-      '<div class="r"><span class="tx t2" style="margin:0">' + T(a ? 'acctNone' : 'noneHere') + '</span></div>';
+        '<button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>' : noteRow(t('acctNone'));
   }
-  if (g.probe) rows += link(t('probeOpen'), 'probe', g.id, '', ic('plus', 22));
-  return h + card(rows, 't0') + '</section>';
+  return h + (rows ? card(rows, 't0') : '') + '</section>';
+}
+// One way in to every account not signed in, however many brands there are.
+function acctAddCard() {
+  var none = acctIds('none');
+  if (!none.length) return '';
+  var one = none.length === 1 && acctIds().length === 1 ? none[0] : null;
+  return card('<div class="r addacct"><span class="tile">' + ic('cloud', 24) + '</span><span class="tx"><span class="t1">' +
+    T(one ? 'acctName' : 'acctAddT', {brand: one ? one.brand : ''}) + '</span><span class="t2">' +
+    T(one ? 'acctHint' : 'acctAddL', {brand: one ? one.brand : ''}) + '</span></span>' +
+    '<button type="button" class="pill" data-a="' + (one ? 'acct' : 'acctPick') + '"' + (one ? ' data-v="' + esc(one.id) + '"' : '') + '>' +
+    T('signIn') + '</button></div>', 'mt');
 }
 
 V.discover = V.add = function () {
@@ -294,31 +309,41 @@ V.discover = V.add = function () {
   var title = adding ? t('addTitle') : run ? t(m ? 'discFindingAny' : 'discFinding') : tn(m ? 'foundAny' : 'found', c.length);
   var lead = adding || !S.info.wifi_ssid ? t('addLead') : t('discLead', {net: S.info.wifi_ssid});
   if (S.info.edition === 'reduced') lead += ' ' + t('discReduced');
+  var net = c.filter(function (x) { return !viaAcct(x); });
   var h = head(title, lead) +
-    '<div class="lh"><span>' + T(m ? 'sumUnitsAny' : 'sumUnits') + '</span><button type="button" class="tl" data-a="disc"' + dis(run) + '>' +
-    (run ? spin(16) + ' ' : '') + T('searchAgain') + '</button></div>';
-  groups().forEach(function (g) {
-    h += section(g, c.filter(function (x) { return x.integration === g.id; }), run, m);
+    '<div class="lh"><span>' + T('srcLocal') + '</span><button type="button" class="tl" data-a="disc"' + dis(run) + '>' +
+    (run ? spin(16) + ' ' : '') + T('searchAgain') + '</button></div>' + netCard(net, run, m);
+  integrations().forEach(function (g) {
+    if (g.account && (g.account.state || 'none') !== 'none') {
+      h += acctSection(g, c.filter(function (x) { return x.integration === g.id && viaAcct(x); }), run);
+    }
   });
+  h += acctAddCard();
   if (!c.length && !run) h += '<p class="note">' + T(m ? 'noneFoundAny' : 'noneFound') + '</p>';
   var n = c.filter(isSel).length, anyAdded = c.some(function (x) { return x.added; });
   var label = n ? tn(m ? 'addAny' : 'add', n) : anyAdded && !adding ? t('cont') : t('pickOne');
   return h + '<div class="grow"></div><div class="dock">' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add}) + '</div>';
 };
 
-function candRow(c) {
-  var unsup = c.status === 'unsupported', cr = c.credential || {}, pw = cr.type === 'password';
+// A device: its own name, then (with several brands) the brand, its
+// protocol and address. One that needs its brand's account offers that
+// sign-in in place.
+function candRow(c, inAcct) {
+  var unsup = c.status === 'unsupported', cr = c.credential || {}, pw = cr.type === 'password', ac = cr.type === 'account';
   var needKey = c.status === 'needs_credential' && !c.credential_ok && !c.added;
-  var meta = [c.protocol, c.ip].filter(function (x) { return x; }).join(' · ');
+  var g = integration(c.integration) || {brand: c.brand};
+  var b = multi() && !inAcct ? g.brand || c.brand : '';
+  var meta = [b, c.protocol !== b ? c.protocol : '', c.ip].filter(function (x) { return x; }).join(' · ');
   var h = '<div class="r' + (unsup ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind) + '</span><span class="tx">' +
     '<span class="t1 el"' + langAttr(c.name) + '>' + esc(c.name) + '</span><span class="t2">' + esc(meta) + cloudMark(c.cloud) + '</span>';
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
-  else if (needKey) h += '<span class="bdg bw">' + T(pw ? 'needPw' : 'needKey') + '</span>';
+  else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
   if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : 'cantUse') + '</span>';
   else if (platHides(c.kind)) h += '<span class="t2" style="color:var(--warn)">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
-  if (needKey) h += '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
+  if (needKey && ac) h += '<button type="button" class="pill" data-a="acct" data-v="' + esc(c.integration) + '">' + T('signIn') + '</button>';
+  else if (needKey) h += '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
   else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
   return h + '</div>';
 }
@@ -386,19 +411,24 @@ A.verify = function () {
 
 // ---- account sign-in ------------------------------------------------------------
 
-// The Accounts group on Status: one row per brand that signs in.
+// The Accounts group on Status: the accounts in use, and one row to sign
+// in to another app's, however many brands the image has.
 function accountRows() {
-  var h = '';
-  integrations().forEach(function (g) {
-    var a = g.account;
-    if (!a) return;
-    var st = a.state || 'none';
-    var sub = st === 'connected' ? t('acctAs', {user: a.user || ''}) : st === 'connecting' ? t('acctConnecting') : st === 'error' ? t('acctError') : t('acctNot');
+  var h = '', all = acctIds(), none = acctIds('none');
+  if (!all.length) return '';
+  all.forEach(function (g) {
+    var st = g.account.state || 'none';
+    if (st === 'none') return;
+    var sub = st === 'connected' ? t('acctAs', {user: g.account.user || ''}) : st === 'connecting' ? t('acctConnecting') : t('acctError');
     h += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '">' + mono(g.brand) + '<span class="tx">' +
       '<span class="t1" style="font-size:16px">' + T('acctName', {brand: g.brand}) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
       esc(sub) + '</span></span>' + (st === 'connecting' ? spin(20) : CHEV) + '</button>';
   });
-  return h ? hd(t('acctHd')) + card(h, 't0') : '';
+  if (none.length) {
+    var one = all.length === 1 ? none[0] : null;
+    h += link(one ? t('signInTo', {brand: one.brand}) : t(none.length < all.length ? 'acctMore' : 'acctFirst'), one ? 'acct' : 'acctPick', one ? one.id : '', '', ic('plus', 22));
+  }
+  return hd(t('acctHd')) + card(h, 't0');
 }
 // An account the bridge can no longer sign in to, shown above the units.
 function accountAlerts() {
@@ -407,17 +437,37 @@ function accountAlerts() {
       '<span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + T('acctAlert', {brand: g.brand}) + '</span>' + CHEV + '</button>';
   }).join('');
 }
-A.acct = function (id) {
+// Which app's account: people know their app better than the platform
+// behind it (HOTAI Smart Home, not Exosite), so each row leads with the
+// app's name from the tables (app.<integration>), the brand under it.
+A.acctPick = function () { S.sheet = {k: 'acctPick'}; };
+SHEETS.acctPick = function () {
+  var rows = acctIds().map(function (g) {
+    var on = (g.account.state || 'none') !== 'none', app = 'app.' + g.id;
+    return '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '" data-from="pick">' + mono(g.brand) + '<span class="tx">' +
+      '<span class="t1">' + esc(app in BASE ? t(app) : g.brand) + '</span><span class="t2">' + esc(g.brand) + '</span>' +
+      (on ? '<span class="bdg bo">' + T('signedIn') + '</span>' : '') + '</span>' + CHEV + '</button>';
+  }).join('');
+  return sheetHead(t('pickTitle'), t('pickLead')) + card(rows, 't0 mt') +
+    '<div class="row2" style="margin-top:22px">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) + '</div>';
+};
+A.acct = function (id, el) {
   S.v.acu = '';
   S.v.acp = '';
+  S.v.acc = '';
   S.show.acp = false;
-  S.sheet = {k: 'acct', id: id};
+  S.sheet = {k: 'acct', id: id, back: !!(el && el.getAttribute && el.getAttribute('data-from'))};
   var g = integration(id);
   if (!g.account || g.account.state !== 'connected') S.focusId = 'acu';
   // The count of devices a sign-out removes comes with /api/info, which
   // adding or removing units doesn't refresh.
   else refreshInfo();
 };
+A.acctBack = function () { A.acctPick(); };
+A.acctStep1 = function () { var sh = S.sheet; sh.step = null; sh.err = null; sh.bad = false; S.focusId = 'acp'; };
+function acctBtns(label, o, sh) {
+  return '<div class="row2" style="margin-top:22px">' + btn(t(sh.back ? 'back' : 'cancel'), sh.back ? 'acctBack' : 'close', {cls: 'b2'}) + btn(label, null, o) + '</div>';
+}
 SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
   if (a.state === 'connected') {
@@ -427,35 +477,57 @@ SHEETS.acct = function (sh) {
       '<p class="note">' + Tn('acctOutLead', g.units || 0, {brand: g.brand, app: app}) + '</p>' +
       sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy});
   }
+  if (sh.step === 'code') {
+    // The second step of a sign-in that takes an emailed code.
+    var cv = (S.v.acc || '').trim();
+    return sheetHead(t('codeTitle'), t('codeLead', {brand: g.brand, user: S.v.acu || ''})) + '<form data-f="acctIn" class="col">' +
+      '<label class="lbl" for="acc">' + T('codeLabel') + '</label>' +
+      inp('acc', {cls: 'in key', mode: 'numeric', ac: 'one-time-code', max: 12, bad: sh.bad}) + errLine(sh.err) +
+      '<div class="row2" style="margin-top:22px">' + btn(t('back'), 'acctStep1', {cls: 'b2'}) +
+      btn(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !cv || sh.busy}) + '</div>' +
+      '<button type="button" class="tl ctr" data-a="acctResend"' + dis(sh.busy) + '>' + T('codeAgain') + '</button></form>';
+  }
   var ready = (S.v.acu || '').length && (S.v.acp || '').length;
-  return sheetHead(t('acctTitle', {brand: g.brand}), t('acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
+  var lead = 'acctLead.' + sh.id;
+  return sheetHead(t('acctTitle', {brand: g.brand}), t(lead in BASE ? lead : 'acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
     '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : 'acctUser') + '</label>' +
     inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: sh.bad}) +
     '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', pw: 1, ac: 'current-password', bad: sh.bad}) +
-    errLine(sh.err) + sheetBtns(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !ready || sh.busy}) +
-    '<p class="note priv">' + ic('lock', 16) + '<span>' + T('acctPriv', {brand: g.brand}) + '</span></p>' +
+    errLine(sh.err) + acctBtns(sh.busy ? t(a.code ? 'codeSending' : 'signingIn') : t(a.code ? 'cont' : 'signIn'), {type: 'submit', off: !ready || sh.busy}, sh) +
+    '<p class="note priv">' + ic('lock', 16) + '<span>' + T(a.code ? 'acctPrivCode' : 'acctPriv', {brand: g.brand}) + '</span></p>' +
     (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '') + '</form>';
 };
 // Signing in or out changes the brand's section and its devices.
 function acctChanged() {
   refreshInfo().then(function () { return S.scr === 'discover' || S.scr === 'add' ? loadDisc() : null; }).then(R);
 }
+A.acctResend = function () { var sh = S.sheet; sh.step = null; S.v.acc = ''; A.acctIn(); };
 A.acctIn = function () {
-  var sh = S.sheet, g = integration(sh.id);
+  var sh = S.sheet, g = integration(sh.id), code = sh.step === 'code' ? (S.v.acc || '').replace(/\s+/g, '') : '';
   sh.busy = true;
   sh.err = null;
+  var body = {user: S.v.acu, password: S.v.acp};
+  if (code) body.code = code;
   // The bridge gives the vendor's cloud up to 45 s to sign in.
-  api('POST', '/api/accounts/' + enc(sh.id), {user: S.v.acu, password: S.v.acp}, {timeout: 55000}).then(function (r) {
+  api('POST', '/api/accounts/' + enc(sh.id), body, {timeout: 55000}).then(function (r) {
     sh.busy = false;
-    if (r.ok) {
+    if (r.ok && r.data && r.data.step === 'code') {
+      // The service emailed a code: the sheet asks for it.
+      sh.step = 'code';
+      sh.bad = false;
+      S.v.acc = '';
+      S.focusId = 'acc';
+    } else if (r.ok) {
       if (S.sheet === sh) S.sheet = null;
       S.v.acp = '';
+      S.v.acc = '';
       acctChanged();
       toast(t('acctOk', {brand: g.brand}));
     } else {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
-      sh.err = sh.bad ? t('acctRejected') : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) : errText(r);
+      sh.err = sh.bad ? t(code ? 'codeRejected' : 'acctRejected') : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
+        r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) : errText(r);
     }
     R();
   });
@@ -476,19 +548,29 @@ A.acctOut = function () {
 
 // ---- add by address -------------------------------------------------------------
 
-// Opened from a brand's section, so the brand is known.
+// One "Enter IP Address" for every brand that can look at an address; with
+// more than one, the sheet asks which brand first.
+function probeIds() { return integrations().filter(function (g) { return g.probe; }); }
 function probing() { return S.sheet && S.sheet.k === 'probe' && S.sheet.busy; }
-A.probe = function (id) {
+A.probe = function () {
+  var l = probeIds();
   S.v.pra = '';
-  S.sheet = {k: 'probe', id: id};
-  S.focusId = 'pra';
+  S.sheet = {k: 'probe', id: l.length === 1 ? l[0].id : null};
+  S.focusId = l.length === 1 ? 'pra' : null;
 };
+A.prb = function (id) { if (S.sheet && S.sheet.k === 'probe' && !S.sheet.busy) { S.sheet.id = id; S.sheet.err = null; } };
 SHEETS.probe = function (sh) {
-  var g = integration(sh.id) || {}, h = sheetHead(t('probeTitle'), t('probeLead')) + '<form data-f="probeGo" class="col">';
-  if (multi()) h += '<div class="sh" style="margin-top:14px">' + mono(g.brand) + '<span class="t1">' + esc(g.brand) + '</span></div>';
+  var l = probeIds(), h = sheetHead(t('probeTitle'), t('probeLead')) + '<form data-f="probeGo" class="col">';
+  if (l.length > 1) {
+    h += '<div class="lbl" id="prb-l">' + T('probeBrand') + '</div><div class="card t0" role="radiogroup" aria-labelledby="prb-l">' + l.map(function (g) {
+      var on = sh.id === g.id;
+      return '<button type="button" class="r" role="radio" aria-checked="' + on + '" data-a="prb" data-v="' + esc(g.id) + '">' + mono(g.brand) +
+        '<span class="tx t1">' + esc(g.brand) + '</span>' + (on ? '<span style="color:var(--accent)">' + ic('tick', 20) + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
   h += '<label class="lbl" for="pra">' + T('probeLabel') + '</label>' + inp('pra', {cls: 'in', mode: 'url', ph: t('probePh'), bad: !!sh.err, max: 63}) +
     (sh.busy ? '<div class="live" style="margin-top:10px">' + spin(16) + '<span>' + T('probing', {address: sh.addr}) + '</span></div>' : errLine(sh.err));
-  return h + sheetBtns(t('probeBtn'), null, {type: 'submit', off: !(S.v.pra || '').trim() || sh.busy}) + '</form>';
+  return h + sheetBtns(t('probeBtn'), null, {type: 'submit', off: !sh.id || !(S.v.pra || '').trim() || sh.busy}) + '</form>';
 };
 A.probeGo = function () {
   var sh = S.sheet, addr = (S.v.pra || '').trim();

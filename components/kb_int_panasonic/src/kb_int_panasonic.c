@@ -385,7 +385,8 @@ static esp_err_t pn_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
 
 // ---- Account ----------------------------------------------------------------------------
 
-static esp_err_t pn_account_sign_in(const char *user, const char *password, cJSON *doc, char *err, size_t err_len)
+static esp_err_t pn_account_sign_in(const char *user, const char *password, const char *code, cJSON *doc, char *err,
+                                    size_t err_len)
 {
     // kb_core keeps the user and password in the account document; the
     // tokens go to their own document, which backups leave out.

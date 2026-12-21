@@ -99,6 +99,12 @@ a.r.lnk { text-decoration: none; }
 .sh { display: flex; align-items: center; gap: 12px; margin: 22px 4px 10px; }
 .sh .t1 { display: block; font-size: 17px; font-weight: 600; }
 .sh .t2 { display: block; font-size: 13px; color: var(--sub); }
+.shb { width: calc(100% - 8px); min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.shb .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shb svg:last-child { color: var(--mute); }
+.addacct .t1 { font-weight: 600; }
+.addacct .t2 { line-height: 1.35; }
+.tl.ctr { align-self: center; margin-top: 8px; }
 .sk .tile { background: var(--fill); }
 .sk i { display: block; height: 11px; width: 58%; border-radius: 6px; background: var(--fill); animation: pulse 1.4s ease-in-out infinite; }
 .sk i + i { width: 34%; margin-top: 9px; }

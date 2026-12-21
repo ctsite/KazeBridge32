@@ -1581,6 +1581,7 @@ typedef struct {
     const kb_integration_t *integ;
     char user[96];
     char password[96];
+    char code[16];
     char err[64];
 } sign_in_job_t;
 
@@ -1588,6 +1589,7 @@ static void sign_in_drop(void *arg)
 {
     sign_in_job_t *job = arg;
     memset(job->password, 0, sizeof(job->password));
+    memset(job->code, 0, sizeof(job->code));
     free(job);
 }
 
@@ -1595,7 +1597,8 @@ static esp_err_t sign_in_work(void *arg)
 {
     sign_in_job_t *job = arg;
     cJSON *doc = cJSON_CreateObject();
-    esp_err_t err = job->integ->account_sign_in(job->user, job->password, doc, job->err, sizeof(job->err));
+    esp_err_t err = job->integ->account_sign_in(job->user, job->password, job->code[0] ? job->code : NULL, doc, job->err,
+                                                sizeof(job->err));
     if (err == ESP_OK) {
         if (!cJSON_GetObjectItemCaseSensitive(doc, "user")) {
             kb_json_set_str(doc, "user", job->user);
@@ -1621,8 +1624,8 @@ static esp_err_t sign_in_work(void *arg)
     return err;
 }
 
-esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password, char *err,
-                                  size_t err_len)
+esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password, const char *code,
+                                  char *err, size_t err_len)
 {
     const kb_integration_t *in = kb_core_integration_find(integration);
     if (!in || !in->account || !in->account_sign_in) {
@@ -1642,7 +1645,8 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     job->integ = in;
     strlcpy(job->user, user ? user : "", sizeof(job->user));
     strlcpy(job->password, password ? password : "", sizeof(job->password));
-    ESP_LOGI("cloud", "%s account: signing in", in->brand);
+    strlcpy(job->code, code ? code : "", sizeof(job->code));
+    ESP_LOGI("cloud", "%s account: %s", in->brand, job->code[0] ? "signing in with the code" : "signing in");
     // A TLS handshake to a cloud needs about 33 KB at its peak (measured on
     // a classic ESP32), as much as a poll and the web UI together. Where
     // polls take turns because memory is short, the sign-in takes a turn
@@ -1666,7 +1670,8 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
         }
         return res;
     }
-    if (res != ESP_OK && res != ESP_ERR_INVALID_ARG && s_alloc_failures != fails) {
+    if (res != ESP_OK && res != ESP_ERR_INVALID_ARG && res != KB_ACCOUNT_CODE_SENT && res != KB_ACCOUNT_TOO_MANY &&
+        s_alloc_failures != fails) {
         // The request failed because memory ran out, not because the
         // cloud can't be reached; the password was probably never sent.
         res = ESP_ERR_NO_MEM;
@@ -1679,12 +1684,17 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
         ESP_LOGI("cloud", "%s account: signed in", in->brand);
         // The account's devices, so the page lists them after the sign-in.
         kb_core_discover_integration(in->id);
+    } else if (res == KB_ACCOUNT_CODE_SENT) {
+        ESP_LOGI("cloud", "%s account: the service sent a code", in->brand);
     } else {
         ESP_LOGW("cloud", "%s account: sign-in failed: %s", in->brand, job->err[0] ? job->err : esp_err_to_name(res));
     }
     memset(job->password, 0, sizeof(job->password));
+    memset(job->code, 0, sizeof(job->code));
     free(job);
-    core_emit(KB_EV_ACCOUNT, NULL);
+    if (res != KB_ACCOUNT_CODE_SENT) {
+        core_emit(KB_EV_ACCOUNT, NULL);
+    }
     return res;
 }
 
