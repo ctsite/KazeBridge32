@@ -15,7 +15,7 @@ The settings pages can update the firmware from GitHub Releases or from an uploa
 - **Chip check.** An image built for another chip is rejected before anything is written. The bridge reads the chip ID from the image header at the start of the transfer. ESP-IDF's own image verification checks it again.
 - **Build check.** An uploaded image for the same chip but another flash size (the 4 MB build on an 8 MB bridge, or the other way round) is rejected too (`wrong_build`), from the flash size in the same header, since the partition tables differ.
 - **Newer only.** A release downloaded by the bridge must be newer than the running version (`not_newer`), so an update server can't push a bridge back. Uploading an older image still can.
-- Downloads use `esp_https_ota` with the built-in certificate bundle, or the update server's own CA certificate in a custom build (below). Uploads stream the request body straight into the OTA slot, so the image never has to fit in RAM.
+- Downloads use `esp_https_ota` with the built-in certificate bundle, or the update server's own CA certificate in a custom build (below). The bundle is ESP-IDF's common list with cross-signed verification on (`CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY`): the site is behind Cloudflare, which sends GTS Root R4 cross-signed by GlobalSign Root CA, and ESP-IDF 6 dropped that root. Without the option, 0.7.0-beta.1 could not check for updates at all, so that beta has to be left by uploading a newer `.bin`. Every candidate runs an update check from itself before it is released. Uploads stream the request body straight into the OTA slot, so the image never has to fit in RAM.
 
 ## Self-test after an update
 

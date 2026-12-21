@@ -20,7 +20,7 @@ This page is the spec of the `dyson` integration (`components/kb_int_dyson`). It
 
 ## Account
 
-Every request goes to `https://appapi.cp.dyson.com` with `User-Agent: android client`. The chain ends at GTS Root R4 (cross-signed by GlobalSign Root CA), both in ESP-IDF's certificate bundle. Each request takes one of the bridge's TLS slots and gives it back when done; nothing stays connected to Dyson's service, so the account keeps no slot (`keeps_tls` false).
+Every request goes to `https://appapi.cp.dyson.com` with `User-Agent: android client`. The server sends GTS Root R4 cross-signed by GlobalSign Root CA. ESP-IDF 6's bundle no longer has GlobalSign Root CA, so the firmware turns on cross-signed verification, which ends the chain at GTS Root R4, still in the bundle (see [firmware-update.md](firmware-update.md)). Each request takes one of the bridge's TLS slots and gives it back when done; nothing stays connected to Dyson's service, so the account keeps no slot (`keeps_tls` false).
 
 Sign-in takes two calls of `POST /api/accounts/dyson` from the page, each with the country or region the account was registered in (`region`, below):
 
