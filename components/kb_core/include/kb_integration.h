@@ -79,7 +79,7 @@ typedef void (*kb_found_cb)(kb_candidate_t *candidate, void *ctx);
 // An account that belongs to the whole integration (a cloud login), as
 // opposed to a credential that belongs to one unit (an adapter key).
 typedef struct {
-    const char *user_label;       // "email" or "phone"; the UI translates it
+    const char *user_label;       // "email", "phone" or "email_phone" (either); the UI translates it
     uint8_t password_max;
     // Stack of the task that runs account_sign_in; 0 = 10240, room for a
     // TLS handshake. Less when the integration does TLS in a task of its own.

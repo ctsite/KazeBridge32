@@ -28,7 +28,7 @@ Service mapping, following the reference plugin's `src/accessories/climate.ts`:
 |---|---|
 | Power, mode | `HeaterCooler`: `Active`, `TargetHeaterCoolerState`. The valid modes are limited to what the unit supports |
 | Heating / cooling / idle | `CurrentHeaterCoolerState`, from compressor activity |
-| Room temperature | `CurrentTemperature` |
+| Room temperature | `CurrentTemperature`. A unit that has never reported one (Mitsubishi Electric Taiwan's cloud keeps it per room) shows its target instead, since HomeKit requires a value and 0 °C would mislead; one that has keeps its last reading while a reading is missing; Matter's `LocalTemperature` is null then (proposal, awaiting the user's confirmation, 2026-12-21) |
 | Setpoints | `CoolingThresholdTemperature`, `HeatingThresholdTemperature` |
 | Fan speed | A `Fan` service on the same accessory: `RotationSpeed` 0–6, where 0 is automatic, 1 quiet and 2–6 the five levels; 0–11 for a unit with ten levels (Dyson), where 1 is the lowest level. `On` off means automatic; on brings back the last speed (only when the unit supports fan control) |
 | Swing | `SwingMode` (only when the unit has a swing axis); both axes together |

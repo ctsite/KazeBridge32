@@ -37,6 +37,7 @@
 #define KB_INT_MHI 1             // Mitsubishi Heavy Industries: the local WF-RAC adapter (Smart M-Air)
 #define KB_INT_AIRMON 1          // Mitsubishi Heavy Industries (Taiwan): AIRMON cloud account
 #define KB_INT_DYSON 1           // Dyson fans, purifiers and Hot+Cool heaters (account once, then local)
+#define KB_INT_MELECTW 1         // Mitsubishi Electric (Taiwan): cloud account of Mitsubishi Electric Taiwan's app
 
 // ---- Smart home platforms -------------------------------------------------
 // HomeKit is always built in. Matter needs 8 MB of flash; 0 leaves it out

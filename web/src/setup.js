@@ -532,7 +532,7 @@ SHEETS.acct = function (sh) {
   return sheetHead(t('acctTitle', {brand: g.brand}), t(lead in BASE ? lead : 'acctLead', {brand: g.brand})) + '<form data-f="acctIn" class="col">' +
     (a.regions ? '<label class="lbl" for="acr">' + T('acctRegion') + '</label><select id="acr" class="in" data-i="v" autocomplete="country">' +
       regionOpts(a.regions, S.v.acr) + '</select>' : '') +
-    '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : 'acctUser') + '</label>' +
+    '<label class="lbl" for="acu">' + T(ul === 'email' ? 'acctEmail' : ul === 'phone' ? 'acctPhone' : ul === 'email_phone' ? 'acctEmailPhone' : 'acctUser') + '</label>' +
     inp('acu', {cls: 'in', type: ul === 'email' ? 'email' : ul === 'phone' ? 'tel' : 'text', ac: 'username', bad: sh.bad}) +
     '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', pw: 1, ac: 'current-password', bad: sh.bad}) +
     errLine(sh.err) + acctBtns(sh.busy ? t(a.code ? 'codeSending' : 'signingIn') : t(a.code ? 'cont' : 'signIn'), {type: 'submit', off: !ready || sh.busy}, sh) +

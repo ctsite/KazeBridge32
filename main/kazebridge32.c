@@ -45,6 +45,9 @@
 #if CONFIG_KB_INT_AIRMON
 #include "kb_int_airmon.h"
 #endif
+#if CONFIG_KB_INT_MELECTW
+#include "kb_int_melectw.h"
+#endif
 #if KB_HAVE_MATTER
 #include "kb_matter.h"
 #endif
@@ -221,6 +224,11 @@ void app_main(void)
         kb_core_register(kb_int_dyson());
     }
 #endif
+#if CONFIG_KB_INT_MELECTW
+    if (full) {
+        kb_core_register(kb_int_melectw());
+    }
+#endif
     if (!full) {
         kb_core_skip_integration("panasonic");
         kb_core_skip_integration("hitachi");
@@ -228,6 +236,7 @@ void app_main(void)
         kb_core_skip_integration("mhi");
         kb_core_skip_integration("airmon");
         kb_core_skip_integration("dyson");
+        kb_core_skip_integration("melectw");
     }
 
     kb_platform_register(kb_homekit_platform());

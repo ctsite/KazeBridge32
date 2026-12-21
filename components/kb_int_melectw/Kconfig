@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Mitsubishi Electric Taiwan"
+
+    config KB_INT_MELECTW
+        bool "Mitsubishi Electric air conditioners on Mitsubishi Electric Taiwan's cloud"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_MELECTW_SESSION_STACK
+        int "Stack of the cloud task (bytes)"
+        depends on KB_INT_MELECTW
+        default 8192
+        help
+            The cloud task signs in and reads units over HTTPS, TLS
+            handshakes included. It exists only while requests come, and
+            logs its unused stack once, after its first request.
+
+    config KB_INT_MELECTW_MAX_DEVICES
+        int "Most devices of one account listed"
+        depends on KB_INT_MELECTW
+        range 1 64
+        default 16
+
+endmenu

@@ -72,6 +72,7 @@ typedef struct {
     uint32_t shape;     // what the accessory was built with
     uint8_t last_fan;   // last speed other than auto, for turning the fan on
     bool short_build;   // a service couldn't be created (no memory)
+    bool room_seen;     // the unit has reported a room temperature
 } hk_unit_t;
 
 typedef enum {
@@ -198,6 +199,28 @@ static uint8_t current_state(const kb_unit_info_t *u)
 static float or_zero(float v)
 {
     return isnan(v) ? 0 : v;
+}
+
+static float setpoint_for(const kb_unit_info_t *u, kb_mode_t m);
+
+// The Heater Cooler's current temperature, which HomeKit requires. A unit
+// that has never reported one (its cloud keeps the room's temperature
+// apart) shows its target rather than 0 °C; one that has, and whose
+// reading is only missing for now, keeps the last.
+static bool room_from_target(const hk_unit_t *h, const kb_unit_info_t *u)
+{
+    if (!isnan(u->state.room_temp)) {
+        return false;
+    }
+    return !h->room_seen && u->caps_known && !u->caps.room_temp;
+}
+
+static float current_temp(const hk_unit_t *h, const kb_unit_info_t *u)
+{
+    if (room_from_target(h, u)) {
+        return setpoint_for(u, u->state.mode == KB_MODE_HEAT ? KB_MODE_HEAT : KB_MODE_COOL);
+    }
+    return or_zero(u->state.room_temp);
 }
 
 static float setpoint_for(const kb_unit_info_t *u, kb_mode_t m)
@@ -664,8 +687,8 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
 {
     const kb_caps_t *c = &u->caps;
     bool known = u->caps_known;
-    h->main = hap_serv_heater_cooler_create(u->state.power, or_zero(u->state.room_temp), current_state(u),
-                                            target_state(u));
+    h->room_seen = h->room_seen || !isnan(u->state.room_temp);
+    h->main = hap_serv_heater_cooler_create(u->state.power, current_temp(h, u), current_state(u), target_state(u));
     hap_serv_add_char(h->main, hap_char_name_create((char *)u->name));
     float_limits(hap_serv_get_char_by_uuid(h->main, HAP_CHAR_UUID_CURRENT_TEMPERATURE), -100, 100,
                                    0.1f);
@@ -1184,8 +1207,9 @@ static void push_state(hk_unit_t *h, const kb_unit_info_t *u)
         set_u8(h->main, HAP_CHAR_UUID_ACTIVE, st->power);
         set_u8(h->main, HAP_CHAR_UUID_CURRENT_HEATER_COOLER_STATE, current_state(u));
         set_u8(h->main, HAP_CHAR_UUID_TARGET_HEATER_COOLER_STATE, target_state(u));
-        if (!isnan(st->room_temp)) {
-            set_float(h->main, HAP_CHAR_UUID_CURRENT_TEMPERATURE, st->room_temp);
+        h->room_seen = h->room_seen || !isnan(st->room_temp);
+        if (!isnan(st->room_temp) || room_from_target(h, u)) {
+            set_float(h->main, HAP_CHAR_UUID_CURRENT_TEMPERATURE, current_temp(h, u));
         }
         set_float(h->main, HAP_CHAR_UUID_COOLING_THRESHOLD_TEMPERATURE, setpoint_for(u, KB_MODE_COOL));
         set_float(h->main, HAP_CHAR_UUID_HEATING_THRESHOLD_TEMPERATURE, setpoint_for(u, KB_MODE_HEAT));

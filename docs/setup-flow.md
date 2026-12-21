@@ -178,7 +178,7 @@ A SkyFi adapter asks for its password instead, in a password field.
 ### acctPick (bottom sheet)
 
 - Title "Sign In to a Brand Account". Lead: "Choose your device's brand and sign in with the account you use in its app. The bridge lists the devices on that account."
-- One row per brand that signs in, in `/api/info` order: the brand's mark and name, and under it whose account that is, from the string tables (`app.<integration>`): "The account of Panasonic Smart App", 雲端智慧控 (airCloud Home), 和泰智慧家 (HOTAI Smart Home), AIRMON iLIVING, MyDyson. The app's name matters where the platform behind it isn't the name people know (HOTAI Smart Home runs on Exosite's). A brand without an app name in the tables shows its name alone. A signed-in account carries a "Signed in" badge. A row opens the `acct` sheet, whose left button then reads "Back" and returns here. "Close" ends the list.
+- One row per brand that signs in, in `/api/info` order: the brand's mark and name, and under it whose account that is, from the string tables (`app.<integration>`): "The account of Panasonic Smart App", 雲端智慧控 (airCloud Home), 和泰智慧家 (HOTAI Smart Home), AIRMON iLIVING, MyDyson, 三菱電機空調. The app's name matters where the platform behind it isn't the name people know (HOTAI Smart Home runs on Exosite's). A brand without an app name in the tables shows its name alone. A signed-in account carries a "Signed in" badge. A row opens the `acct` sheet, whose left button then reads "Back" and returns here. "Close" ends the list.
 
 ### acct (bottom sheet)
 

@@ -28,7 +28,7 @@ The official images carry every brand, both smart home platforms and every UI la
 
 | Option | Official value | What it does |
 |---|---|---|
-| `KB_INT_DAIKIN`, `KB_INT_PANASONIC`, `KB_INT_HITACHI`, `KB_INT_EXOSITE`, `KB_INT_MHI`, `KB_INT_AIRMON`, `KB_INT_DYSON` | `1` | `0` leaves a brand out, to save flash. At least one stays on. Devices of a brand left out stay stored on the bridge, shown as not supported, until an image with that brand runs again |
+| `KB_INT_DAIKIN`, `KB_INT_PANASONIC`, `KB_INT_HITACHI`, `KB_INT_EXOSITE`, `KB_INT_MHI`, `KB_INT_AIRMON`, `KB_INT_DYSON`, `KB_INT_MELECTW` | `1` | `0` leaves a brand out, to save flash. At least one stays on. Devices of a brand left out stay stored on the bridge, shown as not supported, until an image with that brand runs again |
 | `KB_MATTER` | `1` | `0` leaves Matter out of an 8 MB build. HomeKit is always in; 4 MB builds never have Matter |
 | `KB_UI_LANGUAGES` | `""` | `""` builds in every language. A space-separated list of codes from `i18n/languages.json` builds only those; each language left out saves about 6.5 KB. With one language the page has no language button |
 | `KB_UI_DEFAULT_LANGUAGE` | `""` | The language the page falls back to. `""` means the registry's default when it is built in, else the first one listed |

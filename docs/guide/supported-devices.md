@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters and Mitsubishi Electric (Taiwan) are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -50,6 +50,15 @@ Two ways in, depending on the Wi-Fi part fitted to the air conditioner. Both wer
 **WF-RAC.** The bridge finds the adapters on your network, or you enter an address. It reads them freely; before its first command it registers with the adapter as a phone app does, and on older adapter firmware that takes one of the adapter's four slots. After an app changes a setting, the adapter may refuse other senders for up to a minute: the bridge waits when that ends within 15 seconds, and otherwise says another app is controlling the unit. Nothing is sent until the bridge has the time from the internet, because every request sets the adapter's clock.
 
 **AIRMON.** The controller talks only to its cloud, so the bridge signs in with the app's email and password (Google and Apple sign-in can't be used) and marks the units as reached through the cloud. ECO, powerful and 3D auto modes aren't offered yet.
+
+## Mitsubishi Electric
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| [三菱電機空調](https://apps.apple.com/tw/app/id6762345623) | Taiwan | Cloud account, untested | Air conditioners with Mitsubishi Electric Taiwan's IoT module (IoT模組) |
+| MELCloud Home, MELCloud, MELView | Europe, Australia, New Zealand | Not yet | Wi-Fi interfaces such as the MAC-577IF-E: planned, through their local interface where it answers |
+
+**三菱電機空調.** The module talks only to its cloud, so the bridge signs in with the app's email address or mobile number and password (Apple, Google and Facebook sign-in can't be used) and marks the units as reached through the cloud. The cloud reports no room temperature, so Apple Home shows the target temperature in its place, and no energy use. This integration was built from the app alone, without a unit: if you have one, please try it and [report](https://github.com/ctsite/KazeBridge32/issues) what works and what doesn't, with the bridge's log of the sign-in.
 
 ## Exosite
 
