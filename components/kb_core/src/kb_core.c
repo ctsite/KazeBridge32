@@ -1631,6 +1631,21 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     if (!in || !in->account || !in->account_sign_in) {
         return ESP_ERR_NOT_FOUND;
     }
+    // One account per brand (user's decision, 2026-12-21): each account's
+    // devices and session cost memory, so another account of the same
+    // brand waits until the first is signed out. The same account may
+    // sign in again (after its password changed).
+    cJSON *had = kb_core_account_doc(in->id);
+    const char *had_user = had ? cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(had, "user")) : NULL;
+    bool other = had_user && had_user[0] && strcasecmp(had_user, user ? user : "") != 0;
+    cJSON_Delete(had);
+    if (other) {
+        ESP_LOGW("cloud", "%s account: another account is signed in; sign it out first", in->brand);
+        if (err_len) {
+            strlcpy(err, "another account", err_len);
+        }
+        return KB_ACCOUNT_OTHER;
+    }
     if (in->account->keeps_tls && !kb_core_tls_keep_fits(in->id)) {
         ESP_LOGW("cloud", "%s account: not signed in, the connection limit is reached", in->brand);
         if (err_len) {

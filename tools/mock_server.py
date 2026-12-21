@@ -1197,6 +1197,10 @@ class Handler(BaseHTTPRequestHandler):
             b.emit({"type": "discovery", "running": b.disc_running})
             return self.send(200, {"removed": len(gone)})
         d = self.json_body() or {}
+        # One account per brand: another one waits until this is signed out.
+        if a.get("user") and a["user"].lower() != str(d.get("user") or "").lower():
+            b.log("W", "cloud", "%s account: another account is signed in; sign it out first" % gid)
+            return self.err(409, "other_account")
         if gid in KEEPS_TLS and not b.tls_keep_fits(gid):
             b.log("W", "cloud", "%s account: not signed in, the connection limit is reached" % gid)
             return self.err(409, "connection_limit")

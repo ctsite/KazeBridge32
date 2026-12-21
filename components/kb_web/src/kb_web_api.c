@@ -555,6 +555,8 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
     }
     case KB_ACCOUNT_TOO_MANY:
         return web_error(ctx->req, 429, "too_many_codes");
+    case KB_ACCOUNT_OTHER:
+        return web_error(ctx->req, 409, "other_account");
     case ESP_ERR_INVALID_ARG:
         return web_error(ctx->req, 403, "account_rejected");
     case ESP_ERR_NOT_FOUND:

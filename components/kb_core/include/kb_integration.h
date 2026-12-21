@@ -95,9 +95,13 @@ typedef struct {
 } kb_account_decl_t;
 
 // account_sign_in answers: the code is on its way (code_step), or the
-// service refuses to send more codes for now.
-#define KB_ACCOUNT_CODE_SENT ESP_ERR_NOT_FINISHED
-#define KB_ACCOUNT_TOO_MANY ESP_ERR_INVALID_STATE
+// service refuses to send more codes for now. kb_core_account_sign_in adds
+// one: another account of the brand is signed in. In a range of this
+// project's own, so that no error an integration passes on reads as one.
+#define KB_ERR_BASE 0x4B000
+#define KB_ACCOUNT_CODE_SENT (KB_ERR_BASE + 1)
+#define KB_ACCOUNT_TOO_MANY (KB_ERR_BASE + 2)
+#define KB_ACCOUNT_OTHER (KB_ERR_BASE + 3)
 
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
 

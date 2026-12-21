@@ -452,31 +452,40 @@ SHEETS.acctPick = function () {
   return sheetHead(t('pickTitle'), t('pickLead')) + card(rows, 't0 mt') +
     '<div class="row2" style="margin-top:22px">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) + '</div>';
 };
+// One account per brand (user's decision, 2026-12-21). An account the
+// bridge keeps but can't reach opens with its user filled in, to sign in
+// again after a password change, and can be signed out from there.
 A.acct = function (id, el) {
-  S.v.acu = '';
+  var g = integration(id), a = g.account || {};
+  S.v.acu = a.state && a.state !== 'none' && a.user || '';
   S.v.acp = '';
   S.v.acc = '';
   S.show.acp = false;
   S.sheet = {k: 'acct', id: id, back: !!(el && el.getAttribute && el.getAttribute('data-from'))};
-  var g = integration(id);
-  if (!g.account || g.account.state !== 'connected') S.focusId = 'acu';
+  if (a.state !== 'connected') S.focusId = S.v.acu ? 'acp' : 'acu';
   // The count of devices a sign-out removes comes with /api/info, which
   // adding or removing units doesn't refresh.
   else refreshInfo();
 };
 A.acctBack = function () { A.acctPick(); };
 A.acctStep1 = function () { var sh = S.sheet; sh.step = null; sh.err = null; sh.bad = false; S.focusId = 'acp'; };
+A.acctOutAsk = function () { S.sheet.out = true; S.sheet.err = null; };
+A.acctOutBack = function () { S.sheet.out = false; };
 function acctBtns(label, o, sh) {
   return '<div class="row2" style="margin-top:22px">' + btn(t(sh.back ? 'back' : 'cancel'), sh.back ? 'acctBack' : 'close', {cls: 'b2'}) + btn(label, null, o) + '</div>';
 }
 SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
-  if (a.state === 'connected') {
-    // Signing out takes the account's devices off the bridge and the home app.
+  var kept = a.state && a.state !== 'none' && a.user;
+  if (a.state === 'connected' || sh.out) {
+    // Signing out takes the account's devices off the bridge and the home
+    // app. Opened from the picker, it says why there is no sign-in here.
     var app = t(S.info.platform === 'matter' ? 'appMt' : 'appHk');
     return sheetHead(t('acctOutTitle', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
+      (sh.back && !sh.out ? '<p class="note">' + T('acctOne', {brand: g.brand}) + '</p>' : '') +
       '<p class="note">' + Tn('acctOutLead', g.units || 0, {brand: g.brand, app: app}) + '</p>' +
-      sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy});
+      (sh.out || sh.back ? '<div class="row2" style="margin-top:22px">' + btn(t('back'), sh.out ? 'acctOutBack' : 'acctBack', {cls: 'b2'}) +
+        btn(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}) + '</div>' : sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}));
   }
   if (sh.step === 'code') {
     // The second step of a sign-in that takes an emailed code.
@@ -496,7 +505,8 @@ SHEETS.acct = function (sh) {
     '<label class="lbl" for="acp">' + T('pwLabel') + '</label>' + inp('acp', {cls: 'in', pw: 1, ac: 'current-password', bad: sh.bad}) +
     errLine(sh.err) + acctBtns(sh.busy ? t(a.code ? 'codeSending' : 'signingIn') : t(a.code ? 'cont' : 'signIn'), {type: 'submit', off: !ready || sh.busy}, sh) +
     '<p class="note priv">' + ic('lock', 16) + '<span>' + T(a.code ? 'acctPrivCode' : 'acctPriv', {brand: g.brand}) + '</span></p>' +
-    (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '') + '</form>';
+    (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '') +
+    (kept ? '<button type="button" class="tl ctr" data-a="acctOutAsk"' + dis(sh.busy) + '>' + T('acctOutOf', {user: a.user}) + '</button>' : '') + '</form>';
 };
 // Signing in or out changes the brand's section and its devices.
 function acctChanged() {
@@ -528,7 +538,8 @@ A.acctIn = function () {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
       sh.err = sh.bad ? t(code ? 'codeRejected' : 'acctRejected') : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
-        r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) : errText(r);
+        r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
+        r.error === 'other_account' ? t('acctOther', {brand: g.brand, user: (g.account || {}).user || ''}) : errText(r);
     }
     R();
   });
