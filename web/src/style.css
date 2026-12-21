@@ -328,7 +328,7 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 @keyframes pulse { 50% { opacity: .35; } }
 @keyframes blow { 50% { transform: translateY(3px); opacity: .55; } }
 @keyframes bob { 50% { transform: translateY(-1.5px); } }
-@keyframes rip { from { transform: scale(1); opacity: .5; } to { transform: scale(1.45); opacity: 0; } }
+@keyframes rip { from { transform: scale(.9); opacity: 0; } 30% { opacity: .5; } to { transform: scale(1.25); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .scr, .sheet, .menu, .live .on, .sk i, .skl, .hero.app .air, .ct.on .air, .ct.on .wv, .ct.on .rip, .ct.spn svg, .fi.go svg { animation: none; }
   .pwr { transition: none; }
