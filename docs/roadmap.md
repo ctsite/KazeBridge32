@@ -192,13 +192,13 @@ Planned while 0.7.0-beta.1 ran on the test bridge as the swing row alone, for th
 
 A fix for 0.7.0 and 0.7.1, found while testing 0.8.0's certificates: with every secure connection whose certificate it checked, the bridge lost about 200 bytes of internal RAM for good. How fast depends on how often a brand's cloud is asked over a new connection: about once a minute for Panasonic units without a local path, Mitsubishi Electric Taiwan and MELCloud Home, which could use up a bridge's internal RAM within hours; about every two minutes for each AIRMON unit whose state doesn't change; about once an hour for Hitachi; and only at sign-in for Exosite and Dyson. An update check, made when the Firmware tab asks for one, is one more. Units on the local network open no such connection. Measured on an ESP32-S3: 42 handshakes took 8.3 KB before the fix, 40 take nothing after it. It also shows a unit's brand whole, where Apple Home, Matter, Home Assistant and the unit page had "Mitsubishi Heavy Indust" and "Mitsubishi Electric Tai".
 
-## 0.8.0 (planned, 2026-12-22)
+## 0.8.0 (beta 1 on 2026-12-22)
 
 The user's plan: complete the brands already supported with their apps outside Taiwan and Europe, as a beta first. All three were built from open-source clients, without an account or a unit, so each integration logs what it learns, and its spec lists what people with these units should report.
 
 | Question | Decision | Why |
 |---|---|---|
-| Three integrations of their own | **Panasonic Comfort Cloud** (`comfortcloud`), **Hitachi airCloud Go** (`aircloud`) and **Mitsubishi Electric US/Canada** (`kumo`), beside `panasonic`, `hitachi` and `melec`. The ids and brands become permanent with the first beta | Each has another account, cloud and protocol than the integration of the same maker, and an integration has one account. Joined, a list of countries would silently choose between unrelated services |
+| Three integrations of their own | **Panasonic Comfort Cloud** (`comfortcloud`), **Hitachi airCloud Go** (`aircloud`) and **Mitsubishi Electric US/Canada** (`kumo`), beside `panasonic`, `hitachi` and `melec`. The ids and brands were confirmed by the user before the first beta (2026-12-22) and are permanent | Each has another account, cloud and protocol than the integration of the same maker, and an integration has one account. Joined, a list of countries would silently choose between unrelated services |
 | Japan's 白くまくんアプリ | Part of `aircloud`. The bridge asks both clouds at sign-in instead of asking the person which | The protocol is the same on both, and a cloud answers the other's account as it does a wrong password |
 | United States and Canada | One integration, with the country chosen at sign-in | The same adapter, local interface and serial numbers; only the service differs, and Canada may follow the United States to the new one, which must not strand units |
 | Passwords | Panasonic Comfort Cloud and airCloud Go keep none: they renew their tokens. Mitsubishi Electric US/Canada keeps it | The 0.7.0 rule. Canada's service has no refresh token, and the American one ends after about a month without the bridge, or when the service ends it, and then only the password brings the account back |
@@ -207,6 +207,7 @@ The user's plan: complete the brands already supported with their apps outside T
 | Certificates | Two roots of SECOM Trust Systems join the bundle | Panasonic's Comfort Cloud ends in them, and ESP-IDF's bundle has neither |
 | A sign-in that asks for a code | The answer names where the code comes from (email, SMS or an authenticator app), and the sheet asks for it accordingly; a service whose terms must be accepted in its app first says that | Panasonic asks for a code by the account's settings, not always |
 | Wrong country at the sign-in | The page asks to check the country as well as the login | Mitsubishi's service answers an account of the other country with an HTTP 500, which would read as an outage |
+| On the site | Listed as supported during the beta, without a beta mark (user's decision, 2026-12-22); the brand cards say that support starts with 0.8.0 | Replaces the marks 0.7.0's beta used. The version says what a visitor needs without a second kind of support |
 | Tests without accounts | All three ran on an ESP32-S3 against stand-ins on the local network, written from the specs: sign-in with a second factor, the list, readings, commands, token renewal, and `kumo`'s local path | They show that the code runs on the chip within its memory, not that the vendors' services answer like the specs. That takes reports |
 
 ## Open questions
