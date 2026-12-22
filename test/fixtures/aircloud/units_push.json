@@ -1,0 +1,63 @@
+{
+ "message": "",
+ "result": [
+  {
+   "id": 10001,
+   "vendorThingId": "JCH-00AABB01",
+   "name": "Unit One",
+   "power": "ON",
+   "mode": "COOLING",
+   "iduTemperature": 25.5,
+   "roomTemperature": 27.0,
+   "fanSpeed": "LV2",
+   "fanSwing": "BOTH",
+   "modelTypeId": 901,
+   "cloudId": "901_RAK-00AAA",
+   "SysType": 1,
+   "scheduletype": "SCHEDULE_DISABLED",
+   "errorStatus": {
+    "active": false
+   },
+   "online": true,
+   "opt4": 0
+  },
+  {
+   "id": 10010,
+   "vendorThingId": "JCH-00AABB10",
+   "name": "Packaged",
+   "power": "ON",
+   "mode": "COOLING",
+   "SysType": 2
+  },
+  {
+   "id": 10011,
+   "vendorThingId": "JCH-00AABB11",
+   "name": "Hot water",
+   "power": "ON",
+   "sysType": 3
+  },
+  {
+   "id": 10012,
+   "vendorThingId": "JCH-00AABB12",
+   "name": "Packaged by its fields",
+   "iduIndexPosition": 1
+  },
+  {
+   "id": 10013,
+   "vendorThingId": "JCH-00AABB13",
+   "name": "Hot water by its fields",
+   "boostTemperature": 0
+  },
+  {
+   "id": 10014,
+   "vendorThingId": "JCH-00AABB14",
+   "name": "Something new",
+   "SysType": 7
+  },
+  {
+   "id": 10015,
+   "name": "Without a hardware id",
+   "SysType": 1
+  }
+ ]
+}

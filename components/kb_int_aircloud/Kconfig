@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Hitachi airCloud Go"
+
+    config KB_INT_AIRCLOUD
+        bool "Hitachi air conditioners on the clouds of the airCloud Go app"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_AIRCLOUD_SESSION_STACK
+        int "Stack of the cloud task (bytes)"
+        depends on KB_INT_AIRCLOUD
+        default 10240
+        help
+            The cloud task signs in and reads units over HTTPS, TLS
+            handshakes included. It exists only while requests come, and
+            logs its unused stack after its first request, and again when a
+            later one leaves less.
+
+    config KB_INT_AIRCLOUD_MAX_DEVICES
+        int "Most units of one account read"
+        depends on KB_INT_AIRCLOUD
+        range 1 64
+        default 24
+
+endmenu

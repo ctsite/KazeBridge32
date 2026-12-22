@@ -1,0 +1,31 @@
+{
+ "message": "",
+ "result": [
+  {
+   "familyId": 100001,
+   "familyName": "Home",
+   "createdBy": "user@example.com",
+   "role": {
+    "id": 1,
+    "name": "OWNER",
+    "level": 1
+   },
+   "pictureData": null
+  },
+  {
+   "familyId": 100002,
+   "familyName": "Shared",
+   "createdBy": "other@example.com",
+   "role": {
+    "id": 2,
+    "name": "MEMBER",
+    "level": 2
+   },
+   "pictureData": null
+  },
+  {
+   "familyId": 100001,
+   "familyName": "Home"
+  }
+ ]
+}

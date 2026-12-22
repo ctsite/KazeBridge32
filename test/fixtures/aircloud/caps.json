@@ -1,0 +1,366 @@
+[
+ {
+  "cloudId": "901_RAK-00AAA",
+  "swing": {
+   "VERTICAL": true,
+   "HORIZONTAL": false
+  },
+  "racOperationModes": [
+   {
+    "mode": "COOLING",
+    "enableSettings": {
+     "temperature": true,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": true,
+     "LV3": true,
+     "LV4": true,
+     "LV5": true
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 16.0,
+    "maxTemperature": 30.0,
+    "defaultTemperature": 27.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   },
+   {
+    "mode": "DRY",
+    "enableSettings": {
+     "temperature": false,
+     "humidity": false,
+     "fan": false,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": false,
+     "LV1": true,
+     "LV2": false,
+     "LV3": false,
+     "LV4": false,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "LV1": true
+    },
+    "minTemperature": 0.0,
+    "maxTemperature": 0.0,
+    "defaultTemperature": 0.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   },
+   {
+    "mode": "FAN",
+    "enableSettings": {
+     "temperature": false,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": false,
+     "LV1": true,
+     "LV2": true,
+     "LV3": true,
+     "LV4": true,
+     "LV5": true
+    },
+    "defaultFanSpeed": {
+     "LV3": true
+    },
+    "minTemperature": 0.0,
+    "maxTemperature": 0.0,
+    "defaultTemperature": 0.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   },
+   {
+    "mode": "AUTO",
+    "enableSettings": {
+     "temperature": false,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": true,
+     "LV3": true,
+     "LV4": true,
+     "LV5": true
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 0.0,
+    "maxTemperature": 0.0,
+    "defaultTemperature": 0.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   }
+  ]
+ },
+ {
+  "cloudId": "902_RAK-00BBB",
+  "swing": {
+   "VERTICAL": true,
+   "HORIZONTAL": true
+  },
+  "racOperationModes": [
+   {
+    "mode": "COOLING",
+    "enableSettings": {
+     "temperature": true,
+     "humidity": true,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": true,
+     "LV3": true,
+     "LV4": true,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 16.0,
+    "maxTemperature": 32.0,
+    "defaultTemperature": 26.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 50
+   },
+   {
+    "mode": "HEATING",
+    "enableSettings": {
+     "temperature": true,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": true,
+     "LV3": true,
+     "LV4": true,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 16.0,
+    "maxTemperature": 32.0,
+    "defaultTemperature": 23.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   },
+   {
+    "mode": "DRY",
+    "enableSettings": {
+     "temperature": true,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": true,
+     "LV3": false,
+     "LV4": false,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 18.0,
+    "maxTemperature": 30.0,
+    "defaultTemperature": 24.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 1.0,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   },
+   {
+    "mode": "FAN",
+    "enableSettings": {
+     "temperature": false,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": true,
+     "LV3": true,
+     "LV4": true,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 0.0,
+    "maxTemperature": 0.0,
+    "defaultTemperature": 0.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   },
+   {
+    "mode": "AUTO",
+    "enableSettings": {
+     "temperature": true,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": true,
+     "LV3": true,
+     "LV4": true,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": -3.0,
+    "maxTemperature": 3.0,
+    "defaultTemperature": 0.0,
+    "temperatureSetting": "RELATIVE",
+    "referenceTemperature": 25.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   },
+   {
+    "mode": "AI_ECO",
+    "enableSettings": {
+     "temperature": true,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": false,
+     "LV2": false,
+     "LV3": false,
+     "LV4": false,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 16.0,
+    "maxTemperature": 30.0,
+    "defaultTemperature": 25.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   }
+  ]
+ },
+ {
+  "cloudId": "903_",
+  "swing": {
+   "VERTICAL": true
+  },
+  "racOperationModes": [
+   {
+    "mode": "COOLING",
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": true,
+     "LV2": false,
+     "LV3": false,
+     "LV4": false,
+     "LV5": false
+    },
+    "minTemperature": 30.0,
+    "maxTemperature": 16.0,
+    "defaultTemperature": null
+   },
+   {
+    "mode": "AUTO",
+    "enableSettings": {
+     "temperature": true,
+     "humidity": false,
+     "fan": true,
+     "swing": true
+    },
+    "enableFanSpeed": {
+     "AUTO": true,
+     "LV1": false,
+     "LV2": false,
+     "LV3": false,
+     "LV4": false,
+     "LV5": false
+    },
+    "defaultFanSpeed": {
+     "AUTO": true
+    },
+    "minTemperature": 24.0,
+    "maxTemperature": 24.0,
+    "defaultTemperature": 24.0,
+    "temperatureSetting": "ABSOLUTE",
+    "referenceTemperature": 0.0,
+    "temperatureSettingPitchType": 0.5,
+    "minHumidity": null,
+    "maxHumidity": null,
+    "defaultHumidity": 0
+   }
+  ]
+ },
+ {
+  "cloudId": "904_EMPTY",
+  "swing": null,
+  "racOperationModes": []
+ }
+]

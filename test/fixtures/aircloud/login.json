@@ -1,0 +1,8 @@
+{
+ "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwIiwia2luZCI6ImFjY2VzcyIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwfQ.not-a-signature",
+ "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwIiwia2luZCI6InJlZnJlc2giLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwNzc3NjAwMH0.not-a-signature",
+ "newUser": true,
+ "errorState": "NONE",
+ "access_token_expires_in": 1209600000,
+ "refresh_token_expires_in": 7776000000
+}
