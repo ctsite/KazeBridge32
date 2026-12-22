@@ -155,6 +155,18 @@ async function signInAgain() {
   ok(/id="acp"/.test(h), 'Sign In Again opens the form');
 }
 
+async function locked() {
+  const inf = info();
+  const p = load({'GET /api/info': inf, 'POST /api/accounts/hitachi': [423, {error: 'account_locked'}]});
+  p.S.info = inf;
+  p.A.acct('hitachi', null);
+  p.S.v.acu = 'user@example.com';
+  p.S.v.acp = 'x';
+  p.A.acctIn();
+  await settle();
+  ok(p.S.sheet.err === p.t('acctLocked', {brand: 'Hitachi'}) && !p.S.sheet.bad, "a locked account isn't blamed on the password");
+}
+
 async function codes() {
   const inf = info();
   const p = load({'GET /api/info': inf, 'POST /api/accounts/dyson': (b) => (b.code ? [410, {error: 'code_expired'}] : [202, {step: 'code'}])});
@@ -274,6 +286,7 @@ function callbacks() {
   rows();
   await signInAgain();
   await codes();
+  await locked();
   await adding();
   await forgotten();
   await searches();

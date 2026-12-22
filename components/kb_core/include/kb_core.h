@@ -231,7 +231,8 @@ bool kb_core_account_region_ok(const char *integration, const char *region);
 // (kb_core_tls_keep_fits); nothing is sent. KB_ACCOUNT_CODE_SENT: the
 // service sent a code, to be passed in a second call (code_step);
 // KB_ACCOUNT_TOO_MANY: it refuses to send more for now.
-// KB_ACCOUNT_CODE_EXPIRED: the code is too old. KB_ACCOUNT_OTHER:
+// KB_ACCOUNT_CODE_EXPIRED: the code is too old. KB_ACCOUNT_LOCKED: the
+// service refuses the account for now, whatever the password. KB_ACCOUNT_OTHER:
 // another account of this brand is signed in (one per brand); sign it out first.
 // Signing out also removes the integration's units, and so takes them out
 // of HomeKit, Matter and MQTT; *removed (may be NULL) is how many went.

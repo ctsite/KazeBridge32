@@ -57,7 +57,7 @@ SCENARIOS = {
     "via": (["auto", "hotspot", "home"], "where requests come from; auto: by host name"),
     "wifi": (["ok", "wrong_password", "not_found", "no_ip"], "outcome of joining Wi-Fi"),
     "credential": (["ok", "rejected", "unreachable", "tls_failed", "busy"], "adapter key check (13 equal digits are always rejected)"),
-    "account": (["ok", "rejected", "unreachable", "no_memory", "code_expired"], "cloud account sign-in"),
+    "account": (["ok", "rejected", "unreachable", "no_memory", "code_expired", "locked"], "cloud account sign-in"),
     "devlist": (["ok", "empty", "failed", "missing"], "an account's device list, read after sign-in and at each search: devices, none, unreadable, or without a Dyson that is on the network"),
     "room": (["many", "one"], "how many more devices fit on the bridge, so a larger choice is added in part"),
     "netsearch": (["ok", "failed"], "Daikin's search on the network"),
@@ -1352,6 +1352,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.err(403, "account_rejected")
             if outcome == "code_expired":
                 return self.err(410, "code_expired")
+            if outcome == "locked":
+                return self.err(423, "account_locked")
             if outcome == "no_memory":
                 return self.err(503, "no_memory")
             return self.err(504, "unreachable")

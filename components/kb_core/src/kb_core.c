@@ -1943,7 +1943,7 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
         return res;
     }
     if (res != ESP_OK && res != ESP_ERR_INVALID_ARG && res != KB_ACCOUNT_CODE_SENT && res != KB_ACCOUNT_TOO_MANY &&
-        res != KB_ACCOUNT_CODE_EXPIRED && s_alloc_failures != fails) {
+        res != KB_ACCOUNT_CODE_EXPIRED && res != KB_ACCOUNT_LOCKED && s_alloc_failures != fails) {
         // The request failed because memory ran out, not because the
         // cloud can't be reached; the password was probably never sent.
         res = ESP_ERR_NO_MEM;

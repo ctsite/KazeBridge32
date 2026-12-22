@@ -679,7 +679,7 @@ A.acctIn = function () {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
       sh.err = sh.bad ? t(code ? 'codeRejected' : 'acctRejected', {brand: g.brand}) : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
-        r.error === 'code_expired' ? t('codeExpired') : r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
+        r.error === 'code_expired' ? t('codeExpired') : r.error === 'account_locked' ? t('acctLocked', {brand: g.brand}) : r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
         r.error === 'other_account' ? t('acctOther', {brand: g.brand, user: (g.account || {}).user || ''}) : errText(r);
     }
     R();

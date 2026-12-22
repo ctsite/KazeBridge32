@@ -602,6 +602,8 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
         return web_error(ctx->req, 429, "too_many_codes");
     case KB_ACCOUNT_CODE_EXPIRED:
         return web_error(ctx->req, 410, "code_expired");
+    case KB_ACCOUNT_LOCKED:
+        return web_error(ctx->req, 423, "account_locked");
     case KB_ACCOUNT_OTHER:
         return web_error(ctx->req, 409, "other_account");
     case ESP_ERR_INVALID_ARG:

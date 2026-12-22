@@ -50,6 +50,8 @@ const char *web_status_line(int status)
         return "409 Conflict";
     case 410:
         return "410 Gone";
+    case 423:
+        return "423 Locked";
     case 413:
         return "413 Payload Too Large";
     case 429:

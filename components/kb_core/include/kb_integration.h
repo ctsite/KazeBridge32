@@ -128,6 +128,10 @@ typedef struct {
 // agreed on (kb_core_tls_error). From verify_credential and probe the
 // person is told that, not that nothing answered.
 #define KB_ERR_TLS (KB_ERR_BASE + 5)
+// The service refuses this account's sign-in for now, whatever the
+// password: too many failed tries, and another one can prolong it. Not
+// ESP_ERR_INVALID_ARG, which says that the password is wrong.
+#define KB_ACCOUNT_LOCKED (KB_ERR_BASE + 6)
 
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
 
