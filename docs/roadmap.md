@@ -180,7 +180,7 @@ The user's roadmap for 0.6.0, planned as a beta first and then released as 0.6.0
 
 ## 0.7.1 (2026-12-22)
 
-Planned while 0.7.0-beta.1 ran on the test bridge as the swing row alone, for the Beta channel after 0.7.0. The missing key button found on the morning of 0.7.0 added a review of every brand's setup, whose fixes go into the same version (user's decisions, 2026-12-22). 0.7.1-beta.1 carries all of it; 0.7.1 is the same code, released after an hour on the test bridge without trouble instead of the two planned (user's decision).
+Planned while 0.7.0-beta.1 ran on the test bridge as the swing row alone, for the Beta channel after 0.7.0. The missing key button found on the morning of 0.7.0 added a review of every brand's setup, whose fixes go into the same version (user's decisions, 2026-12-22). 0.7.1-beta.1 carries all of it; 0.7.1 is the same code, released after a long run on the test bridge without trouble.
 
 | Question | Decision | Why |
 |---|---|---|
