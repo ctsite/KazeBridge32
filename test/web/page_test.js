@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['S', 'A', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE'];
+const NAMES = ['S', 'A', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -39,13 +39,16 @@ function load(routes) {
       return Promise.resolve({ok: status < 300, status, headers: {get: () => 'application/json'}, json: () => Promise.resolve(body)});
     }
   };
+  // Live updates that open when the test says so.
+  box.sockets = [];
+  box.WebSocket = function () { box.sockets.push(this); this.close = () => { this.closed = true; }; };
   box.addEventListener = () => {};
   box.window = box;
   box.requestAnimationFrame = () => 1; // drawing is asked for by the tests
   vm.runInNewContext(js.replace(end, 'window.T_ = {' + NAMES.map((n) => n + ':' + n).join(',') + '};})();'), box);
   // What start() sets up before the first screen.
   Object.assign(box.T_.S, {v: {}, show: {}, sel: {}, wifi: {}});
-  return Object.assign({calls}, box.T_);
+  return Object.assign({calls, document: box.document, sockets: box.sockets}, box.T_);
 }
 
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
@@ -308,6 +311,88 @@ async function keys() {
   }
 }
 
+// What an open page asks of the bridge, and what it stops asking for.
+async function costs() {
+  const lines = (a, b) => { const l = []; for (let i = b; i >= a; i--) l.push({seq: i, t: '00:00:00', lv: 'I', tag: 'web', msg: 'line ' + i}); return l; };
+  const u = {id: 'daikin:1', name: 'One', kind: 'climate', online: true, state: {}, caps: {}};
+  let logs = {lines: lines(1, 3), seq: 3};
+  const p = load({'GET /api/info': info(), 'GET /api/status': {bridge: {}, units: [u]}, 'GET /api/logs': () => logs,
+    'GET /api/logs?after=3': {lines: lines(4, 5), seq: 5}, 'GET /api/logs?after=5': {lines: lines(1, 2), seq: 2},
+    'GET /api/logs?after=2': {lines: [], seq: 2}});
+  const asked = (k) => p.calls.filter((c) => c[0] === k).length;
+  p.S.info = info();
+  p.S.units = [u];
+  p.S.ud = Object.assign({}, u);
+
+  // Each account's change tells of every account; only news is looked up.
+  p.S.info.integrations = [{id: 'dyson', account: {state: 'connected'}}, {id: 'hitachi', account: {state: 'none'}}];
+  const infos = asked('GET /api/info');
+  p.EV.account({integration: 'dyson', state: 'connected'});
+  p.EV.account({integration: 'hitachi', state: 'none'});
+  ok(asked('GET /api/info') === infos, "an account's unchanged state asks for nothing");
+  p.EV.account({integration: 'hitachi', state: 'connected'});
+  ok(asked('GET /api/info') === infos + 1, 'a changed one is looked up');
+  await settle();
+  p.S.info = info();
+
+  // A search tells of every device it finds; the list is read once more for all.
+  p.S.scr = 'add';
+  p.S.disc = {candidates: [], running: true};
+  const lists = asked('GET /api/units/discovered');
+  for (let i = 0; i < 8; i++) p.EV.discovery({running: true});
+  await settle();
+  ok(asked('GET /api/units/discovered') === lists + 2, 'eight found at once take two reads of the list');
+
+  // Leaving a unit's page ends the reads its polls ask for.
+  p.S.scr = 'status';
+  p.S.lastPoll = 7;
+  p.EV.unit({unit: Object.assign({}, u)});
+  ok(p.S.lastPoll === 7, "a unit's news doesn't make another screen poll");
+  p.S.scr = 'unit';
+  p.EV.unit({unit: Object.assign({}, u)});
+  ok(p.S.lastPoll === 0, "a unit's news makes its own page poll");
+
+  // The log: all of it once, then what is new, and all again after a restart.
+  p.S.scr = 'logs';
+  await p.loadLogs();
+  await p.loadLogs();
+  ok(p.S.logs.map((l) => l.seq).join() === '5,4,3,2,1' && p.S.logSeq === 5, 'later log reads add only new lines');
+  await p.loadLogs();
+  ok(p.S.logs.map((l) => l.seq).join() === '2,1' && p.S.logSeq === 2, 'after a restart the log starts over');
+  await p.loadLogs();
+  ok(p.S.logs.length === 2, 'a log read with nothing new changes nothing');
+
+  // In the background: live updates and polls rest, the session is kept,
+  // and all of it goes on when the page shows again.
+  p.S.scr = 'status';
+  p.wsStart();
+  ok(p.sockets.length === 1, 'live updates start');
+  p.document.hidden = true;
+  p.onVisible();
+  ok(!p.sockets[0].closed, 'a page just hidden keeps its live updates for now');
+  p.rest();
+  ok(p.sockets[0].closed, 'a page left in the background closes its live updates');
+  const before = asked('GET /api/status'), kept = asked('GET /api/info');
+  p.S.lastPoll = Date.now() - 300000;
+  p.tick();
+  await settle();
+  ok(asked('GET /api/status') === before && asked('GET /api/info') === kept, 'and it polls no more');
+  p.S.lastPoll = Date.now() - 700000;
+  p.tick();
+  await settle();
+  ok(asked('GET /api/status') === before && asked('GET /api/info') === kept + 1, 'but keeps its session');
+  p.onVisible(); // hidden, told again
+  p.rest();
+  p.document.hidden = false;
+  p.onVisible();
+  await settle();
+  ok(p.sockets.length === 2 && asked('GET /api/status') === before + 1, 'shown again, it goes on at once');
+  p.document.hidden = true;
+  p.S.wait = {msg: '', then: '', from: Date.now()};
+  p.rest();
+  ok(!p.sockets[1].closed, 'waiting for a restart goes on in the background');
+}
+
 function callbacks() {
   // A function given by name to map() and the like also gets the index and
   // the list: one that takes more than its first argument must be wrapped.
@@ -328,6 +413,7 @@ function callbacks() {
   await forgotten();
   await searches();
   await keys();
+  await costs();
   callbacks();
   console.log(`page_test: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

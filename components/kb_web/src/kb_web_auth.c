@@ -244,6 +244,7 @@ void auth_end_session(web_ctx_t *ctx)
     snprintf(ctx->cookie, sizeof(ctx->cookie), "kb_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
     httpd_resp_set_hdr(ctx->req, "Set-Cookie", ctx->cookie);
     ctx->session = false;
+    ws_close_all();
 }
 
 void auth_end_all(void)
@@ -253,6 +254,7 @@ void auth_end_all(void)
         s_sessions[i].token[0] = '\0';
     }
     taskEXIT_CRITICAL(&s_mux);
+    ws_close_all();
 }
 
 // ---- Lockout ---------------------------------------------------------------------

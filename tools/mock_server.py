@@ -928,6 +928,7 @@ class Handler(BaseHTTPRequestHandler):
     def route(self, method):
         url = urlsplit(self.path)
         path = url.path
+        self._query = parse_qs(url.query)
         n = int(self.headers.get("Content-Length") or 0)
         self._body = self.rfile.read(n) if n > 0 else b""
         if self.b.is_down() and not path.startswith("/api/mock"):
@@ -1145,7 +1146,7 @@ class Handler(BaseHTTPRequestHandler):
 
         def ev():
             w = b.wifi
-            b.emit({"type": "wifi", "phase": w["phase"], "error": w["error"], "ip": w["ip"]})
+            b.emit({"type": "wifi", "phase": w["phase"], "error": w["error"], "ssid": w["ssid"], "ip": w["ip"]})
 
         def step1():
             if outcome in ("wrong_password", "not_found"):
@@ -1884,7 +1885,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_api_logs(self):
         if self.need("admin"):
-            self.send(200, {"lines": self.b.logs})
+            after = int(self._query.get("after", ["0"])[0])
+            if after > self.b.seq:
+                after = 0
+            self.send(200, {"lines": [l for l in self.b.logs if l["seq"] > after], "seq": self.b.seq})
 
     def mqtt_view(self):
         m = self.b.mqtt

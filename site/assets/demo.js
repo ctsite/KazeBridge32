@@ -685,7 +685,7 @@
       case 'GET /api/status': return ok({bridge: bridgeSummary(), units: B.units.map(summary)});
       case 'GET /api/bridge': return ok(bridgeInfo());
       case 'GET /api/bridge/debug': return ok({demo: true, bridge: bridgeInfo()});
-      case 'GET /api/logs': return ok({lines: B.logs});
+      case 'GET /api/logs': return ok({lines: B.logs, seq: B.seq});
       case 'GET /api/mqtt': return ok(mqttView());
       case 'PUT /api/mqtt': return body ? mqttPut(body) : err(400, 'bad_request');
       case 'GET /api/firmware':

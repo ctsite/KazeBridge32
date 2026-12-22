@@ -86,8 +86,11 @@ esp_err_t api_logs(httpd_req_t *req);
 
 // WebSocket (kb_web_ws.c).
 void ws_init(void);
+esp_err_t ws_admit(httpd_req_t *req);
+esp_err_t ws_welcome(httpd_req_t *req);
 esp_err_t ws_handler(httpd_req_t *req);
 void ws_close_fd(int fd);
+void ws_close_all(void);
 
 // QR code for the pairing payload (kb_web_qr.c).
 cJSON *qr_json(const char *text);

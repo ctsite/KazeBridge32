@@ -98,7 +98,7 @@ EV.unit = function (m) {
   if (i < l.length) l[i] = u; else l.push(u);
   if (S.ud && S.ud.id === u.id) {
     for (var k in u) S.ud[k] = u[k];
-    S.lastPoll = 0;
+    if (S.scr === 'unit') S.lastPoll = 0;
   }
   settle(u);
   if (S.pollId === u.id) S.pollId = null;
@@ -808,10 +808,13 @@ function tzHere() { try { return Intl.DateTimeFormat().resolvedOptions().timeZon
 // ---- Logs ------------------------------------------------------------------
 
 var LOG_MAX = 500;
+// The whole log at first, then only the lines after the last one here.
 function loadLogs() {
-  return api('GET', '/api/logs').then(function (r) {
+  var after = S.logsLoaded ? S.logSeq : 0;
+  return api('GET', '/api/logs' + (after ? '?after=' + after : '')).then(function (r) {
     if (!r.ok) return;
     var lines = r.data.lines || [];
+    if (r.data.seq < after) S.logsLoaded = false; // restarted since: these are all its lines
     if (!S.logsLoaded) {
       S.logHold = [];
       S.logs = lines.slice(0, LOG_MAX);

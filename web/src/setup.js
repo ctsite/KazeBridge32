@@ -281,11 +281,27 @@ POLL.discover = POLL.add = [function () { return S.disc.running || probing() ? 1
 EV.discovery = function (m) {
   if (S.disc) S.disc.running = !!m.running;
   if (m.running) S.discRunSeen = true;
-  if (S.scr === 'discover' || S.scr === 'add' || S.scr === 'done' || devsOpen()) loadDisc().then(R);
+  if (S.scr === 'discover' || S.scr === 'add' || S.scr === 'done' || devsOpen()) discNews();
 };
+// A search tells of each device it finds, many at once: one read at a time,
+// and one more for what came meanwhile.
+var discBusy = false, discMore = false;
+function discNews() {
+  if (discBusy) { discMore = true; return; }
+  discBusy = true;
+  loadDisc().then(function () {
+    discBusy = false;
+    if (discMore) { discMore = false; discNews(); }
+    R();
+  });
+}
 EV.account = function (m) {
+  // Each change tells of every account, so most of them say nothing new.
   var g = integration(m.integration);
-  if (g && g.account) g.account.state = m.state;
+  if (g && g.account) {
+    if (g.account.state === m.state) return;
+    g.account.state = m.state;
+  }
   if (m.state === 'connected' || m.state === 'none') refreshInfo();
 };
 function refreshInfo() {

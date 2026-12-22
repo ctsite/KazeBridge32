@@ -32,7 +32,7 @@ The bridge serves the web UI at `/` and a JSON API under `/api/`. All bodies are
 - **Open during setup, a session after:** `PUT /api/lang`, `PUT /api/time`. The page uses them on the password screens.
 - **The Wi-Fi endpoints:** during setup, hotspot clients only (`403 hotspot_only` elsewhere). After setup, a session on either side: on the home network for Change Network in the settings pages, on the hotspot for when it came back because the saved network is gone.
 - **Setup only:** `PUT /api/setup/screen` and `POST /api/setup/finish` (`403 setup_finished` after setup), for hotspot clients or with a session.
-- **The WebSocket:** hotspot clients during setup, otherwise a session.
+- **The WebSocket:** a session. During setup hotspot clients may connect without one, and get only `hello` and `wifi` events. Ending sessions (a new password, signing out, a restored backup) closes every WebSocket, and each page connects again if it still may. A browser's request must also come from the bridge's own page (`Origin` naming the same host as `Host`), since browsers let any site open a WebSocket to any address and read it. One that is refused is closed without an answer, and the page falls back to polling.
 - **Everything else needs a session, in setup mode too:** discovery, probe, candidate credentials, accounts, adding units, platform, pairing, status, units, bridge information, logs, MQTT, firmware, backup, restore and restart. That is why the admin password is created first on the home network ([setup-flow.md](setup-flow.md#protect)). During setup it can't be created over the hotspot (`403 home_network_only`).
 
 A request without the session it needs gets `401 login_required`. Sessions live in RAM, so every restart ends them and the page signs in again.
@@ -376,7 +376,7 @@ A unit summary (in `/api/status` and the `unit` event):
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/logs` | The ring buffer as `{"lines": [{"seq", "t", "lv", "tag", "msg"}]}`, newest first. `t` is `"HH:MM:SS"` (wall clock once synced, uptime before). `lv` is `I`, `W` or `E`. New lines arrive over the WebSocket. The log is kept in RAM, so `seq` starts over at every restart |
+| `GET` | `/api/logs` | The ring buffer as `{"lines": [{"seq", "t", "lv", "tag", "msg"}]}`, newest first. `t` is `"HH:MM:SS"` (wall clock once synced, uptime before). `lv` is `I`, `W` or `E`. The answer's own `seq` is the latest line's. `?after=<seq>` gives only the lines after that one, or all of them when the bridge's latest is older, as after a restart. New lines arrive over the WebSocket. The log is kept in RAM, so `seq` starts over at every restart |
 
 ## MQTT
 
@@ -415,7 +415,7 @@ OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upl
 | `units` | | Units were added, removed or renamed: re-read `/api/status` |
 | `discovery` | `running` | Candidates changed: re-read `/api/units/discovered` |
 | `account` | `integration`, `state` | An account's state changed |
-| `wifi` | `phase`, `error`, `ip` | Joining progress during setup |
+| `wifi` | `phase`, `error`, `ssid` (the network being joined), `ip` | Joining progress |
 | `mqtt` | `state`, `error` | MQTT state changed (values as in `/api/mqtt`) |
 | `ota` | `phase`, `pct`, `error`, `version` | Firmware install progress |
 | `bridge` | `heap_free`, `heap_min`, `rssi`, `uptime_s` | Every 10 seconds |

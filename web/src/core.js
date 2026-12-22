@@ -349,13 +349,45 @@ function wsStop() {
   S.wsUp = false;
 }
 
+// A page nobody looks at costs the bridge a connection, and work for every
+// event. A minute after it goes to the background (time enough to fetch a
+// code from another app) its live updates and polls rest, and they go on as
+// soon as it shows again. Waiting for a restart and an installation don't
+// rest: the page reloads itself after them. One small request every ten
+// minutes keeps the session, which the bridge ends after thirty without any.
+var AWAY_MS = 60000, away = 0, awayTimer = 0;
+function onVisible() {
+  if (document.hidden) {
+    // Told more than once, the minute still counts from the first time.
+    if (!away && !awayTimer) awayTimer = setTimeout(rest, AWAY_MS);
+    return;
+  }
+  clearTimeout(awayTimer);
+  awayTimer = 0;
+  if (!away) return;
+  var live = away === 2;
+  away = 0;
+  S.lastPoll = 0;
+  if (live) wsStart();
+  tick();
+}
+function rest() {
+  awayTimer = 0;
+  if (away) return;
+  if (S.wait || fwBusy()) { awayTimer = setTimeout(rest, AWAY_MS); return; }
+  away = wsOff ? 1 : 2;
+  wsStop();
+}
+
+POLL.away = [600000, 600000, function () { return api('GET', '/api/info', undefined, {quiet: 1}); }];
+
 // Once a second: relative times tick, and the open screen polls its GET
 // endpoints at its own pace, slower while the WebSocket is up.
 function tick() {
   S.now = Date.now();
   if (S.toast && S.now > S.toastUntil) S.toast = '';
   if (S.copied && S.now > S.copiedUntil) S.copied = '';
-  var p = S.wait ? POLL.wait : POLL[S.scr];
+  var p = S.wait ? POLL.wait : away ? POLL.away : POLL[S.scr];
   if (p && !S.polling) {
     var every = S.wsUp ? p[0] : p[1];
     if (typeof every === 'function') every = every();

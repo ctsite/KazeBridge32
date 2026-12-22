@@ -973,6 +973,7 @@ typedef struct {
     size_t len;
     size_t cap;
     uint32_t before; // only lines older than this
+    uint32_t after;  // and newer than this
     uint32_t last;
     int n;
 } log_batch_t;
@@ -982,6 +983,9 @@ static bool log_collect(const kb_log_line_t *line, void *arg)
     log_batch_t *b = arg;
     if (line->seq >= b->before) {
         return true;
+    }
+    if (line->seq <= b->after) {
+        return false;
     }
     char t[9];
     kb_log_format_time(line, t);
@@ -1018,6 +1022,14 @@ esp_err_t api_logs(httpd_req_t *req)
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     log_batch_t b = {.cap = 4096, .before = UINT32_MAX};
+    char query[32], after[12];
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+        httpd_query_key_value(query, "after", after, sizeof(after)) == ESP_OK) {
+        b.after = strtoul(after, NULL, 10);
+        if (b.after > kb_log_last_seq()) {
+            b.after = 0; // the bridge restarted since, and the numbers with it
+        }
+    }
     b.buf = malloc(b.cap);
     if (!b.buf) {
         return web_error(req, 503, "no_memory");
@@ -1038,7 +1050,9 @@ esp_err_t api_logs(httpd_req_t *req)
     }
     free(b.buf);
     if (err == ESP_OK) {
-        err = httpd_resp_send_chunk(req, "]}", 2);
+        char end[24];
+        int n = snprintf(end, sizeof(end), "],\"seq\":%lu}", (unsigned long)kb_log_last_seq());
+        err = httpd_resp_send_chunk(req, end, n);
     }
     if (err == ESP_OK) {
         err = httpd_resp_send_chunk(req, NULL, 0);

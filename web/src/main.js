@@ -230,6 +230,8 @@ function start() {
     if (f) restoreCheck(f);
   });
 
+  document.addEventListener('visibilitychange', onVisible);
+
   R();
   boot();
   setInterval(tick, 1000);

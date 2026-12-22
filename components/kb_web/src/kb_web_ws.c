@@ -19,6 +19,8 @@
 #include "kb_ota.h"
 #include "kb_web_priv.h"
 
+static const char *TAG = "http";
+
 #define MAX_CLIENTS 4
 #define BRIDGE_EVERY_MS 10000
 
@@ -37,7 +39,12 @@ typedef struct {
     char id[KB_ID_LEN];
 } ev_t;
 
-static int s_fds[MAX_CLIENTS];
+typedef struct {
+    int fd;
+    bool wifi_only; // someone on the setup hotspot, who hasn't signed in
+} client_t;
+
+static client_t s_clients[MAX_CLIENTS];
 static int s_count;
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static QueueHandle_t s_queue;
@@ -66,22 +73,22 @@ static void push(ev_type_t type, const char *id)
     }
 }
 
-static void add_client(int fd)
+static void add_client(int fd, bool wifi_only)
 {
     taskENTER_CRITICAL(&s_mux);
     bool known = false;
     for (int i = 0; i < s_count; i++) {
-        known |= s_fds[i] == fd;
+        known |= s_clients[i].fd == fd;
     }
     int evict = -1;
     bool first = s_count == 0;
     if (!known) {
         if (s_count == MAX_CLIENTS) {
-            evict = s_fds[0];
-            memmove(&s_fds[0], &s_fds[1], sizeof(int) * (MAX_CLIENTS - 1));
+            evict = s_clients[0].fd;
+            memmove(&s_clients[0], &s_clients[1], sizeof(client_t) * (MAX_CLIENTS - 1));
             s_count--;
         }
-        s_fds[s_count++] = fd;
+        s_clients[s_count++] = (client_t){.fd = fd, .wifi_only = wifi_only};
     }
     taskEXIT_CRITICAL(&s_mux);
     if (evict >= 0) {
@@ -96,8 +103,8 @@ void ws_close_fd(int fd)
 {
     taskENTER_CRITICAL(&s_mux);
     for (int i = 0; i < s_count; i++) {
-        if (s_fds[i] == fd) {
-            memmove(&s_fds[i], &s_fds[i + 1], sizeof(int) * (size_t)(s_count - i - 1));
+        if (s_clients[i].fd == fd) {
+            memmove(&s_clients[i], &s_clients[i + 1], sizeof(client_t) * (size_t)(s_count - i - 1));
             s_count--;
             break;
         }
@@ -105,25 +112,48 @@ void ws_close_fd(int fd)
     taskEXIT_CRITICAL(&s_mux);
 }
 
-static void send_all(cJSON *msg)
+// Sessions ended: every page connects again, and is let in or not anew.
+void ws_close_all(void)
+{
+    client_t all[MAX_CLIENTS];
+    taskENTER_CRITICAL(&s_mux);
+    int n = s_count;
+    memcpy(all, s_clients, sizeof(client_t) * (size_t)n);
+    s_count = 0;
+    taskEXIT_CRITICAL(&s_mux);
+    for (int i = 0; i < n; i++) {
+        httpd_sess_trigger_close(g_web, all[i].fd);
+    }
+}
+
+// Takes msg. Only Wi-Fi progress (wifi) goes to those without a session.
+static void send_to(bool wifi, cJSON *msg)
 {
     char *text = cJSON_PrintUnformatted(msg);
     cJSON_Delete(msg);
     if (!text) {
         return;
     }
-    int fds[MAX_CLIENTS];
+    client_t to[MAX_CLIENTS];
     int n;
     taskENTER_CRITICAL(&s_mux);
     n = s_count;
-    memcpy(fds, s_fds, sizeof(int) * (size_t)n);
+    memcpy(to, s_clients, sizeof(client_t) * (size_t)n);
     taskEXIT_CRITICAL(&s_mux);
     httpd_ws_frame_t frame = {
         .type = HTTPD_WS_TYPE_TEXT, .payload = (uint8_t *)text, .len = strlen(text), .final = true};
     for (int i = 0; i < n; i++) {
-        if (httpd_ws_get_fd_info(g_web, fds[i]) != HTTPD_WS_CLIENT_WEBSOCKET ||
-            httpd_ws_send_data(g_web, fds[i], &frame) != ESP_OK) {
-            ws_close_fd(fds[i]);
+        if (to[i].wifi_only && !wifi) {
+            continue;
+        }
+        if (httpd_ws_get_fd_info(g_web, to[i].fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
+            ws_close_fd(to[i].fd); // gone, and the number may be another request's by now
+        } else if (httpd_ws_send_data(g_web, to[i].fd, &frame) != ESP_OK) {
+            // Nothing is sent to it again, so close it: a page still there
+            // connects anew, and one that vanished gives its socket back.
+            ESP_LOGI(TAG, "A page took no more live updates; its connection is closed");
+            ws_close_fd(to[i].fd);
+            httpd_sess_trigger_close(g_web, to[i].fd);
         }
     }
     free(text);
@@ -173,7 +203,7 @@ static void send_logs(void)
         }
         s_log_sent = out.last;
         for (int i = 0; i < out.n; i++) {
-            send_all(out.batch[i]);
+            send_to(false, out.batch[i]);
         }
     }
 }
@@ -197,18 +227,18 @@ static void send_event(const ev_t *ev)
         if (u && kb_core_unit_find(ev->id, u)) {
             cJSON *m = typed("unit");
             cJSON_AddItemToObject(m, "unit", json_unit_summary(u));
-            send_all(m);
+            send_to(false, m);
         }
         free(u);
         break;
     }
     case EV_UNITS:
-        send_all(typed("units"));
+        send_to(false, typed("units"));
         break;
     case EV_DISCOVERY: {
         cJSON *m = typed("discovery");
         cJSON_AddBoolToObject(m, "running", kb_core_discover_running());
-        send_all(m);
+        send_to(false, m);
         break;
     }
     case EV_ACCOUNT:
@@ -220,7 +250,7 @@ static void send_event(const ev_t *ev)
             cJSON *m = typed("account");
             cJSON_AddStringToObject(m, "integration", in->id);
             cJSON_AddStringToObject(m, "state", kb_account_state_name(kb_core_account_state(in->id, NULL, 0)));
-            send_all(m);
+            send_to(false, m);
         }
         break;
     case EV_WIFI: {
@@ -232,13 +262,19 @@ static void send_event(const ev_t *ev)
         } else {
             cJSON_AddNullToObject(m, "error");
         }
+        const char *ssid = kb_net_join_ssid();
+        if (ssid[0]) {
+            cJSON_AddStringToObject(m, "ssid", ssid);
+        } else {
+            cJSON_AddNullToObject(m, "ssid");
+        }
         char ip[16];
         if (kb_net_sta_ip(ip, sizeof(ip))) {
             cJSON_AddStringToObject(m, "ip", ip);
         } else {
             cJSON_AddNullToObject(m, "ip");
         }
-        send_all(m);
+        send_to(true, m);
         break;
     }
     case EV_MQTT: {
@@ -250,13 +286,13 @@ static void send_event(const ev_t *ev)
         } else {
             cJSON_AddNullToObject(m, "error");
         }
-        send_all(m);
+        send_to(false, m);
         break;
     }
     case EV_OTA: {
         cJSON *m = kb_ota_progress_json();
         cJSON_AddStringToObject(m, "type", "ota");
-        send_all(m);
+        send_to(false, m);
         break;
     }
     }
@@ -274,7 +310,7 @@ static void send_bridge(void)
         cJSON_AddNullToObject(m, "rssi");
     }
     cJSON_AddNumberToObject(m, "uptime_s", (double)(esp_timer_get_time() / 1000000));
-    send_all(m);
+    send_to(false, m);
 }
 
 static void ws_task(void *arg)
@@ -306,7 +342,7 @@ static void ws_task(void *arg)
         if (s_overflow) {
             s_overflow = false;
             xQueueReset(s_queue);
-            send_all(typed("units"));
+            send_to(false, typed("units"));
         }
         if (s_log_pending) {
             s_log_pending = false;
@@ -369,6 +405,10 @@ static void on_ota(void *ctx)
 
 void ws_init(void)
 {
+    // They warn of every page that goes away without a word, and of every
+    // one refused, which tries again and again.
+    esp_log_level_set("httpd_ws", ESP_LOG_ERROR);
+    esp_log_level_set("httpd_uri", ESP_LOG_ERROR);
     s_queue = xQueueCreate(24, sizeof(ev_t));
     s_log_sent = kb_log_last_seq();
     xTaskCreate(ws_task, "kb_ws", 6144, NULL, 4, &s_task);
@@ -381,35 +421,61 @@ void ws_init(void)
 
 // ---- The handler ----------------------------------------------------------------------
 
+// A browser lets any site open a WebSocket to any address and read what
+// comes, so one opened by another site's page is refused. Other programs send
+// no Origin and need the session like everyone.
+static bool same_origin(httpd_req_t *req)
+{
+    char origin[96], host[80];
+    esp_err_t err = httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin));
+    if (err == ESP_ERR_NOT_FOUND) {
+        return true;
+    }
+    if (err != ESP_OK || httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK) {
+        return false;
+    }
+    const char *at = strstr(origin, "://");
+    return at && strcasecmp(at + 3, host) == 0;
+}
+
+// Before the handshake: refuse here when the page may not listen. Events go
+// to sessions, and Wi-Fi progress during setup to the hotspot's screens too.
+static bool s_admit_wifi_only; // for ws_welcome, which follows on the same task
+
+esp_err_t ws_admit(httpd_req_t *req)
+{
+    bool hotspot = kb_net_is_hotspot_client(web_client_ip(req));
+    bool bad_host;
+    bool signed_in = web_signed_in(req, hotspot, &bad_host);
+    if (bad_host || !same_origin(req) || (!(web_setup_mode() && hotspot) && !signed_in)) {
+        return ESP_FAIL;
+    }
+    s_admit_wifi_only = !signed_in;
+    return ESP_OK;
+}
+
+// After it. The server doesn't call the handler for the handshake itself.
+esp_err_t ws_welcome(httpd_req_t *req)
+{
+    add_client(httpd_req_to_sockfd(req), s_admit_wifi_only);
+    cJSON *hello = typed("hello");
+    cJSON_AddNumberToObject(hello, "seq", kb_log_last_seq());
+    char *text = cJSON_PrintUnformatted(hello);
+    cJSON_Delete(hello);
+    if (text) {
+        httpd_ws_frame_t frame = {
+            .type = HTTPD_WS_TYPE_TEXT, .payload = (uint8_t *)text, .len = strlen(text), .final = true};
+        httpd_ws_send_frame(req, &frame);
+        free(text);
+    }
+    if (s_count == 1) {
+        s_log_sent = kb_log_last_seq();
+    }
+    return ESP_OK;
+}
+
 esp_err_t ws_handler(httpd_req_t *req)
 {
-    if (req->method == HTTP_GET) {
-        // The handshake is done; refuse here when the page may not listen.
-        // Events go to sessions, and during setup to the hotspot's Wi-Fi
-        // screens too.
-        bool hotspot = kb_net_is_hotspot_client(web_client_ip(req));
-        bool bad_host;
-        bool signed_in = web_signed_in(req, hotspot, &bad_host);
-        if (bad_host || (!(web_setup_mode() && hotspot) && !signed_in)) {
-            return ESP_FAIL;
-        }
-        int fd = httpd_req_to_sockfd(req);
-        add_client(fd);
-        cJSON *hello = typed("hello");
-        cJSON_AddNumberToObject(hello, "seq", kb_log_last_seq());
-        char *text = cJSON_PrintUnformatted(hello);
-        cJSON_Delete(hello);
-        if (text) {
-            httpd_ws_frame_t frame = {
-                .type = HTTPD_WS_TYPE_TEXT, .payload = (uint8_t *)text, .len = strlen(text), .final = true};
-            httpd_ws_send_frame(req, &frame);
-            free(text);
-        }
-        if (s_count == 1) {
-            s_log_sent = kb_log_last_seq();
-        }
-        return ESP_OK;
-    }
     // The page sends nothing but pings and close; read and drop.
     httpd_ws_frame_t frame = {0};
     esp_err_t err = httpd_ws_recv_frame(req, &frame, 0);

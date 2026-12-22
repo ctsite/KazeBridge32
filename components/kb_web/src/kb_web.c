@@ -372,8 +372,12 @@ esp_err_t kb_web_start(void)
         ESP_LOGE(TAG, "Web server failed to start: %s", esp_err_to_name(err));
         return err;
     }
-    const httpd_uri_t ws = {
-        .uri = "/api/ws", .method = HTTP_GET, .handler = ws_handler, .is_websocket = true};
+    const httpd_uri_t ws = {.uri = "/api/ws",
+                            .method = HTTP_GET,
+                            .handler = ws_handler,
+                            .is_websocket = true,
+                            .ws_pre_handshake_cb = ws_admit,
+                            .ws_post_handshake_cb = ws_welcome};
     httpd_register_uri_handler(g_web, &ws);
     static const httpd_method_t methods[] = {HTTP_GET, HTTP_POST, HTTP_PUT, HTTP_PATCH, HTTP_DELETE};
     for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
