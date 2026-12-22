@@ -32,7 +32,8 @@ CFLAGS := -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declara
           -I$(ROOT)/components/kb_core/include -I$(CJSON_DIR) -Istub -Icommon
 
 COMMON_SRCS := common/check.c $(CJSON_DIR)/cJSON.c $(ROOT)/components/kb_core/src/kb_kinds.c \
-               $(ROOT)/components/kb_core/src/kb_crypto_util.c common/kb_crypto_host.c
+               $(ROOT)/components/kb_core/src/kb_crypto_util.c common/kb_crypto_host.c \
+               $(ROOT)/components/kb_core/src/kb_webauth.c
 
 TESTS :=
 .DEFAULT_GOAL := all

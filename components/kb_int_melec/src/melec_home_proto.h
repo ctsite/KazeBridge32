@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // MELCloud Home, Mitsubishi Electric's cloud for the MELCloud Home app:
-// the pieces of its sign-in (PKCE, URLs, forms, cookies, the pages it
-// walks through), its account context and commands, and the mapping to
-// kb_core's climate kind. No ESP-IDF headers, so it builds in the host
-// tests. Spec: docs/mitsubishi-electric-protocols.md, Part 2.
+// its account context and commands, and the mapping to kb_core's climate
+// kind; the pieces of its web sign-in are in kb_core's kb_webauth.h. No
+// ESP-IDF headers, so it builds in the host tests. Spec: docs/mitsubishi-electric-protocols.md, Part 2.
 
 #pragma once
 
@@ -14,84 +13,13 @@
 
 #include "cJSON.h"
 #include "kb_kinds.h"
+#include "kb_webauth.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #define MH_PROTOCOL "MELCloud Home"
-
-// ---- Sign-in pieces -------------------------------------------------------------
-
-#define MH_PKCE_LEN 44 // 43 base64url characters and a NUL
-
-// The PKCE verifier made from 32 random bytes, and its S256 challenge.
-bool mh_pkce(const uint8_t random[32], char verifier[MH_PKCE_LEN], char challenge[MH_PKCE_LEN]);
-
-// 32 random bytes as base64url, for state and nonce.
-bool mh_random_token(const uint8_t random[32], char out[MH_PKCE_LEN]);
-
-// Append name=value to an application/x-www-form-urlencoded body (with a
-// '&' unless it is the first), percent-encoding both. False when it
-// doesn't fit; the body is then cut back to what it was.
-bool mh_form_add(char *body, size_t cap, const char *name, const char *value);
-
-// Percent-encode into out; false when it doesn't fit.
-bool mh_url_encode(const char *in, char *out, size_t cap);
-
-// "https://host[:port]" of an absolute URL, and the host alone (with the
-// port) for cookies. False for a URL that isn't absolute http(s).
-bool mh_url_origin(const char *url, char *origin, size_t cap);
-bool mh_url_host(const char *url, char *host, size_t cap);
-
-// A Location (absolute, "/path" or relative) against the URL it came
-// from: a malloc'd absolute URL, or NULL.
-char *mh_url_resolve(const char *base, const char *ref);
-
-// The value of query parameter `name` in a URL (percent-decoded).
-bool mh_url_param(const char *url, const char *name, char *out, size_t cap);
-
-// Decode the HTML entities a page writes in attributes (&amp; &quot;
-// &#39; &#x2F; …) in place.
-void mh_html_unescape(char *s);
-
-// The value attribute of the <input> named `name`, unescaped.
-bool mh_html_input(const char *html, const char *name, char *out, size_t cap);
-
-// The action attribute of the first <form> on the page, unescaped.
-bool mh_html_form_action(const char *html, char *out, size_t cap);
-
-// Cookies, kept per host (with port), as a browser would for the sign-in's
-// redirects. Path and Domain attributes are ignored: every cookie of a
-// host goes back to it.
-#define MH_MAX_COOKIES 24
-typedef struct {
-    char *host;
-    char *name;
-    char *value;
-} mh_cookie_t;
-typedef struct {
-    mh_cookie_t c[MH_MAX_COOKIES];
-    int n;
-} mh_jar_t;
-
-// Take one Set-Cookie header value from `host`. A cookie that expires
-// (Max-Age 0 or less, or an empty value) is removed.
-bool mh_jar_take(mh_jar_t *jar, const char *host, const char *set_cookie);
-// The Cookie header for `host`: malloc'd "a=1; b=2", or NULL when none.
-char *mh_jar_header(const mh_jar_t *jar, const char *host);
-void mh_jar_clear(mh_jar_t *jar);
-
-// A token endpoint's answer. Strings are malloc'd (the caller frees them).
-typedef struct {
-    char *access;
-    char *refresh;
-    int expires_in; // seconds, 0 when not stated
-    char error[48]; // "invalid_grant" and the like, when refused
-} mh_tokens_t;
-
-bool mh_tokens_parse(const char *json, mh_tokens_t *t);
-void mh_tokens_free(mh_tokens_t *t);
 
 // ---- The account context -----------------------------------------------------
 

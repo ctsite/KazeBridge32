@@ -189,12 +189,12 @@ static void save_tokens(void)
 
 // `own`: from an explicit sign-in. Tokens the session task obtained on its
 // own are dropped when the account was signed out meanwhile.
-static bool set_tokens(mh_tokens_t *t, bool own)
+static bool set_tokens(kb_wa_tokens_t *t, bool own)
 {
     lock();
     if (!own && g.stopped) {
         unlock();
-        mh_tokens_free(t);
+        kb_wa_tokens_free(t);
         return false;
     }
     char *refresh = t->refresh ? t->refresh : (g.refresh ? strdup(g.refresh) : NULL);
@@ -260,7 +260,7 @@ typedef struct {
 
 // What one answer's headers said.
 typedef struct {
-    mh_jar_t *jar;            // cookies to keep, or NULL
+    kb_wa_jar_t *jar;            // cookies to keep, or NULL
     char host[96];
     char *location;
 } heads_t;
@@ -290,7 +290,7 @@ static esp_err_t on_event(esp_http_client_event_t *evt)
         free(h->location);
         h->location = strdup(evt->header_value);
     } else if (!strcasecmp(evt->header_key, "Set-Cookie") && h->jar) {
-        if (!mh_jar_take(h->jar, h->host, evt->header_value)) {
+        if (!kb_wa_jar_take(h->jar, h->host, evt->header_value)) {
             ESP_LOGW(TAG_HTTP, BRAND ": a cookie from %s was not kept (%u bytes, %d kept)", h->host,
                      (unsigned)strlen(evt->header_value), h->jar->n);
         }
@@ -309,7 +309,7 @@ typedef struct {
     const char *body;         // NULL for none
     const char *type;         // its Content-Type
     const char *token;        // a bearer token, or NULL
-    mh_jar_t *jar;            // cookies to send and keep, or NULL
+    kb_wa_jar_t *jar;            // cookies to send and keep, or NULL
     const char *referer;      // or NULL
     size_t cap;               // the longest answer read
 } req_t;
@@ -332,13 +332,13 @@ static esp_err_t https(conn_t *k, const req_t *q, int *status, char **location, 
         vTaskDelay(pdMS_TO_TICKS(wait / 1000) + 1);
     }
     heads_t h = {.jar = q->jar};
-    if (!mh_url_host(q->url, h.host, sizeof(h.host))) {
+    if (!kb_wa_url_host(q->url, h.host, sizeof(h.host))) {
         snprintf(err, err_len, "bad address");
         return ESP_ERR_INVALID_ARG;
     }
     char *buf = malloc(q->cap);
     char *auth = q->token ? malloc(strlen(q->token) + 8) : NULL;
-    char *cookies = q->jar ? mh_jar_header(q->jar, h.host) : NULL;
+    char *cookies = q->jar ? kb_wa_jar_header(q->jar, h.host) : NULL;
     // Each header, and the request line, must fit the request buffer.
     int tx = k->tx ? k->tx : TX_API;
     size_t longest = strlen(q->url) + 16;
@@ -505,9 +505,9 @@ static esp_err_t https(conn_t *k, const req_t *q, int *status, char **location, 
 // the walk back to the authorization callback, and the token request.
 typedef struct {
     conn_t k;
-    mh_jar_t jar;
-    char verifier[MH_PKCE_LEN];
-    char state[MH_PKCE_LEN];
+    kb_wa_jar_t jar;
+    char verifier[KB_WA_PKCE_LEN];
+    char state[KB_WA_PKCE_LEN];
     char *url;     // the current page
     char *page;    // its body
     int status;
@@ -523,7 +523,7 @@ typedef struct {
 static void walk_free(walk_t *w)
 {
     conn_close(&w->k);
-    mh_jar_clear(&w->jar);
+    kb_wa_jar_clear(&w->jar);
     free(w->url);
     wipe_free(w->page);
     free(w->location);
@@ -552,7 +552,7 @@ static esp_err_t follow(walk_t *w, const char *referer, char *err, size_t err_le
         if (!strncmp(w->location, MH_REDIRECT, strlen(MH_REDIRECT))) {
             return ESP_OK;
         }
-        char *next = mh_url_resolve(w->url, w->location);
+        char *next = kb_wa_url_resolve(w->url, w->location);
         if (!next) {
             snprintf(err, err_len, "bad redirect");
             return ESP_ERR_INVALID_RESPONSE;
@@ -586,11 +586,11 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
         return ESP_ERR_NO_MEM;
     }
     uint8_t r[32];
-    char challenge[MH_PKCE_LEN];
+    char challenge[KB_WA_PKCE_LEN];
     esp_fill_random(r, sizeof(r));
-    mh_pkce(r, w->verifier, challenge);
+    kb_wa_pkce(r, w->verifier, challenge);
     esp_fill_random(r, sizeof(r));
-    mh_random_token(r, w->state);
+    kb_wa_random_token(r, w->state);
     memset(r, 0, sizeof(r));
     w->k.tx = TX_SIGN_IN;
     esp_err_t e = ESP_OK;
@@ -598,12 +598,12 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
 
     // 1. The pushed authorization request.
     form[0] = '\0';
-    bool fits = mh_form_add(form, URL_CAP, "client_id", MH_CLIENT_ID) &&
-                mh_form_add(form, URL_CAP, "code_challenge", challenge) &&
-                mh_form_add(form, URL_CAP, "code_challenge_method", "S256") &&
-                mh_form_add(form, URL_CAP, "redirect_uri", MH_REDIRECT) &&
-                mh_form_add(form, URL_CAP, "response_type", "code") && mh_form_add(form, URL_CAP, "scope", MH_SCOPE) &&
-                mh_form_add(form, URL_CAP, "state", w->state);
+    bool fits = kb_wa_form_add(form, URL_CAP, "client_id", MH_CLIENT_ID) &&
+                kb_wa_form_add(form, URL_CAP, "code_challenge", challenge) &&
+                kb_wa_form_add(form, URL_CAP, "code_challenge_method", "S256") &&
+                kb_wa_form_add(form, URL_CAP, "redirect_uri", MH_REDIRECT) &&
+                kb_wa_form_add(form, URL_CAP, "response_type", "code") && kb_wa_form_add(form, URL_CAP, "scope", MH_SCOPE) &&
+                kb_wa_form_add(form, URL_CAP, "state", w->state);
     char *resp = NULL, *loc = NULL;
     int status = 0;
     if (fits) {
@@ -635,7 +635,7 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
         step = "login page";
         char *enc = w->enc;
         w->url = malloc(URL_CAP);
-        if (!w->url || !mh_url_encode(request_uri, enc, sizeof(w->enc))) {
+        if (!w->url || !kb_wa_url_encode(request_uri, enc, sizeof(w->enc))) {
             e = ESP_ERR_NO_MEM;
             snprintf(err, err_len, "out of memory");
         } else {
@@ -643,7 +643,7 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
             e = follow(w, NULL, err, err_len);
         }
     }
-    if (e == ESP_OK && (w->status != 200 || !w->page || !mh_html_input(w->page, "_csrf", csrf, 256))) {
+    if (e == ESP_OK && (w->status != 200 || !w->page || !kb_wa_html_input(w->page, "_csrf", csrf, 256))) {
         snprintf(err, err_len, "no login form (HTTP %d)", w->status);
         e = service_trouble(w->status) ? ESP_FAIL : ESP_ERR_INVALID_RESPONSE;
     }
@@ -652,10 +652,10 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
     char *login_host = w->login_host;
     if (e == ESP_OK) {
         step = "login";
-        mh_url_host(w->url, login_host, sizeof(w->login_host));
+        kb_wa_url_host(w->url, login_host, sizeof(w->login_host));
         form[0] = '\0';
-        if (!mh_form_add(form, URL_CAP, "_csrf", csrf) || !mh_form_add(form, URL_CAP, "username", user) ||
-            !mh_form_add(form, URL_CAP, "password", password) || !mh_form_add(form, URL_CAP, "cognitoAsfData", "")) {
+        if (!kb_wa_form_add(form, URL_CAP, "_csrf", csrf) || !kb_wa_form_add(form, URL_CAP, "username", user) ||
+            !kb_wa_form_add(form, URL_CAP, "password", password) || !kb_wa_form_add(form, URL_CAP, "cognitoAsfData", "")) {
             e = ESP_ERR_NO_MEM;
             snprintf(err, err_len, "out of memory");
         } else {
@@ -672,10 +672,10 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
         memset(form, 0, URL_CAP);
     }
     if (e == ESP_OK) {
-        char *next = w->status >= 300 && w->status < 400 && w->location ? mh_url_resolve(w->url, w->location) : NULL;
+        char *next = w->status >= 300 && w->status < 400 && w->location ? kb_wa_url_resolve(w->url, w->location) : NULL;
         char *next_host = w->next_host;
         if (next) {
-            mh_url_host(next, next_host, sizeof(w->next_host));
+            kb_wa_url_host(next, next_host, sizeof(w->next_host));
         }
         if (service_trouble(w->status)) {
             snprintf(err, err_len, "login failed (HTTP %d)", w->status);
@@ -685,7 +685,7 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
             // other page (a second factor, a locked account) can't be
             // answered here either, so it ends the sign-in the same way,
             // and the stored password isn't tried again.
-            bool form_again = next || (w->page && mh_html_input(w->page, "_csrf", csrf, 256));
+            bool form_again = next || (w->page && kb_wa_html_input(w->page, "_csrf", csrf, 256));
             snprintf(err, err_len, form_again ? "email or password rejected (HTTP %d)"
                                               : "a page the bridge can't answer after the login (HTTP %d)",
                      w->status);
@@ -705,8 +705,8 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
         e = follow(w, NULL, err, err_len);
         if (e == ESP_OK && !w->location && w->status == 200) {
             char *ru = malloc(URL_CAP);
-            if (ru && mh_url_param(w->url, "RedirectUri", ru, URL_CAP) && ru[0] == '/') {
-                char *next = mh_url_resolve(MH_AUTH_BASE "/", ru);
+            if (ru && kb_wa_url_param(w->url, "RedirectUri", ru, URL_CAP) && ru[0] == '/') {
+                char *next = kb_wa_url_resolve(MH_AUTH_BASE "/", ru);
                 if (next) {
                     free(w->url);
                     w->url = next;
@@ -718,12 +718,12 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
     }
     char *code = w->code;
     if (e == ESP_OK) {
-        char st[MH_PKCE_LEN + 8] = "";
+        char st[KB_WA_PKCE_LEN + 8] = "";
         if (!w->location || strncmp(w->location, MH_REDIRECT, strlen(MH_REDIRECT)) ||
-            !mh_url_param(w->location, "code", code, sizeof(w->code)) || !code[0]) {
+            !kb_wa_url_param(w->location, "code", code, sizeof(w->code)) || !code[0]) {
             snprintf(err, err_len, "no authorization code (HTTP %d)", w->status);
             e = service_trouble(w->status) ? ESP_FAIL : ESP_ERR_INVALID_RESPONSE;
-        } else if (mh_url_param(w->location, "state", st, sizeof(st)) && strcmp(st, w->state)) {
+        } else if (kb_wa_url_param(w->location, "state", st, sizeof(st)) && strcmp(st, w->state)) {
             snprintf(err, err_len, "authorization answer for another request");
             e = ESP_ERR_INVALID_RESPONSE;
         }
@@ -733,10 +733,10 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
     if (e == ESP_OK) {
         step = "token request";
         form[0] = '\0';
-        if (!mh_form_add(form, URL_CAP, "grant_type", "authorization_code") || !mh_form_add(form, URL_CAP, "code", code) ||
-            !mh_form_add(form, URL_CAP, "redirect_uri", MH_REDIRECT) ||
-            !mh_form_add(form, URL_CAP, "client_id", MH_CLIENT_ID) ||
-            !mh_form_add(form, URL_CAP, "code_verifier", w->verifier)) {
+        if (!kb_wa_form_add(form, URL_CAP, "grant_type", "authorization_code") || !kb_wa_form_add(form, URL_CAP, "code", code) ||
+            !kb_wa_form_add(form, URL_CAP, "redirect_uri", MH_REDIRECT) ||
+            !kb_wa_form_add(form, URL_CAP, "client_id", MH_CLIENT_ID) ||
+            !kb_wa_form_add(form, URL_CAP, "code_verifier", w->verifier)) {
             e = ESP_ERR_NO_MEM;
             snprintf(err, err_len, "out of memory");
         } else {
@@ -747,15 +747,15 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
         memset(form, 0, URL_CAP);
     }
     if (e == ESP_OK) {
-        mh_tokens_t t;
-        if (status == 200 && mh_tokens_parse(resp, &t)) {
+        kb_wa_tokens_t t;
+        if (status == 200 && kb_wa_tokens_parse(resp, &t)) {
             if (set_tokens(&t, own)) {
                 ESP_LOGI(TAG, BRAND ": signed in");
             } else {
                 snprintf(err, err_len, "signed out");
                 e = ESP_ERR_INVALID_STATE;
             }
-            mh_tokens_free(&t);
+            kb_wa_tokens_free(&t);
         } else {
             snprintf(err, err_len, "token request refused (HTTP %d)", status);
             e = service_trouble(status) ? ESP_FAIL : ESP_ERR_INVALID_RESPONSE;
@@ -766,7 +766,7 @@ static esp_err_t do_login(const char *user, const char *password, bool own, bool
         // Never the account, the password, cookies or tokens.
         char host[96] = "";
         if (w->url) {
-            mh_url_host(w->url, host, sizeof(host));
+            kb_wa_url_host(w->url, host, sizeof(host));
         }
         ESP_LOGW(TAG, BRAND ": sign-in stopped at the %s: %s (host %s, %u cookies)", step, err, host[0] ? host : "-",
                  (unsigned)w->jar.n);
@@ -851,8 +851,8 @@ static esp_err_t do_refresh(conn_t *k, char *err, size_t err_len)
         return ESP_ERR_NO_MEM;
     }
     form[0] = '\0';
-    bool fits = mh_form_add(form, URL_CAP, "grant_type", "refresh_token") &&
-                mh_form_add(form, URL_CAP, "refresh_token", rt) && mh_form_add(form, URL_CAP, "client_id", MH_CLIENT_ID);
+    bool fits = kb_wa_form_add(form, URL_CAP, "grant_type", "refresh_token") &&
+                kb_wa_form_add(form, URL_CAP, "refresh_token", rt) && kb_wa_form_add(form, URL_CAP, "client_id", MH_CLIENT_ID);
     wipe_free(rt);
     esp_err_t e = ESP_ERR_NO_MEM;
     int status = 0;
@@ -870,22 +870,22 @@ static esp_err_t do_refresh(conn_t *k, char *err, size_t err_len)
     if (e != ESP_OK) {
         return e;
     }
-    mh_tokens_t t;
-    if (status == 200 && mh_tokens_parse(resp, &t)) {
+    kb_wa_tokens_t t;
+    if (status == 200 && kb_wa_tokens_parse(resp, &t)) {
         if (set_tokens(&t, false)) {
             ESP_LOGI(TAG, BRAND ": session renewed");
         } else {
             e = ESP_ERR_INVALID_STATE;
             snprintf(err, err_len, "signed out");
         }
-        mh_tokens_free(&t);
+        kb_wa_tokens_free(&t);
     } else {
-        mh_tokens_parse(resp, &t);
+        kb_wa_tokens_parse(resp, &t);
         snprintf(err, err_len, "renewal refused (HTTP %d%s%.24s)", status, t.error[0] ? ", " : "", t.error);
         // invalid_grant: the refresh token is spent or revoked. Anything
         // else is the service's trouble, and the token is kept.
         e = !strcmp(t.error, "invalid_grant") ? ESP_ERR_INVALID_ARG : ESP_FAIL;
-        mh_tokens_free(&t);
+        kb_wa_tokens_free(&t);
         if (e == ESP_ERR_INVALID_ARG) {
             lock();
             free_tokens();

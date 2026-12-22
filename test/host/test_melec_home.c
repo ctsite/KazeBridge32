@@ -18,71 +18,71 @@ static void test_pkce(void)
     // RFC 7636, appendix B.
     static const uint8_t r[32] = {116, 24, 223, 180, 151, 153, 224, 37, 79, 250, 96, 125, 216, 173, 187, 186,
                                   22, 212, 37, 77, 105, 214, 191, 240, 91, 88, 5, 88, 83, 132, 141, 121};
-    char v[MH_PKCE_LEN], c[MH_PKCE_LEN];
-    CHECK(mh_pkce(r, v, c));
+    char v[KB_WA_PKCE_LEN], c[KB_WA_PKCE_LEN];
+    CHECK(kb_wa_pkce(r, v, c));
     CHECK_STR(v, "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
     CHECK_STR(c, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
-    char t[MH_PKCE_LEN];
-    CHECK(mh_random_token(r, t));
+    char t[KB_WA_PKCE_LEN];
+    CHECK(kb_wa_random_token(r, t));
     CHECK_INT(strlen(t), 43);
 }
 
 static void test_urls(void)
 {
     char out[256];
-    CHECK(mh_url_encode("melcloudhome://", out, sizeof(out)));
+    CHECK(kb_wa_url_encode("melcloudhome://", out, sizeof(out)));
     CHECK_STR(out, "melcloudhome%3A%2F%2F");
-    CHECK(mh_url_encode("openid profile", out, sizeof(out)));
+    CHECK(kb_wa_url_encode("openid profile", out, sizeof(out)));
     CHECK_STR(out, "openid%20profile");
-    CHECK(!mh_url_encode("abcdef", out, 4));
+    CHECK(!kb_wa_url_encode("abcdef", out, 4));
 
     char body[128] = "";
-    CHECK(mh_form_add(body, sizeof(body), "client_id", "homemobile"));
-    CHECK(mh_form_add(body, sizeof(body), "password", "p&s=s w"));
+    CHECK(kb_wa_form_add(body, sizeof(body), "client_id", "homemobile"));
+    CHECK(kb_wa_form_add(body, sizeof(body), "password", "p&s=s w"));
     CHECK_STR(body, "client_id=homemobile&password=p%26s%3Ds%20w");
     char small[24] = "";
-    CHECK(mh_form_add(small, sizeof(small), "a", "b"));
-    CHECK(!mh_form_add(small, sizeof(small), "long_name", "long_value"));
+    CHECK(kb_wa_form_add(small, sizeof(small), "a", "b"));
+    CHECK(!kb_wa_form_add(small, sizeof(small), "long_name", "long_value"));
     CHECK_STR(small, "a=b"); // cut back to what it was
 
-    CHECK(mh_url_origin("https://auth.example.com/connect/par?x=1", out, sizeof(out)));
+    CHECK(kb_wa_url_origin("https://auth.example.com/connect/par?x=1", out, sizeof(out)));
     CHECK_STR(out, "https://auth.example.com");
-    CHECK(mh_url_host("https://Auth.Example.com:8443/x", out, sizeof(out)));
+    CHECK(kb_wa_url_host("https://Auth.Example.com:8443/x", out, sizeof(out)));
     CHECK_STR(out, "auth.example.com:8443");
-    CHECK(!mh_url_host("/relative", out, sizeof(out)));
-    CHECK(!mh_url_host("melcloudhome://?code=1", out, sizeof(out)));
+    CHECK(!kb_wa_url_host("/relative", out, sizeof(out)));
+    CHECK(!kb_wa_url_host("melcloudhome://?code=1", out, sizeof(out)));
 
-    char *u = mh_url_resolve("https://a.example.com/Account/Login?ReturnUrl=x", "/ExternalLogin/Challenge?s=1");
+    char *u = kb_wa_url_resolve("https://a.example.com/Account/Login?ReturnUrl=x", "/ExternalLogin/Challenge?s=1");
     CHECK_STR(u, "https://a.example.com/ExternalLogin/Challenge?s=1");
     free(u);
-    u = mh_url_resolve("https://a.example.com/x/y?z=/w", "next?q=1");
+    u = kb_wa_url_resolve("https://a.example.com/x/y?z=/w", "next?q=1");
     CHECK_STR(u, "https://a.example.com/x/next?q=1");
     free(u);
-    u = mh_url_resolve("https://a.example.com", "next");
+    u = kb_wa_url_resolve("https://a.example.com", "next");
     CHECK_STR(u, "https://a.example.com/next");
     free(u);
-    u = mh_url_resolve("https://a.example.com/x", "https://b.example.com/login?c=1");
+    u = kb_wa_url_resolve("https://a.example.com/x", "https://b.example.com/login?c=1");
     CHECK_STR(u, "https://b.example.com/login?c=1");
     free(u);
-    u = mh_url_resolve("https://a.example.com/x", "melcloudhome://?code=abc");
+    u = kb_wa_url_resolve("https://a.example.com/x", "melcloudhome://?code=abc");
     CHECK_STR(u, "melcloudhome://?code=abc");
     free(u);
-    CHECK(mh_url_resolve("https://a.example.com/x", "") == NULL);
+    CHECK(kb_wa_url_resolve("https://a.example.com/x", "") == NULL);
 
     // The page before the authorization callback names it, encoded once, in
     // its own address.
     const char *redirect = "https://a.example.com/Redirect?RedirectUri=%2Fconnect%2Fauthorize%2Fcallback%3Frequest_uri"
                            "%3Durn%253Aietf%253Aparams%253Aoauth%253Arequest_uri%253AABC%26client_id%3Dhomemobile";
-    CHECK(mh_url_param(redirect, "RedirectUri", out, sizeof(out)));
+    CHECK(kb_wa_url_param(redirect, "RedirectUri", out, sizeof(out)));
     CHECK_STR(out, "/connect/authorize/callback?request_uri=urn%3Aietf%3Aparams%3Aoauth%3Arequest_uri%3AABC"
                    "&client_id=homemobile");
     const char *app = "melcloudhome://?code=0123abcd-1&scope=openid%20profile&state=st4te&iss=https%3A%2F%2Fa";
-    CHECK(mh_url_param(app, "code", out, sizeof(out)));
+    CHECK(kb_wa_url_param(app, "code", out, sizeof(out)));
     CHECK_STR(out, "0123abcd-1");
-    CHECK(mh_url_param(app, "state", out, sizeof(out)));
+    CHECK(kb_wa_url_param(app, "state", out, sizeof(out)));
     CHECK_STR(out, "st4te");
-    CHECK(!mh_url_param(app, "nonce", out, sizeof(out)));
-    CHECK(!mh_url_param(app, "code", out, 4));
+    CHECK(!kb_wa_url_param(app, "nonce", out, sizeof(out)));
+    CHECK(!kb_wa_url_param(app, "code", out, 4));
 }
 
 static void test_page(void)
@@ -94,62 +94,62 @@ static void test_page(void)
                        "<input type=\"hidden\" name=\"cognitoAsfData\"/></form>"
                        "<form><input value=\"other\" name='_other'></form></body></html>";
     char v[128];
-    CHECK(mh_html_input(page, "_csrf", v, sizeof(v)));
+    CHECK(kb_wa_html_input(page, "_csrf", v, sizeof(v)));
     CHECK_STR(v, "0000-aaaa");
-    CHECK(mh_html_input(page, "_other", v, sizeof(v)));
+    CHECK(kb_wa_html_input(page, "_other", v, sizeof(v)));
     CHECK_STR(v, "other");
-    CHECK(!mh_html_input(page, "cognitoAsfData", v, sizeof(v))); // no value
-    CHECK(!mh_html_input(page, "missing", v, sizeof(v)));
-    CHECK(mh_html_form_action(page, v, sizeof(v)));
+    CHECK(!kb_wa_html_input(page, "cognitoAsfData", v, sizeof(v))); // no value
+    CHECK(!kb_wa_html_input(page, "missing", v, sizeof(v)));
+    CHECK(kb_wa_html_form_action(page, v, sizeof(v)));
     CHECK_STR(v, "/login?client_id=abc&redirect_uri=https://a/b&scope=openid profile");
     char e[] = "a&amp;b&quot;c&#39;d&#x2F;e&bogus;";
-    mh_html_unescape(e);
+    kb_wa_html_unescape(e);
     CHECK_STR(e, "a&b\"c'd/e&bogus;");
 }
 
 static void test_jar(void)
 {
-    mh_jar_t jar = {0};
-    CHECK(mh_jar_take(&jar, "auth.example.com", "idsrv.external=abc; path=/; secure; samesite=none; httponly"));
-    CHECK(mh_jar_take(&jar, "auth.example.com", ".AspNetCore.Correlation.x=N; expires=Mon, 01 Jan 2035 00:00:00 GMT"));
-    CHECK(mh_jar_take(&jar, "login.example.com", "XSRF-TOKEN=t0k; Path=/; Secure"));
-    char *h = mh_jar_header(&jar, "auth.example.com");
+    kb_wa_jar_t jar = {0};
+    CHECK(kb_wa_jar_take(&jar, "auth.example.com", "idsrv.external=abc; path=/; secure; samesite=none; httponly"));
+    CHECK(kb_wa_jar_take(&jar, "auth.example.com", ".AspNetCore.Correlation.x=N; expires=Mon, 01 Jan 2035 00:00:00 GMT"));
+    CHECK(kb_wa_jar_take(&jar, "login.example.com", "XSRF-TOKEN=t0k; Path=/; Secure"));
+    char *h = kb_wa_jar_header(&jar, "auth.example.com");
     CHECK_STR(h, "idsrv.external=abc; .AspNetCore.Correlation.x=N");
     free(h);
-    h = mh_jar_header(&jar, "login.example.com");
+    h = kb_wa_jar_header(&jar, "login.example.com");
     CHECK_STR(h, "XSRF-TOKEN=t0k");
     free(h);
-    CHECK(mh_jar_header(&jar, "other.example.com") == NULL);
+    CHECK(kb_wa_jar_header(&jar, "other.example.com") == NULL);
     // Replaced, then removed by an expiry in the past or Max-Age=0.
-    CHECK(mh_jar_take(&jar, "auth.example.com", "idsrv.external=def; path=/"));
-    h = mh_jar_header(&jar, "auth.example.com");
+    CHECK(kb_wa_jar_take(&jar, "auth.example.com", "idsrv.external=def; path=/"));
+    h = kb_wa_jar_header(&jar, "auth.example.com");
     CHECK_STR(h, "idsrv.external=def; .AspNetCore.Correlation.x=N");
     free(h);
-    CHECK(mh_jar_take(&jar, "auth.example.com", ".AspNetCore.Correlation.x=; expires=Thu, 01 Jan 1970 00:00:00 GMT"));
-    CHECK(mh_jar_take(&jar, "auth.example.com", "idsrv.external=gone; Max-Age=0"));
-    CHECK(mh_jar_header(&jar, "auth.example.com") == NULL);
+    CHECK(kb_wa_jar_take(&jar, "auth.example.com", ".AspNetCore.Correlation.x=; expires=Thu, 01 Jan 1970 00:00:00 GMT"));
+    CHECK(kb_wa_jar_take(&jar, "auth.example.com", "idsrv.external=gone; Max-Age=0"));
+    CHECK(kb_wa_jar_header(&jar, "auth.example.com") == NULL);
     CHECK_INT(jar.n, 1);
-    CHECK(!mh_jar_take(&jar, "x", "no equals sign"));
-    mh_jar_clear(&jar);
+    CHECK(!kb_wa_jar_take(&jar, "x", "no equals sign"));
+    kb_wa_jar_clear(&jar);
     CHECK_INT(jar.n, 0);
 }
 
 static void test_tokens(void)
 {
-    mh_tokens_t t;
-    CHECK(mh_tokens_parse("{\"id_token\":\"i\",\"access_token\":\"acc\",\"expires_in\":3600,\"token_type\":\"Bearer\","
+    kb_wa_tokens_t t;
+    CHECK(kb_wa_tokens_parse("{\"id_token\":\"i\",\"access_token\":\"acc\",\"expires_in\":3600,\"token_type\":\"Bearer\","
                           "\"refresh_token\":\"ref\",\"scope\":\"openid\"}",
                           &t));
     CHECK_STR(t.access, "acc");
     CHECK_STR(t.refresh, "ref");
     CHECK_INT(t.expires_in, 3600);
-    mh_tokens_free(&t);
+    kb_wa_tokens_free(&t);
     CHECK(t.access == NULL);
-    CHECK(!mh_tokens_parse("{\"error\":\"invalid_grant\"}", &t));
+    CHECK(!kb_wa_tokens_parse("{\"error\":\"invalid_grant\"}", &t));
     CHECK_STR(t.error, "invalid_grant");
-    mh_tokens_free(&t);
-    CHECK(!mh_tokens_parse("not json", &t));
-    mh_tokens_free(&t);
+    kb_wa_tokens_free(&t);
+    CHECK(!kb_wa_tokens_parse("not json", &t));
+    kb_wa_tokens_free(&t);
 }
 
 static int context(mh_ata_t *u, int max)
