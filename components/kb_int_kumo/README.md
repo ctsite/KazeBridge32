@@ -1,6 +1,6 @@
 # kb_int_kumo
 
-Mitsubishi Electric air conditioners sold in the United States and Canada, with a kumo adapter (PAC-USWHS002-WF-1 or -2): through the account of the Mitsubishi Comfort app (United States) or the KUMO Cloud app (Canada), and on the local network where that account gives a unit's local password. The adapters announce nothing, so a unit is reached on the network once its address was entered ("Enter IP Address"); before that, and when the adapter stops answering, it goes through the cloud. Full bridges only.
+Mitsubishi Electric air conditioners sold in the United States and Canada, with a kumo adapter (PAC-USWHS002-WF-1 or -2): through the account of the Mitsubishi Comfort app (United States) or the kumo cloud app (Canada), and on the local network where that account gives a unit's local password. The adapters announce nothing, so a unit is reached on the network once its address was entered ("Enter IP Address"); before that, and when the adapter stops answering, it goes through the cloud. Full bridges only.
 
 - `src/kumo_proto.c`: request bodies and replies of both clouds and the adapter, the local request's token, and the mapping to kb_core's climate kind. No ESP-IDF headers.
 - `src/kumo_tree.c`: reads the units out of the Canadian sign-in's reply as it arrives, since the whole is too large to keep. No ESP-IDF headers.

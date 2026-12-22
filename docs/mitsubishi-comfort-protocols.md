@@ -1,11 +1,11 @@
-# Mitsubishi Comfort and KUMO Cloud protocols
+# Mitsubishi Comfort and kumo cloud protocols
 
-Mitsubishi Electric air conditioners sold in the United States and Canada get their Wi-Fi from a kumo adapter (PAC-USWHS002-WF-1 or -2, or one built into the unit). The app is **Mitsubishi Comfort** in the United States and **KUMO Cloud** (in the App Store "Kumo Cloud Canada") in Canada. One adapter, two clouds, one local interface:
+Mitsubishi Electric air conditioners sold in the United States and Canada get their Wi-Fi from a kumo adapter (PAC-USWHS002-WF-1 or -2, or one built into the unit). The app is **Mitsubishi Comfort** in the United States and **kumo cloud** (in the App Store "Kumo Cloud Canada") in Canada. One adapter, two clouds, one local interface:
 
 | Path | Who has it | Reached | What it needs |
 |---|---|---|---|
 | [Comfort](#part-1-the-united-states) | Accounts of the Comfort app | Cloud | The app's email and password |
-| [KUMO Cloud](#part-2-canada) | Accounts of the Canadian app | Cloud | The app's email and password |
+| [kumo cloud](#part-2-canada) | Accounts of the Canadian app | Cloud | The app's email and password |
 | [Local interface](#part-3-the-local-interface) | Every PAC-USWHS002 | Plain HTTP on the home network | Two secrets of the unit, which only a cloud hands out |
 
 This page is the spec of the `kumo` integration (`components/kb_int_kumo`). It was put together from open-source clients and what their users reported (see [References](#references)). The integration ran only against stand-ins: no account was signed in to and no unit was reached. Reports from people with these units help (see [Not verified](#not-verified)).
@@ -21,7 +21,7 @@ Units sold elsewhere have other adapters and other clouds: see [mitsubishi-elect
 | Integration id | `kumo` |
 | Brand | Mitsubishi Electric US/Canada |
 | Account | Email and password, and the country (`regions` `US,CA`): the two services know nothing of each other's accounts |
-| Protocol shown | `Kumo` on the network, `Comfort` or `KUMO Cloud` through the cloud |
+| Protocol shown | `Kumo` on the network, `Comfort` or `kumo cloud` through the cloud |
 | Bridges | Full only (TLS) |
 | Unit ID | `kumo:<adapter serial>` in lower case, on every path. One that is too long for `KB_ID_LEN` is cut and ends in a hash of the whole |
 | Kind | `climate`. A kumo station (a controller for other makers' equipment) is listed as unsupported |

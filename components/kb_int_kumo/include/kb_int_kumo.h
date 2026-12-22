@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // kb_int_kumo: Mitsubishi Electric air conditioners in the United States and
-// Canada with a kumo adapter, through the Comfort or KUMO Cloud account and,
+// Canada with a kumo adapter, through the Comfort or kumo cloud account and,
 // where the account gives their local passwords, on the local network.
 // main/ registers it with kb_core_register().
 

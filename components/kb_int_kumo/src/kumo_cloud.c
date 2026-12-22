@@ -749,7 +749,7 @@ static km_sign_t login_us(conn_t *k, const char *user, const char *password, int
     return v;
 }
 
-// Sign in to KUMO Cloud, whose answer is everything about the account. The
+// Sign in to kumo cloud, whose answer is everything about the account. The
 // service is known to refuse a first sign-in that works when repeated, so
 // one that isn't answered with the units is repeated once.
 static km_sign_t login_ca(conn_t *k, const char *user, const char *password, int64_t deadline, int again_ms,

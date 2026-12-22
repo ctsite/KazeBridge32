@@ -23,7 +23,7 @@
 // How a unit is reached, as shown on its page.
 #define KM_PROTOCOL_LOCAL "Kumo"
 #define KM_PROTOCOL_US "Comfort"
-#define KM_PROTOCOL_CA "KUMO Cloud"
+#define KM_PROTOCOL_CA "kumo cloud"
 
 // The app versions the clouds are told. v3 refuses a request without one.
 #define KM_V3_APP_VERSION "3.2.4"

@@ -250,7 +250,7 @@ class Bridge:
                 {"id": "melectw", "brand": "Mitsubishi Electric Taiwan", "probe": False, "account": "email_phone",
                  "cloud": True},
                 {"id": "melec", "brand": "Mitsubishi Electric", "probe": True, "account": "email"},
-                # The country picks the service: Comfort or KUMO Cloud.
+                # The country picks the service: Comfort or kumo cloud.
                 {"id": "kumo", "brand": "Mitsubishi Electric US/Canada", "probe": True, "account": "email",
                  "regions": ["US", "CA"]},
             ]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The account's session with Mitsubishi's cloud: Comfort (v3) in the United
-// States, KUMO Cloud (v2) in Canada. The rest of the integration sees one
+// States, kumo cloud (v2) in Canada. The rest of the integration sees one
 // service: sign in, list the units, read them, send a command.
 //
 // All requests run in one task that exists while there is something to do.

@@ -3,7 +3,7 @@
 menu "KazeBridge32 Mitsubishi Electric US/Canada"
 
     config KB_INT_KUMO
-        bool "Mitsubishi Electric air conditioners of the Comfort and KUMO Cloud apps"
+        bool "Mitsubishi Electric air conditioners of the Comfort and kumo cloud apps"
         depends on !KB_REDUCED_ONLY
         default y
         help
@@ -14,7 +14,7 @@ menu "KazeBridge32 Mitsubishi Electric US/Canada"
             to save flash.
 
     config KB_INT_KUMO_SESSION_STACK
-        int "Stack of the Comfort and KUMO Cloud task (bytes)"
+        int "Stack of the Comfort and kumo cloud task (bytes)"
         depends on KB_INT_KUMO
         default 10240
         help
@@ -24,7 +24,7 @@ menu "KazeBridge32 Mitsubishi Electric US/Canada"
             request.
 
     config KB_INT_KUMO_MAX_UNITS
-        int "Most units of one Comfort or KUMO Cloud account"
+        int "Most units of one Comfort or kumo cloud account"
         depends on KB_INT_KUMO
         range 1 32
         default 24
