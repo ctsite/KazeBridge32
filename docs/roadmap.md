@@ -192,6 +192,21 @@ Planned while 0.7.0-beta.1 ran on the test bridge as the swing row alone, for th
 
 A fix for 0.7.0 and 0.7.1, found while testing 0.8.0's certificates: with every secure connection whose certificate it checked, the bridge lost about 200 bytes of internal RAM for good. How fast depends on how often a brand's cloud is asked over a new connection: about once a minute for Panasonic units without a local path, Mitsubishi Electric Taiwan and MELCloud Home, which could use up a bridge's internal RAM within hours; about every two minutes for each AIRMON unit whose state doesn't change; about once an hour for Hitachi; and only at sign-in for Exosite and Dyson. An update check, made when the Firmware tab asks for one, is one more. Units on the local network open no such connection. Measured on an ESP32-S3: 42 handshakes took 8.3 KB before the fix, 40 take nothing after it. It also shows a unit's brand whole, where Apple Home, Matter, Home Assistant and the unit page had "Mitsubishi Heavy Indust" and "Mitsubishi Electric Tai".
 
+## 0.8.0 (planned, 2026-12-22)
+
+The user's plan: complete the brands already supported with their apps outside Taiwan and Europe, as a beta first. All three were built from open-source clients, without an account or a unit, so each integration logs what it learns, and its spec lists what people with these units should report.
+
+| Question | Decision | Why |
+|---|---|---|
+| Three integrations of their own | **Panasonic Comfort Cloud** (`comfortcloud`), **Hitachi airCloud Go** (`aircloud`) and **Mitsubishi Electric US/Canada** (`kumo`), beside `panasonic`, `hitachi` and `melec`. The ids and brands become permanent with the first beta | Each has another account, cloud and protocol than the integration of the same maker, and an integration has one account. Joined, a list of countries would silently choose between unrelated services |
+| Japan's 白くまくんアプリ | Part of `aircloud`. The bridge asks both clouds at sign-in instead of asking the person which | The protocol is the same on both, and a cloud answers the other's account as it does a wrong password |
+| United States and Canada | One integration, with the country chosen at sign-in | The same adapter, local interface and serial numbers; only the service differs, and Canada may follow the United States to the new one, which must not strand units |
+| Passwords | Panasonic Comfort Cloud and airCloud Go keep none: they renew their tokens. Mitsubishi Electric US/Canada keeps it | The 0.7.0 rule. Canada's service has no refresh token, and the American one is replaced every 20 minutes, so after a longer power cut only the password brings the account back |
+| Request limits | Panasonic: 60 requests an hour for the whole account. airCloud Go: a home's list every 2 minutes. Mitsubishi: 30 requests in any minute. A command never waits for the budget | None of the services publishes a limit; the numbers stay below what other clients report as blocked, and a block may reach the person's phone too |
+| Local control of `kumo` units | Tried only with the password the account gives, at the address the unit had or the one the person enters; the adapter is never restarted | The adapter's interface can't be used without the password |
+| Certificates | Two roots of SECOM Trust Systems join the bundle | Panasonic's Comfort Cloud ends in them, and ESP-IDF's bundle has neither |
+| A sign-in that asks for a code | The answer names where the code comes from (email, SMS or an authenticator app), and the sheet asks for it accordingly; a service whose terms must be accepted in its app first says that | Panasonic asks for a code by the account's settings, not always |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.

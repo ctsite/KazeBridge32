@@ -229,7 +229,14 @@ class Bridge:
         if sc["integrations"] == "all" and not self.reduced():
             self.integrations += [
                 {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
+                # Comfort Cloud and airCloud Go run on tokens: no password is
+                # kept. Comfort Cloud asks some accounts for a code (try
+                # account=code_app or code_sms).
+                {"id": "comfortcloud", "brand": "Panasonic Comfort Cloud", "probe": False, "account": "email",
+                 "cloud": True, "token_only": True},
                 {"id": "hitachi", "brand": "Hitachi", "probe": False, "account": "email", "cloud": True},
+                {"id": "aircloud", "brand": "Hitachi airCloud Go", "probe": False, "account": "email_phone",
+                 "cloud": True, "token_only": True},
                 {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email", "cloud": True},
                 {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
                 {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email", "cloud": True},
@@ -243,6 +250,9 @@ class Bridge:
                 {"id": "melectw", "brand": "Mitsubishi Electric Taiwan", "probe": False, "account": "email_phone",
                  "cloud": True},
                 {"id": "melec", "brand": "Mitsubishi Electric", "probe": True, "account": "email"},
+                # The country picks the service: Comfort or KUMO Cloud.
+                {"id": "kumo", "brand": "Mitsubishi Electric US/Canada", "probe": True, "account": "email",
+                 "regions": ["US", "CA"]},
             ]
             start = {"none": ("none", None), "signed_in": ("connected", "me@example.com"),
                      "error": ("error", "me@example.com")}[sc["accounts"]]
@@ -336,6 +346,18 @@ class Bridge:
                 ("hitachi:mock-ac-01", "Study", "AirCloud Home", None, "ready", None, True),
                 ("hitachi:mock-dh-02", "Dehumidifier", "AirCloud Home", None, "unsupported", None, True),
             ],
+            "comfortcloud": [
+                ("comfortcloud:00000000000000000000000000000001", "Living Room", "Comfort Cloud", None, "ready", None, True),
+                ("comfortcloud:00000000000000000000000000000002", "Aquarea", "Comfort Cloud", None, "unsupported", None, True),
+            ],
+            "aircloud": [
+                ("aircloud:jch-000000a1", "Guest Room", "airCloud", None, "ready", None, True),
+            ],
+            # One the account gives a local password for, one it doesn't.
+            "kumo": [
+                ("kumo:0000p000q000a001f", "Den", "Kumo", "192.0.2.91", "ready", None, False),
+                ("kumo:0000p000q000a002f", "Loft", "Comfort", None, "ready", None, True),
+            ],
             "exosite": [
                 ("exosite:02000000e0010000000000aa", "Storeroom", "Exosite", None, "ready", None, True),
                 # Air conditioners on such an account are listed, not yet added.
@@ -377,7 +399,9 @@ class Bridge:
                  "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
                  "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON", "dyson": "Dyson",
-                 "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric"}[integration]
+                 "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric",
+                 "comfortcloud": "Panasonic Comfort Cloud", "aircloud": "Hitachi airCloud Go",
+                 "kumo": "Mitsubishi Electric US/Canada"}[integration]
         out = []
         for cid, name, proto, ip, status, cred, cloud in base:
             out.append({

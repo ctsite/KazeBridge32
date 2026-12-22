@@ -30,8 +30,14 @@
 #if CONFIG_KB_INT_PANASONIC
 #include "kb_int_panasonic.h"
 #endif
+#if CONFIG_KB_INT_COMFORTCLOUD
+#include "kb_int_comfortcloud.h"
+#endif
 #if CONFIG_KB_INT_HITACHI
 #include "kb_int_hitachi.h"
+#endif
+#if CONFIG_KB_INT_AIRCLOUD
+#include "kb_int_aircloud.h"
 #endif
 #if CONFIG_KB_INT_EXOSITE
 #include "kb_int_exosite.h"
@@ -50,6 +56,9 @@
 #endif
 #if CONFIG_KB_INT_MELEC
 #include "kb_int_melec.h"
+#endif
+#if CONFIG_KB_INT_KUMO
+#include "kb_int_kumo.h"
 #endif
 #if KB_HAVE_MATTER
 #include "kb_matter.h"
@@ -207,9 +216,19 @@ void app_main(void)
         kb_core_register(kb_int_panasonic());
     }
 #endif
+#if CONFIG_KB_INT_COMFORTCLOUD
+    if (full) {
+        kb_core_register(kb_int_comfortcloud());
+    }
+#endif
 #if CONFIG_KB_INT_HITACHI
     if (full) {
         kb_core_register(kb_int_hitachi());
+    }
+#endif
+#if CONFIG_KB_INT_AIRCLOUD
+    if (full) {
+        kb_core_register(kb_int_aircloud());
     }
 #endif
 #if CONFIG_KB_INT_EXOSITE
@@ -242,15 +261,23 @@ void app_main(void)
         kb_core_register(kb_int_melec());
     }
 #endif
+#if CONFIG_KB_INT_KUMO
+    if (full) {
+        kb_core_register(kb_int_kumo());
+    }
+#endif
     if (!full) {
         kb_core_skip_integration("panasonic");
+        kb_core_skip_integration("comfortcloud");
         kb_core_skip_integration("hitachi");
+        kb_core_skip_integration("aircloud");
         kb_core_skip_integration("exosite");
         kb_core_skip_integration("mhi");
         kb_core_skip_integration("airmon");
         kb_core_skip_integration("dyson");
         kb_core_skip_integration("melectw");
         kb_core_skip_integration("melec");
+        kb_core_skip_integration("kumo");
     }
 
     kb_platform_register(kb_homekit_platform());

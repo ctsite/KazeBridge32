@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters and Mitsubishi Electric (the Taiwanese app, the Wi-Fi interfaces and MELCloud Home, new in 0.7.0) are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters, Mitsubishi Electric (every app), Panasonic Comfort Cloud and Hitachi airCloud Go are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -27,20 +27,27 @@ A Daikin unit that works only through Daikin's cloud still appears in the list, 
 | App | Where | Works | Notes |
 |---|---|---|---|
 | [Panasonic IoT TW](https://apps.apple.com/tw/app/id904484053) (Panasonic Smart App) | Taiwan | Account and your network | Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module |
-| Panasonic Comfort Cloud and other regions' apps | Outside Taiwan | No | Other cloud services and modules, which the bridge doesn't speak |
+| [Panasonic Comfort Cloud](https://apps.apple.com/app/id1348640525) | Most countries outside Taiwan and Japan | Cloud account, untested | Air conditioners, ducted ones included (their zones aren't controlled); new in 0.8.0 |
+| Panasonic's other apps | Japan and other regions | No | Other cloud services and modules, which the bridge doesn't speak |
 
-Sign in on the bridge with the Panasonic IoT TW account, on the Devices step of setup or under Accounts on the Status page. The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. Every device on the account is listed, including washers and other appliances it can't control.
+**Panasonic IoT TW.** Sign in on the bridge under **Panasonic** with the app's account, on the Devices step of setup or under Accounts on the Status page. The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. Every device on the account is listed, including washers and other appliances it can't control.
 
 Signing the bridge in with the same account as your phone may sign the phone's app out. A second account that your main account shares its devices with avoids that.
+
+**Panasonic Comfort Cloud.** Sign in under **Panasonic Comfort Cloud** with the Panasonic ID of the app. If Panasonic asks for a code, the bridge asks you for it: from your authenticator app, or from a text message. An account whose two-factor authentication isn't set up yet needs that finished in the app first. No local interface is known for these units, so the bridge reaches them through Panasonic's cloud and marks them so. That cloud blocks accounts that ask too often, so the bridge reads each unit every few minutes, and a change made with the remote shows after that time; commands go out at once. The password isn't kept. This integration was built without a unit or an account: if you have one, please try it and [report](https://github.com/ctsite/KazeBridge32/issues) what works.
 
 ## Hitachi
 
 | App | Where | Works | Notes |
 |---|---|---|---|
 | [雲端智慧控](https://apps.apple.com/tw/app/id1359037577) (airCloud Home) | Taiwan | Cloud account | Air conditioners with built-in Wi-Fi or an RC-W02XE, RC-W02XE1, RC-W04XE or RC-W05XE cloud module |
-| airCloud Go, airCloud Pro | Other regions and buildings | No | Other cloud services, which the bridge doesn't use |
+| [airCloud Go](https://apps.apple.com/app/id1500009156) | Outside Taiwan and Japan | Cloud account, untested | Room air conditioners; new in 0.8.0 |
+| [白くまくんアプリ](https://apps.apple.com/jp/app/id1489455551) | Japan | Cloud account, untested | Room air conditioners (白くまくん); new in 0.8.0 |
+| airCloud Pro | Buildings | No | Another cloud service, which the bridge doesn't use |
 
-No local interface is known for these units, so the bridge signs in to Hitachi's cloud with the app's account, and marks the units as reached through the cloud. If a local way is found, the bridge will prefer it.
+No local interface is known for any of these units, so the bridge signs in to Hitachi's cloud with the app's account, and marks the units as reached through the cloud. If a local way is found, the bridge will prefer it.
+
+**雲端智慧控** is under **Hitachi** on the bridge; **airCloud Go** and **白くまくんアプリ** are under **Hitachi airCloud Go**, where you sign in with the app's email address, or the mobile number with its country code, and password. An account made with Google, Apple or LINE has no password the bridge can use. The units are read every two minutes, so a change made with the remote shows after that time. This part was built without a unit or an account: if you have one, please try it and [report](https://github.com/ctsite/KazeBridge32/issues) what works.
 
 ## Mitsubishi Heavy Industries
 
@@ -61,12 +68,16 @@ Two ways in, depending on the Wi-Fi part fitted to the air conditioner. Both wer
 |---|---|---|---|
 | [三菱電機空調](https://apps.apple.com/tw/app/id6762345623) | Taiwan | Cloud account, untested | Air conditioners with Mitsubishi Electric Taiwan's IoT module (IoT模組) |
 | MELCloud Home, MELCloud, MELView | Europe, Australia, New Zealand | Local network, or a MELCloud Home account; untested | Wi-Fi interfaces MAC-567IF-E, MAC-577IF(2)-E, MAC-587IF-E, MAC-568IF-E, MAC-578IF-E and MAC-588IF-E on the local network; with a MELCloud Home account also the MAC-597IF-E, through the cloud. Heat pumps (air to water) are listed but not supported |
+| [Comfort](https://apps.apple.com/us/app/id998509713) (by Mitsubishi Electric), earlier kumo cloud | United States | Cloud account, on your network for some; untested | Air conditioners with the kumo cloud Wi-Fi adapter; new in 0.8.0 |
+| [kumo cloud Canada](https://apps.apple.com/ca/app/id6738711428) | Canada | Cloud account and your network; untested | The same adapter; new in 0.8.0 |
 
 **三菱電機空調.** The module talks only to its cloud, so the bridge signs in with the app's email address or mobile number and password (Apple, Google and Facebook sign-in can't be used) and marks the units as reached through the cloud. The cloud reports no room temperature, so Apple Home shows the target temperature in its place, and no energy use. This integration was built from the app alone, without a unit: if you have one, please try it and [report](https://github.com/ctsite/KazeBridge32/issues) what works and what doesn't, with the bridge's log of the sign-in.
 
 **Wi-Fi interfaces (MELCloud and others).** The bridge talks to the interface on your network, without any account, so add it under **Enter IP Address** with the brand Mitsubishi Electric: the interface doesn't announce itself, so a search can't find it. Its address is in your router's list of devices, or on the interface's own page. Reserve that address in your router; if it changes anyway, enter the new one the same way and the bridge moves the unit there. The interface keeps working with its app. Power and energy appear when the unit reports them; on a multi-split system the first indoor unit reports the whole system's use. Built from other open-source projects, without a unit: please [report](https://github.com/ctsite/KazeBridge32/issues) how it works, with the adapter model and the firmware shown on the unit's page.
 
 **MELCloud Home.** Sign in under **Mitsubishi Electric** with the app's email address and password: the bridge lists the account's air conditioners and adds the ones you choose, and reaches them through MELCloud Home. To control one on your network instead, also enter its interface's address under **Enter IP Address**: the bridge then uses the interface, goes through MELCloud Home only when it doesn't answer, and the unit stays one unit. The MAC-597IF-E has no local interface and always goes through the cloud. The bridge keeps the password: MELCloud Home ends a sign-in every few weeks, and the bridge signs in again by itself. Through the cloud, changes take up to a minute to show, there is no outdoor temperature, and energy comes from MELCloud Home's hourly figures (not on multi-split systems). An account with a second sign-in step can't be used. Built from other open-source projects, without an account: please [report](https://github.com/ctsite/KazeBridge32/issues) how it works, with the bridge's log of the sign-in.
+
+**Comfort and kumo cloud.** Sign in under **Mitsubishi Electric US/Canada** with the app's email address and password, and choose the country the app is for. The adapter also answers on your network, but only with a password of its own, which Mitsubishi's service no longer gives to accounts in the United States opened since the Comfort app. Units whose password the account still gives are controlled on your network, with the cloud as fallback; the others go through the cloud and are marked so. If a unit with a password isn't found by itself, enter its address under **Enter IP Address**. Keep a settings backup: it may hold the only copy of those passwords. This part was built without a unit or an account: if you have one, please try it and [report](https://github.com/ctsite/KazeBridge32/issues) what works.
 
 ## Exosite
 

@@ -32,13 +32,16 @@
 
 #define KB_INT_DAIKIN 1          // Daikin adapters on the local network
 #define KB_INT_PANASONIC 1       // Panasonic (Taiwan): Smart App account and the local CZ-T006/T007 module
+#define KB_INT_COMFORTCLOUD 1    // Panasonic (outside Taiwan): Comfort Cloud account
 #define KB_INT_HITACHI 1         // Hitachi (Taiwan): cloud account
+#define KB_INT_AIRCLOUD 1        // Hitachi (outside Taiwan): airCloud Go account, Japan's Shirokuma-kun app included
 #define KB_INT_EXOSITE 1         // Exosite cloud account (HOTAI Smart Home)
 #define KB_INT_MHI 1             // Mitsubishi Heavy Industries: the local WF-RAC adapter (Smart M-Air)
 #define KB_INT_AIRMON 1          // Mitsubishi Heavy Industries (Taiwan): AIRMON cloud account
 #define KB_INT_DYSON 1           // Dyson fans, purifiers and Hot+Cool heaters (account once, then local)
 #define KB_INT_MELECTW 1         // Mitsubishi Electric (Taiwan): cloud account of Mitsubishi Electric Taiwan's app
 #define KB_INT_MELEC 1           // Mitsubishi Electric: the local Wi-Fi interface (MAC-5x7, MAC-5x8)
+#define KB_INT_KUMO 1            // Mitsubishi Electric (US, Canada): Comfort or KUMO Cloud account, local where it allows
 
 // ---- Smart home platforms -------------------------------------------------
 // HomeKit is always built in. Matter needs 8 MB of flash; 0 leaves it out

@@ -20,11 +20,14 @@ What the product does, screen by screen and behaviour by behaviour.
 - [Architecture](architecture.md): components, data flow, boot sequence, memory
 - [Daikin local protocols](daikin-protocols.md)
 - [Panasonic protocols](panasonic-protocols.md): the TaiSEIA module and the Smart App cloud
-- [Hitachi protocols](hitachi-protocols.md): the cloud sign-in and its MQTT connection
+- [Panasonic Comfort Cloud protocol](comfort-cloud-protocols.md): the Panasonic ID sign-in and the cloud's API, outside Taiwan
+- [Hitachi protocols](hitachi-protocols.md): the cloud sign-in and its MQTT connection, Taiwan
+- [Hitachi airCloud Go protocol](aircloud-protocols.md): the global and the Japanese cloud
 - [Exosite protocols](exosite-protocols.md): the sign-in to an app's solution and its WebSocket
 - [Mitsubishi Heavy Industries WF-RAC protocol](mhi-wfrac-protocols.md): the Wi-Fi adapter's local HTTP(S) API
 - [AIRMON protocols](airmon-protocols.md): the AIRMON cloud's sign-in, REST and MQTT
 - [Mitsubishi Electric protocols](mitsubishi-electric-protocols.md): the Taiwan cloud of Mitsubishi Electric Taiwan's app, the Wi-Fi interfaces' local `/smart` interface, and research on MELCloud Home
+- [Mitsubishi Comfort and kumo cloud protocols](mitsubishi-comfort-protocols.md): the clouds of the United States and Canada, and the adapter's local interface
 - [Dyson protocol](dyson-protocols.md): the account sign-in with an emailed code, and the units' own MQTT broker
 - [HTTP API (draft)](http-api.md)
 - [Roadmap](roadmap.md): decisions, milestones, open questions

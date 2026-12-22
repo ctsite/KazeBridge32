@@ -9,7 +9,7 @@
 #include "freertos/task.h"
 #include "kb_core.h"
 
-#define KB_MAX_INTEGRATIONS 12
+#define KB_MAX_INTEGRATIONS 16
 #define KB_MAX_WAITERS 6
 #define KB_MAX_SUBSCRIBERS 10
 

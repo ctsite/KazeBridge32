@@ -35,9 +35,12 @@
     setpoint_step: 0.5, features: ['econo'], pm25: false
   };
   // What a brand's climate units lack: Mitsubishi Electric Taiwan's cloud
-  // reports no room or outdoor temperature, MELCloud Home no outdoor one;
-  // neither has Econo.
+  // reports no room or outdoor temperature, MELCloud Home, airCloud Go and
+  // Mitsubishi Electric US/Canada no outdoor one; none has Econo.
   var INTEG_CAPS = {
+    comfortcloud: {setpoint_min: 16, setpoint_max: 30, features: ['powerful', 'nanoe']},
+    aircloud: {outdoor: false, features: []},
+    kumo: {swing_h: false, outdoor: false, features: [], fan: ['auto', 'quiet', '1', '2', '3', '4']},
     melectw: {room: false, outdoor: false, features: []},
     melec: {outdoor: false, features: []}
   };
@@ -126,12 +129,24 @@
     // bridge names it by the end of its MAC.
     ['melec:020000b30002', 'Mitsubishi 0002', 'climate', 'Wi-Fi Interface', false, noTemps(climate(false, 'cool', 25, 26.5, 'auto'), false)],
     // A heat pump (air to water) on the account: listed, not supported.
-    ['melec:020000b30003', 'Ecodan', 'climate', 'MELCloud Home', true, noTemps(climate(false, 'heat', 45, null, 'auto'), true), 'unsupported_type']
+    ['melec:020000b30003', 'Ecodan', 'climate', 'MELCloud Home', true, noTemps(climate(false, 'heat', 45, null, 'auto'), true), 'unsupported_type'],
+    ['comfortcloud:00000000000000000000000000000001', 14, 'climate', 'Comfort Cloud', true, climate(true, 'heat', 21, 19.5, 'auto')],
+    ['aircloud:jch-000000a1', 15, 'climate', 'airCloud', true, noTemps(climate(false, 'cool', 27, 28, 'auto'), false)],
+    // One the account gives a local password for, one it doesn't.
+    ['kumo:0000p000q000a001f', 16, 'climate', 'Kumo', false, noTemps(climate(true, 'heat', 20, 19, '2'), false)],
+    ['kumo:0000p000q000a002f', 17, 'climate', 'Comfort', true, noTemps(climate(false, 'cool', 25, 26, 'auto'), false)]
   ];
   var PROBE_ONLY = {'melec:020000b30002': true};
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
     mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON', dyson: 'Dyson',
-    melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric'};
+    melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric', comfortcloud: 'Panasonic Comfort Cloud',
+    aircloud: 'Hitachi airCloud Go', kumo: 'Mitsubishi Electric US/Canada'};
+  // What a brand's sign-in needs beside a plain email address and password.
+  var ACCT = {
+    dyson: {code: true, token: true, regions: DYSON_REGIONS}, melectw: {label: 'email_phone', cloud: true},
+    hitachi: {cloud: true}, exosite: {cloud: true}, airmon: {cloud: true}, comfortcloud: {cloud: true, token: true},
+    aircloud: {label: 'email_phone', cloud: true, token: true}, kumo: {regions: ['US', 'CA']}
+  };
   function nameOf(d) {
     return typeof d[1] === 'string' ? d[1] : L.names[d[1]] || BRAND[d[0].split(':')[0]];
   }
@@ -159,7 +174,8 @@
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
         exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null},
-        melectw: {state: 'none', user: null}, melec: {state: 'none', user: null}},
+        melectw: {state: 'none', user: null}, melec: {state: 'none', user: null}, comfortcloud: {state: 'none', user: null},
+        aircloud: {state: 'none', user: null}, kumo: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null},
       fw: {version: VERSION, previous: null, slot: 'ota_0', channel: 'stable', ota: {phase: 'idle', pct: null, error: null, version: null}}
@@ -262,12 +278,14 @@
   }
 
   function info() {
-    var ints = [['daikin', true], ['panasonic', false], ['hitachi', false], ['exosite', false], ['mhi', true],
-      ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true]].map(function (g) {
-      var a = B.accounts[g[0]], n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
+    var ints = [['daikin', true], ['panasonic', false], ['comfortcloud', false], ['hitachi', false], ['aircloud', false],
+      ['exosite', false], ['mhi', true], ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true],
+      ['kumo', true]].map(function (g) {
+      var a = B.accounts[g[0]], x = ACCT[g[0]] || {}, n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
-        account: a ? {user_label: g[0] === 'melectw' ? 'email_phone' : 'email', state: a.state, user: B.loggedIn ? a.user : null, code: g[0] === 'dyson', keeps_password: g[0] !== 'dyson', cloud: ['hitachi', 'exosite', 'airmon', 'melectw'].indexOf(g[0]) >= 0, units: n,
-          regions: g[0] === 'dyson' ? DYSON_REGIONS : undefined, region: g[0] === 'dyson' ? a.region || null : undefined} : null};
+        account: a ? {user_label: x.label || 'email', state: a.state, user: B.loggedIn ? a.user : null, code: !!x.code,
+          keeps_password: !x.token, cloud: !!x.cloud, units: n, regions: x.regions,
+          region: x.regions ? a.region || null : undefined} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
       version: B.fw.version, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
@@ -453,6 +471,9 @@
     found.push(11, 12);
     if (B.accounts.melectw.state === 'connected') found.push(13);
     if (B.accounts.melec.state === 'connected') found.push(14, 16);
+    if (B.accounts.comfortcloud.state === 'connected') found.push(17);
+    if (B.accounts.aircloud.state === 'connected') found.push(18);
+    if (B.accounts.kumo.state === 'connected') found.push(19, 20);
     B.cands = [];
     emit({type: 'discovery', running: true});
     function add(i) {
@@ -489,26 +510,27 @@
       emit({type: 'discovery', running: B.disc});
       return ok({removed: gone.length});
     }
-    if (gid === 'dyson' ? DYSON_REGIONS.indexOf(d && d.region) < 0 : d && d.region) return err(400, 'bad_request');
+    var x = ACCT[gid] || {};
+    if (x.regions ? x.regions.indexOf(d && d.region) < 0 : d && d.region) return err(400, 'bad_request');
     // One account per brand: the same user, in any case, may sign in again.
     if (a.state !== 'none' && a.user && String((d && d.user) || '').toLowerCase() !== a.user.toLowerCase()) {
       return err(409, 'other_account');
     }
     if (KEEPS_TLS[gid] && !keepFits(gid)) return err(409, 'connection_limit');
     // Dyson emails a code first; the demo takes any six digits.
-    if (gid === 'dyson' && !(d && d.code)) {
+    if (x.code && !(d && d.code)) {
       return new Promise(function (done) {
         later(1200, function () { log('I', 'cloud', 'dyson: code sent'); done(ok({step: 'code'}, 202)); });
       });
     }
-    if (gid === 'dyson' && !/^\d{6}$/.test(String(d.code))) return err(403, 'account_rejected');
+    if (x.code && !/^\d{6}$/.test(String(d.code))) return err(403, 'account_rejected');
     a.state = 'connecting';
     emit({type: 'account', integration: gid, state: 'connecting'});
     return new Promise(function (done) {
       later(1500, function () {
         a.state = 'connected';
         a.user = (d && d.user) || 'demo@example.com';
-        if (gid === 'dyson') a.region = d.region;
+        if (x.regions) a.region = d.region;
         log('I', 'cloud', gid + ' account signed in');
         // As the bridge does: that brand alone looks for the account's
         // devices, which arrive a moment after the sign-in answered.
