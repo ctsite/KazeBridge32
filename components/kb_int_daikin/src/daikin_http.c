@@ -12,6 +12,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_tls_errors.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "kb_integration.h"
@@ -285,6 +286,17 @@ static esp_err_t perform_once(dk_http_t *h, const char *url, const char *json, i
     return err;
 }
 
+// mbedTLS's error when a request ended in a failed handshake, else 0.
+static int handshake_error(dk_http_t *h, esp_err_t e)
+{
+    int code = 0;
+    if (!h->tls || !h->client || e != ESP_ERR_HTTP_CONNECT ||
+        esp_http_client_get_and_clear_last_tls_error(h->client, &code, NULL) != ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED) {
+        return 0;
+    }
+    return code < 0 ? -code : code;
+}
+
 esp_err_t dk_http_request(dk_http_t *h, const char *path, const char *json, const char *log_path, dk_reply_t *reply,
                           char *err, size_t err_len)
 {
@@ -319,6 +331,16 @@ esp_err_t dk_http_request(dk_http_t *h, const char *path, const char *json, cons
         drop_client(h);
         e = perform_once(h, url, json, &elapsed);
     }
+    // A handshake now and then fails at once with nothing wrong at either
+    // end; no request was sent yet, so it is safe to try once more. One the
+    // two ends can't agree on would only fail again.
+    int tls = handshake_error(h, e);
+    if (tls && elapsed < (int64_t)h->timeout_ms * 1000 / 2 && kb_core_tls_error(tls, err, err_len) == ESP_FAIL) {
+        ESP_LOGI(TAG, "%s: handshake failed (-0x%04x), trying again", h->host, (unsigned)tls);
+        drop_client(h);
+        e = perform_once(h, url, json, &elapsed);
+        tls = handshake_error(h, e);
+    }
     free(url);
     h->last_end_us = esp_timer_get_time();
 
@@ -342,8 +364,10 @@ esp_err_t dk_http_request(dk_http_t *h, const char *path, const char *json, cons
                    elapsed >= (int64_t)h->timeout_ms * 1000 - 200000) {
             snprintf(err, err_len, "Timeout after %u s", (unsigned)((h->timeout_ms + 500) / 1000));
             ret = ESP_ERR_TIMEOUT;
+        } else if (tls) {
+            ret = kb_core_tls_error(tls, err, err_len);
         } else if (e == ESP_ERR_HTTP_CONNECT) {
-            snprintf(err, err_len, h->tls ? "Connection failed (TLS)" : "Connection failed");
+            snprintf(err, err_len, "Connection failed");
             ret = ESP_FAIL;
         } else {
             snprintf(err, err_len, "No answer (%s)", esp_err_to_name(e));

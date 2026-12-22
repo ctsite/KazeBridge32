@@ -243,6 +243,9 @@ static esp_err_t post_probe(web_ctx_t *ctx)
     if (err == ESP_ERR_INVALID_STATE) {
         return web_error(ctx->req, 409, "busy");
     }
+    if (err == ESP_ERR_NO_MEM) {
+        return web_error(ctx->req, 503, "no_memory");
+    }
     return err == ESP_OK ? ok(ctx, 202) : bad(ctx);
 }
 
@@ -268,19 +271,22 @@ static esp_err_t put_units(web_ctx_t *ctx)
             list[k++] = it->valuestring;
         }
     }
-    esp_err_t err = k ? kb_core_add_units(list, k) : ESP_OK;
+    int added = 0;
+    esp_err_t err = k ? kb_core_add_units(list, k, &added) : ESP_OK;
     free(list);
     cJSON_Delete(b);
-    if (err == ESP_ERR_NO_MEM) {
-        return web_error(ctx->req, 409, "unit_limit");
+    const char *why = err == ESP_OK ? NULL : err == ESP_ERR_NO_MEM ? "unit_limit" : err == ESP_ERR_NOT_FOUND ? "not_found"
+                      : err == ESP_ERR_NOT_ALLOWED ? "connection_limit" : "storage";
+    if (why && !added) {
+        return web_error(ctx->req, err == ESP_ERR_NOT_FOUND ? 404 : !strcmp(why, "storage") ? 500 : 409, why);
     }
-    if (err == ESP_ERR_NOT_FOUND) {
-        return web_error(ctx->req, 404, "not_found");
+    // Some were added: the page says how many, and why not the others.
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "added", added);
+    if (why) {
+        cJSON_AddStringToObject(o, "error", why);
     }
-    if (err == ESP_ERR_NOT_ALLOWED) {
-        return web_error(ctx->req, 409, "connection_limit");
-    }
-    return err == ESP_OK ? ok(ctx, 200) : web_error(ctx->req, 500, "storage");
+    return web_json(ctx->req, 200, o);
 }
 
 static esp_err_t unit_credential(web_ctx_t *ctx, const char *id)
@@ -303,6 +309,10 @@ static esp_err_t unit_credential(web_ctx_t *ctx, const char *id)
         return web_error(ctx->req, 404, "not_found");
     case ESP_ERR_NO_MEM:
         return web_error(ctx->req, 503, "no_memory");
+    case ESP_ERR_INVALID_STATE:
+        return web_error(ctx->req, 409, "busy");
+    case KB_ERR_TLS:
+        return web_error(ctx->req, 502, "tls_failed");
     default:
         return web_error(ctx->req, 504, "unreachable");
     }
@@ -590,6 +600,8 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
     }
     case KB_ACCOUNT_TOO_MANY:
         return web_error(ctx->req, 429, "too_many_codes");
+    case KB_ACCOUNT_CODE_EXPIRED:
+        return web_error(ctx->req, 410, "code_expired");
     case KB_ACCOUNT_OTHER:
         return web_error(ctx->req, 409, "other_account");
     case ESP_ERR_INVALID_ARG:

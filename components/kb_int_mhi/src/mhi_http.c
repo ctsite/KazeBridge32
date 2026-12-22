@@ -12,6 +12,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_tls_errors.h"
 #include "kb_integration.h"
 
 static const char *TAG = "http";
@@ -76,6 +77,16 @@ void mhi_http_reply_free(mhi_http_reply_t *reply)
     }
 }
 
+// mbedTLS's error when the connection ended in a failed handshake, else 0.
+static int handshake_error(esp_http_client_handle_t h)
+{
+    int code = 0;
+    if (esp_http_client_get_and_clear_last_tls_error(h, &code, NULL) != ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED) {
+        return 0;
+    }
+    return code < 0 ? -code : code;
+}
+
 esp_err_t mhi_http_post(const char *host, uint16_t port, bool tls, const char *command, const char *json,
                         uint32_t timeout_ms, bool quiet, mhi_http_reply_t *reply, char *err, size_t err_len)
 {
@@ -131,6 +142,7 @@ esp_err_t mhi_http_post(const char *host, uint16_t port, bool tls, const char *c
     int64_t t0 = esp_timer_get_time();
     esp_err_t e = esp_http_client_perform(h);
     int64_t elapsed = esp_timer_get_time() - t0;
+    int tls_code = tls && e == ESP_ERR_HTTP_CONNECT ? handshake_error(h) : 0;
     int status = esp_http_client_get_status_code(h);
     if ((e == ESP_ERR_HTTP_INCOMPLETE_DATA || e == ESP_ERR_HTTP_CONNECTION_CLOSED) && status > 0 && !c.chunked &&
         esp_http_client_get_content_length(h) < 0) {
@@ -158,8 +170,10 @@ esp_err_t mhi_http_post(const char *host, uint16_t port, bool tls, const char *c
             elapsed >= (int64_t)timeout_ms * 1000 - 200000) {
             snprintf(err, err_len, "Timeout after %u s", (unsigned)((timeout_ms + 500) / 1000));
             ret = ESP_ERR_TIMEOUT;
+        } else if (tls_code) {
+            ret = kb_core_tls_error(tls_code, err, err_len);
         } else if (e == ESP_ERR_HTTP_CONNECT) {
-            snprintf(err, err_len, tls ? "Connection failed (TLS)" : "Connection failed");
+            snprintf(err, err_len, "Connection failed");
             ret = ESP_FAIL;
         } else {
             snprintf(err, err_len, "No answer (%s)", esp_err_to_name(e));

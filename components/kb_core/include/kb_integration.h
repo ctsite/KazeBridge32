@@ -116,6 +116,13 @@ typedef struct {
 #define KB_ACCOUNT_CODE_SENT (KB_ERR_BASE + 1)
 #define KB_ACCOUNT_TOO_MANY (KB_ERR_BASE + 2)
 #define KB_ACCOUNT_OTHER (KB_ERR_BASE + 3)
+// The code entered belongs to no sign-in still open: it is too old, or the
+// bridge restarted since. Only a new one helps, not another password.
+#define KB_ACCOUNT_CODE_EXPIRED (KB_ERR_BASE + 4)
+// The device was reached and speaks TLS, but no secure connection could be
+// agreed on (kb_core_tls_error). From verify_credential and probe the
+// person is told that, not that nothing answered.
+#define KB_ERR_TLS (KB_ERR_BASE + 5)
 
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
 
@@ -254,6 +261,11 @@ void kb_unit_set_unsupported(kb_unit_t *unit, const char *reason);
 // bridge-wide number of slots. Returns false when no slot freed up in time.
 bool kb_core_tls_acquire(uint32_t timeout_ms);
 void kb_core_tls_release(void);
+// What a failed TLS handshake means, from mbedTLS's error (either sign):
+// KB_ERR_TLS when the other side speaks TLS but no secure connection could
+// be agreed on, ESP_ERR_NO_MEM, or ESP_FAIL when nothing there spoke TLS.
+// `err` names it, with the code, for the unit page and the log.
+esp_err_t kb_core_tls_error(int mbedtls_error, char *err, size_t err_len);
 
 // The connection limit. A connection that stays open (a signed-in account
 // whose decl keeps_tls, or MQTT over TLS) keeps one of those slots, and

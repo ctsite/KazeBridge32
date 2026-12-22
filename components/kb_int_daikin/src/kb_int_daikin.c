@@ -23,7 +23,8 @@
 #define PROBE_REQUEST_MS 2000      // longest wait for one discovery request
 #define DETECT_REQUEST_MS 5000     // the same when a unit's protocol is detected on poll
 #define DETECT_TOTAL_MS 15000
-#define VERIFY_TIMEOUT_MS 10000
+// Some of these adapters take over 10 s to answer their first request.
+#define VERIFY_TIMEOUT_MS 20000
 #define REDISCOVER_AFTER_FAILS 3
 #define REDISCOVER_EVERY_US (10LL * 60 * 1000000)
 #define REDISCOVER_SCAN_MS 3000
@@ -648,7 +649,7 @@ static esp_err_t poll_proto(dk_unit_t *u, kb_state_t *st, kb_caps_t *caps)
 static bool relocate(dk_unit_t *u, esp_err_t e)
 {
 #if CONFIG_KB_INT_DAIKIN_REDISCOVER
-    if (!u->mac[0] || !(u->mismatch || (u->fails >= REDISCOVER_AFTER_FAILS && (e == ESP_ERR_TIMEOUT || e == ESP_FAIL)))) {
+    if (!u->mac[0] || !(u->mismatch || (u->fails >= REDISCOVER_AFTER_FAILS && (e == ESP_ERR_TIMEOUT || e == ESP_FAIL || e == KB_ERR_TLS)))) {
         return false;
     }
     int64_t now = now_us();

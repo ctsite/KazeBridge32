@@ -193,11 +193,17 @@ esp_err_t kb_core_probe_start(const char *integration, const char *address);
 cJSON *kb_core_candidates_json(void);
 
 // Check a credential for a candidate. ESP_ERR_INVALID_ARG = rejected,
-// ESP_ERR_NOT_FOUND = no such candidate, other = could not reach it.
+// ESP_ERR_NOT_FOUND = no such candidate, ESP_ERR_INVALID_STATE = no TLS
+// slot free, KB_ERR_TLS = reached, but without a secure connection, other
+// = could not reach it.
 esp_err_t kb_core_candidate_credential(const char *id, const char *secret, char *err, size_t err_len);
 
-// Add candidates as units. Already added ones are skipped.
-esp_err_t kb_core_add_units(const char *const *ids, int count);
+// Add candidates as units. Already added ones are skipped. *added (may be
+// NULL) is how many were added; the result says why any other wasn't, so
+// it can be an error with some added: ESP_ERR_NOT_FOUND (no candidate
+// ready to add), ESP_ERR_NO_MEM (the unit limit, or no memory for more) or
+// ESP_ERR_NOT_ALLOWED (the connection limit).
+esp_err_t kb_core_add_units(const char *const *ids, int count, int *added);
 
 // ---- Integrations and accounts -------------------------------------------
 
@@ -224,7 +230,8 @@ bool kb_core_account_region_ok(const char *integration, const char *region);
 // ESP_ERR_NOT_ALLOWED: the account would go past the connection limit
 // (kb_core_tls_keep_fits); nothing is sent. KB_ACCOUNT_CODE_SENT: the
 // service sent a code, to be passed in a second call (code_step);
-// KB_ACCOUNT_TOO_MANY: it refuses to send more for now. KB_ACCOUNT_OTHER:
+// KB_ACCOUNT_TOO_MANY: it refuses to send more for now.
+// KB_ACCOUNT_CODE_EXPIRED: the code is too old. KB_ACCOUNT_OTHER:
 // another account of this brand is signed in (one per brand); sign it out first.
 // Signing out also removes the integration's units, and so takes them out
 // of HomeKit, Matter and MQTT; *removed (may be NULL) is how many went.

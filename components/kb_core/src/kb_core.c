@@ -21,6 +21,8 @@
 #include "kb_core_priv.h"
 #include "kb_platform.h"
 #include "kb_settings.h"
+#include "mbedtls/net_sockets.h"
+#include "mbedtls/ssl.h"
 
 static const char *TAG = "poll";
 
@@ -1937,7 +1939,7 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
         return res;
     }
     if (res != ESP_OK && res != ESP_ERR_INVALID_ARG && res != KB_ACCOUNT_CODE_SENT && res != KB_ACCOUNT_TOO_MANY &&
-        s_alloc_failures != fails) {
+        res != KB_ACCOUNT_CODE_EXPIRED && s_alloc_failures != fails) {
         // The request failed because memory ran out, not because the
         // cloud can't be reached; the password was probably never sent.
         res = ESP_ERR_NO_MEM;
@@ -2076,6 +2078,30 @@ cJSON *kb_core_account_doc(const char *integration)
 }
 
 // ---- Bridge-wide services ------------------------------------------------------------
+
+esp_err_t kb_core_tls_error(int mbedtls_error, char *err, size_t err_len)
+{
+    int code = mbedtls_error < 0 ? -mbedtls_error : mbedtls_error;
+    if (code == -MBEDTLS_ERR_SSL_ALLOC_FAILED) {
+        snprintf(err, err_len, "Out of memory");
+        return ESP_ERR_NO_MEM;
+    }
+    snprintf(err, err_len, "Connection failed (TLS -0x%04x)", (unsigned)code);
+    switch (code) {
+    case 0:
+    case -MBEDTLS_ERR_SSL_BAD_INPUT_DATA:     // this side's, now and then: says nothing about the other
+    case -MBEDTLS_ERR_SSL_INVALID_RECORD:     // not TLS at all
+    case -MBEDTLS_ERR_SSL_CONN_EOF:
+    case -MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY:
+    case -MBEDTLS_ERR_SSL_TIMEOUT:
+    case -MBEDTLS_ERR_NET_CONN_RESET:
+    case -MBEDTLS_ERR_NET_RECV_FAILED:
+    case -MBEDTLS_ERR_NET_SEND_FAILED:
+        return ESP_FAIL;
+    default:
+        return KB_ERR_TLS;
+    }
+}
 
 bool kb_core_tls_acquire(uint32_t timeout_ms)
 {

@@ -724,8 +724,8 @@
           }
         });
         if (added) emit({type: 'units'});
-        if (limited) return err(409, 'connection_limit');
-        return ok();
+        if (limited && !added) return err(409, 'connection_limit');
+        return ok(limited ? {added: added, error: 'connection_limit'} : {added: added});
       case 'POST /api/setup/finish':
       case 'PUT /api/setup/screen': return ok();
     }

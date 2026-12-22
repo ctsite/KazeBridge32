@@ -205,7 +205,8 @@ static esp_err_t send_to(const target_t *t, const char *command, const char *bod
                 return x;
             }
         }
-        if (i == 0) {
+        // A module that speaks TLS says more than the scheme it doesn't.
+        if (i == 0 || x == KB_ERR_TLS) {
             first = x;
             snprintf(first_err, sizeof(first_err), "%s", e);
         }
@@ -710,11 +711,14 @@ static bool mhi_runs_reduced(const cJSON *cfg)
 
 // Ask the module at host:port for its identity and report it. `hint` is
 // the mDNS instance name, used when the module doesn't answer in time.
-static bool report_module(const char *host, uint16_t port, const char *hint, int64_t deadline_us, kb_found_cb found,
+// ESP_ERR_NOT_FOUND when nothing was reported, KB_ERR_TLS when that is
+// because no secure connection to the module could be made.
+static esp_err_t report_module(const char *host, uint16_t port, const char *hint, int64_t deadline_us, kb_found_cb found,
                           void *ctx)
 {
     mhi_devinfo_t di = {0};
     int scheme = SCHEME_UNKNOWN;
+    esp_err_t e = ESP_ERR_NOT_FOUND;
     uint32_t t = left_ms(deadline_us);
     if (t > 1500 && kb_core_clock_synced()) {
         char *body = mhi_request("getDeviceInfo", "1.0", s_device, s_operator, (int64_t)time(NULL), NULL, false);
@@ -726,12 +730,17 @@ static bool report_module(const char *host, uint16_t port, const char *hint, int
                            .scheme = &scheme,
                            .quiet = true,
                            .timeout_ms = t / 2 < DETECT_TIMEOUT_MS ? t / 2 : DETECT_TIMEOUT_MS};
-            if (send_to(&tg, "getDeviceInfo", body, false, &r, err, sizeof(err)) == ESP_OK) {
+            e = send_to(&tg, "getDeviceInfo", body, false, &r, err, sizeof(err));
+            if (e == ESP_OK) {
                 mhi_devinfo_read(r.contents, &di);
                 mhi_reply_free(&r);
             } else {
                 scheme = SCHEME_UNKNOWN;
-                ESP_LOGD(TAG, "WF-RAC at %s: %s", host, err);
+                if (e == KB_ERR_TLS) {
+                    ESP_LOGW(TAG, "WF-RAC at %s: %s", host, err);
+                } else {
+                    ESP_LOGD(TAG, "WF-RAC at %s: %s", host, err);
+                }
             }
             free(body);
         }
@@ -739,7 +748,7 @@ static bool report_module(const char *host, uint16_t port, const char *hint, int
     char local[MHI_ID_LEN];
     if (!(di.aircon_id[0] && mhi_local_id(di.aircon_id, local, sizeof(local))) &&
         !(hint && mhi_local_id(hint, local, sizeof(local)))) {
-        return false;
+        return e == KB_ERR_TLS ? e : ESP_ERR_NOT_FOUND;
     }
     kb_candidate_t c;
     memset(&c, 0, sizeof(c));
@@ -757,10 +766,14 @@ static bool report_module(const char *host, uint16_t port, const char *hint, int
     if (kb_core_edition() == KB_EDITION_REDUCED) {
         c.status = KB_CAND_UNSUPPORTED;
         snprintf(c.reason, sizeof(c.reason), "needs_full");
+    } else if (e == KB_ERR_TLS) {
+        // It would be added and never answer.
+        c.status = KB_CAND_UNSUPPORTED;
+        snprintf(c.reason, sizeof(c.reason), "tls");
     }
     c.cfg = cJSON_CreateObject();
     if (!c.cfg) {
-        return false;
+        return ESP_ERR_NO_MEM;
     }
     cJSON_AddStringToObject(c.cfg, "ip", host);
     cJSON_AddNumberToObject(c.cfg, "port", port);
@@ -774,7 +787,7 @@ static bool report_module(const char *host, uint16_t port, const char *hint, int
         cJSON_AddStringToObject(c.cfg, "mac", di.mac);
     }
     found(&c, ctx);
-    return true;
+    return ESP_OK;
 }
 
 static esp_err_t mhi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
@@ -799,7 +812,7 @@ static esp_err_t mhi_discover(uint32_t timeout_ms, kb_found_cb found, void *ctx)
         if (!ip[0]) {
             continue;
         }
-        if (report_module(ip, r->port ? r->port : MHI_PORT, r->instance_name, deadline, found, ctx)) {
+        if (report_module(ip, r->port ? r->port : MHI_PORT, r->instance_name, deadline, found, ctx) == ESP_OK) {
             n++;
         }
     }
@@ -852,7 +865,7 @@ static esp_err_t mhi_probe(const char *address, uint32_t timeout_ms, kb_found_cb
         return ESP_ERR_INVALID_STATE;
     }
     int64_t deadline = now_us() + ((int64_t)timeout_ms - 300) * 1000;
-    return report_module(host, port, NULL, deadline, found, ctx) ? ESP_OK : ESP_ERR_NOT_FOUND;
+    return report_module(host, port, NULL, deadline, found, ctx);
 }
 
 static const kb_integration_t MHI = {

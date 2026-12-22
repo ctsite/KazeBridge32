@@ -54,6 +54,8 @@ jobs:
         run: python3 tools/i18n.py selftest
       - name: Build (fails above 128 KB gzipped)
         run: python3 tools/build_web.py
+      - name: Every row's button and every answer
+        run: node test/web/page_test.js web/dist/index.html
       - name: Build with one language, as a custom build can
         run: |
           code=$(python3 -c 'import json; print(json.load(open("i18n/languages.json"))["languages"][-1]["code"])')

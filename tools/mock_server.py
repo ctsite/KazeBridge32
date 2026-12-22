@@ -56,10 +56,12 @@ SCENARIOS = {
     "admin": (["unset", "set", "declined"], "admin password already set (password: kazebridge), or declined"),
     "via": (["auto", "hotspot", "home"], "where requests come from; auto: by host name"),
     "wifi": (["ok", "wrong_password", "not_found", "no_ip"], "outcome of joining Wi-Fi"),
-    "credential": (["ok", "rejected", "unreachable"], "adapter key check (13 equal digits are always rejected)"),
-    "account": (["ok", "rejected", "unreachable", "no_memory"], "cloud account sign-in"),
-    "devlist": (["ok", "empty", "failed"], "an account's device list, read after sign-in and at each search: devices, none, or unreadable"),
-    "probe": (["found", "not_found"], "Add by IP Address"),
+    "credential": (["ok", "rejected", "unreachable", "tls_failed", "busy"], "adapter key check (13 equal digits are always rejected)"),
+    "account": (["ok", "rejected", "unreachable", "no_memory", "code_expired"], "cloud account sign-in"),
+    "devlist": (["ok", "empty", "failed", "missing"], "an account's device list, read after sign-in and at each search: devices, none, unreadable, or without a Dyson that is on the network"),
+    "room": (["many", "one"], "how many more devices fit on the bridge, so a larger choice is added in part"),
+    "netsearch": (["ok", "failed"], "Daikin's search on the network"),
+    "probe": (["found", "not_found", "tls_failed", "not_ready"], "Add by IP Address (a SkyFi adapter, which asks for its password)"),
     "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
@@ -352,7 +354,10 @@ class Bridge:
             "dyson": [
                 ("dyson:mock-tp-0001", "Pure Cool", "Dyson", "192.0.2.81", "ready", None, False),
                 ("dyson:mock-hp-0002", "Pure Hot+Cool", "Dyson", "192.0.2.82", "ready", None, False),
-            ] if self.accounts.get("dyson", {}).get("state") == "connected" else [
+            ][:1 if self.sc["devlist"] == "missing" else 2] + ([
+                # Bought after the sign-in: only a new one brings its password.
+                ("dyson:mock-hp-0002", "Dyson HP04", "Dyson", "192.0.2.82", "needs_credential", {"type": "account"}, False),
+            ] if self.sc["devlist"] == "missing" else []) if self.accounts.get("dyson", {}).get("state") == "connected" else [
                 ("dyson:mock-tp-0001", "Dyson TP04", "Dyson", "192.0.2.81", "needs_credential", {"type": "account"}, False),
                 ("dyson:mock-hp-0002", "Dyson HP04", "Dyson", "192.0.2.82", "needs_credential", {"type": "account"}, False),
             ],
@@ -1154,11 +1159,15 @@ class Handler(BaseHTTPRequestHandler):
                     if g["id"] == "dyson":
                         found += b.all_candidates(g["id"])
                     continue
-                if b.sc["devlist"] != "ok":
+                if b.sc["devlist"] in ("empty", "failed"):
                     if b.sc["devlist"] == "failed":
                         b.disc_failed.add(g["id"])
                         b.log("W", "cloud", "%s: device list failed: HTTP 500" % g["brand"])
                     continue
+            if g["id"] == "daikin" and b.sc["netsearch"] == "failed":
+                b.disc_failed.add("daikin")
+                b.log("W", "poll", "Daikin discovery failed: ESP_ERR_NO_MEM")
+                continue
             found += b.all_candidates(g["id"])
         known = {c["id"]: c for c in b.candidates}
         b.candidates = [c for c in b.candidates if c["id"] not in {f["id"] for f in found}]
@@ -1206,21 +1215,25 @@ class Handler(BaseHTTPRequestHandler):
                     c = {
                         "id": "daikin:0200009%05d" % n, "integration": "daikin", "brand": "Daikin", "kind": "climate",
                         "name": "Unit at %s" % d["address"], "protocol": "SkyFi", "ip": d["address"],
-                        "status": "unsupported" if b.reduced() else "ready", "credential": None,
+                        "status": "unsupported" if b.reduced() else "needs_credential", "credential": {"type": "password"},
                         "credential_ok": False, "reason": "needs_full" if b.reduced() else None,
                         "cloud": False, "added": False}
                     if g["id"] == "mhi":
                         # A WF-RAC module, named as discovery names one.
                         mac = "020000b2%04d" % n
                         c.update(id="mhi:" + mac, integration="mhi", brand=g["brand"], name="MHI " + mac[-4:].upper(),
-                                 protocol="WF-RAC")
+                                 protocol="WF-RAC", status="ready", credential=None)
                     elif g["id"] == "melec":
                         # An interface has no name: the brand and the MAC's end.
                         mac = "020000b3%04d" % n
                         c.update(id="melec:" + mac, integration="melec", brand=g["brand"],
-                                 name="Mitsubishi " + mac[-4:].upper(), protocol="Wi-Fi Interface")
+                                 name="Mitsubishi " + mac[-4:].upper(), protocol="Wi-Fi Interface",
+                                 status="ready", credential=None)
                     b.candidates.append(c)
-                b.probe = dict(b.probe, result=b.sc["probe"])
+                if b.sc["probe"] in ("found", "not_found"):
+                    b.probe = dict(b.probe, result=b.sc["probe"])
+                else:
+                    b.probe = dict(b.probe, result="failed", error=b.sc["probe"])
                 b.disc_running = False
             b.emit({"type": "discovery", "running": b.disc_running})
         later(1.5, done)
@@ -1242,8 +1255,8 @@ class Handler(BaseHTTPRequestHandler):
         if outcome == "rejected":
             b.log("W", "http", "%s: adapter answered 403 to the key" % c["name"])
             return self.err(403, "credential_rejected")
-        if outcome == "unreachable":
-            return self.err(504, "unreachable")
+        if outcome != "ok":
+            return self.err(*{"unreachable": (504, "unreachable"), "tls_failed": (502, "tls_failed"), "busy": (409, "busy")}[outcome])
         c["credential_ok"] = True
         c["status"] = "ready"
         b.log("I", "http", "%s: key accepted" % c["name"])
@@ -1254,7 +1267,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         d = self.json_body() or {}
         b = self.b
-        added = missing = limited = 0
+        added = missing = limited = full = 0
         with b.lock:
             for uid in d.get("ids") or []:
                 if b.unit(uid):
@@ -1267,6 +1280,10 @@ class Handler(BaseHTTPRequestHandler):
                     limited += 1
                     b.log("W", "poll", "%s not added: the connection limit is reached" % uid)
                     continue
+                if c and c["status"] == "ready" and b.sc["room"] == "one" and added:
+                    full += 1
+                    b.log("W", "poll", "Unit limit reached; %s not added" % uid)
+                    continue
                 if c and c["status"] == "ready":
                     b.units.append(b.unit_from(c))
                     c["added"] = True
@@ -1276,11 +1293,10 @@ class Handler(BaseHTTPRequestHandler):
                     missing += 1
         if added:
             b.emit({"type": "units"})
-        if limited:
-            return self.err(409, "connection_limit")
-        if missing and not added:
-            return self.err(404, "not_found")
-        self.send(200, {})
+        why = "unit_limit" if full else "connection_limit" if limited else "not_found" if missing else None
+        if why and not added:
+            return self.err(404 if why == "not_found" else 409, why)
+        self.send(200, dict({"added": added}, **({"error": why} if why else {})))
 
     # /api/accounts/{integration}: the generic router only knows unit IDs.
     def account(self, method, gid):
@@ -1334,6 +1350,8 @@ class Handler(BaseHTTPRequestHandler):
             b.emit({"type": "account", "integration": gid, "state": "error"})
             if outcome == "rejected":
                 return self.err(403, "account_rejected")
+            if outcome == "code_expired":
+                return self.err(410, "code_expired")
             if outcome == "no_memory":
                 return self.err(503, "no_memory")
             return self.err(504, "unreachable")
@@ -1348,7 +1366,7 @@ class Handler(BaseHTTPRequestHandler):
             with b.lock:
                 if b.sc["devlist"] == "failed":
                     b.disc_failed.add(gid)
-                if b.sc["devlist"] == "ok":
+                if b.sc["devlist"] in ("ok", "missing"):
                     for c in b.all_candidates(gid):
                         c["added"] = b.unit(c["id"]) is not None
                         b.candidates.append(c)

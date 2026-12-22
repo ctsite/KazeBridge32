@@ -18,7 +18,7 @@ static const char *TAG = "poll";
 
 #define MAX_CANDIDATES 32
 #define CANDIDATE_STEP 4            // the list grows this many at a time
-#define CANDIDATES_KEPT_US (15LL * 60 * 1000000) // freed this long after a discovery ends
+#define CANDIDATES_KEPT_US (15LL * 60 * 1000000) // freed this long after a discovery ends, or anyone read them
 #define DISCOVER_TIMEOUT_MS 8000
 #define DISCOVER_STACK 8192
 
@@ -37,6 +37,7 @@ static struct {
     char probe_integ[16];
     char probe_address[64];
     char probe_result[12];
+    const char *probe_error;        // why, when the result is "failed"
 } d;
 
 void core_discovery_init(void)
@@ -55,7 +56,8 @@ static void free_candidates(void)
 }
 
 // Candidates are only wanted while someone is adding units: the list goes
-// a while after the last discovery ended, and the next one finds them again.
+// a while after the last discovery ended and no page has read it since,
+// and the next one finds them again.
 static void forget_candidates(void *arg)
 {
     (void)arg;
@@ -294,14 +296,19 @@ static void probe_task(void *arg)
     esp_err_t err = job->integ->probe(job->address, DISCOVER_TIMEOUT_MS, on_found, (void *)job->integ);
     core_lock();
     bool found = err == ESP_OK;
-    strlcpy(d.probe_result, found ? "found" : "not_found", sizeof(d.probe_result));
+    // Something other than silence at that address is told apart.
+    d.probe_error = err == KB_ERR_TLS ? "tls_failed" : err == ESP_ERR_NO_MEM ? "no_memory"
+                    : err == ESP_ERR_INVALID_STATE ? "not_ready" : NULL;
+    strlcpy(d.probe_result, found ? "found" : d.probe_error ? "failed" : "not_found", sizeof(d.probe_result));
     d.tasks--;
     d.running = d.tasks > 0;
     if (!d.running) {
         forget_later();
     }
     core_unlock();
-    ESP_LOGI(TAG, "%s at %s: %s", job->integ->brand, job->address, found ? "found" : "nothing answered");
+    ESP_LOGI(TAG, "%s at %s: %s", job->integ->brand, job->address,
+             found ? "found" : err == KB_ERR_TLS ? "no secure connection" : err == ESP_ERR_NO_MEM ? "not enough memory"
+                                               : err == ESP_ERR_INVALID_STATE ? "not ready yet" : "nothing answered");
     core_emit(KB_EV_DISCOVERY, NULL);
     free(job);
     vTaskDelete(NULL);
@@ -336,7 +343,8 @@ esp_err_t kb_core_probe_start(const char *integration, const char *address)
         core_lock();
         d.tasks--;
         d.running = d.tasks > 0;
-        strlcpy(d.probe_result, "not_found", sizeof(d.probe_result));
+        d.probe_error = "no_memory";
+        strlcpy(d.probe_result, "failed", sizeof(d.probe_result));
         core_unlock();
         free(job);
         return ESP_ERR_NO_MEM;
@@ -423,8 +431,15 @@ cJSON *kb_core_candidates_json(void)
         cJSON_AddStringToObject(p, "integration", d.probe_integ);
         cJSON_AddStringToObject(p, "address", d.probe_address);
         cJSON_AddStringToObject(p, "result", d.probe_result);
+        if (d.probe_error && !strcmp(d.probe_result, "failed")) {
+            cJSON_AddStringToObject(p, "error", d.probe_error);
+        }
     } else {
         cJSON_AddNullToObject(root, "probe");
+    }
+    // Somebody is looking at the list: a key can take a while to find.
+    if (!d.running && d.n) {
+        forget_later();
     }
     core_unlock();
     return root;
@@ -546,9 +561,12 @@ static void unique_slug(char *slug, size_t len)
     }
 }
 
-esp_err_t kb_core_add_units(const char *const *ids, int count)
+esp_err_t kb_core_add_units(const char *const *ids, int count, int *n_added)
 {
     int added = 0;
+    if (n_added) {
+        *n_added = 0;
+    }
     esp_err_t result = ESP_OK;
     core_lock();
     cJSON *plat = kb_settings_load_obj("plat");
@@ -671,5 +689,8 @@ esp_err_t kb_core_add_units(const char *const *ids, int count)
         core_emit(KB_EV_UNITS, NULL);
         core_emit(KB_EV_DISCOVERY, NULL);
     }
-    return added ? ESP_OK : result;
+    if (n_added) {
+        *n_added = added;
+    }
+    return result;
 }

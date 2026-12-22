@@ -240,9 +240,17 @@ function isSel(c) { return selectable(c) && S.sel[c.id] !== false; }
 function loadDisc() {
   return api('GET', '/api/units/discovered').then(function (r) {
     if (r.ok) {
-      S.disc = r.data;
-      if (r.data.running) S.discRunSeen = true;
+      var had = S.disc && !S.disc.running && (S.disc.candidates || []).length, d = r.data;
+      S.disc = d;
+      if (d.running) S.discRunSeen = true;
       probeSeen();
+      // The bridge forgets a list nobody has read for a while (a phone put
+      // away and picked up again): search again, over the rows shown.
+      if (had && S.discReady && !S.discRunSeen && !d.candidates.length && !d.probe) {
+        S.discSettled = false;
+        startDisc();
+        return;
+      }
       if (S.discReady && !S.discPosting && !r.data.running) discSettle(r.data);
     }
   });
@@ -325,8 +333,15 @@ function acctIds(st) {
 function netCard(list, run, m) {
   // Not .map(candRow): map's index and array would land in inAcct and bare.
   var rows = sorted(list).map(function (c) { return candRow(c); }).join('');
-  if (!list.length) rows += run ? skel(t(m ? 'findingTextAny' : 'findingText')) : noteRow(t('noneHere'));
-  else if (run) rows += skel(t(m ? 'findingTextAny' : 'findingText'), 1);
+  // A search that failed is not one that found nothing.
+  var bad = run ? [] : integrations().filter(function (g) {
+    return (!g.account || (g.account.state || 'none') === 'none') && S.disc && (S.disc.failed || []).indexOf(g.id) >= 0;
+  });
+  if (run) rows += skel(t(m ? 'findingTextAny' : 'findingText'), list.length ? 1 : 2);
+  else if (bad.length) {
+    rows += '<div class="r"><span class="tx bad" style="margin:0">' + T('searchFail', {brand: bad.map(function (g) { return g.brand; }).join(t('listSep'))}) +
+      '</span><button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>';
+  } else if (!list.length) rows += noteRow(t('noneHere'));
   if (integrations().some(function (g) { return g.probe; })) rows += link(t('probeOpen'), 'probe', '', '', ic('plus', 22));
   return card(rows, 't0');
 }
@@ -398,11 +413,11 @@ function candRow(c, inAcct, bare) {
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
-  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : 'cantUse') + '</span>';
+  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : 'cantUse') + '</span>';
   else if (platHides(c.kind)) h += '<span class="t2" style="color:var(--warn)">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
   if (needKey) {
-    if (!bare) h += ac ? '<button type="button" class="pill" data-a="acct" data-v="' + esc(c.integration) + '">' + T('signIn') + '</button>' :
+    if (!bare) h += ac ? '<button type="button" class="pill" data-a="acct" data-again="1" data-v="' + esc(c.integration) + '">' + T('signIn') + '</button>' :
       '<button type="button" class="pill" data-a="key" data-v="' + esc(c.id) + '">' + T(pw ? 'enterPw' : 'enterKey') + '</button>';
   } else if (c.stale && !c.added) h += '<span class="pend" role="img" aria-label="' + esc(t('checking')) + '">' + spin(18) + '</span>';
   else if (selectable(c)) h += sw(isSel(c), 'sel', c.id, t('addAria', {name: c.name}));
@@ -423,10 +438,22 @@ A.addUnits = function () {
   S.busy.add = true;
   api('PUT', '/api/units', {ids: ids}).then(function (r) {
     S.busy.add = false;
-    if (r.ok) next(); else fail(r);
+    if (r.ok && r.data && r.data.error) addedSome(ids, r.data).then(R);
+    else if (r.ok) next();
+    else fail(r);
     R();
   });
 };
+
+// The bridge adds what it has room for and says how many, and why not all
+// (d.error): the rest are no longer chosen, so the list can be left.
+function addedSome(ids, d) {
+  toast(t('addedSome', {added: tn('addedToast', d.added), why: errText({status: 200, error: d.error, data: d})}));
+  S.toastUntil += 4000; // two sentences to read
+  return loadDisc().then(function () {
+    ids.forEach(function (id) { var c = cand(id); if (c && !c.added) S.sel[id] = false; });
+  });
+}
 
 // ---- credential sheet ------------------------------------------------------------
 
@@ -550,14 +577,18 @@ A.acct = function (id, el) {
   S.v.acp = '';
   S.v.acc = '';
   S.show.acp = false;
-  S.sheet = {k: 'acct', id: id, back: !!(el && el.getAttribute && el.getAttribute('data-from'))};
-  if (a.state !== 'connected') S.focusId = S.v.acu ? 'acp' : 'acu';
+  var has = function (n) { return !!(el && el.getAttribute && el.getAttribute(n)); };
+  // again: a device that needs a new sign-in opened it, so it shows the
+  // form even while the account counts as connected (Dyson's always does).
+  S.sheet = {k: 'acct', id: id, back: has('data-from'), again: has('data-again')};
+  if (a.state !== 'connected' || S.sheet.again) S.focusId = S.v.acu ? 'acp' : 'acu';
   // The count of devices a sign-out removes comes with /api/info, which
   // adding or removing units doesn't refresh.
   else refreshInfo();
 };
 A.acctBack = function () { A.acctPick(); };
 A.acctStep1 = function () { var sh = S.sheet; sh.step = null; sh.err = null; sh.bad = false; S.focusId = 'acp'; };
+A.acctRe = function () { S.sheet.again = true; S.focusId = 'acp'; };
 A.acctOutAsk = function () { S.sheet.out = true; S.sheet.err = null; };
 A.acctOutBack = function () { S.sheet.out = false; };
 function acctBtns(label, o, sh) {
@@ -567,7 +598,16 @@ SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
   var kept = a.state && a.state !== 'none' && a.user;
   if (sh.step === 'devs') return devsView(sh, g);
-  if ((a.state === 'connected' && !sh.busy) || sh.out) {
+  if (a.state === 'connected' && a.keeps_password === false && !sh.busy && !sh.again && !sh.out) {
+    // An account that keeps no password can't renew by itself what its
+    // devices need (a new device, a changed password): it offers a new
+    // sign-in first, and signing out behind it.
+    return sheetHead(t('acctName', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
+      (sh.back ? '<p class="note">' + T('acctOne', {brand: g.brand}) + '</p>' : '') + '<p class="note">' + T('acctReLead', {brand: g.brand}) + '</p>' +
+      '<div class="row2" style="margin-top:22px">' + btn(t(sh.back ? 'back' : 'cancel'), sh.back ? 'acctBack' : 'close', {cls: 'b2'}) + btn(t('acctAgain'), 'acctRe') + '</div>' +
+      '<button type="button" class="tl ctr" data-a="acctOutAsk">' + T('acctOutOf', {user: a.user || ''}) + '</button>';
+  }
+  if ((a.state === 'connected' && !sh.busy && !sh.again) || sh.out) {
     // Signing out takes the account's devices off the bridge and the home
     // app. Opened from the picker, it says why there is no sign-in here.
     var app = t(S.info.platform === 'matter' ? 'appMt' : 'appHk');
@@ -639,7 +679,7 @@ A.acctIn = function () {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
       sh.err = sh.bad ? t(code ? 'codeRejected' : 'acctRejected', {brand: g.brand}) : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
-        r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
+        r.error === 'code_expired' ? t('codeExpired') : r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
         r.error === 'other_account' ? t('acctOther', {brand: g.brand, user: (g.account || {}).user || ''}) : errText(r);
     }
     R();
@@ -707,8 +747,9 @@ A.acctAdd = function () {
   sh.err = null;
   api('PUT', '/api/units', {ids: ids}).then(function (r) {
     sh.busy = false;
-    if (r.ok) {
-      if (S.sheet === sh) S.sheet = null;
+    if (r.ok && S.sheet === sh) S.sheet = null;
+    if (r.ok && r.data && r.data.error) addedSome(ids, r.data).then(R);
+    else if (r.ok) {
       toast(tn('addedToast', ids.length));
     } else if (r.status !== 401) sh.err = errText(r);
     // The rows under the sheet, or left in it, say Added now; Status lists
@@ -762,7 +803,7 @@ function probeSeen() {
   var sh = S.sheet, p = S.disc.probe;
   if (!probing() || !p || p.address !== sh.addr || p.result === 'running') return;
   sh.busy = false;
-  if (p.result === 'found') { S.sheet = null; toast(t('probeFound')); } else sh.err = t('probeNone', {address: sh.addr});
+  if (p.result === 'found') { S.sheet = null; toast(t('probeFound')); } else sh.err = p.result === 'failed' ? errText({status: 200, error: p.error}) : t('probeNone', {address: sh.addr});
 }
 
 // ---- name ------------------------------------------------------------------

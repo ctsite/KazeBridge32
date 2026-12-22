@@ -1,6 +1,7 @@
 # test
 
 - `host/`: unit tests for the code that needs no hardware: each integration's parsing and encoding (`kb_int_daikin`, `kb_int_panasonic`, `kb_int_hitachi`, `kb_int_exosite`), `kb_core`'s device kinds (write merging, capabilities), and settings documents across versions. That code includes no ESP-IDF header, so it builds and runs on the development machine. Run every test with `make -C test/host`, or one with `make -C test/host <test>`, for example `test_kinds`. Each `<area>.mk` lists its tests. The tests compile cJSON from `$IDF_PATH` (default `~/esp/esp-idf-v5.5.5`), and `test_melec` its mbedtls AES and base64; nothing else of the SDK is needed.
+- `web/`: `page_test.js` runs the built settings page's own functions in Node with made-up answers from the bridge: each kind of device row at every position in the list keeps its button (the key button was once missing from all but the first), and each error answer gets its own words. Run it with `python3 tools/build_web.py && node test/web/page_test.js web/dist/index.html`.
 - `fixtures/`: device replies and stored documents the tests read:
   - `daikin/`: replies per protocol (UDP discovery, dsiot, BRP069, AirBase, SkyFi);
   - `panasonic/`: cloud replies, a `/device.xml` and SSDP answers. They are synthesized, following the reference plugin's examples ([panasonic-protocols.md](../docs/panasonic-protocols.md));

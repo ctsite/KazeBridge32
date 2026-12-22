@@ -77,7 +77,7 @@ Unit IDs are `daikin:<adapter MAC, 12 lowercase hex digits>`. SkyFi reports no M
 - Finding the protocol of a unit stored without one gives each request at most 5 s, and the whole detection at most 15 s. During discovery and when adding by address, each request gets at most 2 s, except the SkyFi check by address, which gets 4 s.
 - Requests time out after `CONFIG_KB_INT_DAIKIN_TIMEOUT_MS` (20 s) per connect and per read.
 - Each reply is collected in one buffer that grows to at most `CONFIG_KB_INT_DAIKIN_MAX_REPLY` (16 KB). A larger reply fails the request ("Reply over 16 KB"), except dsiot metadata, which is then skipped.
-- Errors shown on the unit page include, for example: `Timeout after 20 s`, `Connection failed`, `No answer (…)`, `HTTP <status>`, `HTTP 429, retried after 2 s`, `Refused by the unit (rsc <n>)` or `(ret=<ret>)`, `Another adapter answers at <ip>`, `No TLS slot free`, `Adapter key needed`.
+- Errors shown on the unit page include, for example: `Timeout after 20 s`, `Connection failed`, `Connection failed (TLS -0x<mbedTLS code>)`, `No answer (…)`, `HTTP <status>`, `HTTP 429, retried after 2 s`, `Refused by the unit (rsc <n>)` or `(ret=<ret>)`, `Another adapter answers at <ip>`, `No TLS slot free`, `Adapter key needed`.
 
 ### dsiot
 
@@ -138,7 +138,7 @@ With `CONFIG_KB_INT_DAIKIN_REDISCOVER`, a unit that failed 3 polls in a row with
 
 ## ESP32-specific risks
 
-- **BRP072C TLS.** The Node.js implementation needs legacy TLS options to talk to these adapters: TLS 1.0 allowed, legacy renegotiation, `SECLEVEL=0`, certificate not verified. ESP-IDF 5's mbedTLS supports TLS 1.2 and 1.3 only. The firmware asks for TLS 1.2 without certificate verification (no CA given, with `CONFIG_ESP_TLS_INSECURE` and `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`). Whether these adapters accept TLS 1.2 from mbedTLS must be tested on real hardware **before** BRP072C support is promised. This is the first hardware spike in [roadmap.md](roadmap.md).
+- **BRP072C TLS.** The Node.js implementation needs legacy TLS options to talk to these adapters: TLS 1.0 allowed, legacy renegotiation, `SECLEVEL=0`, certificate not verified. mbedTLS supports TLS 1.2 and 1.3 only. The firmware asks for TLS 1.2 without certificate verification (no CA given, with `CONFIG_ESP_TLS_INSECURE` and `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`). A server without renegotiation info is accepted, so that option needs no counterpart. Public reports show both kinds of adapter: some negotiate TLS 1.2 with `ECDHE-RSA-AES128-GCM-SHA256`, which the bridge offers, and some offer TLS 1.0 and 1.1 only, which no version of the bridge can reach (the key check then says that no secure connection came about, and Logs shows `TLS -0x6e80`). Registering, polling and commands ran on an ESP32-S3 against a stand-in with TLS 1.2 (2026-12-22); no real BRP072C has been tried.
 - **Unverified on hardware:** dsiot settings written together in one `e_3001` request (the reference sends each change on its own), `filter=pv` on the outdoor resource, and the HTTP 429 retry timing.
 - **Memory.** Each TLS session costs tens of KB. kb_core's bridge-wide TLS slots (`CONFIG_KB_TLS_SLOTS`, 2 without PSRAM) bound how many BRP072C sessions, MQTT over TLS, cloud sessions and update downloads are open at once; whether that number fits the RAM budget is still to be measured.
 - **Clock.** Some BRP069 features (energy history) depend on the adapter's clock. The bridge needs SNTP before it can set it.

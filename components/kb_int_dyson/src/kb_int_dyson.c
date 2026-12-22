@@ -421,8 +421,9 @@ static esp_err_t dyson_sign_in(const char *user, const char *password, const cha
     }
     if (!s_challenge || strcasecmp(s_challenge_user, user) != 0 || strcmp(s_challenge_region, region) != 0 ||
         now_us() - s_challenge_at > CODE_VALID_US) {
+        // Too old, or sent before a restart: not the password's fault.
         snprintf(err, err_len, "no code was sent for this sign-in; send a new one");
-        return ESP_ERR_INVALID_ARG;
+        return KB_ACCOUNT_CODE_EXPIRED;
     }
     cJSON *b = cJSON_CreateObject();
     cJSON_AddStringToObject(b, "email", user);

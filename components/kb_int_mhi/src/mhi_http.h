@@ -24,7 +24,8 @@ typedef struct {
 } mhi_http_reply_t;
 
 // ESP_OK for any HTTP answer, whatever its status. Otherwise
-// ESP_ERR_TIMEOUT, ESP_FAIL (no connection), ESP_ERR_INVALID_RESPONSE
+// ESP_ERR_TIMEOUT, ESP_FAIL (no connection), KB_ERR_TLS (reached over TLS,
+// but no secure connection could be agreed on), ESP_ERR_INVALID_RESPONSE
 // (connected, but no HTTP answer), ESP_ERR_INVALID_SIZE, ESP_ERR_NO_MEM or
 // ESP_ERR_INVALID_STATE (no TLS slot), with the reason in `err`. `quiet`
 // logs failures at debug level (detection, where they are expected).
