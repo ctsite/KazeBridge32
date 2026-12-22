@@ -245,6 +245,7 @@ h4 .chip { margin-left: 2px; vertical-align: 0.1em; }
 .apps p { margin: 4px 0 0; color: var(--muted); font-size: 16px; max-width: 52em; }
 .apps .app-name { margin: 0; color: inherit; font-size: 17px; }
 .apps .app-name .chip { margin-left: 4px; }
+.apps .app-name .chips { white-space: nowrap; }
 .apps .app-where { margin-top: 2px; font-size: 14px; }
 .apps .store { display: inline-block; margin-top: 6px; font-size: 15px; }
 .apps .store::after { content: " \2197"; }

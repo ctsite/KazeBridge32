@@ -403,6 +403,12 @@ def beta_chip(t, flag):
     return " " + chip(t["beta"], "beta") if flag == [True] else ""
 
 
+def row_chips(t, status, kind, flag):
+    """An app row's status, with the beta mark kept beside it on a phone."""
+    both = chip(status, kind) + beta_chip(t, flag)
+    return '<span class="chips">%s</span>' % both if flag == [True] else both
+
+
 def app_strip(t, a):
     """The hero's row of app icons, each a link to its row in the table.
     Apps that work with the beta only (their brand's flag, or the row's
@@ -444,7 +450,7 @@ def apps_html(t, a):
             more = "".join('<span class="app-at" id="app-%s"></span>' % s for s in ids if s != slugs[0])
             marks = "".join('<span class="app-ico">%s</span>' % app_icon(t, a, s, 40) for s in slugs)
             items.append('<li%s>%s<div class="app-icos" aria-hidden="true">%s</div><div><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</div></li>'
-                         % (first, more, marks, esc(name), chip(status, kind) + beta_chip(t, flag),
+                         % (first, more, marks, esc(name), row_chips(t, status, kind, flag),
                             '<p class="app-where">%s</p>' % esc(where) if where else "", rich(text), link))
         beta = entry[2:] == [True] or any(row[5:] == [True] for row in rows)
         note = '<p class="beta-note">%s</p>' % rich(t["beta_note"]) if beta else ""
