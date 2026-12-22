@@ -16,6 +16,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "kb_integration.h"
+#include "kb_tls_local.h"
 
 static const char *TAG = "http";
 
@@ -202,11 +203,12 @@ static esp_err_t make_client(dk_http_t *h, const char *url)
         .user_agent = USER_AGENT,
     };
     if (h->tls) {
-        // The adapters present self-signed certificates: no CA is given,
-        // which with the project's TLS settings skips verification.
+        // The adapters present self-signed certificates, which aren't
+        // checked, and their TLS is years old.
         cfg.transport_type = HTTP_TRANSPORT_OVER_SSL;
         cfg.skip_cert_common_name_check = true;
         cfg.tls_version = ESP_HTTP_CLIENT_TLS_VER_TLS_1_2;
+        cfg.crt_bundle_attach = kb_tls_local_attach;
     }
     h->client = esp_http_client_init(&cfg);
     if (!h->client) {

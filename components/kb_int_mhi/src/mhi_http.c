@@ -14,6 +14,7 @@
 #include "esp_timer.h"
 #include "esp_tls_errors.h"
 #include "kb_integration.h"
+#include "kb_tls_local.h"
 
 static const char *TAG = "http";
 
@@ -117,12 +118,12 @@ esp_err_t mhi_http_post(const char *host, uint16_t port, bool tls, const char *c
         .keep_alive_enable = false,
     };
     if (tls) {
-        // Self-signed certificates and an old TLS stack on the module: no
-        // CA is given, which with the project's TLS settings skips
-        // verification, and TLS 1.2 is asked for outright.
+        // Self-signed certificates, not checked, and an old TLS stack on
+        // the module, which knows only the RSA key exchange.
         cfg.transport_type = HTTP_TRANSPORT_OVER_SSL;
         cfg.skip_cert_common_name_check = true;
         cfg.tls_version = ESP_HTTP_CLIENT_TLS_VER_TLS_1_2;
+        cfg.crt_bundle_attach = kb_tls_local_attach;
     }
     esp_http_client_handle_t h = esp_http_client_init(&cfg);
     if (!h) {

@@ -229,6 +229,14 @@ Settings and stored metadata must survive both directions: an update, and a retu
   - Chip-specific code stays behind ESP-IDF's own abstractions.
   - A full bridge needs 8 MB of flash and PSRAM, or a chip measured to manage without ([full and reduced bridges](#full-and-reduced-bridges)). Which modules to recommend per chip is open ([roadmap.md](roadmap.md#open-questions)).
 
+## TLS for old adapters
+
+Some adapters speak TLS as it was a decade ago. mbedTLS 4 (ESP-IDF 6, from 0.7.0) dropped the RSA key exchange, the only one the HTTPS modules of Mitsubishi Heavy Industries take, and by default refuses a key exchange signed with SHA-1.
+
+- **The build patches a copy.** `tools/patch_mbedtls.py` copies `mbedtls/library` from the SDK into the build directory, puts the six `TLS_RSA_WITH_AES_*` suites back, and the project's `CMakeLists.txt` compiles the copy in place of the SDK's TLS sources. The SDK itself stays as it is. Each edit names the text it changes and stops the build when that text has moved, and the script accepts only the mbedTLS version it was reviewed against: an SDK update needs its edits checked, then `VERSION` changed.
+- **Only connections that ask offer them.** `kb_tls_local_attach` (`kb_core`), given to `esp_http_client` as its certificate hook, lists the old suites after the ECDHE ones, accepts SHA-1 signatures and leaves the certificate unchecked, since these adapters sign their own. Only the BRP072C and WF-RAC clients use it. Everything beyond the local network offers what the SDK offers, with certificates checked.
+- **TLS 1.0 and 1.1 stay out of reach**: mbedTLS has had neither since 3.0. A failed handshake reaches the pages as "no secure connection" (`tls_failed`), and Logs has mbedTLS's code.
+
 ## Security model
 
 - **Setup mode.** The hotspot serves only the Wi-Fi steps and the handoff, plus the page's language and clock. The admin password is created first, on the home network; during setup it can't be created over the hotspot. Discovery, adding units, choosing the platform and pairing then need that admin session. Setup finishes at `done`, or by itself once the first HomeKit controller or Matter fabric has paired; both need the admin password to be created or declined. The access rules per endpoint are in [http-api.md](http-api.md).

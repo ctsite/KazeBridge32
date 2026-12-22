@@ -24,7 +24,7 @@ The code is split as in the other integrations: `src/mhi_proto.c` holds everythi
 
 ## Transport
 
-`POST <scheme>://<ip>:51443/beaver/command/<command>` with a JSON body. Older modules (`WF-RAC`) speak plain HTTP, newer ones (`WF-RAC-HTTPS`, `WCBN4612L`) HTTPS with a self-signed certificate and an old TLS stack. The bridge tries HTTP, then HTTPS, keeps the one that answers in the unit's settings (`scheme`), and asks for TLS 1.2 without checking the certificate. A read whose stored scheme no longer connects tries the other one; a write never does.
+`POST <scheme>://<ip>:51443/beaver/command/<command>` with a JSON body. Older modules (`WF-RAC`) speak plain HTTP, newer ones (`WF-RAC-HTTPS`, `WCBN4612L`) HTTPS with a self-signed certificate and an old TLS stack. The bridge tries HTTP, then HTTPS, keeps the one that answers in the unit's settings (`scheme`), and asks for TLS 1.2 without checking the certificate. HTTPS modules take only the RSA key exchange (a public report names `AES128-GCM-SHA256`), which mbedTLS 4 no longer has, so the build adds it back for these connections ([architecture](architecture.md#tls-for-old-adapters)); 0.7.0, the first release on mbedTLS 4, can't connect to them. A read whose stored scheme no longer connects tries the other one; a write never does.
 
 - One connection per request, closed after the answer: the module serves one connection at a time, and a connection that sends nothing stalls it for about 18 s.
 - One request at a time per unit, at least a second apart; each waits up to 20 s.
@@ -122,6 +122,6 @@ The unit's integration object holds `ip`, `port`, `scheme` (`http` or `https`, o
 
 ## Open
 
-- Run it against real modules of each firmware line (`WF-RAC`, `WF-RAC-HTTPS`, `WCBN4612L`, before and after the November 2026 firmware), including the HTTPS handshake with the bridge's TLS stack.
+- Run it against real modules of each firmware line (`WF-RAC`, `WF-RAC-HTTPS`, `WCBN4612L`, before and after the November 2026 firmware), including the HTTPS handshake with the bridge's TLS stack, which has run only against a stand-in that offers the module's cipher suite (2026-12-22).
 - The `timezone` registered is always "UTC": integrations don't see the bridge's time zone name. Under V1 it is the bridge's own slot; whether the module uses it for anything is not known.
 - Whether the module accepts a COMMAND block that sets only the changed fields as the reference says (the app and pywfrac set every field each time).

@@ -93,6 +93,7 @@ With `KB_SIGNING_KEY ""` the build uses `keys/` in the repository, which `tools/
 
 ## Checking a build
 
+- Build with the SDK versions in `tools/sdk_versions.sh`. The build changes a copy of ESP-IDF's mbedTLS for older adapters and stops when it finds another version ([why](../architecture.md#tls-for-old-adapters)).
 - `python3 tools/kb_config.py show` lists the options and marks the changed ones.
 - `python3 tools/kb_config.py selftest` checks the parser itself.
 - To go back to the official options, delete `config/user_config_override.h` and build again.

@@ -102,3 +102,34 @@ if(KB_WITH_MATTER)
     idf_component_get_property(matter_lib esp_matter COMPONENT_LIB)
     target_compile_options(${matter_lib} PRIVATE -Wno-error=write-strings)
 endif()
+
+# mbedTLS 4 has no RSA key exchange, which some adapters need: build its TLS
+# sources from a copy that has it (tools/patch_mbedtls.py says how and why).
+# The certificate and crypto libraries stay the SDK's own.
+set(kb_mbedtls_copy "${CMAKE_BINARY_DIR}/kb_mbedtls")
+execute_process(
+    COMMAND "${KB_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/patch_mbedtls.py"
+            --src "$ENV{IDF_PATH}/components/mbedtls/mbedtls/library" --out "${kb_mbedtls_copy}"
+    RESULT_VARIABLE kb_patch_rc)
+if(kb_patch_rc)
+    message(FATAL_ERROR "mbedTLS could not be patched; see the message above.")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/patch_mbedtls.py")
+# The library's own sources are named without a directory; ESP-IDF's port
+# files have theirs and stay.
+get_target_property(kb_tls_srcs mbedtls SOURCES)
+set(kb_tls_new)
+set(kb_tls_moved 0)
+foreach(src IN LISTS kb_tls_srcs)
+    if(EXISTS "${kb_mbedtls_copy}/${src}")
+        list(APPEND kb_tls_new "${kb_mbedtls_copy}/${src}")
+        math(EXPR kb_tls_moved "${kb_tls_moved} + 1")
+    else()
+        list(APPEND kb_tls_new "${src}")
+    endif()
+endforeach()
+if(NOT "${kb_mbedtls_copy}/ssl_tls12_client.c" IN_LIST kb_tls_new)
+    message(FATAL_ERROR "The mbedtls target no longer lists ssl_tls12_client.c; see tools/patch_mbedtls.py.")
+endif()
+set_property(TARGET mbedtls PROPERTY SOURCES ${kb_tls_new})
+message(STATUS "mbedtls: ${kb_tls_moved} sources from the copy with the RSA key exchange")
