@@ -167,6 +167,42 @@ async function locked() {
   ok(p.S.sheet.err === p.t('acctLocked', {brand: 'Hitachi'}) && !p.S.sheet.bad, "a locked account isn't blamed on the password");
 }
 
+async function codeSources() {
+  // A brand that asks only some accounts for a code, and says where it is.
+  for (const from of ['app', 'sms']) {
+    const inf = info();
+    const answers = [[202, {step: 'code', from}], [403, {error: 'account_rejected'}], from === 'app' ? [410, {error: 'code_expired'}] : [200, {}]];
+    const p = load({'GET /api/info': inf, 'POST /api/accounts/hitachi': () => answers.shift()});
+    p.S.info = inf;
+    p.A.acct('hitachi', null);
+    p.S.v.acu = 'user@example.com';
+    p.S.v.acp = 'x';
+    p.A.acctIn();
+    await settle();
+    let h = p.SHEETS.acct(p.S.sheet);
+    ok(h.includes(p.T(from === 'app' ? 'codeLeadApp' : 'codeLeadSms', {brand: 'Hitachi'})), 'the code step says where the code is: ' + from);
+    ok(buttons(h).includes('acctResend') === (from === 'sms'), 'a new code is offered only when one is sent: ' + from);
+    p.S.v.acc = '123456';
+    p.A.acctIn();
+    await settle();
+    ok(p.S.sheet.step === 'code' && p.S.sheet.err === p.t('codeWrong', {brand: 'Hitachi'}), "a wrong code isn't blamed on the password: " + from);
+    p.S.v.acc = '654321';
+    p.A.acctIn();
+    await settle();
+    if (from === 'app') ok(p.S.sheet.err === p.t('codeStale'), 'a sign-in that took too long starts again');
+    else ok(p.S.sheet.step === 'devs', 'the right code signs in');
+  }
+  const inf = info();
+  const p = load({'GET /api/info': inf, 'POST /api/accounts/hitachi': [409, {error: 'account_terms'}]});
+  p.S.info = inf;
+  p.A.acct('hitachi', null);
+  p.S.v.acu = 'user@example.com';
+  p.S.v.acp = 'x';
+  p.A.acctIn();
+  await settle();
+  ok(p.S.sheet.err === p.t('acctTerms', {brand: 'Hitachi'}) && !p.S.sheet.bad, 'new terms are named as such');
+}
+
 async function codes() {
   const inf = info();
   const p = load({'GET /api/info': inf, 'POST /api/accounts/dyson': (b) => (b.code ? [410, {error: 'code_expired'}] : [202, {step: 'code'}])});
@@ -287,6 +323,7 @@ function callbacks() {
   await signInAgain();
   await codes();
   await locked();
+  await codeSources();
   await adding();
   await forgotten();
   await searches();

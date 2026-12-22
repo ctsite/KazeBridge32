@@ -534,7 +534,7 @@ SHEETS.acctPick = function () {
   var rows = acctIds().map(function (g) {
     var on = (g.account.state || 'none') !== 'none', app = 'app.' + g.id;
     return '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '" data-from="pick">' + mono(g.brand) + '<span class="tx">' +
-      '<span class="t1">' + esc(g.brand) + '</span>' + (app in BASE ? '<span class="t2">' + T('appOf', {app: t(app)}) + '</span>' : '') +
+      '<span class="t1">' + esc(g.brand) + '</span>' + (app in BASE && t(app) !== g.brand ? '<span class="t2">' + T('appOf', {app: t(app)}) + '</span>' : '') +
       (on ? '<span class="bdg bo">' + T('signedIn') + '</span>' : '') + '</span>' + CHEV + '</button>';
   }).join('');
   return sheetHead(t('pickTitle'), t('pickLead')) + card(rows, 't0 mt') +
@@ -618,14 +618,15 @@ SHEETS.acct = function (sh) {
         btn(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}) + '</div>' : sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}));
   }
   if (sh.step === 'code') {
-    // The second step of a sign-in that takes an emailed code.
+    // The second step of a sign-in that takes a code.
     var cv = (S.v.acc || '').trim();
-    return sheetHead(t('codeTitle'), t('codeLead', {brand: g.brand, user: S.v.acu || ''})) + '<form data-f="acctIn" class="col">' +
+    return sheetHead(t('codeTitle'), t(sh.from === 'app' ? 'codeLeadApp' : sh.from === 'sms' ? 'codeLeadSms' : 'codeLead', {brand: g.brand, user: S.v.acu || ''})) + '<form data-f="acctIn" class="col">' +
       '<label class="lbl" for="acc">' + T('codeLabel') + '</label>' +
       inp('acc', {cls: 'in key', mode: 'numeric', ac: 'one-time-code', max: 12, bad: sh.bad}) + errLine(sh.err) +
       '<div class="row2" style="margin-top:22px">' + btn(t('back'), 'acctStep1', {cls: 'b2'}) +
       btn(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !cv || sh.busy}) + '</div>' +
-      '<button type="button" class="tl ctr" data-a="acctResend"' + dis(sh.busy) + '>' + T('codeAgain') + '</button></form>';
+      // An authenticator app makes its codes by itself: nothing to send.
+      (sh.from === 'app' ? '' : '<button type="button" class="tl ctr" data-a="acctResend"' + dis(sh.busy) + '>' + T('codeAgain') + '</button>') + '</form>';
   }
   var ready = (S.v.acu || '').length && (S.v.acp || '').length && (!a.regions || S.v.acr);
   var lead = 'acctLead.' + sh.id;
@@ -656,8 +657,10 @@ A.acctIn = function () {
   api('POST', '/api/accounts/' + enc(sh.id), body, {timeout: 55000}).then(function (r) {
     sh.busy = false;
     if (r.ok && r.data && r.data.step === 'code') {
-      // The service emailed a code: the sheet asks for it.
+      // The service emailed or texted a code, or wants the one an
+      // authenticator app shows: the sheet asks for it.
       sh.step = 'code';
+      sh.from = r.data.from;
       sh.bad = false;
       S.v.acc = '';
       S.focusId = 'acc';
@@ -678,8 +681,9 @@ A.acctIn = function () {
     } else {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
-      sh.err = sh.bad ? t(code ? 'codeRejected' : 'acctRejected', {brand: g.brand}) : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
-        r.error === 'code_expired' ? t('codeExpired') : r.error === 'account_locked' ? t('acctLocked', {brand: g.brand}) : r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
+      sh.err = sh.bad ? t(!code ? 'acctRejected' : (g.account || {}).code ? 'codeRejected' : 'codeWrong', {brand: g.brand}) : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
+        r.error === 'code_expired' ? t(sh.from === 'app' ? 'codeStale' : 'codeExpired') :
+        r.error === 'account_terms' ? t('acctTerms', {brand: g.brand}) : r.error === 'account_locked' ? t('acctLocked', {brand: g.brand}) : r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
         r.error === 'other_account' ? t('acctOther', {brand: g.brand, user: (g.account || {}).user || ''}) : errText(r);
     }
     R();

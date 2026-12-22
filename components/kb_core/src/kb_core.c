@@ -1942,8 +1942,9 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
         }
         return res;
     }
-    if (res != ESP_OK && res != ESP_ERR_INVALID_ARG && res != KB_ACCOUNT_CODE_SENT && res != KB_ACCOUNT_TOO_MANY &&
-        res != KB_ACCOUNT_CODE_EXPIRED && res != KB_ACCOUNT_LOCKED && s_alloc_failures != fails) {
+    if (res != ESP_OK && res != ESP_ERR_INVALID_ARG && !kb_account_wants_code(res) && res != KB_ACCOUNT_TOO_MANY &&
+        res != KB_ACCOUNT_CODE_EXPIRED && res != KB_ACCOUNT_LOCKED && res != KB_ACCOUNT_TERMS &&
+        s_alloc_failures != fails) {
         // The request failed because memory ran out, not because the
         // cloud can't be reached; the password was probably never sent.
         res = ESP_ERR_NO_MEM;
@@ -1956,15 +1957,16 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
         ESP_LOGI("cloud", "%s account: signed in", in->brand);
         // The account's devices, so the page lists them after the sign-in.
         kb_core_discover_integration(in->id);
-    } else if (res == KB_ACCOUNT_CODE_SENT) {
-        ESP_LOGI("cloud", "%s account: the service sent a code", in->brand);
+    } else if (kb_account_wants_code(res)) {
+        ESP_LOGI("cloud", "%s account: %s", in->brand,
+                 res == KB_ACCOUNT_CODE_APP ? "a code from the authenticator app is needed" : "the service sent a code");
     } else {
         ESP_LOGW("cloud", "%s account: sign-in failed: %s", in->brand, job->err[0] ? job->err : esp_err_to_name(res));
     }
     memset(job->password, 0, sizeof(job->password));
     memset(job->code, 0, sizeof(job->code));
     free(job);
-    if (res != KB_ACCOUNT_CODE_SENT) {
+    if (!kb_account_wants_code(res)) {
         core_emit(KB_EV_ACCOUNT, NULL);
     }
     return res;

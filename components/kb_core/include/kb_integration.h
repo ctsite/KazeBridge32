@@ -95,7 +95,8 @@ typedef struct {
     // Sign-in takes a code the service sends (by email) after the user name
     // and password: account_sign_in is called first without a code, sends
     // for one and returns KB_ACCOUNT_CODE_SENT; the page then calls again
-    // with the code.
+    // with the code. Declared only when every sign-in takes one: the page
+    // then says so on its first button.
     bool code_step;
     // After sign-in the account runs on what the service handed out
     // (Dyson: the units' own keys), so the password is never kept and the
@@ -132,6 +133,18 @@ typedef struct {
 // password: too many failed tries, and another one can prolong it. Not
 // ESP_ERR_INVALID_ARG, which says that the password is wrong.
 #define KB_ACCOUNT_LOCKED (KB_ERR_BASE + 6)
+// As KB_ACCOUNT_CODE_SENT, but the code isn't in an email: the person's
+// authenticator app shows it, or the service texted it. An account may
+// answer any of the three without declaring code_step, when only some of
+// its accounts are asked for a code.
+#define KB_ACCOUNT_CODE_APP (KB_ERR_BASE + 7)
+#define KB_ACCOUNT_CODE_SMS (KB_ERR_BASE + 8)
+// The login is right, but the service wants its new terms accepted first,
+// which is the person's to do in the vendor's app.
+#define KB_ACCOUNT_TERMS (KB_ERR_BASE + 9)
+// Whether an answer of account_sign_in asks for a code.
+#define kb_account_wants_code(err) \
+    ((err) == KB_ACCOUNT_CODE_SENT || (err) == KB_ACCOUNT_CODE_APP || (err) == KB_ACCOUNT_CODE_SMS)
 
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
 

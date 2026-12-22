@@ -593,9 +593,12 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
     switch (err) {
     case ESP_OK:
         return ok(ctx, 200);
-    case KB_ACCOUNT_CODE_SENT: {
+    case KB_ACCOUNT_CODE_SENT:
+    case KB_ACCOUNT_CODE_APP:
+    case KB_ACCOUNT_CODE_SMS: {
         cJSON *o = cJSON_CreateObject();
         cJSON_AddStringToObject(o, "step", "code");
+        cJSON_AddStringToObject(o, "from", err == KB_ACCOUNT_CODE_APP ? "app" : err == KB_ACCOUNT_CODE_SMS ? "sms" : "email");
         return web_json(ctx->req, 202, o);
     }
     case KB_ACCOUNT_TOO_MANY:
@@ -604,6 +607,8 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
         return web_error(ctx->req, 410, "code_expired");
     case KB_ACCOUNT_LOCKED:
         return web_error(ctx->req, 423, "account_locked");
+    case KB_ACCOUNT_TERMS:
+        return web_error(ctx->req, 409, "account_terms");
     case KB_ACCOUNT_OTHER:
         return web_error(ctx->req, 409, "other_account");
     case ESP_ERR_INVALID_ARG:

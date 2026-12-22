@@ -228,8 +228,10 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
 // true for NULL or "" when it declares none.
 bool kb_core_account_region_ok(const char *integration, const char *region);
 // ESP_ERR_NOT_ALLOWED: the account would go past the connection limit
-// (kb_core_tls_keep_fits); nothing is sent. KB_ACCOUNT_CODE_SENT: the
-// service sent a code, to be passed in a second call (code_step);
+// (kb_core_tls_keep_fits); nothing is sent. KB_ACCOUNT_CODE_SENT,
+// KB_ACCOUNT_CODE_SMS, KB_ACCOUNT_CODE_APP: the service emailed or texted a
+// code, or wants one from the person's authenticator app, to be passed in a
+// second call; KB_ACCOUNT_TERMS: it has new terms to accept in its app;
 // KB_ACCOUNT_TOO_MANY: it refuses to send more for now.
 // KB_ACCOUNT_CODE_EXPIRED: the code is too old. KB_ACCOUNT_LOCKED: the
 // service refuses the account for now, whatever the password. KB_ACCOUNT_OTHER:

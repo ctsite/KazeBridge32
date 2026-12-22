@@ -57,7 +57,8 @@ SCENARIOS = {
     "via": (["auto", "hotspot", "home"], "where requests come from; auto: by host name"),
     "wifi": (["ok", "wrong_password", "not_found", "no_ip"], "outcome of joining Wi-Fi"),
     "credential": (["ok", "rejected", "unreachable", "tls_failed", "busy"], "adapter key check (13 equal digits are always rejected)"),
-    "account": (["ok", "rejected", "unreachable", "no_memory", "code_expired", "locked"], "cloud account sign-in"),
+    "account": (["ok", "rejected", "unreachable", "no_memory", "code_expired", "locked", "terms",
+                 "code_app", "code_sms"], "cloud account sign-in"),
     "devlist": (["ok", "empty", "failed", "missing"], "an account's device list, read after sign-in and at each search: devices, none, unreadable, or without a Dyson that is on the network"),
     "room": (["many", "one"], "how many more devices fit on the bridge, so a larger choice is added in part"),
     "netsearch": (["ok", "failed"], "Daikin's search on the network"),
@@ -1338,12 +1339,19 @@ class Handler(BaseHTTPRequestHandler):
             if b.sc["account"] == "unreachable":
                 return self.err(504, "unreachable")
             b.log("I", "cloud", "%s account: the service sent a code" % gid)
-            return self.send(202, {"step": "code"})
+            return self.send(202, {"step": "code", "from": "email"})
+        if b.sc["account"] in ("code_app", "code_sms") and not code_step and not d.get("code"):
+            # A brand that asks only some accounts for a code.
+            time.sleep(1.0)
+            b.log("I", "cloud", "%s account: a code is needed" % gid)
+            return self.send(202, {"step": "code", "from": b.sc["account"][5:]})
         a.update(state="connecting")
         b.emit({"type": "account", "integration": gid, "state": "connecting"})
         time.sleep(1.5)
         outcome = b.sc["account"]
-        if code_step and str(d.get("code")) == "000000":
+        if outcome in ("code_app", "code_sms"):
+            outcome = "ok"
+        if str(d.get("code")) == "000000":
             outcome = "rejected"
         if outcome != "ok":
             a.update(state="error")
@@ -1354,6 +1362,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.err(410, "code_expired")
             if outcome == "locked":
                 return self.err(423, "account_locked")
+            if outcome == "terms":
+                return self.err(409, "account_terms")
             if outcome == "no_memory":
                 return self.err(503, "no_memory")
             return self.err(504, "unreachable")
