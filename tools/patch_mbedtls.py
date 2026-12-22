@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Copy mbedTLS's TLS sources into the build with two changes. The SDK stays
-as it is: the build compiles this copy of mbedtls/library in its place.
+"""Copy mbedTLS's TLS sources, and ESP-IDF's certificate bundle, into the build
+with three changes. The SDK stays as it is: the build compiles this copy in its
+place.
 
 1. The RSA key exchange (TLS_RSA_WITH_AES_*) is back. Mbed TLS 4 removed it,
    and some air conditioner adapters speak nothing else. The suites are
@@ -12,6 +13,11 @@ as it is: the build compiles this copy of mbedtls/library in its place.
    to its full size when the next one doesn't fit, and reads know its size.
    ssl_msg.c then includes esp_mbedtls_dynamic_impl.h, so the mbedtls target
    needs ESP-IDF's components/mbedtls/port/dynamic in its include path.
+3. With CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY, ESP-IDF 6.0
+   hands mbedTLS a root made of copies that mbedTLS never frees: about 200
+   bytes of internal RAM gone with every checked connection. The root now
+   points at the bundle and at the certificate being checked, which both
+   outlive it. ESP-IDF 6.1.1 does the same, so this change goes with it.
 
 Each edit names the text it changes, which must occur exactly once. When an
 SDK update moves that text, the script stops the build and says which edit
@@ -42,6 +48,7 @@ SUITES_C = "ssl_ciphersuites.c"
 CLIENT_C = "ssl_tls12_client.c"
 TLS_C = "ssl_tls.c"
 MSG_C = "ssl_msg.c"
+BUNDLE_C = "esp_crt_bundle.c" # ESP-IDF's, beside mbedTLS; copied to port/
 
 
 def switch_head(function):
@@ -347,6 +354,45 @@ READ_CONTENT_ROOM = """#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
 #endif
 """ + READ_CONTENT
 
+COPY_OID = """    dst->oid.p = calloc(1, src->oid.len);
+    if (dst->oid.p == NULL) {
+        ESP_LOGE(TAG, "Failed to allocate memory for OID");
+        return -1;
+    }
+    memcpy(dst->oid.p, src->oid.p, src->oid.len);
+"""
+
+POINT_OID = """    /* Not a copy: mbedtls_x509_crt_free() frees the list, not what it points
+     * at. src is part of the certificate being checked, which outlives dst. */
+    dst->oid.p = src->oid.p;
+"""
+
+COPY_VAL = """    dst->val.p = calloc(1, src->val.len);
+    if (dst->val.p == NULL) {
+        ESP_LOGE(TAG, "Failed to allocate memory for value");
+        free(dst->oid.p);
+        return -1;
+    }
+    memcpy(dst->val.p, src->val.p, src->val.len);
+"""
+
+POINT_VAL = """    dst->val.p = src->val.p;
+"""
+
+COPY_SUBJECT = """    new_cert->subject_raw.p = calloc(1, cert_name_len);
+    if (new_cert->subject_raw.p == NULL) {
+        ESP_LOGE(TAG, "Failed to allocate memory for subject");
+        mbedtls_x509_crt_free(new_cert);
+        free(new_cert);
+        return MBEDTLS_ERR_X509_ALLOC_FAILED;
+    }
+    memcpy(new_cert->subject_raw.p, cert_name, cert_name_len);
+"""
+
+POINT_SUBJECT = """    /* Not a copy, which nothing would free: the bundle stays where it is. */
+    new_cert->subject_raw.p = (unsigned char *) cert_name;
+"""
+
 # (file, what it does, anchor, replacement)
 EDITS = [
     (
@@ -385,11 +431,18 @@ EDITS = [
     (MSG_C, "the bound of a fragment's move", FRAGMENT_LEN, FRAGMENT_LEN_REAL),
     (MSG_C, "room for a record's header", READ_HEADER, READ_HEADER_ROOM),
     (MSG_C, "room for a record's content", READ_CONTENT, READ_CONTENT_ROOM),
+    (BUNDLE_C, "a root's name parts, not copied", COPY_OID, POINT_OID),
+    (BUNDLE_C, "a root's name values, not copied", COPY_VAL, POINT_VAL),
+    (BUNDLE_C, "a root's name, not copied", COPY_SUBJECT, POINT_SUBJECT),
 ]
 
 
 def fail(message):
     sys.exit(f"patch_mbedtls.py: {message}")
+
+
+def source(src, name):
+    return src.parents[1] / "esp_crt_bundle" / name if name == BUNDLE_C else src / name
 
 
 def patched(src):
@@ -404,7 +457,7 @@ def patched(src):
     texts = {}
     for name, what, old, new in EDITS:
         if name not in texts:
-            path = src / name
+            path = source(src, name)
             if not path.is_file():
                 fail(f"{path} is missing")
             texts[name] = path.read_text(encoding="utf-8")
@@ -422,7 +475,7 @@ def write_if_changed(path, data):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Copy mbedTLS's library with the RSA key exchange added.")
+    ap = argparse.ArgumentParser(description="Copy mbedTLS's library and ESP-IDF's certificate bundle, changed.")
     ap.add_argument("--src", type=Path, required=True, help="mbedTLS's library directory")
     what = ap.add_mutually_exclusive_group(required=True)
     what.add_argument("--out", type=Path, help="write the copy here")
@@ -443,6 +496,9 @@ def main():
     for name in sorted(names):
         data = texts[name].encode("utf-8") if name in texts else (args.src / name).read_bytes()
         write_if_changed(args.out / name, data)
+    port = args.out / "port"
+    port.mkdir(exist_ok=True)
+    write_if_changed(port / BUNDLE_C, texts[BUNDLE_C].encode("utf-8"))
 
 
 if __name__ == "__main__":

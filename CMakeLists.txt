@@ -104,8 +104,9 @@ if(KB_WITH_MATTER)
 endif()
 
 # mbedTLS 4 has no RSA key exchange, which some adapters need, and its receive
-# buffer has to take messages split over several records: build its TLS
-# sources from a changed copy (tools/patch_mbedtls.py says how and why).
+# buffer has to take messages split over several records; ESP-IDF's certificate
+# bundle leaks with every connection it checks: build their sources from a
+# changed copy (tools/patch_mbedtls.py says how and why).
 # The certificate and crypto libraries stay the SDK's own.
 set(kb_mbedtls_copy "${CMAKE_BINARY_DIR}/kb_mbedtls")
 execute_process(
@@ -136,3 +137,14 @@ set_property(TARGET mbedtls PROPERTY SOURCES ${kb_tls_new})
 # ssl_msg.c looks at the size ESP-IDF's dynamic buffer keeps with each buffer.
 target_include_directories(mbedtls PRIVATE "$ENV{IDF_PATH}/components/mbedtls/port/dynamic")
 message(STATUS "mbedtls: ${kb_tls_moved} sources from the changed copy")
+idf_component_get_property(kb_port_lib mbedtls COMPONENT_LIB)
+get_target_property(kb_port_srcs ${kb_port_lib} SOURCES)
+set(kb_port_new ${kb_port_srcs})
+list(FILTER kb_port_new EXCLUDE REGEX "(^|/)esp_crt_bundle\\.c$")
+list(LENGTH kb_port_srcs kb_port_before)
+list(LENGTH kb_port_new kb_port_after)
+math(EXPR kb_port_gone "${kb_port_before} - ${kb_port_after}")
+if(NOT kb_port_gone EQUAL 1)
+    message(FATAL_ERROR "The mbedtls component no longer lists esp_crt_bundle.c; see tools/patch_mbedtls.py.")
+endif()
+set_property(TARGET ${kb_port_lib} PROPERTY SOURCES ${kb_port_new} "${kb_mbedtls_copy}/port/esp_crt_bundle.c")
