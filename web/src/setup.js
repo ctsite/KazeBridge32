@@ -323,7 +323,8 @@ function acctIds(st) {
 
 // Everything found on the network, every brand in one list.
 function netCard(list, run, m) {
-  var rows = sorted(list).map(candRow).join('');
+  // Not .map(candRow): map's index and array would land in inAcct and bare.
+  var rows = sorted(list).map(function (c) { return candRow(c); }).join('');
   if (!list.length) rows += run ? skel(t(m ? 'findingTextAny' : 'findingText')) : noteRow(t('noneHere'));
   else if (run) rows += skel(t(m ? 'findingTextAny' : 'findingText'), 1);
   if (integrations().some(function (g) { return g.probe; })) rows += link(t('probeOpen'), 'probe', '', '', ic('plus', 22));
