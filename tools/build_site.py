@@ -371,12 +371,12 @@ def chip(label, kind):
 # leaves its apps out until then.
 APP_KINDS = (
     ("yes", "yes", "partial", "partial", "yes"),
-    ("account", "no"),
-    ("cloud", "no"),
+    ("account", "cloud", "no"),
+    ("cloud", "cloud", "cloud", "no"),
     ("cloud",),
     ("cloud", "yes"),
     ("account",),
-    ("cloud", "cloud", "yes", "no"),
+    ("cloud", "cloud", "yes", "cloud", "account"),
 )
 
 # The App Store icons of each row's apps, in the same shape: files in
@@ -384,12 +384,12 @@ APP_KINDS = (
 # support show none. The hero shows each icon once, in this order.
 APP_ICONS = (
     (("daikin-mobile-controller",), ("onecta",), ("onecta",), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
-    (("panasonic-smart-app",), ()),
-    (("aircloud-home",), ()),
+    (("panasonic-smart-app",), ("panasonic-comfort-cloud",), ()),
+    (("aircloud-home",), ("aircloud-go",), ("shirokuma-kun",), ()),
     (("hotai-smart-home",),),
     (("airmon-iliving",), ("smart-m-air",)),
     (("mydyson",),),
-    (("mitsubishi-electric-tw",), ("melcloud-home",), ("melcloud",), ()),
+    (("mitsubishi-electric-tw",), ("melcloud-home",), ("melcloud",), ("mitsubishi-comfort",), ("kumo-cloud-canada",)),
 )
 ICON_PX = 144
 
@@ -405,12 +405,15 @@ def beta_chip(t, flag):
 
 def app_strip(t, a):
     """The hero's row of app icons, each a link to its row in the table.
-    Apps of a brand that works with the beta only aren't among them."""
+    Apps that work with the beta only (their brand's flag, or the row's
+    own) aren't among them."""
     seen, items = set(), []
     for brand, rows in zip(t["apps"], APP_ICONS):
         if brand[2:] == [True]:
             continue
-        for slugs in rows:
+        for row, slugs in zip(brand[1], rows):
+            if row[5:] == [True]:
+                continue
             for slug in slugs:
                 if slug not in seen:
                     seen.add(slug)
@@ -430,7 +433,7 @@ def apps_html(t, a):
             raise SystemExit("site.json: apps of %s has %d rows, APP_KINDS %d, APP_ICONS %d"
                              % (brand, len(rows), len(kinds), len(icons)))
         items = []
-        for (name, where, status, text, url), kind, slugs in zip(rows, kinds, icons):
+        for (name, where, status, text, url, *flag), kind, slugs in zip(rows, kinds, icons):
             link = ('<a class="store" href="%s" rel="noopener">%s</a>' % (esc(url), esc(t["apps_store"]))) if url else ""
             # The hero's icons link to the first row that shows each: the
             # row itself, or for its second icon an empty marker, both
@@ -441,9 +444,10 @@ def apps_html(t, a):
             more = "".join('<span class="app-at" id="app-%s"></span>' % s for s in ids if s != slugs[0])
             marks = "".join('<span class="app-ico">%s</span>' % app_icon(t, a, s, 40) for s in slugs)
             items.append('<li%s>%s<div class="app-icos" aria-hidden="true">%s</div><div><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</div></li>'
-                         % (first, more, marks, esc(name), chip(status, kind),
+                         % (first, more, marks, esc(name), chip(status, kind) + beta_chip(t, flag),
                             '<p class="app-where">%s</p>' % esc(where) if where else "", rich(text), link))
-        note = '<p class="beta-note">%s</p>' % rich(t["beta_note"]) if entry[2:] == [True] else ""
+        beta = entry[2:] == [True] or any(row[5:] == [True] for row in rows)
+        note = '<p class="beta-note">%s</p>' % rich(t["beta_note"]) if beta else ""
         out.append('<section class="app-brand"><h4>%s%s</h4><ul class="apps">%s</ul>%s</section>'
                    % (esc(brand), beta_chip(t, entry[2:]), "".join(items), note))
     return "".join(out)
