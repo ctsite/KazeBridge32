@@ -1,0 +1,13 @@
+{"uiFlg":false,"groupCount":2,"groupList":[
+ {"groupId":1000001,"groupName":"House","pairingList":[],"deviceList":[
+  {"deviceGuid":"CS-AB12CDE+E000000001","deviceType":"3","deviceName":"Bedroom","permission":3,"temperatureUnit":0,
+   "summerHouse":0,"nanoeStandAlone":true,"autoMode":true,"modeAvlList":{"autoMode":1},
+   "parameters":{"operate":1,"operationMode":2,"temperatureSet":25,"fanSpeed":3,"fanAutoMode":1,"airSwingLR":2,
+    "airSwingUD":2,"ecoFunctionData":1,"ecoMode":0,"ecoNavi":0,"nanoe":2,"iAuto":0,"airDirection":0,"lastSettingMode":0},
+   "deviceModuleNumber":"CS-AB12CDE","modelVersion":2,"coordinableFlg":true,"pairedFlg":false},
+  {"deviceGuid":"A000000002","deviceType":"2","deviceName":"Heat pump","permission":3,"deviceModuleNumber":"WH-0000"},
+  {"deviceName":"No id","deviceType":"3","parameters":{"operate":0}}]},
+ {"groupId":1000002,"groupName":"Office","deviceIdList":[
+  {"deviceGuid":"CS-C10000000/20200101/M000001#","deviceType":"4","deviceName":"","permission":3,
+   "parameters":{"operate":0,"operationMode":3,"temperatureSet":21.5,"fanSpeed":5,"fanAutoMode":1,"ecoMode":0}},
+  {"deviceGuid":"A000000003","deviceType":"3","deviceName":"Hot water","dhwFlg":true,"parameters":{"operate":0}}]}]}

@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><script src="https://authst-pn.digital.panasonic.com/guardian.js"></script></head><body>
+<script>
+  if (!window.__g_config) { console.log("none yet"); }
+  // "requestToken": "not this one"
+  window.__g_config = {
+    /* serviceUrl: "nor this one" */
+    dict: { title: "Verify: \"requestToken\"", items: ["a", "b"], },
+    postActionURL: "https:\/\/authglb.digital.panasonic.com\/mfa?state\u003dabc\x26x=1",
+    globalTrackingId: 'x',
+    enabled: true, count: 3,
+    "serviceUrl": "https://pdpauthglb-a1.guardian.auth0.com/", // its API
+    requestToken: "req.token.made-up",
+    stateCheckingMechanism: "polling"
+  };
+  window.other = { requestToken: "too late" };
+</script></body></html>

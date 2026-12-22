@@ -1,0 +1,4 @@
+{"timestamp":1767323045000,"permission":3,"nanoe":true,"autoMode":true,"heatMode":true,"fanMode":true,"dryMode":true,
+ "coolMode":true,"powerfulMode":true,"quietMode":true,"airSwingLR":true,"fanSpeedMode":3,"fanDirectionMode":0,
+ "parameters":{"operate":"1","operationMode":"4","temperatureSet":"22.0","fanSpeed":"5","fanAutoMode":"1","ecoMode":"0",
+  "nanoe":2,"insideTemperature":"24","outTemperature":"127"}}

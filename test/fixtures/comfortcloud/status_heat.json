@@ -1,0 +1,6 @@
+{"timestamp":1767323045000,"permission":3,"nanoe":true,"autoMode":true,"heatMode":true,"fanMode":true,"dryMode":true,
+ "coolMode":true,"ecoNavi":true,"powerfulMode":true,"quietMode":true,"airSwingLR":true,"autoSwingUD":true,
+ "ecoFunction":0,"temperatureUnit":0,
+ "parameters":{"lastSettingMode":0,"operate":1,"operationMode":3,"temperatureSet":21.5,"fanSpeed":4,"fanAutoMode":1,
+  "airSwingLR":2,"airSwingUD":3,"ecoMode":0,"ecoNavi":2,"nanoe":1,"iAuto":0,"airDirection":0,"insideTemperature":20,
+  "outTemperature":-3}}

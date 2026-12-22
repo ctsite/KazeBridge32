@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Panasonic Comfort Cloud"
+
+    config KB_INT_COMFORTCLOUD
+        bool "Panasonic air conditioners on the Comfort Cloud app"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_COMFORTCLOUD_SESSION_STACK
+        int "Stack of the cloud task (bytes)"
+        depends on KB_INT_COMFORTCLOUD
+        default 10240
+        help
+            The cloud task signs in and reads units over HTTPS, TLS
+            handshakes included. It exists only while requests come, and
+            logs its unused stack once, after its first request.
+
+    config KB_INT_COMFORTCLOUD_MAX_DEVICES
+        int "Most devices of one account listed"
+        depends on KB_INT_COMFORTCLOUD
+        range 1 64
+        default 32
+
+endmenu

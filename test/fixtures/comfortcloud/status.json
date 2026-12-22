@@ -1,0 +1,8 @@
+{"timestamp":1767323045000,"permission":3,"summerHouse":0,"iAutoX":true,"nanoe":true,"nanoeStandAlone":true,
+ "autoMode":false,"heatMode":false,"fanMode":false,"dryMode":true,"coolMode":true,"ecoNavi":false,"powerfulMode":false,
+ "quietMode":true,"airSwingLR":true,"autoSwingUD":true,"ecoFunction":1,"temperatureUnit":0,"modeAvlList":{"autoMode":1},
+ "nanoeList":{"visualizationShow":0},"clothesDrying":false,"insideCleaning":true,"fireplace":false,"pairedFlg":false,
+ "deviceNanoe":3,
+ "parameters":{"ecoFunctionData":1,"insideCleaning":1,"fireplace":0,"lastSettingMode":0,"operate":0,"operationMode":2,
+  "temperatureSet":23,"fanSpeed":0,"fanAutoMode":0,"airSwingLR":2,"airSwingUD":2,"ecoMode":0,"ecoNavi":0,"nanoe":4,
+  "iAuto":1,"airDirection":0,"insideTemperature":28,"outTemperature":126,"airQuality":0}}
