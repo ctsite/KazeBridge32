@@ -1,0 +1,8 @@
+{"id":"5f0c1d2e-0000-4000-8000-0000000000a1","deviceSerial":"0000A1B2C3D4","rssi":-52,"power":1,
+ "operationMode":"heat","previousOperationMode":"cool","humidity":null,"scheduleOwner":"adapter",
+ "scheduleHoldEndTime":0,"fanSpeed":"auto","airDirection":"midvertical","roomTemp":20.5,"unusualFigures":32768,
+ "twoFiguresCode":"A0","statusDisplay":0,"spCool":25.5,"spHeat":21,"spAuto":null,"runTest":0,
+ "activeThermistor":null,"tempSource":null,"isSimulator":false,"modelNumber":"MSZ-XX09NA","serialNumber":"0000001",
+ "ledDisabled":false,"displayConfig":{"filter":false,"defrost":false,"hotAdjust":false,"standby":false},
+ "realValues":{},"timeZone":"America/Example","connected":true,"isHeadless":false,
+ "lastStatusChangeAt":"2026-12-01T09:00:00.000Z","updatedAt":"2026-12-01T10:00:00.000Z"}

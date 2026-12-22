@@ -1,0 +1,4 @@
+[{"numberOfFanSpeeds":5,"hasFanSpeedAuto":true,"hasVaneDir":true,"hasVaneSwing":true,"hasModeDry":true,
+  "hasModeHeat":true,"hasModeVent":true,"hasModeTest":false,"usesSetPointInDryMode":true,"extendedTemps":true,
+  "hasDefrost":true,"hasHotAdjust":true,"hasStandby":true,"hasInitialSettings":false,
+  "minimumSetPoints":{"cool":16,"heat":10,"auto":16},"maximumSetPoints":{"cool":31,"heat":31,"auto":31}}]

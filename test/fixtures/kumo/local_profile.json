@@ -1,0 +1,3 @@
+{"r":{"indoorUnit":{"profile":{"numberOfFanSpeeds":5,"hasFanSpeedAuto":true,"hasVaneDir":true,"hasVaneSwing":true,
+ "hasModeDry":true,"hasModeHeat":true,"hasModeVent":true,"usesSetPointInDryMode":true,
+ "minimumSetPoints":{"cool":16,"heat":10,"auto":16},"maximumSetPoints":{"cool":31,"heat":31,"auto":31}}}}}

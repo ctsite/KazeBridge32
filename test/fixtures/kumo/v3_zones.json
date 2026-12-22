@@ -1,0 +1,12 @@
+[{"id":"5f0c1d2e-0000-4000-8000-000000000001","name":"Bedroom","isActive":true,
+  "adapter":{"id":"5f0c1d2e-0000-4000-8000-0000000000a1","deviceSerial":"0000A1B2C3D4","isSimulator":false,
+   "connected":true,"power":1,"operationMode":"heat","previousOperationMode":"cool","spCool":25.5,"spHeat":21,
+   "roomTemp":20.5,"humidity":null,"hasSensor":false,"hasMhk2":false,"isHeadless":false,"isIoT":false,
+   "updatedAt":"2026-12-01T10:00:00.000Z"},"holdMode":{}},
+ {"id":"5f0c1d2e-0000-4000-8000-000000000002","name":"Büro","isActive":true,
+  "adapter":{"deviceSerial":"0000A1B2C3D5","isSimulator":false,"isHeadless":false}},
+ {"id":"5f0c1d2e-0000-4000-8000-000000000003","name":"Furnace","isActive":true,
+  "adapter":{"deviceSerial":"0000A1B2C3D6","isHeadless":true}},
+ {"id":"5f0c1d2e-0000-4000-8000-000000000004","name":"Demo","isActive":true,
+  "adapter":{"deviceSerial":"0000A1B2C3D7","isSimulator":true}},
+ {"id":"5f0c1d2e-0000-4000-8000-000000000005","name":"Empty","isActive":false,"adapter":null}]

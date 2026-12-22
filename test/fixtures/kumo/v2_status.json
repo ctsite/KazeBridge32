@@ -1,0 +1,1 @@
+[true, "2026-12-01T10:00:00Z", [[{"power": 1, "operation_mode": 35, "sp_heat": 20, "sp_cool": 24.5, "set_temp": 24.5, "sp_auto": null, "room_temp": 24, "fan_speed": 2, "air_direction": 7, "status_display": 8, "seconds_since_contact": 4, "run_test": 0, "more": {"fan_speed_text": "quiet", "air_direction_text": "swing"}}]]]

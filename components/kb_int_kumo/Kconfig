@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Mitsubishi Electric US/Canada"
+
+    config KB_INT_KUMO
+        bool "Mitsubishi Electric air conditioners of the Comfort and KUMO Cloud apps"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Air conditioners sold in the United States and Canada, through
+            the account of their app and, where it gives their local
+            passwords, on the local network. Official images include every
+            integration. Turn this off only in a custom build, for example
+            to save flash.
+
+    config KB_INT_KUMO_SESSION_STACK
+        int "Stack of the Comfort and KUMO Cloud task (bytes)"
+        depends on KB_INT_KUMO
+        default 10240
+        help
+            The task signs in, reads and commands every unit of the account
+            over HTTPS, TLS handshakes included. It exists only while
+            requests come, and logs its unused stack once, after its first
+            request.
+
+    config KB_INT_KUMO_MAX_UNITS
+        int "Most units of one Comfort or KUMO Cloud account"
+        depends on KB_INT_KUMO
+        range 1 32
+        default 24
+        help
+            Units beyond this are left out, with a line in the log. The
+            bridge makes at most 30 requests a minute to the service, so
+            more units are read less often.
+
+endmenu

@@ -413,7 +413,7 @@ function candRow(c, inAcct, bare) {
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
-  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : 'cantUse') + '</span>';
+  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : c.reason === 'not_on_account' ? 'notOnAcct' : 'cantUse') + '</span>';
   else if (platHides(c.kind)) h += '<span class="t2" style="color:var(--warn)">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
   if (needKey) {
@@ -681,7 +681,7 @@ A.acctIn = function () {
     } else {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
-      sh.err = sh.bad ? t(!code ? 'acctRejected' : (g.account || {}).code ? 'codeRejected' : 'codeWrong', {brand: g.brand}) : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
+      sh.err = sh.bad ? t(!code ? (body.region ? 'acctRejectedRegion' : 'acctRejected') : (g.account || {}).code ? 'codeRejected' : 'codeWrong', {brand: g.brand}) : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
         r.error === 'code_expired' ? t(sh.from === 'app' ? 'codeStale' : 'codeExpired') :
         r.error === 'account_terms' ? t('acctTerms', {brand: g.brand}) : r.error === 'account_locked' ? t('acctLocked', {brand: g.brand}) : r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
         r.error === 'other_account' ? t('acctOther', {brand: g.brand, user: (g.account || {}).user || ''}) : errText(r);
