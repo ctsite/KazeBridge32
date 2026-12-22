@@ -206,6 +206,8 @@ The user's plan: complete the brands already supported with their apps outside T
 | Local control of `kumo` units | Tried only with the password the account gives, at the address the unit had or the one the person enters; the adapter is never restarted | The adapter's interface can't be used without the password |
 | Certificates | Two roots of SECOM Trust Systems join the bundle | Panasonic's Comfort Cloud ends in them, and ESP-IDF's bundle has neither |
 | A sign-in that asks for a code | The answer names where the code comes from (email, SMS or an authenticator app), and the sheet asks for it accordingly; a service whose terms must be accepted in its app first says that | Panasonic asks for a code by the account's settings, not always |
+| Wrong country at the sign-in | The page asks to check the country as well as the login | Mitsubishi's service answers an account of the other country with an HTTP 500, which would read as an outage |
+| Tests without accounts | All three ran on an ESP32-S3 against stand-ins on the local network, written from the specs: sign-in with a second factor, the list, readings, commands, token renewal, and `kumo`'s local path | They show that the code runs on the chip within its memory, not that the vendors' services answer like the specs. That takes reports |
 
 ## Open questions
 
