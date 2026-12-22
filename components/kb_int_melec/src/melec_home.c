@@ -17,6 +17,7 @@
 
 #include "esp_app_desc.h"
 #include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -254,8 +255,9 @@ typedef struct {
 // esp_http_client writes the request line and headers through one buffer,
 // and a header that doesn't fit is left out without an error. The sign-in's
 // cookies are the largest: the OAuth front's are encrypted tickets, which
-// ASP.NET cuts into pieces of about 4 KB.
-#define TX_API 4096
+// ASP.NET cuts into pieces of about 4 KB. Both are over 4096 bytes, up to
+// which malloc takes internal RAM, scarce while a handshake runs.
+#define TX_API 4608
 #define TX_SIGN_IN 8192
 
 // What one answer's headers said.
@@ -1203,15 +1205,27 @@ static esp_err_t context_fetch(int64_t max_age_us, uint32_t gate_ms, char *err, 
     job_t job;
     esp_err_t e = api(HTTP_METHOD_GET, "/context", NULL, gate_ms, &job);
     if (e == ESP_OK) {
-        mh_ata_t *units = calloc(MAX_UNITS, sizeof(*units));
+        // Kept while the account is signed in, so not in internal RAM.
+        mh_ata_t *units = heap_caps_calloc_prefer(MAX_UNITS, sizeof(*units), 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                                  MALLOC_CAP_DEFAULT);
         int n = units ? mh_context_parse(job.resp, units, MAX_UNITS) : -2;
         if (n >= 0) {
             lock();
-            free(g.units);
-            g.units = units;
-            g.n_units = n;
-            g.context_us = now_us();
+            bool stopped = g.stopped;
+            if (!stopped) {
+                free(g.units);
+                g.units = units;
+                g.n_units = n;
+                g.context_us = now_us();
+            }
             unlock();
+            if (stopped) {
+                // Signed out while the answer was on its way: mh_stop has
+                // been here, and nothing would free the list.
+                free(units);
+                snprintf(job.err, sizeof(job.err), "signed out");
+                e = ESP_ERR_INVALID_STATE;
+            }
         } else {
             free(units);
             snprintf(job.err, sizeof(job.err), n == -2 ? "out of memory" : "unreadable account context");

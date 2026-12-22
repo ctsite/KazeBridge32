@@ -1737,6 +1737,9 @@ esp_err_t kc_start(const cJSON *doc)
 {
     kc_init();
     int64_t now = now_ms();
+    // Without units the account keeps no connection, not even at boot: it
+    // signs in with the first request, as a discovery makes one.
+    bool needed = kb_core_integration_units(KM_INTEGRATION_ID) > 0;
     lock();
     char who[9];
     who_is(str(doc, "user"), !strcmp(str(doc, "region"), "CA"), who);
@@ -1759,16 +1762,16 @@ esp_err_t kc_start(const cJSON *doc)
     g.reported = KB_ACCOUNT_CONNECTING;
     bool have = g.access || g.refresh;
     int64_t wait_s = km_ladder_wait(&g.ladder, unix_now(), 0);
-    g.bg_login = !have && !wait_s;
+    g.bg_login = !have && !wait_s && needed;
     if (g.bg_login) {
         wake();
     }
     unlock();
-    if (have) {
+    if (wait_s && !have) {
+        report(KB_ACCOUNT_ERROR, "The cloud refused the stored password");
+    } else if (have || !needed) {
         // Checked when it is next used, and renewed then if need be.
         report(KB_ACCOUNT_CONNECTED, NULL);
-    } else if (wait_s) {
-        report(KB_ACCOUNT_ERROR, "The cloud refused the stored password");
     }
     return ESP_OK;
 }

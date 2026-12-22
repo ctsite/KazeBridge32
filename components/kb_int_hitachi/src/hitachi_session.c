@@ -1426,6 +1426,10 @@ void hi_unit_close(hi_unit_t *u)
     }
     if (s_sess) {
         xEventGroupSetBits(s_sess->ev, EV_WAKE);
+    } else {
+        // A sign-out ends the session before it removes the units, and no
+        // device list will come to drop this entry.
+        things_prune();
     }
     unlock();
     free(u);

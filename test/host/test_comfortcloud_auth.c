@@ -459,6 +459,29 @@ static void test_guardian(void)
     CHECK(!f->sms);
     cc_flow_free(f);
 
+    // And again after a code it took: the second round uses its own answers,
+    // and nothing of the first is left (the leak checker's part).
+    f = start();
+    password_page(f, "guardian.html");
+    for (int round = 0; round < 2; round++) {
+        EXPECT(f, true, GUARD "/api/start-flow");
+        cc_flow_answer(f, 200, NULL, round ? "{\"transactionToken\":\"two\"}" : "{\"transactionToken\":\"one\"}");
+        cc_flow_code(f, "1");
+        CHECK_STR(f->req.bearer, round ? "two" : "one");
+        cc_flow_answer(f, 204, NULL, NULL);
+        cc_flow_answer(f, 200, NULL, "{\"state\":\"accepted\",\"token\":\"s\"}");
+        EXPECT(f, true, AUTH "/mfa?state=abc&x=1");
+        if (!round) {
+            cc_flow_answer(f, 302, "/mfa-page?again=1", NULL);
+            html = fixture("guardian.html");
+            cc_flow_answer(f, 200, NULL, html);
+            free(html);
+        }
+    }
+    cc_flow_answer(f, 302, APP_BACK, NULL);
+    finish(f);
+    cc_flow_free(f);
+
     // Five wrong codes end it.
     f = start();
     password_page(f, "guardian.html");

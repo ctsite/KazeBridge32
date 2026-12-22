@@ -568,6 +568,7 @@ static bool second_factor(cc_flow_t *f, const char *html)
         return true;
     }
     if (kb_wa_html_input(html, "mfa_token", token, SECRET_CAP) && token[0]) {
+        wipe_free(&f->mfa_token); // the page can come again in one sign-in
         f->mfa_token = strdup(token);
         wipe_free(&token);
         if (!f->mfa_token) {
@@ -583,6 +584,10 @@ static bool second_factor(cc_flow_t *f, const char *html)
     if (!strstr(html, "__g_config")) {
         return false;
     }
+    // The page can come again in one sign-in: what the last one gave goes.
+    wipe_free(&f->request_token);
+    wipe_free(&f->service);
+    wipe_free(&f->post_url);
     f->request_token = cc_page_setting(html, "requestToken");
     char *service = cc_page_setting(html, "serviceUrl");
     char *post = cc_page_setting(html, "postActionURL");
@@ -803,6 +808,7 @@ static void answer_start(cc_flow_t *f, int status, const char *body)
         fail(f, CC_FAIL_SERVICE);
         return;
     }
+    wipe_free(&f->transaction);
     f->transaction = strdup(t);
     const cJSON *account = cJSON_GetObjectItemCaseSensitive(root, "deviceAccount");
     f->methods[0] = '\0';

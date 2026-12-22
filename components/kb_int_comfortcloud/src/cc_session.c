@@ -64,8 +64,10 @@
 #define TOKEN_CAP 16384
 #define DISCARD_CAP (512 * 1024)   // read past at most this much of a page nobody reads
 // esp_http_client writes the request line and the headers through one
-// buffer, and a header that doesn't fit is left out without an error.
-#define TX_API 4096
+// buffer, and a header that doesn't fit is left out without an error. Both
+// sizes are over 4096 bytes, up to which malloc takes internal RAM, scarce
+// while a handshake runs.
+#define TX_API 4608
 #define TX_LARGE 8192              // the sign-in's cookies, or a long access token
 
 #define DAY_S 86400                // an access token's life

@@ -95,6 +95,9 @@ static void drop_integration(const char *integration)
         }
     }
     d.n = w;
+    if (!w) {
+        free_candidates(); // the array too: the timer only looks at lists with something in them
+    }
 }
 
 void core_discovery_forget(const char *integration)

@@ -1206,6 +1206,26 @@ static void stop_client(void)
     set_state(KB_MQTT_OFF, NULL);
 }
 
+// The client or its task didn't fit in memory: give back what it held and
+// try again later.
+static void start_failed(void)
+{
+    if (s.client) {
+        esp_mqtt_client_destroy(s.client);
+        s.client = NULL;
+    }
+    if (s.tls_slot) {
+        // No client holds it, and nothing would give it back.
+        kb_core_tls_release();
+        s.tls_slot = false;
+    }
+    if (strcmp(s.error, "no_memory") != 0) {
+        ESP_LOGW(TAG, "Not enough memory for the MQTT client; it tries again in 30 s");
+    }
+    set_state(KB_MQTT_ERROR, "no_memory");
+    s.retry_ms = esp_timer_get_time() / 1000 + 30000;
+}
+
 static void start_client(void)
 {
     load_cfg(&s.cfg);
@@ -1264,18 +1284,15 @@ static void start_client(void)
     }
     s.client = esp_mqtt_client_init(&cfg);
     if (!s.client) {
-        if (s.tls_slot) {
-            // No client holds it, and nothing would give it back.
-            kb_core_tls_release();
-            s.tls_slot = false;
-        }
-        set_state(KB_MQTT_ERROR, "no_memory");
+        start_failed();
         return;
     }
     esp_mqtt_client_register_event(s.client, MQTT_EVENT_ANY, on_event, NULL);
     set_state(KB_MQTT_CONNECTING, NULL);
     ESP_LOGI(TAG, "Connecting to %s:%d%s", s.cfg.host, s.cfg.port, s.cfg.tls ? " (TLS)" : "");
-    esp_mqtt_client_start(s.client);
+    if (esp_mqtt_client_start(s.client) != ESP_OK) {
+        start_failed();
+    }
 }
 
 // ---- The task ---------------------------------------------------------------------------

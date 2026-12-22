@@ -483,7 +483,8 @@ static esp_err_t https(conn_t *k, ag_cloud_t cloud, const req_t *q, const char *
             .buffer_size = 1024,
             // A header that doesn't fit is left out without an error, and
             // the token goes in one: ag_tokens_parse refuses longer ones.
-            .buffer_size_tx = AG_TOKEN_MAX + 512,
+            // Over 4096 bytes, up to which malloc takes internal RAM.
+            .buffer_size_tx = AG_TOKEN_MAX + 1024,
             .disable_auto_redirect = true,
             .event_handler = on_event,
         };

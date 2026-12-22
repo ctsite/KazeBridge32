@@ -1368,6 +1368,11 @@ void ex_unit_close(ex_unit_t *u)
         s_units_open--;
     }
     wake();
+    if (!s_sess) {
+        // A sign-out ends the session before it removes the units, and no
+        // device list will come to drop this entry.
+        devs_prune();
+    }
     unlock();
     free(u);
 }
