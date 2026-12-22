@@ -1125,6 +1125,12 @@ static esp_err_t mt_start(void)
         ESP_LOGE(TAG, "Matter setup code could not be prepared");
         return err;
     }
+    // One line for every attribute reported, changed or not, which with a few
+    // units would push everything else out of the log within minutes.
+    esp_log_level_set("esp_matter_attribute", ESP_LOG_WARN);
+    // And two for every router advertisement, several a minute where a Thread
+    // border router is on the network.
+    esp_log_level_set("ROUTE_HOOK", ESP_LOG_WARN);
     set_custom_commissionable_data_provider(&s_data);
     static BridgeInstanceInfo info;
     set_custom_device_instance_info_provider(&info);

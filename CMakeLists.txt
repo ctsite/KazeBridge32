@@ -101,6 +101,16 @@ if(KB_WITH_MATTER)
     # given to a char pointer, so only that stays a warning, and only there.
     idf_component_get_property(matter_lib esp_matter COMPONENT_LIB)
     target_compile_options(${matter_lib} PRIVATE -Wno-error=write-strings)
+    # esp-matter compiles these three light servers whatever its cluster
+    # options say (config/sdkconfig.defaults.matter), and the linker keeps
+    # them: about 15 KB of internal RAM for clusters no endpoint here has.
+    get_target_property(matter_srcs ${matter_lib} SOURCES)
+    set(matter_kept ${matter_srcs})
+    list(FILTER matter_kept EXCLUDE REGEX "/clusters/(on-off-server|level-control|color-control-server)/codegen/")
+    if(matter_kept STREQUAL matter_srcs)
+        message(FATAL_ERROR "esp_matter no longer lists the light clusters' servers; review this step.")
+    endif()
+    set_property(TARGET ${matter_lib} PROPERTY SOURCES ${matter_kept})
 endif()
 
 # mbedTLS 4 has no RSA key exchange, which some adapters need, and its receive
