@@ -103,8 +103,9 @@ if(KB_WITH_MATTER)
     target_compile_options(${matter_lib} PRIVATE -Wno-error=write-strings)
 endif()
 
-# mbedTLS 4 has no RSA key exchange, which some adapters need: build its TLS
-# sources from a copy that has it (tools/patch_mbedtls.py says how and why).
+# mbedTLS 4 has no RSA key exchange, which some adapters need, and its receive
+# buffer has to take messages split over several records: build its TLS
+# sources from a changed copy (tools/patch_mbedtls.py says how and why).
 # The certificate and crypto libraries stay the SDK's own.
 set(kb_mbedtls_copy "${CMAKE_BINARY_DIR}/kb_mbedtls")
 execute_process(
@@ -132,4 +133,6 @@ if(NOT "${kb_mbedtls_copy}/ssl_tls12_client.c" IN_LIST kb_tls_new)
     message(FATAL_ERROR "The mbedtls target no longer lists ssl_tls12_client.c; see tools/patch_mbedtls.py.")
 endif()
 set_property(TARGET mbedtls PROPERTY SOURCES ${kb_tls_new})
-message(STATUS "mbedtls: ${kb_tls_moved} sources from the copy with the RSA key exchange")
+# ssl_msg.c looks at the size ESP-IDF's dynamic buffer keeps with each buffer.
+target_include_directories(mbedtls PRIVATE "$ENV{IDF_PATH}/components/mbedtls/port/dynamic")
+message(STATUS "mbedtls: ${kb_tls_moved} sources from the changed copy")

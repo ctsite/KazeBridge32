@@ -235,6 +235,7 @@ Some adapters speak TLS as it was a decade ago. mbedTLS 4 (ESP-IDF 6, from 0.7.0
 
 - **The build patches a copy.** `tools/patch_mbedtls.py` copies `mbedtls/library` from the SDK into the build directory, puts the six `TLS_RSA_WITH_AES_*` suites back, and the project's `CMakeLists.txt` compiles the copy in place of the SDK's TLS sources. The SDK itself stays as it is. Each edit names the text it changes and stops the build when that text has moved, and the script accepts only the mbedTLS version it was reviewed against: an SDK update needs its edits checked, then `VERSION` changed.
 - **Only connections that ask offer them.** `kb_tls_local_attach` (`kb_core`), given to `esp_http_client` as its certificate hook, lists the old suites after the ECDHE ones, accepts SHA-1 signatures and leaves the certificate unchecked, since these adapters sign their own. Only the BRP072C and WF-RAC clients use it. Everything beyond the local network offers what the SDK offers, with certificates checked.
+- **The receive buffer grows when a message comes in pieces.** ESP-IDF's dynamic buffer (`CONFIG_MBEDTLS_DYNAMIC_BUFFER`) allocates it for one record. The same copy gives it its full 16 KB when a server sends a handshake message split over several, which costs that memory only then; no cloud the bridge uses does so today (checked 2026-12-22).
 - **TLS 1.0 and 1.1 stay out of reach**: mbedTLS has had neither since 3.0. A failed handshake reaches the pages as "no secure connection" (`tls_failed`), and Logs has mbedTLS's code.
 
 ## Security model

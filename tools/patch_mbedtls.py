@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Copy mbedTLS's TLS sources into the build and give the copy back the RSA
-key exchange (TLS_RSA_WITH_AES_*).
+"""Copy mbedTLS's TLS sources into the build with two changes. The SDK stays
+as it is: the build compiles this copy of mbedtls/library in its place.
 
-Mbed TLS 4 removed it, and some air conditioner adapters speak nothing else.
-The SDK stays as it is: the build compiles this copy of mbedtls/library in
-its place. The suites are defined but not in the default list, so only a
-connection that asks for them by number offers them (kb_tls_local.c).
+1. The RSA key exchange (TLS_RSA_WITH_AES_*) is back. Mbed TLS 4 removed it,
+   and some air conditioner adapters speak nothing else. The suites are
+   defined but not in the default list, so only a connection that asks for
+   them by number offers them (kb_tls_local.c).
+2. With CONFIG_MBEDTLS_DYNAMIC_BUFFER, ESP-IDF sizes the receive buffer for
+   one record. A handshake message may come in several: the buffer now grows
+   to its full size when the next one doesn't fit, and reads know its size.
+   ssl_msg.c then includes esp_mbedtls_dynamic_impl.h, so the mbedtls target
+   needs ESP-IDF's components/mbedtls/port/dynamic in its include path.
 
 Each edit names the text it changes, which must occur exactly once. When an
 SDK update moves that text, the script stops the build and says which edit
@@ -15,8 +20,8 @@ needs a look.
     patch_mbedtls.py --src <mbedtls>/library --out DIR
     patch_mbedtls.py --src <mbedtls>/library --check
 
-The C code inserted below is adapted from Mbed TLS 3.6.6 (the suite table of
-library/ssl_ciphersuites.c; ssl_write_encrypted_pms() and
+The C code inserted for the RSA key exchange is adapted from Mbed TLS 3.6.6
+(the suite table of library/ssl_ciphersuites.c; ssl_write_encrypted_pms() and
 ssl_parse_server_key_exchange() of library/ssl_tls12_client.c), changed to
 encrypt through PSA:
 
@@ -36,6 +41,7 @@ INTERNAL_H = "ssl_ciphersuites_internal.h"
 SUITES_C = "ssl_ciphersuites.c"
 CLIENT_C = "ssl_tls12_client.c"
 TLS_C = "ssl_tls.c"
+MSG_C = "ssl_msg.c"
 
 
 def switch_head(function):
@@ -186,6 +192,161 @@ USAGE_RSA = """                usage = MBEDTLS_X509_KU_DIGITAL_SIGNATURE;
             /* Don't use default: we want warnings when adding new values */
 """
 
+MSG_INCLUDE = '#include "ssl_misc.h"\n'
+
+MSG_INCLUDE_PORT = MSG_INCLUDE + """#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+#include "esp_mbedtls_dynamic_impl.h"
+#endif
+"""
+
+FETCH_COMMENT = """/*
+ * Fill the input message buffer by appending data to it.
+"""
+
+RX_HELPERS = """#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+/* ESP-IDF's dynamic buffer allocates in_buf for one record, with its state
+ * and size in front. The functions below keep reading inside that size. */
+static struct esp_mbedtls_ssl_buf *kb_rx_block(const mbedtls_ssl_context *ssl)
+{
+    return (struct esp_mbedtls_ssl_buf *) (void *) (ssl->in_buf - SSL_BUF_HEAD_OFFSET_SIZE);
+}
+
+/* How much of in_buf may be used: what it has, and no more than mbedTLS would
+ * use without the dynamic buffer. */
+static size_t kb_rx_size(const mbedtls_ssl_context *ssl)
+{
+    size_t const len = kb_rx_block(ssl)->len;
+
+    return len < MBEDTLS_SSL_IN_BUFFER_LEN ? len : MBEDTLS_SSL_IN_BUFFER_LEN;
+}
+
+/* Where in_hdr is in in_buf, or SIZE_MAX if it is elsewhere: the port first
+ * reads a record's header into a variable of its own. Compared as numbers,
+ * since the two can be unrelated. */
+static size_t kb_rx_offset(const mbedtls_ssl_context *ssl)
+{
+    uintptr_t const start = (uintptr_t) ssl->in_buf;
+    uintptr_t const hdr = (uintptr_t) ssl->in_hdr;
+
+    if (ssl->in_buf == NULL || hdr < start || hdr - start > kb_rx_block(ssl)->len) {
+        return SIZE_MAX;
+    }
+    return hdr - start;
+}
+
+/* How many bytes fit at in_hdr. */
+static size_t kb_rx_room(const mbedtls_ssl_context *ssl)
+{
+    size_t const offset = kb_rx_offset(ssl);
+
+    if (offset == SIZE_MAX) {
+        return ssl->in_hdr == NULL ? 0 : mbedtls_ssl_in_hdr_len(ssl);
+    }
+    return offset < kb_rx_size(ssl) ? kb_rx_size(ssl) - offset : 0;
+}
+
+/* Before nb_want bytes are read at in_hdr: give in_buf its full size if they
+ * don't fit now and will then. Otherwise mbedtls_ssl_fetch_input() decides, as
+ * without the dynamic buffer. Everything that points into in_buf moves with
+ * it. */
+MBEDTLS_CHECK_RETURN_CRITICAL
+static int kb_rx_make_room(mbedtls_ssl_context *ssl, size_t nb_want)
+{
+    size_t const full = MBEDTLS_SSL_IN_BUFFER_LEN;
+    size_t const offset = kb_rx_offset(ssl);
+    unsigned char *const from = ssl->in_buf;
+    struct esp_mbedtls_ssl_buf *grown;
+
+    if (offset == SIZE_MAX || nb_want <= kb_rx_room(ssl) ||
+        kb_rx_size(ssl) == full || nb_want > full - offset) {
+        return 0;
+    }
+
+    grown = mbedtls_calloc(1, SSL_BUF_HEAD_OFFSET_SIZE + full);
+    if (grown == NULL) {
+        MBEDTLS_SSL_DEBUG_MSG(1, ("no memory for a full-size receive buffer"));
+        return MBEDTLS_ERR_SSL_ALLOC_FAILED;
+    }
+    MBEDTLS_SSL_DEBUG_MSG(2, ("receive buffer: %u bytes, now %" MBEDTLS_PRINTF_SIZET,
+                              kb_rx_block(ssl)->len, full));
+    /* It is about to hold a record, so it is not the port's idle one, which
+     * the port replaces without looking inside. */
+    grown->state = ESP_MBEDTLS_SSL_BUF_CACHED;
+    grown->len = full;
+    memcpy(grown->buf, from, kb_rx_block(ssl)->len);
+
+    ssl->in_ctr = grown->buf + (ssl->in_ctr - from);
+    ssl->in_hdr = grown->buf + offset;
+#if defined(MBEDTLS_SSL_DTLS_CONNECTION_ID)
+    ssl->in_cid = grown->buf + (ssl->in_cid - from);
+#endif
+    ssl->in_len = grown->buf + (ssl->in_len - from);
+    ssl->in_iv = grown->buf + (ssl->in_iv - from);
+    ssl->in_msg = grown->buf + (ssl->in_msg - from);
+    if (ssl->in_offt != NULL) {
+        ssl->in_offt = grown->buf + (ssl->in_offt - from);
+    }
+    ssl->in_buf = grown->buf;
+    esp_mbedtls_free_buf(from);
+    return 0;
+}
+#endif /* CONFIG_MBEDTLS_DYNAMIC_BUFFER */
+
+"""
+
+FETCH_CHECK = """    if (nb_want > in_buf_len - (size_t) (ssl->in_hdr - ssl->in_buf)) {
+        MBEDTLS_SSL_DEBUG_MSG(1, ("requesting more data than fits"));
+"""
+
+FETCH_CHECK_ROOM = """#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+    size_t const in_room = kb_rx_room(ssl);
+    (void) in_buf_len;
+#else
+    size_t const in_room = in_buf_len - (size_t) (ssl->in_hdr - ssl->in_buf);
+#endif
+    if (nb_want > in_room) {
+        MBEDTLS_SSL_DEBUG_MSG(1, ("requesting more data than fits"));
+"""
+
+FRAGMENT_LEN = """#else
+        size_t const in_buf_len = MBEDTLS_SSL_IN_BUFFER_LEN;
+#endif
+"""
+
+FRAGMENT_LEN_REAL = """#elif defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+        size_t const in_buf_len = kb_rx_size(ssl);
+""" + FRAGMENT_LEN
+
+READ_HEADER = """    /* Ensure that we have enough space available for the default form
+     * of TLS / DTLS record headers (5 Bytes for TLS, 13 Bytes for DTLS,
+     * with no space for CIDs counted in). */
+"""
+
+READ_HEADER_ROOM = """#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+    /* The fragments read so far may have filled the buffer. */
+    ret = kb_rx_make_room(ssl, mbedtls_ssl_in_hdr_len(ssl));
+    if (ret != 0) {
+        return ret;
+    }
+#endif
+
+""" + READ_HEADER
+
+READ_CONTENT = """        /*
+         * Fetch record contents from underlying transport.
+         */
+"""
+
+READ_CONTENT_ROOM = """#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+        ret = kb_rx_make_room(ssl, rec.buf_len);
+        if (ret != 0) {
+            return ret;
+        }
+        /* The one part of rec that points into the buffer. */
+        rec.buf = ssl->in_hdr;
+#endif
+""" + READ_CONTENT
+
 # (file, what it does, anchor, replacement)
 EDITS = [
     (
@@ -218,6 +379,12 @@ EDITS = [
     (CLIENT_C, "write the premaster secret", WRITE_CKE, WRITE_PREMASTER + WRITE_CKE),
     (CLIENT_C, "the ClientKeyExchange", WRITE_CKE_LOG, WRITE_CKE_LOG + WRITE_RSA_BRANCH),
     (TLS_C, "the key usage of a checked certificate", USAGE_ANCHOR, USAGE_RSA),
+    (MSG_C, "the dynamic buffer's header", MSG_INCLUDE, MSG_INCLUDE_PORT),
+    (MSG_C, "the receive buffer's real size", FETCH_COMMENT, RX_HELPERS + FETCH_COMMENT),
+    (MSG_C, "the bound of a read", FETCH_CHECK, FETCH_CHECK_ROOM),
+    (MSG_C, "the bound of a fragment's move", FRAGMENT_LEN, FRAGMENT_LEN_REAL),
+    (MSG_C, "room for a record's header", READ_HEADER, READ_HEADER_ROOM),
+    (MSG_C, "room for a record's content", READ_CONTENT, READ_CONTENT_ROOM),
 ]
 
 
