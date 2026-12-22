@@ -142,8 +142,11 @@ char *kb_wa_url_resolve(const char *base, const char *ref)
     if (origin_end(ref)) {
         return strdup(ref);
     }
-    if (strstr(ref, "://")) {
-        return strdup(ref); // another scheme (the app's own): kept as it is
+    // Another scheme (the app's own) is kept as it is. A path may carry an
+    // address in its query, written out, and is still a path.
+    size_t head = strcspn(ref, "/?#");
+    if (head > 1 && !strncmp(ref + head - 1, "://", 3)) {
+        return strdup(ref);
     }
     const char *oe = base ? origin_end(base) : NULL;
     if (!oe) {

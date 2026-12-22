@@ -64,6 +64,9 @@ static void test_urls(void)
     u = kb_wa_url_resolve("https://a.example.com/x", "https://b.example.com/login?c=1");
     CHECK_STR(u, "https://b.example.com/login?c=1");
     free(u);
+    u = kb_wa_url_resolve("https://a.example.com/x", "/resume?to=https://b.example.com/y");
+    CHECK_STR(u, "https://a.example.com/resume?to=https://b.example.com/y");
+    free(u);
     u = kb_wa_url_resolve("https://a.example.com/x", "melcloudhome://?code=abc");
     CHECK_STR(u, "melcloudhome://?code=abc");
     free(u);
