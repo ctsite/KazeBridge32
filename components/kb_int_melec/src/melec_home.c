@@ -1142,7 +1142,16 @@ esp_err_t mh_start(const cJSON *doc)
     g.reported = KB_ACCOUNT_CONNECTING;
     g.login_rejected = false;
     g.next_auto_login_us = 0;
-    bool have = g.access && now_us() < g.access_until_us - REFRESH_EARLY_US;
+    bool loaded = g.tokens_loaded;
+    unlock();
+    if (!loaded) {
+        load_tokens();
+    }
+    lock();
+    // With a token to renew from, the account counts as signed in: the
+    // first request renews it, and says so if the service refuses. An
+    // account whose units are all reached by address may make none.
+    bool have = (g.access && now_us() < g.access_until_us - REFRESH_EARLY_US) || g.refresh;
     unlock();
     if (have) {
         report(KB_ACCOUNT_CONNECTED, NULL);

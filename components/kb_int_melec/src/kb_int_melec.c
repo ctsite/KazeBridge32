@@ -224,6 +224,12 @@ static esp_err_t smart(const char *ip, const uint8_t key[MELEC_KEY_LEN], const c
     esp_http_client_set_header(h, "Accept", "*/*");
     esp_http_client_set_post_field(h, body, (int)strlen(body));
     e = esp_http_client_perform(h);
+    if ((e == ESP_ERR_HTTP_INCOMPLETE_DATA || e == ESP_ERR_HTTP_CONNECTION_CLOSED) && esp_http_client_get_status_code(h) > 0 &&
+        !esp_http_client_is_chunked_response(h) && esp_http_client_get_content_length(h) < 0) {
+        // A reply without a length ends when the interface closes the
+        // connection: it is all there.
+        e = ESP_OK;
+    }
     int status = e == ESP_OK ? esp_http_client_get_status_code(h) : 0;
     esp_http_client_cleanup(h);
     free(body);
