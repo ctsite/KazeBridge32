@@ -132,11 +132,13 @@
     ['melec:020000b30003', 'Ecodan', 'climate', 'MELCloud Home', true, noTemps(climate(false, 'heat', 45, null, 'auto'), true), 'unsupported_type'],
     ['comfortcloud:00000000000000000000000000000001', 14, 'climate', 'Comfort Cloud', true, climate(true, 'heat', 21, 19.5, 'auto')],
     ['aircloud:jch-000000a1', 15, 'climate', 'airCloud', true, noTemps(climate(false, 'cool', 27, 28, 'auto'), false)],
-    // One the account gives a local password for, one it doesn't.
-    ['kumo:0000p000q000a001f', 16, 'climate', 'Kumo', false, noTemps(climate(true, 'heat', 20, 19, '2'), false)],
+    // Through the cloud, as every one is until Enter IP Address. The account
+    // has the first one's local password, so that one moves to the network.
+    ['kumo:0000p000q000a001f', 16, 'climate', 'Comfort', true, noTemps(climate(true, 'heat', 20, 19, '2'), false)],
     ['kumo:0000p000q000a002f', 17, 'climate', 'Comfort', true, noTemps(climate(false, 'cool', 25, 26, 'auto'), false)]
   ];
   var PROBE_ONLY = {'melec:020000b30002': true};
+  var KUMO_LOCAL = 'kumo:0000p000q000a001f';
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
     mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON', dyson: 'Dyson',
     melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric', comfortcloud: 'Panasonic Comfort Cloud',
@@ -171,7 +173,7 @@
   function reset() {
     B = {
       started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
-      seq: 0, logs: [], units: [], cands: [], disc: false, probe: null,
+      seq: 0, logs: [], units: [], cands: [], disc: false, probe: null, kumoIp: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
         exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null},
         melectw: {state: 'none', user: null}, melec: {state: 'none', user: null}, comfortcloud: {state: 'none', user: null},
@@ -192,21 +194,33 @@
     return s.replace(/_/g, '').length >= 3 && s !== integ && s !== low(BRAND[integ] || '') ? s :
       integ + '_' + id.split(':')[1].slice(-6).toLowerCase().replace(/[^a-z0-9]/g, '_');
   }
+  // A device's way to the bridge: [protocol, cloud, address].
+  function wayOf(i) {
+    var d = DEVICES[i];
+    if (d[0] === KUMO_LOCAL && B.kumoIp) return ['Kumo', false, B.kumoIp];
+    // The country picks the cloud.
+    if (d[0].split(':')[0] === 'kumo') return [B.accounts.kumo.region === 'CA' ? 'kumo cloud' : 'Comfort', true, null];
+    return [d[3], d[4], d[4] ? null : '192.0.2.' + (41 + i)];
+  }
+  function macOf(i) { return '02:00:00:a1:00:' + pad(i + 1); }
+  // Whether a unit goes when its account is signed out. One reached at an
+  // address someone entered works without the account and stays.
+  function onAccount(u) { return !((u.integration === 'melec' || u.integration === 'kumo') && u.ip); }
   function unitFrom(i) {
-    var d = DEVICES[i], n = B.units.length, integ = d[0].split(':')[0], name = nameOf(d);
+    var w = wayOf(i), d = DEVICES[i], n = B.units.length, integ = d[0].split(':')[0], name = nameOf(d);
     return {
-      id: d[0], integration: integ, name: name, brand: BRAND[integ], kind: d[2], protocol: d[3], cloud: d[4],
+      id: d[0], integration: integ, name: name, brand: BRAND[integ], kind: d[2], protocol: w[0], cloud: w[1],
       supported: true, reason: null, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
-      ip: d[4] ? null : '192.0.2.' + (41 + i), mac: d[4] ? null : '02:00:00:a1:00:' + pad(i + 1),
+      ip: w[2], mac: w[1] ? null : macOf(i),
       firmware: ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
       mqtt_topic: mqttTopic() + '/' + slug(name, d[0])
     };
   }
   function candFrom(i) {
-    var d = DEVICES[i], integ = d[0].split(':')[0];
-    return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: nameOf(d), protocol: d[3],
-      ip: d[4] ? null : '192.0.2.' + (41 + i), status: d[6] ? 'unsupported' : 'ready', credential: null, credential_ok: false,
-      reason: d[6] || null, cloud: d[4], added: !!unit(d[0])};
+    var w = wayOf(i), d = DEVICES[i], integ = d[0].split(':')[0];
+    return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: nameOf(d), protocol: w[0],
+      ip: w[2], status: d[6] ? 'unsupported' : 'ready', credential: null, credential_ok: false,
+      reason: d[6] || null, cloud: w[1], added: !!unit(d[0])};
   }
   function unit(id) {
     for (var i = 0; i < B.units.length; i++) if (B.units[i].id === id) return B.units[i];
@@ -284,7 +298,8 @@
       var a = B.accounts[g[0]], x = ACCT[g[0]] || {}, n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
         account: a ? {user_label: x.label || 'email', state: a.state, user: B.loggedIn ? a.user : null, code: !!x.code,
-          keeps_password: !x.token, cloud: !!x.cloud, units: n, regions: x.regions,
+          keeps_password: !x.token, cloud: !!x.cloud,
+          units: B.units.filter(function (u) { return u.integration === g[0] && onAccount(u); }).length, regions: x.regions,
           region: x.regions ? a.region || null : undefined} : null};
     });
     return {name: 'KazeBridge32', bridge_id: ID, hostname: HOST, ip: IP, hotspot: 'KazeBridge32-' + ID, via: 'home',
@@ -495,14 +510,35 @@
     return ok({}, 202);
   }
 
+  // A kumo adapter at an address: only the account tells which unit it is.
+  function probeKumo(address) {
+    var at = 0, u = unit(KUMO_LOCAL), c;
+    while (DEVICES[at][0] !== KUMO_LOCAL) at++;
+    B.kumoIp = address; // a sign-in after this finds the unit there
+    if (B.accounts.kumo.state === 'connected') {
+      c = candFrom(at);
+      if (u) {
+        u.protocol = 'Kumo'; u.cloud = false; u.ip = address; u.mac = macOf(at);
+        emit({type: 'unit', unit: summary(u)});
+      }
+    } else {
+      c = {id: 'kumo:020000b40001', integration: 'kumo', brand: BRAND.kumo, kind: 'climate', name: 'Mitsubishi 0001', protocol: 'Kumo',
+        ip: address, status: 'needs_credential', credential: {type: 'account'}, credential_ok: false, reason: null, cloud: false, added: false};
+    }
+    B.cands = B.cands.filter(function (x) { return x.id !== c.id; }).concat([c]);
+    B.probe.result = 'found';
+    B.disc = false;
+    emit({type: 'discovery', running: false});
+  }
+
   function account(method, gid, d) {
     var a = B.accounts[gid];
     if (!a) return err(404, 'not_found');
     if (method === 'DELETE') {
       a.state = 'none'; a.user = null;
       // The account's devices go with it.
-      var gone = B.units.filter(function (u) { return u.integration === gid; });
-      B.units = B.units.filter(function (u) { return u.integration !== gid; });
+      var gone = B.units.filter(function (u) { return u.integration === gid && onAccount(u); });
+      B.units = B.units.filter(function (u) { return gone.indexOf(u) < 0; });
       B.cands = B.cands.filter(function (c) { return c.integration !== gid; });
       log('I', 'cloud', gid + ' account: signed out; ' + gone.length + ' device(s) removed');
       emit({type: 'account', integration: gid, state: 'none'});
@@ -520,7 +556,7 @@
     // Dyson emails a code first; the demo takes any six digits.
     if (x.code && !(d && d.code)) {
       return new Promise(function (done) {
-        later(1200, function () { log('I', 'cloud', 'dyson: code sent'); done(ok({step: 'code'}, 202)); });
+        later(1200, function () { log('I', 'cloud', 'dyson: code sent'); done(ok({step: 'code', from: 'email'}, 202)); });
       });
     }
     if (x.code && !/^\d{6}$/.test(String(d.code))) return err(403, 'account_rejected');
@@ -717,8 +753,10 @@
         B.disc = true;
         B.probe = {integration: body.integration, address: String(body.address).slice(0, 63), result: 'running'};
         later(1500, function () {
-          // Only Mitsubishi Electric's interfaces answer an address here.
+          // Only Mitsubishi Electric's interfaces and adapters answer an
+          // address here.
           var at = -1;
+          if (body.integration === 'kumo') { probeKumo(B.probe.address); return; }
           DEVICES.forEach(function (d, i) { if (PROBE_ONLY[d[0]] && d[0].split(':')[0] === body.integration) at = i; });
           if (at >= 0) {
             var c = candFrom(at);

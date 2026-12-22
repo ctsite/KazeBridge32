@@ -222,6 +222,7 @@ class Bridge:
         self.disc_running = False
         self.disc_failed = set()  # integrations whose last device list couldn't be read
         self.probe = None
+        self.kumo_ip = None  # where Enter IP Address found a kumo adapter
         self.candidates = []
         self.accounts = {}
         self.integrations = [{"id": "daikin", "brand": "Daikin", "probe": True, "account": None}]
@@ -353,10 +354,13 @@ class Bridge:
             "aircloud": [
                 ("aircloud:jch-000000a1", "Guest Room", "airCloud", None, "ready", None, True),
             ],
-            # One the account gives a local password for, one it doesn't.
+            # Through the cloud, as every one is until Enter IP Address. The
+            # account has the first one's local password, so that one moves
+            # to the network. The country picks the cloud.
             "kumo": [
-                ("kumo:0000p000q000a001f", "Den", "Kumo", "192.0.2.91", "ready", None, False),
-                ("kumo:0000p000q000a002f", "Loft", "Comfort", None, "ready", None, True),
+                ("kumo:0000p000q000a001f", "Den", "Kumo", self.kumo_ip, "ready", None, False) if self.kumo_ip else
+                ("kumo:0000p000q000a001f", "Den", self.kumo_cloud(), None, "ready", None, True),
+                ("kumo:0000p000q000a002f", "Loft", self.kumo_cloud(), None, "ready", None, True),
             ],
             "exosite": [
                 ("exosite:02000000e0010000000000aa", "Storeroom", "Exosite", None, "ready", None, True),
@@ -396,6 +400,7 @@ class Bridge:
         }[integration]
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
+                 "00000000000000000000000000000002": "unknown",
                  "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
                  "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON", "dyson": "Dyson",
@@ -414,6 +419,15 @@ class Bridge:
             if self.reduced() and integration == "daikin" and proto and proto != "DSIOT":
                 out[-1].update(status="unsupported", reason="needs_full", credential=None)
         return out
+
+    def kumo_cloud(self):
+        return "kumo cloud" if self.accounts.get("kumo", {}).get("region") == "CA" else "Comfort"
+
+    @staticmethod
+    def on_account(u):
+        """Whether a unit goes when its account is signed out. One reached at
+        an address someone entered works without the account and stays."""
+        return not (u["id"].split(":")[0] in ("melec", "kumo") and u.get("ip"))
 
     def unit_from(self, c):
         n = len(self.units)
@@ -524,7 +538,7 @@ class Bridge:
                 acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
                         "code": bool(g.get("code")), "keeps_password": not g.get("token_only"),
                         "cloud": bool(g.get("cloud")),
-                        "units": sum(1 for u in self.units if u["integration"] == g["id"])}
+                        "units": sum(1 for u in self.units if u["integration"] == g["id"] and self.on_account(u))}
                 if g.get("regions"):
                     acct.update(regions=g["regions"], region=a.get("region"))
             ints.append({"id": g["id"], "brand": g["brand"], "probe": g["probe"], "account": acct,
@@ -1254,6 +1268,20 @@ class Handler(BaseHTTPRequestHandler):
                         c.update(id="melec:" + mac, integration="melec", brand=g["brand"],
                                  name="Mitsubishi " + mac[-4:].upper(), protocol="Wi-Fi Interface",
                                  status="ready", credential=None)
+                    elif g["id"] == "kumo":
+                        # Only the account tells which unit an adapter is. A
+                        # sign-in after this finds the unit at the address.
+                        b.kumo_ip = d["address"]
+                        if b.accounts["kumo"]["state"] == "connected":
+                            c = b.all_candidates("kumo")[0]
+                            u = b.unit(c["id"])
+                            if u:
+                                u.update(protocol=c["protocol"], cloud=False, ip=c["ip"])
+                                b.emit({"type": "units"})
+                        else:
+                            c.update(id="kumo:020000b40001", integration="kumo", brand=g["brand"], name="Mitsubishi 0001",
+                                     protocol="Kumo", credential={"type": "account"})
+                        b.candidates = [x for x in b.candidates if x["id"] != c["id"]]
                     b.candidates.append(c)
                 if b.sc["probe"] in ("found", "not_found"):
                     b.probe = dict(b.probe, result=b.sc["probe"])
@@ -1335,7 +1363,7 @@ class Handler(BaseHTTPRequestHandler):
             a.update(state="none", user=None, region=None)
             # As the bridge does: the account's devices go with it, and so
             # leave HomeKit, Matter and MQTT.
-            gone = [u for u in b.units if u["id"].split(":")[0] == gid]
+            gone = [u for u in b.units if u["id"].split(":")[0] == gid and b.on_account(u)]
             for u in gone:
                 b.units.remove(u)
             b.candidates = [c for c in b.candidates if c["integration"] != gid]
