@@ -45,7 +45,7 @@ typedef struct {
 typedef struct {
     char id[KB_ID_LEN];
     char integration[16];
-    char brand[24];
+    char brand[KB_BRAND_LEN];
     char name[KB_NAME_LEN];
     kb_kind_t kind;
     char protocol[KB_PROTO_LEN];

@@ -44,6 +44,11 @@ typedef enum {
 } kb_cand_status_t;
 
 #define KB_ID_LEN 48
+// An integration's id is stored as "a_<id>" and "t_<id>", and an NVS key
+// takes 15 characters. A brand is shown whole up to 32 characters, the
+// most Matter's VendorName takes. kb_core_register refuses longer ones.
+#define KB_INTEG_ID_MAX 12
+#define KB_BRAND_LEN 33
 #define KB_NAME_LEN 64
 #define KB_PROTO_LEN 16
 #define KB_IP_LEN 40
@@ -127,8 +132,8 @@ typedef struct {
 #define KB_POLL_SKIPPED ESP_ERR_NOT_FINISHED
 
 typedef struct kb_integration {
-    const char *id;               // "daikin": the prefix of its unit IDs, at most 12 ASCII characters
-    const char *brand;            // "Daikin": shown in the UI, never translated
+    const char *id;               // "daikin": the prefix of its unit IDs, at most KB_INTEG_ID_MAX ASCII characters
+    const char *brand;            // "Daikin": shown in the UI, never translated, shorter than KB_BRAND_LEN
     uint32_t unit_stack;          // stack size in bytes of each unit task; TLS needs more
     // Optional: the stack a unit needs, from its stored integration object
     // (for example more for a TLS adapter). NULL or 0 = unit_stack.
