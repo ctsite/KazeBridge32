@@ -1747,8 +1747,7 @@ static esp_err_t poll_unit(cc_unit_t *u, kb_state_t *state, kb_caps_t *caps)
     lock();
     int units = g.n_units;
     unlock();
-    bool on = u->have && u->ac.operate == 1;
-    uint32_t interval = cc_interval_s(units, on);
+    uint32_t interval = cc_interval_s(units, u->have && u->ac.operate == 1);
     char err[KB_ERR_LEN] = "";
     if (held(err, sizeof(err))) {
         // The whole account waits, for minutes or hours: the state shown
@@ -1800,6 +1799,12 @@ static esp_err_t poll_unit(cc_unit_t *u, kb_state_t *state, kb_caps_t *caps)
         kb_unit_set_poll_interval(u->unit, wait_ms > 5000 ? wait_ms : 5000);
         return KB_POLL_SKIPPED;
     }
+    if (got == CC_GOT_STATE) {
+        // The next read goes by what the unit does now: one just found
+        // running isn't left alone for as long as one that is off.
+        took(u, &ac, what);
+        interval = cc_interval_s(units, u->ac.operate == 1);
+    }
     lock();
     int64_t start = g.start_us;
     uint32_t next = cc_sched_done(&u->sched, now_us(), what, got, interval, &start);
@@ -1810,6 +1815,8 @@ static esp_err_t poll_unit(cc_unit_t *u, kb_state_t *state, kb_caps_t *caps)
         what = CC_READ_CACHED;
         e = read_status(u, false, &ac, &got, err, sizeof(err));
         if (got == CC_GOT_STATE) {
+            took(u, &ac, what);
+            interval = cc_interval_s(units, u->ac.operate == 1);
             next = cc_sched_done(&u->sched, now_us(), what, got, interval, &start);
         }
     }
@@ -1822,7 +1829,6 @@ static esp_err_t poll_unit(cc_unit_t *u, kb_state_t *state, kb_caps_t *caps)
         kb_unit_set_error(u->unit, "%s", err[0] ? err : "No status from the cloud");
         return e == ESP_ERR_INVALID_STATE ? e : ESP_FAIL;
     }
-    took(u, &ac, what);
     if (what != CC_READ_LIST) {
         cc_to_caps(&u->ac, caps);
     }
