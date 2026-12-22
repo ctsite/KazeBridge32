@@ -10,4 +10,4 @@ Kconfig: `CONFIG_KB_INT_AIRMON` (default on), the session and MQTT task stacks, 
 
 Depends on: `kb_core`.
 
-Spec: [docs/airmon-protocols.md](../../docs/airmon-protocols.md). Nothing in it has been checked against the real cloud yet.
+Spec: [docs/airmon-protocols.md](../../docs/airmon-protocols.md). Tested on real units.

@@ -4,7 +4,7 @@ Check that your [devices and Wi-Fi adapters are compatible](supported-devices.md
 
 You can keep using the original app and remote. For Panasonic, share the devices with a second account for the bridge so the phone app stays signed in.
 
-Until the first release, build KazeBridge32 from source and flash the ESP32 over USB.
+Install the firmware from your browser at the [project website](https://kazebridge32.ctsite.cc/install/), or build it from source and flash the ESP32 over USB as described below.
 
 ## Boards
 
@@ -17,7 +17,7 @@ Until the first release, build KazeBridge32 from source and flash the ESP32 over
 
 What a board can do depends on its memory:
 
-- **Full**: every supported device and brand, Panasonic, Hitachi and Exosite accounts, and MQTT with or without TLS. It needs 8 MB of flash and PSRAM: a classic ESP32 on a WROVER module, or an ESP32-S3 with 8 MB of octal PSRAM (modules named N8R8 or N16R8, for example).
+- **Full**: every supported device and brand, with their accounts, and MQTT with or without TLS. It needs 8 MB of flash and PSRAM: a classic ESP32 on a WROVER module, or an ESP32-S3 with 8 MB of octal PSRAM (modules named N8R8 or N16R8, for example).
 - **Reduced**: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 and later) only, no accounts, and MQTT without TLS. Every 4 MB board runs reduced, and so does a board without PSRAM, such as an ESP32-WROOM board, an ESP32-S3 without PSRAM or an ESP32-C6. The ESP32-S3 without PSRAM and the ESP32-C6 may move to full once they are measured.
 
 The web installer reads the board and warns before installing when it will run reduced; after installing, Bridge information shows the edition.

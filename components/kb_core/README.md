@@ -11,7 +11,8 @@ The brand-neutral device layer and the only owner of unit state. It holds:
 - discovery across every integration, adding units, and their MQTT topic part;
 - integration accounts (sign-in, the account and token documents);
 - the bridge-wide TLS slots (`CONFIG_KB_TLS_SLOTS`) and the unit limit (`CONFIG_KB_MAX_UNITS`);
-- the platform registry (`kb_platform.h`), through which the web UI reaches HomeKit or Matter.
+- the platform registry (`kb_platform.h`), through which the web UI reaches HomeKit or Matter;
+- helpers the integrations share: cryptography (`kb_crypto.h`), TLS for old adapters on the local network (`kb_tls_local.h`), and sign-ins made for a browser (`kb_webauth.h`).
 
 HomeKit, Matter, MQTT and the web UI talk only to this component, never to an integration.
 

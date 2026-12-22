@@ -26,7 +26,7 @@ KazeBridge32 is free and open source. To help me test more devices and maintain 
 - **Mitsubishi Electric (United States and Canada).** Air conditioners with the Wi-Fi adapter of the Comfort app or of kumo cloud, with your account: over the local network when the account gives the bridge the adapter's password, otherwise through Mitsubishi's cloud ([protocols](docs/mitsubishi-comfort-protocols.md)). New in 0.8.0, built without a unit or an account: reports are welcome.
 - **Settings pages** at `kazebridge32-xxxx.local` (`xxxx` from the bridge's MAC address, so several bridges can share a network), or at a name you give the bridge: live status of every unit and of the bridge, per-unit connection details, a Tasmota-style information page (firmware and ESP-IDF versions, chip, memory, uptime, last restart reason), and a live log for troubleshooting. They are protected by an admin password, which the bridge's button can reset.
 - **MQTT** with Tasmota-style topics and Home Assistant discovery.
-- **Safe firmware updates** from GitHub Releases or an uploaded file. Only signed releases are installed, and a bad update rolls itself back. Settings survive updates and rollbacks in either direction.
+- **Safe firmware updates** from the project website or an uploaded file. Only signed releases are installed, and a bad update rolls itself back. Settings survive updates and rollbacks in either direction.
 - **English, 繁體中文 and 日本語**, picked from your phone's language.
 
 All of these are written. DSIOT adapters, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), an Exosite dehumidifier and Dyson run on real hardware; BRP069, BRP072C, AirBase and SkyFi adapters, Mitsubishi Electric, Panasonic Comfort Cloud and Hitachi airCloud Go are still untested ([roadmap](docs/roadmap.md)). The device layer is brand-neutral, and one bridge serves every brand at once, so there is no brand to pick when installing. That takes a board with PSRAM; a board without it, and every 4 MB board, runs a reduced bridge for Daikin DSIOT adapters only ([boards](docs/guide/installation.md#boards)). The rule for every brand: the local network first, and a vendor's cloud only where a device offers no local way in or as a fallback when the local path fails, clearly marked as such.
@@ -53,7 +53,7 @@ tools/setup_sdks.sh                 # once: installs the pinned SDKs under ~/esp
 . tools/env.sh                      # in every new shell
 tools/build.sh esp32 build          # or esp32-4mb, esp32s3, esp32c6
 tools/build.sh esp32-4mb -p /dev/cu.usbserial-0001 flash monitor
-make -C test/host                   # host tests; need only cJSON from the pinned ESP-IDF
+make -C test/host                   # host tests; see below for what they need
 python3 tools/build_web.py --out /tmp/page   # the web UI alone; fails over 128 KB gzipped
 python3 tools/mock_server.py        # the web UI against a mock API
 ```
@@ -78,6 +78,7 @@ Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT pr
 - [homebridge-jci-hitachi-platform](https://github.com/tasict/homebridge-jci-hitachi-platform): the Homebridge plugin this firmware's Hitachi support is ported from.
 - [Mitsubishi-WF-RAC-Integration](https://github.com/blues-sechseck/Mitsubishi-WF-RAC-Integration) and [pywfrac](https://github.com/blues-sechseck/pywfrac): the Home Assistant integration and library whose WF-RAC module reference this firmware's WF-RAC support follows, and whose thermistor tables it uses (MIT License).
 - [homebridge-dyson-pure-cool](https://github.com/lukasroegner/homebridge-dyson-pure-cool), [libdyson-neon](https://github.com/libdyson-wg/libdyson-neon) and [ha-dyson](https://github.com/libdyson-wg/ha-dyson): the Homebridge plugin and the Home Assistant library and integration whose behaviour this firmware's Dyson support follows.
+- [panasonic_cc](https://github.com/sockless-coding/panasonic_cc) (Panasonic Comfort Cloud), [ha_aircloudhome](https://github.com/nogic1008/ha_aircloudhome) and [aircloud_ha](https://github.com/svmironov/aircloud_ha) (Hitachi airCloud Go), and [mitsubishi-comfort](https://github.com/nikolairahimi/mitsubishi-comfort) and [hass-kumo](https://github.com/dlarrick/hass-kumo) (Mitsubishi Electric in the United States and Canada): the Home Assistant integrations and library whose behaviour this firmware's support for those apps follows.
 - [Mbed TLS](https://github.com/Mbed-TLS/mbedtls): ESP-IDF's TLS library. The build adds back the RSA key exchange some adapters need, adapted from Mbed TLS 3.6.6 (Apache-2.0 OR GPL-2.0-or-later; `tools/patch_mbedtls.py`).
 
 ## Thanks
@@ -91,4 +92,4 @@ KazeBridge32 is free software: you can redistribute it and/or modify it under th
 
 SPDX-License-Identifier: `GPL-3.0-or-later`
 
-KazeBridge32 is an independent project and is not affiliated with or endorsed by Daikin Industries, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson or Mitsubishi Electric. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, Apple Home, HomeKit and Matter are trademarks of their respective owners.
+KazeBridge32 is an independent project and is not affiliated with or endorsed by Daikin Industries, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson or Mitsubishi Electric. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, kumo cloud, Comfort Cloud, airCloud, Apple Home, HomeKit and Matter are trademarks of their respective owners.

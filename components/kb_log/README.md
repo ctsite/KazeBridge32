@@ -1,6 +1,6 @@
 # kb_log
 
-Keeps the last 64 KB of log lines in a RAM ring buffer by hooking the ESP-IDF log output, and fans new lines out to live subscribers (the web UI WebSocket). Lines are English, with a timestamp, a level `I/W/E` and a short tag (`boot`, `wifi`, `poll`, `http`, `cloud`, `mqtt`, `hap`, `matter`, `ota`).
+Keeps the latest log lines in a ring buffer (64 KB in PSRAM, 16 KB of internal RAM without it) by hooking the ESP-IDF log output, and fans new lines out to live subscribers (the web UI WebSocket). Lines are English, with a timestamp, a level `I/W/E` and a short tag (`boot`, `wifi`, `poll`, `http`, `cloud`, `mqtt`, `hap`, `matter`, `ota`).
 
 Depends on: no other project component.
 

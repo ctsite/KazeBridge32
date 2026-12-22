@@ -1,6 +1,6 @@
 # Custom builds
 
-The official images carry every brand, both smart home platforms and every UI language, and update from this project's GitHub releases. A build of your own can change that, Tasmota style: you change a few lines in one header file, build, and flash over USB.
+The official images carry every brand, both smart home platforms and every UI language, and update from this project's website. A build of your own can change that, Tasmota style: you change a few lines in one header file, build, and flash over USB.
 
 ## How it works
 
@@ -30,7 +30,7 @@ The official images carry every brand, both smart home platforms and every UI la
 |---|---|---|
 | `KB_INT_DAIKIN`, `KB_INT_PANASONIC`, `KB_INT_COMFORTCLOUD`, `KB_INT_HITACHI`, `KB_INT_AIRCLOUD`, `KB_INT_EXOSITE`, `KB_INT_MHI`, `KB_INT_AIRMON`, `KB_INT_DYSON`, `KB_INT_MELECTW`, `KB_INT_MELEC`, `KB_INT_KUMO` | `1` | `0` leaves a brand out, to save flash. At least one stays on. Devices of a brand left out stay stored on the bridge, shown as not supported, until an image with that brand runs again |
 | `KB_MATTER` | `1` | `0` leaves Matter out of an 8 MB build. HomeKit is always in; 4 MB builds never have Matter |
-| `KB_UI_LANGUAGES` | `""` | `""` builds in every language. A space-separated list of codes from `i18n/languages.json` builds only those; each language left out saves about 6.5 KB. With one language the page has no language button |
+| `KB_UI_LANGUAGES` | `""` | `""` builds in every language. A space-separated list of codes from `i18n/languages.json` builds only those; each language left out saves about 14 KB. With one language the page has no language button |
 | `KB_UI_DEFAULT_LANGUAGE` | `""` | The language the page falls back to. `""` means the registry's default when it is built in, else the first one listed |
 | `KB_OTA_URL` | this project's `release.json` | Where Check for Updates looks. See [Your own update server](#your-own-update-server) |
 | `KB_OTA_BETA_URL` | the site's `beta.json` | A second address of the same shape. When set, the Firmware tab offers a Beta channel next to Stable (`KB_OTA_URL`); `""` offers Stable only |

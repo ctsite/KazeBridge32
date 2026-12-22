@@ -1,6 +1,6 @@
 # web
 
-Source of the bridge's web UI: the first-time setup flow and the settings pages in one page. `tools/build_web.py` turns it into a single gzipped HTML file of at most 64 KB, which the `kb_web` component embeds.
+Source of the bridge's web UI: the first-time setup flow and the settings pages in one page. `tools/build_web.py` turns it into a single gzipped HTML file of at most 128 KB, which the `kb_web` component embeds.
 
 ```
 src/    index.html template, style.css, scripts

@@ -65,7 +65,7 @@ An OAuth 2 authorization-code flow with PKCE, driven by making the requests of t
 | 7 | `POST /auth/v2/login` on the API with `{"language":0}` | `clientId`, which every later API request carries |
 | 8 | `GET /device/group` | The device list, or 4103: [new terms](#terms) |
 
-- Steps 1, 3 and 6 are the app's own requests (user agent `okhttp/4.10.0`, header `Auth0-Client`), the others those of its web view, with a mobile browser's user agent.
+- Steps 1, 3 and 6 are the app's own requests (user agent `okhttp/4.10.0`, header `Auth0-Client`), 2, 4 and 5 those of its web view, with a mobile browser's user agent, and 7 and 8 [API requests](#api-requests).
 - The library posts the `_csrf` cookie with its attributes instead of its value and still signs in, so the field is evidently not checked strictly (inferred). The bridge sends the value.
 - Step 8 isn't part of the app's sign-in. The bridge makes it there because terms only show in it, and the person is still at the page to be told.
 - The whole sign-in has 40 s, so a service that takes more than about 4 s for each answer can't be signed in to. No request is repeated: a second password try would count as one.

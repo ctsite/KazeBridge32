@@ -2,7 +2,7 @@
 
 Dyson's connected purifier fans, Hot+Cool heaters and humidifiers each run a small MQTT broker of their own on the home network. The bridge talks to that broker directly, so these units are reached locally. Their password isn't printed on newer models, though: it comes from the Dyson account, which the bridge reads once at sign-in and never again until the person signs in anew.
 
-This page is the spec of the `dyson` integration (`components/kb_int_dyson`). It follows the behaviour of [homebridge-dyson-pure-cool](https://github.com/lukasroegner/homebridge-dyson-pure-cool), [libdyson-neon](https://github.com/libdyson-wg/libdyson-neon), [ha-dyson](https://github.com/libdyson-wg/ha-dyson) and [opendyson](https://github.com/libdyson-wg/opendyson), where those agree; where they differ, the choice is noted. Not yet run against a real unit.
+This page is the spec of the `dyson` integration (`components/kb_int_dyson`). It follows the behaviour of [homebridge-dyson-pure-cool](https://github.com/lukasroegner/homebridge-dyson-pure-cool), [libdyson-neon](https://github.com/libdyson-wg/libdyson-neon), [ha-dyson](https://github.com/libdyson-wg/ha-dyson) and [opendyson](https://github.com/libdyson-wg/opendyson), where those agree; where they differ, the choice is noted. It runs on a purifier fan and a Hot+Cool heater.
 
 ## In the bridge
 

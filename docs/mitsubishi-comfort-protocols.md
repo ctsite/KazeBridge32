@@ -161,7 +161,7 @@ The service also has a push channel (Socket.IO). It would show changes made else
 
 ### The older service
 
-`POST https://geo-c.kumocloud.com/login`, the sign-in the US used before Comfort. Request and reply are those of [Canada](#sign-in). The bridge reads `serial`, `mac`, `password` and `cryptoSerial` from it and nothing else.
+`POST https://geo-c.kumocloud.com/login`, the sign-in the US used before Comfort. Request and reply are those of [Canada](#sign-in). For the units the account lists, the bridge takes `mac`, `password`, `cryptoSerial` and what the unit can do from it, matched by `serial`. When Comfort's own list couldn't be read, it takes the units themselves from it.
 
 ## Part 2: Canada
 
@@ -258,7 +258,7 @@ It has little memory, seems to leak it, and takes one connection at a time.
 
 ## TLS
 
-Bare handshakes on 2026-12-22: all four hosts take TLS 1.2 at most, with ECDHE-RSA-AES128-GCM-SHA256 on P-256. The chain ends in Amazon Root CA 1, which ESP-IDF's bundle has.
+Bare handshakes on 2026-12-22: the hosts named above take TLS 1.2 at most, with ECDHE-RSA-AES128-GCM-SHA256 on P-256. The chain ends in Amazon Root CA 1, which ESP-IDF's bundle has.
 
 ## Not verified
 

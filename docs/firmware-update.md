@@ -1,6 +1,6 @@
 # Firmware install and updates
 
-The settings pages can update the firmware from GitHub Releases or from an uploaded `.bin` file ([settings-page.md](settings-page.md#firmware)). Two promises shape the design:
+The settings pages can update the firmware from the project website's copy of the releases or from an uploaded `.bin` file ([settings-page.md](settings-page.md#firmware)). Two promises shape the design:
 
 1. **Only firmware signed by the KazeBridge32 project is installed over the network.** Unsigned or modified images are always rejected, with no override, and the running version stays untouched.
 2. **A bad update undoes itself.** If the new version can't reach Wi-Fi or the air conditioners, the bridge goes back to the previous version without anyone touching it.
@@ -8,7 +8,7 @@ The settings pages can update the firmware from GitHub Releases or from an uploa
 ## Mechanism (ESP-IDF)
 
 - **Two app slots**, `ota_0` and `ota_1`, plus `otadata`. The new image goes into the slot that isn't running. The Firmware tab shows the running slot.
-- **Signature check before switching slots.** Build with signed app images and verify on update (`CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT` and `CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT`). The running firmware checks the new image against the project's public key after it is written and before the boot slot changes. Which signing scheme is available depends on the chip and its revision. On the classic ESP32, the RSA scheme needs chip revision 3 or later, while the ECDSA scheme works on every revision. The ESP32-S3 and ESP32-C6 have their own lists; confirm all three in the ESP-IDF docs. The choice is one scheme for every chip, which may exclude older ESP32 revisions, or a scheme per chip. Choose before the first release, because shipped firmware keeps the scheme and the key ([roadmap.md](roadmap.md#open-questions)).
+- **Signature check before switching slots.** Build with signed app images and verify on update (`CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT` and `CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT`). The running firmware checks the new image against the project's public key after it is written and before the boot slot changes. Which signing scheme is available depends on the chip and its revision. On the classic ESP32, the RSA scheme needs chip revision 3 or later, while the ECDSA scheme works on every revision. So the scheme is chosen per chip: ECDSA P-256 for the classic ESP32, RSA-3072 for the ESP32-S3 and ESP32-C6 ([below](#signing-keys)). Shipped firmware keeps its scheme and key.
 - **App rollback** (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). A new image boots in the pending-verify state. The firmware runs a self-test, then calls `esp_ota_mark_app_valid_cancel_rollback()` on success, or `esp_ota_mark_app_invalid_rollback_and_reboot()` on failure or timeout. A reset before the image is marked valid also rolls back.
 - **No manual rollback.** The settings pages offer no way back to the previous slot (user's decision, 2026-12-18): going back is not recommended. An older version can still be installed on purpose, by uploading its signed `.bin` or from the web installer.
 - **Settings survive both directions.** The older version that a rollback or an older image starts reads the settings the newer one wrote, and loses nothing the newer one stored. The rules are in [architecture.md](architecture.md#compatibility-across-versions).
@@ -28,7 +28,7 @@ Units reached through a vendor's cloud don't count, so an internet or vendor out
 
 A crash during the self-test also rolls back, so the self-test must never be the thing that fails. 0.2.0 gave its task 3 KB of stack, which overflowed on a classic ESP32 on the first boot after every update to it, so no bridge could move to 0.2.0 over the network (found on hardware, 2026-12-18). The task now has 6 KB and logs how much was left when it passes. A real update must be run on hardware before each release.
 
-Open question: if every unit was already offline before the update (for example a power cut), the second check must not cause a pointless rollback. Record the reachable set before rebooting into the new image.
+The bridge records which units answered on the local network before it restarts into the new image, and waits only for those, so units that were already offline can't cause a rollback.
 
 The phases shown on the Firmware tab map to: Downloading/Uploading (writing the slot) → Checking signature → Restarting → Checking the new version works (the self-test) → Updated.
 
