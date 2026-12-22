@@ -71,6 +71,10 @@ CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
 # the chain ends at the first issuer the bundle holds (about 700 bytes of heap
 # during a handshake).
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y
+# Roots a cloud here needs and the common bundle lacks (about 1 KB of flash);
+# the file says which and why.
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH="config/certs/extra_roots.pem"
 CONFIG_MBEDTLS_SSL_RENEGOTIATION=y
 # The peer's certificate isn't needed once the handshake is done (only an
 # error message reads it): about 4 KB less per open connection.
