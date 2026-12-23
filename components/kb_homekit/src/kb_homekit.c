@@ -72,6 +72,7 @@ typedef struct {
     hap_serv_t *sw_night, *sw_focus, *sw_monitor;
     uint32_t shape;     // what the accessory was built with
     uint32_t details;   // and the unit's details it states (kb_identity_hash)
+    int64_t details_ms; // when it was last rebuilt for its details alone, 0 = not yet
     uint8_t last_fan;   // last speed other than auto, for turning the fan on
     bool short_build;   // a service couldn't be created (no memory)
     bool room_seen;     // the unit has reported a room temperature
@@ -1295,6 +1296,8 @@ static void sync_units(void)
     free(u);
 }
 
+#define DETAILS_GAP_MS (60 * 60 * 1000) // between two rebuilds of a unit for its details alone
+
 static void hap_task(void *arg)
 {
     (void)arg;
@@ -1315,8 +1318,16 @@ static void hap_task(void *arg)
             kb_identity_t id;
             details(u, &id);
             // The details too take a new accessory: HAP frees a text it
-            // replaces while its server may still be sending it.
-            if (u->caps_known && (shape_of(u) != h->shape || kb_identity_hash(&id) != h->details)) {
+            // replaces while its server may still be sending it. They
+            // change when a device is updated or first read; one that kept
+            // saying something else must not be rebuilt at every poll.
+            int64_t now = esp_timer_get_time() / 1000;
+            bool shape = shape_of(u) != h->shape;
+            bool said = kb_identity_hash(&id) != h->details && (!h->details_ms || now - h->details_ms >= DETAILS_GAP_MS);
+            if (u->caps_known && (shape || said)) {
+                if (!shape) {
+                    h->details_ms = now;
+                }
                 rebuild(h, u);
             }
             push_state(h, u);

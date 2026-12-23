@@ -480,14 +480,14 @@ void core_unit_brand(kb_unit_t *u)
 void kb_unit_identity(const kb_unit_info_t *u, kb_identity_t *out)
 {
     kb_utf8_cut(out->maker, sizeof(out->maker), u->maker[0] ? u->maker : u->brand[0] ? u->brand : u->integration);
-    kb_model_text(u->model, u->protocol, out->model, sizeof(out->model));
+    out->model_known = kb_model_text(u->model, u->protocol, out->model, sizeof(out->model));
     kb_serial_text(u->serial, u->mac, u->id, out->serial, sizeof(out->serial));
     kb_utf8_cut(out->firmware, sizeof(out->firmware), u->firmware);
 }
 
 uint32_t kb_identity_hash(const kb_identity_t *id)
 {
-    const char *const parts[] = {id->maker, id->model, id->serial, id->firmware};
+    const char *const parts[] = {id->maker, id->model_known ? id->model : "", id->serial, id->firmware};
     uint32_t h = 2166136261u;
     for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
         for (const char *c = parts[i];; c++) {

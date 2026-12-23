@@ -37,6 +37,7 @@ typedef struct {
     dsiot_info_t info;
     dsiot_md_t md;
     bool have_info;
+    bool have_model;           // a status reply has named the model
     bool md_indoor_done;       // read, or given up on (too large)
     bool md_outdoor_done;
     uint32_t info_age;
@@ -166,7 +167,7 @@ static esp_err_t read_info(dk_unit_t *u, dk_dsiot_t *d, dk_http_t *h, char *err,
     d->info_age = 0;
     char fw[KB_FW_LEN];
     dk_firmware(info.ver, fw, sizeof(fw));
-    kb_unit_set_info(u->unit, NULL, NULL, NULL, fw, NULL);
+    kb_unit_set_info(u->unit, NULL, NULL, NULL, fw[0] ? fw : NULL, NULL);
     return ESP_OK;
 }
 
@@ -344,7 +345,13 @@ esp_err_t dk_dsiot_poll(dk_unit_t *u, kb_state_t *state, kb_caps_t *caps)
         kb_unit_set_energy(u->unit, dsiot_energy_meter_wh(&d->st, &d->md));
         history_fill(d, state);
     }
-    kb_unit_set_info(u->unit, NULL, NULL, NULL, NULL, d->st.model[0] ? d->st.model : d->info.type);
+    // A reply without the model doesn't take back the one known.
+    if (d->st.model[0]) {
+        d->have_model = true;
+        kb_unit_set_info(u->unit, NULL, NULL, NULL, NULL, d->st.model);
+    } else if (!d->have_model && d->info.type[0]) {
+        kb_unit_set_info(u->unit, NULL, NULL, NULL, NULL, d->info.type);
+    }
     return ESP_OK;
 }
 

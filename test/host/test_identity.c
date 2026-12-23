@@ -50,8 +50,9 @@ static void test_firmware(void)
 static void model(const char *code, const char *protocol, const char *want)
 {
     char out[33];
-    kb_model_text(code, protocol, out, sizeof(out));
+    bool known = kb_model_text(code, protocol, out, sizeof(out));
     CHECK_STR(out, want);
+    CHECK(known == (strcmp(code, want) == 0));
 }
 
 static void test_model(void)

@@ -78,11 +78,14 @@ typedef struct {
 typedef struct {
     char maker[33];
     char model[33];
+    bool model_known;            // else `model` is the protocol, standing in for it
     char serial[33];
     char firmware[KB_FW_LEN];
 } kb_identity_t;
 void kb_unit_identity(const kb_unit_info_t *u, kb_identity_t *out);
-// Changes when any of it does. Never 0.
+// Changes when any of it does, but not with a protocol that stands in for
+// the model: a unit reached now on the network, now through a cloud, stays
+// the same unit. Never 0.
 uint32_t kb_identity_hash(const kb_identity_t *id);
 
 // The parts the platforms show for a unit beside its main service.

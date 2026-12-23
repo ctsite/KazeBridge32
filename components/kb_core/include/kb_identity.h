@@ -22,9 +22,10 @@ void kb_utf8_cut(char *out, size_t n, const char *s);
 // when the version holds none.
 bool kb_fw_numeric(const char *version, char *out, size_t n);
 
-// The model, else the protocol. HomeKit refuses a model or a serial number
-// of a single character, so one counts as unknown.
-void kb_model_text(const char *model, const char *protocol, char *out, size_t n);
+// The model, else the protocol: false then, as the protocol says how the
+// unit is reached at the moment, not what it is. HomeKit refuses a model or
+// a serial number of a single character, so one counts as unknown.
+bool kb_model_text(const char *model, const char *protocol, char *out, size_t n);
 
 // The device's serial number, else its MAC address, else its part of the
 // unit ID.

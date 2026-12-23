@@ -88,9 +88,10 @@ static bool known(const char *s)
     return s && s[0] && s[1];
 }
 
-void kb_model_text(const char *model, const char *protocol, char *out, size_t n)
+bool kb_model_text(const char *model, const char *protocol, char *out, size_t n)
 {
     kb_utf8_cut(out, n, known(model) ? model : known(protocol) ? protocol : "Unit");
+    return known(model);
 }
 
 void kb_serial_text(const char *serial, const char *mac, const char *unit_id, char *out, size_t n)
