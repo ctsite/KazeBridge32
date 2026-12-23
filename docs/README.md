@@ -25,6 +25,7 @@ What the product does, screen by screen and behaviour by behaviour.
 - [Hitachi airCloud Go protocol](aircloud-protocols.md): the global and the Japanese cloud
 - [Exosite protocols](exosite-protocols.md): the sign-in to an app's solution and its WebSocket
 - [Mitsubishi Heavy Industries WF-RAC protocol](mhi-wfrac-protocols.md): the Wi-Fi adapter's local HTTP(S) API
+- [ECHONET Lite protocol](echonet-protocols.md): the Japanese standard for home appliances, for Panasonic Eolia and other air conditioners
 - [AIRMON protocols](airmon-protocols.md): the AIRMON cloud's sign-in, REST and MQTT
 - [Mitsubishi Electric protocols](mitsubishi-electric-protocols.md): the Taiwan cloud of Mitsubishi Electric Taiwan's app, the Wi-Fi interfaces' local `/smart` interface, and MELCloud Home's cloud
 - [Comfort and kumo cloud protocols](mitsubishi-comfort-protocols.md): the clouds of the United States and Canada, and the adapter's local interface

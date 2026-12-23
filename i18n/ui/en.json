@@ -242,6 +242,7 @@
  "acctAlert": "Sign in to {brand} again: its devices reached through the cloud aren’t answering.",
  "probeOpen": "Enter IP Address",
  "probeTip.melec": "Search can’t find Mitsubishi Electric’s Wi-Fi interfaces. Your router’s list of devices shows the interface’s address; reserve it there so it stays the same.",
+ "probeTip.echonet": "For air conditioners sold in Japan that speak ECHONET Lite, such as Panasonic’s Eolia. On Eolia models from 2026 on, turn on HEMS with the remote control first. Your router’s list of devices shows the unit’s address.",
  "probeTip.kumo": "Sign in first. With a kumo adapter’s address, the bridge controls that unit on your network instead of through the cloud, as long as the account has its local password. Your router’s list of devices shows the address; reserve it there so it stays the same.",
  "probeTitle": "Add by IP Address",
  "probeLead": "For a unit that search can’t find, for example one on another subnet.",

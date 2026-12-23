@@ -240,6 +240,7 @@ class Bridge:
                  "cloud": True, "token_only": True},
                 {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email", "cloud": True},
                 {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
+                {"id": "echonet", "brand": "ECHONET Lite", "probe": True, "account": None},
                 {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email", "cloud": True},
                 # Sign-in takes a code Dyson emails (account.code).
                 # Its password isn't kept (account.keeps_password).
@@ -373,6 +374,14 @@ class Bridge:
                 ("mhi:020000b10001", "MHI 0001", "WF-RAC", "192.0.2.71", "ready", None, False),
                 ("mhi:020000b10002", "MHI 0002", "WF-RAC", "192.0.2.72", "ready", None, False),
             ],
+            # Named by maker and product code, or by the end of the MAC address;
+            # other devices for the air are listed, not supported.
+            "echonet": [
+                ("echonet:fe00000b0000013001020000d100010000-3001", "Panasonic CS-X404D2", "ECHONET Lite", "192.0.2.75",
+                 "ready", None, False),
+                ("echonet:fe0000050000013501020000d100020000-3501", "Sharp 0002", "ECHONET Lite", "192.0.2.76",
+                 "unsupported", None, False),
+            ],
             "airmon": [
                 ("airmon:020000c10001", "Master Bedroom", "AIRMON", None, "ready", None, True),
             ],
@@ -401,9 +410,10 @@ class Bridge:
         kinds = {"mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
                  "00000000000000000000000000000002": "unknown",
-                 "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier"}
+                 "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier",
+                 "fe0000050000013501020000d100020000-3501": "air_purifier"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
-                 "mhi": "Mitsubishi Heavy Industries", "airmon": "AIRMON", "dyson": "Dyson",
+                 "mhi": "Mitsubishi Heavy Industries", "echonet": "ECHONET Lite", "airmon": "AIRMON", "dyson": "Dyson",
                  "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric",
                  "comfortcloud": "Panasonic Comfort Cloud", "aircloud": "Hitachi airCloud Go",
                  "kumo": "Mitsubishi Electric US/Canada"}[integration]
@@ -1270,6 +1280,12 @@ class Handler(BaseHTTPRequestHandler):
                         mac = "020000b2%04d" % n
                         c.update(id="mhi:" + mac, integration="mhi", brand=g["brand"], name="MHI " + mac[-4:].upper(),
                                  protocol="WF-RAC", status="ready", credential=None)
+                    elif g["id"] == "echonet":
+                        # Without a product code: the maker and the MAC's end.
+                        mac = "020000d2%04d" % n
+                        c.update(id="echonet:fe00000b000001300%s0000-3001" % ("1" + mac), integration="echonet",
+                                 brand=g["brand"], name="Panasonic " + mac[-4:].upper(), protocol="ECHONET Lite",
+                                 status="ready", credential=None)
                     elif g["id"] == "melec":
                         # An interface has no name: the brand and the MAC's end.
                         mac = "020000b3%04d" % n
