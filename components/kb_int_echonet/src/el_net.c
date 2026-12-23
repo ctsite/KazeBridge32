@@ -19,7 +19,7 @@
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 
-#define RX_STACK 3072
+#define RX_STACK 4096 // 2104 used on an ESP32-S3
 #define RX_PRIO 5
 #define RX_WAIT_MS 500
 #define TURN_MS 30000            // the most a request waits for others to its node

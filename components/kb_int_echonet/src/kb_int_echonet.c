@@ -19,7 +19,7 @@
 #include "freertos/semphr.h"
 #include "kb_core.h"
 
-#define UNIT_STACK 4096
+#define UNIT_STACK 5120 // 3340 used on an ESP32-S3
 #define GAP_MS 300
 #define POLL_MS 30000
 #define ANSWER_MS 6000           // a node's answer to a read; few need more than a second
@@ -521,6 +521,7 @@ static void report(const el_seen_t *s, uint32_t obj, el_reply_t *reply, uint32_t
         mac_text(mac, c.mac);
     }
     const char *by = el_maker(maker);
+    snprintf(c.maker, sizeof(c.maker), "%s", by);
     if (c.model[0]) {
         snprintf(c.name, sizeof(c.name), "%s%s%s", by, by[0] ? " " : "", c.model);
     } else if (have_mac) {

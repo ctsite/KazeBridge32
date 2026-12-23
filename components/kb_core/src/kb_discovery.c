@@ -659,6 +659,9 @@ esp_err_t kb_core_add_units(const char *const *ids, int count, int *n_added)
         if (c->product[0]) {
             cJSON_AddStringToObject(doc, "product", c->product);
         }
+        if (c->maker[0]) {
+            cJSON_AddStringToObject(doc, "maker", c->maker);
+        }
         cJSON_AddBoolToObject(doc, "cloud", c->cloud);
         cJSON_AddItemToObject(doc, "cfg", c->cfg ? cJSON_Duplicate(c->cfg, true) : cJSON_CreateObject());
         if (kb_settings_save(key, doc) != ESP_OK) {

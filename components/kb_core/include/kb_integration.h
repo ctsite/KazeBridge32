@@ -67,6 +67,7 @@ typedef struct {
     char ip[KB_IP_LEN];           // empty for cloud-only units
     char mac[KB_MAC_LEN];         // "00:11:22:aa:bb:cc" or empty
     char product[KB_PRODUCT_LEN]; // what the maker's app calls it ("Purifier Cool"), or ""
+    char maker[KB_BRAND_LEN];     // the manufacturer, where the integration has several, or ""
     char model[KB_MODEL_LEN];
     char firmware[KB_FW_LEN];
     kb_kind_t kind;
