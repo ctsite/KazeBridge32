@@ -66,7 +66,7 @@
       outdoor: false, humidity: true, setpoint_min: 1, setpoint_max: 37, setpoint_step: 1,
       features: ['night', 'focus', 'monitor'], pm25: true, pm10: true, voc: true, no2: true, hcho: false}
   };
-  var DYSON_IS = {air_purifier: ['Purifier Cool', 'TP09'], climate: ['Purifier Hot+Cool', 'HP09']};
+  var DYSON_IS = {air_purifier: ['Purifier Cool', 'TP09'], climate: ['Purifier Hot+Cool', 'HP07']};
   // What Dyson's app calls the device, and its model; other brands' names
   // are their models, which the demo's devices don't have.
   function whatIs(integ, kind) { return integ === 'dyson' ? DYSON_IS[kind] : [null, '']; }
@@ -501,7 +501,7 @@
         var c = candFrom(found[i]);
         // Found on the network, but its password comes from the account.
         if (c.integration === 'dyson' && B.accounts.dyson.state !== 'connected') {
-          c.status = 'needs_credential'; c.credential = {type: 'account'}; c.name = c.kind === 'climate' ? 'Dyson HP09' : 'Dyson TP09';
+          c.status = 'needs_credential'; c.credential = {type: 'account'}; c.name = c.kind === 'climate' ? 'Dyson HP07' : 'Dyson TP09';
         }
         B.cands.push(c);
         later(450, function () { add(i + 1); });

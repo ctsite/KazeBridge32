@@ -91,7 +91,7 @@
       ["Adapters with firmware 2.8.0 or later (DSIOT)", "", "The current local protocol of Daikin’s Wi-Fi adapters. The bridge also shows a unit’s electricity use where the Daikin app does."],
       ["BRP069-era adapters", "", "Older adapters with the classic local HTTP interface."],
       ["Secure BRP072C adapters", "", "They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library."],
-      ["AirBase and SkyFi ducted systems", "", "SkyFi units are added by address, with their password if they have one."],
+      ["AirBase and SkyFi ducted systems", "", "SkyFi units are added by IP address, with their password if they have one."],
       ["Cloud-only adapters", "Not possible", "Recognised and explained during setup, but they can’t be added: they have no local interface."]
     ],
     "next_h3": "The other brands",
@@ -113,7 +113,7 @@
         ["Daikin Online Controller, or Onecta with a BRP069A/B adapter", "Europe", "On your network", "These earlier adapters keep their local interface, whichever app set them up.", ""],
         ["Onecta with a BRP069C adapter", "Europe", "Firmware 2.8.0+", "Before firmware 2.8.0 these adapters work only through Daikin’s cloud; 2.8.0 added a local interface. Setup tells the two apart.", ""],
         ["Daikin Comfort Control", "United States", "Some models", "BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin’s cloud, which the bridge doesn’t use.", ""],
-        ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password. Reserve that address in your router: if it changes, the unit has to be added again.", ""]
+        ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by IP address, with their password. Reserve that address in your router: if it changes, the unit has to be added again.", ""]
       ]],
       ["Panasonic", [
         ["Panasonic IoT TW (Panasonic Smart App)", "Taiwan", "Account + network", "Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module. On the bridge, sign in under Panasonic with this app’s account: the bridge then controls them on your network and turns to the cloud only when that fails. Tip: sign the bridge in with a second account that your main account shares its devices with, so the app on your phone stays signed in.", "https://apps.apple.com/tw/app/id904484053"],

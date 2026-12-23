@@ -12,7 +12,7 @@ The quickest way to tell whether a device can work is the app it was set up with
 | Daikin Online Controller, or Onecta with a BRP069A/B adapter | Europe | On your network | These earlier adapters keep their local interface, whichever app set them up |
 | Onecta with a BRP069C adapter | Europe | Firmware 2.8.0 or later | Before 2.8.0 these adapters work only through Daikin's cloud; 2.8.0 added a local interface. Setup tells the two apart |
 | Daikin Comfort Control | United States | Some models | BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin's cloud, which the bridge doesn't use |
-| Daikin Airbase, Daikin SkyFi | Australia | On your network | Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password. [Reserve that address](#when-your-router-restarts) in your router: if it changes, the unit has to be added again |
+| Daikin Airbase, Daikin SkyFi | Australia | On your network | Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by IP address, with their password. [Reserve that address](#when-your-router-restarts) in your router: if it changes, the unit has to be added again |
 
 A Daikin unit that works only through Daikin's cloud still appears in the list, dimmed, so it's clear why it can't be added. The bridge doesn't sign in to Daikin's cloud ([roadmap.md](../roadmap.md)).
 
@@ -108,9 +108,9 @@ If a device gets another address:
 
 | Devices | What happens |
 |---|---|
-| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson | The bridge finds the device at its new address by itself, usually within a few minutes, and up to about ten |
+| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson | The bridge finds the device at its new address by itself, usually within a few minutes, sometimes after about ten |
 | Mitsubishi Electric's Wi-Fi interfaces, and kumo cloud adapters added by address | Enter the new address under **Enter IP Address**. The device stays the same one in the home app |
 | **Daikin SkyFi** | Remove the unit and add it again at its new address. The home app then sees a new accessory, so choose its room and set its automations again. The bridge's own pairing and the other devices aren't affected |
 | Devices reached through a cloud | Nothing: their address doesn't matter |
 
-SkyFi is the exception because its adapter tells the bridge nothing else to recognize it by, neither a MAC address nor a serial number. **Reserve its address in your router** (often called DHCP reservation, address reservation or static lease) and this never comes up. Reserving is worth doing for Mitsubishi Electric's interfaces too.
+SkyFi is the exception because its adapter tells the bridge nothing else to recognize it by, neither a MAC address nor a serial number. **Reserve its address in your router** (often called DHCP reservation, address reservation or static lease) and this never comes up. Reserving is worth doing for Mitsubishi Electric's interfaces and kumo cloud adapters too.
