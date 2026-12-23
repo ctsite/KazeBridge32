@@ -235,7 +235,7 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Question | Decision | Why |
 |---|---|---|
 | ECHONET Lite or the Eolia app's cloud | ECHONET Lite first (user's decision, 2026-12-23) | The local network first, as for every brand. It needs no account, and one integration reaches other makers' units too. CLUB Panasonic changes its sign-in in January 2027, so a cloud client written now might not last |
-| Integration | One for the standard, `echonet`, not one per maker (id and brand "ECHONET Lite" await the user's confirmation before the first release that has them) | What a unit can do comes from its own property maps, so nothing in it is a maker's, except the names of the fan levels |
+| Integration | One for the standard, `echonet`, not one per maker (id and brand "ECHONET Lite" confirmed by the user, 2026-12-24) | What a unit can do comes from its own property maps, so nothing in it is a maker's, except the names of the fan levels |
 | Unit ID | A hash of the node's identification number, or its MAC address, with the object's class and instance ([echonet-protocols.md](echonet-protocols.md#identity)) | A new address or name must not make people pair again, and Matter's `UniqueID` holds 32 characters |
 | Socket | One for all units, on UDP port 3610, open only while something uses it | Nodes answer to port 3610 only, and an integration without units should hold nothing |
 | Bridges | Full only | A reduced bridge is for Daikin DSIOT adapters |

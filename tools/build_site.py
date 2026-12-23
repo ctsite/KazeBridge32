@@ -384,7 +384,7 @@ APP_KINDS = (
 # support show none. The hero shows each icon once, in this order.
 APP_ICONS = (
     (("daikin-mobile-controller",), ("onecta",), ("onecta",), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
-    (("panasonic-smart-app",), ("panasonic-comfort-cloud",), (), ()),
+    (("panasonic-smart-app",), ("panasonic-comfort-cloud",), ("eolia",), ()),
     (("aircloud-home",), ("aircloud-go",), ("shirokuma-kun",), ()),
     (("hotai-smart-home",),),
     (("airmon-iliving",), ("smart-m-air",)),

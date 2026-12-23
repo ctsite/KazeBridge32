@@ -8,7 +8,7 @@ The code is split as in the other integrations: `src/el_proto.c` holds everythin
 
 | | |
 |---|---|
-| Integration | `echonet`, brand "ECHONET Lite", protocol "ECHONET Lite" (proposed: both are fixed by the first release that has them) |
+| Integration | `echonet`, brand "ECHONET Lite", protocol "ECHONET Lite" (confirmed by the owner, 2026-12-24) |
 | Unit ID | `echonet:<hash of the identification number, 16 hex digits>-<class and instance, 4 hex digits>`, never changes ([below](#identity)) |
 | Kind | `climate`, for the home air conditioner class |
 | Bridges | full only |
@@ -117,4 +117,3 @@ A property refused beside others is sent once more alone, which some adapters ne
 ## Not decided
 
 - **Units another integration reaches too.** A Daikin or Mitsubishi Electric air conditioner sold in Japan may answer ECHONET Lite beside its maker's own protocol, and is then listed twice. The maker's protocol offers more. Whether to hide one is open.
-- The integration's id and brand, which can't change after the first release.
