@@ -40,6 +40,7 @@
   var INTEG_CAPS = {
     comfortcloud: {setpoint_min: 16, setpoint_max: 30, features: ['powerful', 'nanoe']},
     aircloud: {outdoor: false, features: []},
+    echonet: {setpoint_min: 16, setpoint_max: 30, setpoint_step: 1, swing_h: false, humidity: true},
     kumo: {swing_h: false, outdoor: false, features: [], fan: ['auto', 'quiet', '1', '2', '3', '4']},
     melectw: {room: false, outdoor: false, features: []},
     melec: {outdoor: false, features: []}
@@ -90,6 +91,7 @@
     if (room) s.room = null;
     return s;
   }
+  function humid(s, pct) { s.humidity = pct; return s; }
   // A DSIOT adapter's meters: power now, and the energy today and this month.
   function metered(s) {
     s.power_w = s.power ? 820 : 0;
@@ -122,6 +124,8 @@
     ['exosite:02000000e0010000000000aa', 8, 'dehumidifier', 'Exosite', true,
       other(false, L.modes[0][0], {humidity: 68, target_humidity: 50})],
     ['mhi:020000a10010', 'MHI 0010', 'climate', 'WF-RAC', false, climate(false, 'cool', 25, 27.5, 'auto')],
+    ['echonet:35420e2093d7a0e0-3001', 'Panasonic CS-X404D2', 'climate', 'ECHONET Lite', false,
+      humid(climate(false, 'cool', 27, 28, 'auto'), 55)],
     ['airmon:020000c10001', 9, 'climate', 'AIRMON', true, climate(false, 'cool', 26, 28, 'auto')],
     ['dyson:XXX-XX-DEMO0001', 11, 'air_purifier', 'Dyson', false, dyson(true, null, null, 24.5, 'auto', {hcho: 0.004})],
     ['dyson:XXX-XX-DEMO0002', 10, 'climate', 'Dyson', false, dyson(false, 'heat', 22, 19.5, '4', {})],
@@ -144,7 +148,7 @@
   var PROBE_ONLY = {'melec:020000b30002': true};
   var KUMO_LOCAL = 'kumo:0000p000q000a001f';
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
-    mhi: 'Mitsubishi Heavy Industries', airmon: 'AIRMON', dyson: 'Dyson',
+    mhi: 'Mitsubishi Heavy Industries', echonet: 'ECHONET Lite', airmon: 'AIRMON', dyson: 'Dyson',
     melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric', comfortcloud: 'Panasonic Comfort Cloud',
     aircloud: 'Hitachi airCloud Go', kumo: 'Mitsubishi Electric US/Canada'};
   // What a brand's sign-in needs beside a plain email address and password.
@@ -298,7 +302,7 @@
 
   function info() {
     var ints = [['daikin', true], ['panasonic', false], ['comfortcloud', false], ['hitachi', false], ['aircloud', false],
-      ['exosite', false], ['mhi', true], ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true],
+      ['exosite', false], ['mhi', true], ['echonet', true], ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true],
       ['kumo', true]].map(function (g) {
       var a = B.accounts[g[0]], x = ACCT[g[0]] || {}, n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,

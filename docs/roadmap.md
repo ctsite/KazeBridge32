@@ -228,6 +228,20 @@ Two requests of the user (2026-12-23): a Dyson Hot+Cool was shown as an air cond
 | What a pairing rests on | Checked for this version (user's requirement, 2026-12-24): nothing the home apps recognize the bridge or a unit by comes from a name, an address, a model or a firmware version ([homekit-matter.md](homekit-matter.md#what-a-pairing-rests-on)). The exception is a SkyFi unit, whose adapter reports only its address | A router's restart or a new name must not make people pair again |
 | MQTT | Unchanged: Home Assistant's device has the brand and the model as before | Not asked for; it can follow if people want it |
 
+## 0.9.0
+
+The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta first. ECHONET Lite on the local network comes before the cloud of the Eolia app.
+
+| Question | Decision | Why |
+|---|---|---|
+| ECHONET Lite or the Eolia app's cloud | ECHONET Lite first (user's decision, 2026-12-23) | The local network first, as for every brand. It needs no account, and one integration reaches other makers' units too. CLUB Panasonic changes its sign-in in January 2027, so a cloud client written now might not last |
+| Integration | One for the standard, `echonet`, not one per maker (id and brand "ECHONET Lite" await the user's confirmation before the first release that has them) | What a unit can do comes from its own property maps, so nothing in it is a maker's, except the names of the fan levels |
+| Unit ID | A hash of the node's identification number, or its MAC address, with the object's class and instance ([echonet-protocols.md](echonet-protocols.md#identity)) | A new address or name must not make people pair again, and Matter's `UniqueID` holds 32 characters |
+| Socket | One for all units, on UDP port 3610, open only while something uses it | Nodes answer to port 3610 only, and an integration without units should hold nothing |
+| Bridges | Full only | A reduced bridge is for Daikin DSIOT adapters |
+| Units another integration reaches too | Listed by both for now; the guide says to add them under the maker's name | Open: hiding one of the two needs a sure way to tell they are the same unit |
+| Hitachi airCloud Pro | Joins 0.9.0 if its protocol turns out to be public (user's decision, 2026-12-24) | |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.

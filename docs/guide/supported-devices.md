@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters, Mitsubishi Electric (every app), Panasonic Comfort Cloud and Hitachi airCloud Go are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters, Mitsubishi Electric (every app), Panasonic Comfort Cloud, Hitachi airCloud Go and ECHONET Lite are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -28,6 +28,7 @@ A Daikin unit that works only through Daikin's cloud still appears in the list, 
 |---|---|---|---|
 | [Panasonic IoT TW](https://apps.apple.com/tw/app/id904484053) (Panasonic Smart App) | Taiwan | Account and your network | Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module |
 | [Panasonic Comfort Cloud](https://apps.apple.com/app/id1348640525) | Most countries outside Taiwan and Japan | Cloud account, untested | Air conditioners, ducted ones included (their zones aren't controlled); new in 0.8.0 |
+| [エオリア アプリ](https://apps.apple.com/jp/app/id1261216665) (Eolia) | Japan | On your network, untested | Room air conditioners with built-in wireless LAN, or with a CF-TA9, CF-TA10 or CF-TA11 adapter, through [ECHONET Lite](#echonet-lite-japan); new in 0.9.0 |
 | Panasonic's other apps | Japan and other regions | No | Other cloud services and modules, which the bridge doesn't speak |
 
 **Panasonic IoT TW.** Sign in on the bridge under **Panasonic** with the app's account, on the Devices step of setup or under Accounts on the Status page. The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. Every device on the account is listed, including washers and other appliances it can't control.
@@ -88,6 +89,16 @@ Some makers run their app on Exosite's platform. On the bridge they share one br
 | [和泰智慧家](https://apps.apple.com/tw/app/id1563142024) (HOTAI Smart Home) | Taiwan | Cloud account | HOTAI dehumidifiers set up in the app, such as the HT016A; in Apple Home (HomeKit) and over MQTT, not over Matter, which has no dehumidifier type |
 
 No local interface is known for these units, so the bridge signs in to the app's cloud and marks the units as reached through the cloud. Only email accounts work: an account opened with Google, Apple or Facebook sign-in can't be used, but its owner can share the devices with an email account. Air conditioners and other appliances on the account are listed, but can't be added yet. Dehumidifiers appear in Apple Home through HomeKit, and over MQTT. Matter has no dehumidifier device type, so with Matter they stay on the bridge's pages and MQTT, and the pages say so ([homekit-matter.md](../homekit-matter.md#matter)).
+
+## ECHONET Lite (Japan)
+
+ECHONET Lite is Japan's standard for home appliances on the home network, made for energy management systems (HEMS). Air conditioners that speak it need neither an account nor the internet, whatever their maker's app. The bridge finds them on your network, or you enter an address; both are under **ECHONET Lite**. New in 0.9.0 and built without a unit: if you have one, please [report](https://github.com/ctsite/KazeBridge32/issues) how it works.
+
+- **Panasonic Eolia.** Models with built-in wireless LAN, from 2018 on, and those with a CF-TA9 (with its gateway), CF-TA10 or CF-TA11 adapter. On models from 2026 on, first turn HEMS on with the air conditioner's remote control.
+- **Other makers.** Any air conditioner that answers the standard is controlled the same way. Some need ECHONET Lite, or HEMS, turned on in the maker's app or with the remote control. Air purifiers and ventilators that answer are listed, but can't be added yet.
+- **One controller at a time.** Panasonic says its air conditioners don't support several ECHONET Lite controllers. In a home with an AiSEG, or with ECHONET Lite in Home Assistant, use only one of them.
+- What the standard doesn't cover, such as nanoeX or the maker's own drying modes, stays in the maker's app.
+- An air conditioner sold in Japan by Daikin or Mitsubishi Electric may be listed twice, also under its maker's name. Add it there: the maker's own connection offers more.
 
 ## Dyson
 

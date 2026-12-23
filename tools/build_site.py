@@ -371,7 +371,7 @@ def chip(label, kind):
 # leaves its apps out until then.
 APP_KINDS = (
     ("yes", "yes", "partial", "partial", "yes"),
-    ("account", "cloud", "no"),
+    ("account", "cloud", "yes", "no"),
     ("cloud", "cloud", "cloud", "no"),
     ("cloud",),
     ("cloud", "yes"),
@@ -384,7 +384,7 @@ APP_KINDS = (
 # support show none. The hero shows each icon once, in this order.
 APP_ICONS = (
     (("daikin-mobile-controller",), ("onecta",), ("onecta",), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
-    (("panasonic-smart-app",), ("panasonic-comfort-cloud",), ()),
+    (("panasonic-smart-app",), ("panasonic-comfort-cloud",), (), ()),
     (("aircloud-home",), ("aircloud-go",), ("shirokuma-kun",), ()),
     (("hotai-smart-home",),),
     (("airmon-iliving",), ("smart-m-air",)),
