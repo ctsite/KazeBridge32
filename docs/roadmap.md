@@ -225,6 +225,7 @@ Two requests of the user (2026-12-23): a Dyson Hot+Cool was shown as an air cond
 | "Shown as" on the unit page | Called "Category", still the kind of accessory the unit is in the home app (user's correction, 2026-12-24) | "Shown as" read as the name the home app gives the unit |
 | Free memory | With its percentage, on Status and Bridge Information (user's request, 2026-12-24); the API gains `heap_total` | A number of kilobytes alone doesn't say whether it is much |
 | Firmware in HomeKit | The first three numbers of the device's version | HomeKit's specification allows only numbers there |
+| What a pairing rests on | Checked for this version (user's requirement, 2026-12-24): nothing the home apps recognize the bridge or a unit by comes from a name, an address, a model or a firmware version ([homekit-matter.md](homekit-matter.md#what-a-pairing-rests-on)). The exception is a SkyFi unit, whose adapter reports only its address | A router's restart or a new name must not make people pair again |
 | MQTT | Unchanged: Home Assistant's device has the brand and the model as before | Not asked for; it can follow if people want it |
 
 ## Open questions

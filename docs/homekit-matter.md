@@ -90,6 +90,24 @@ The home app's page about an accessory shows what the device says it is (user's 
 - The texts are kept in the unit's document (`maker`, `serial`, beside `model` and `fw`), so the accessory has them from the next start on. When one changes, HomeKit's accessory is rebuilt under the same IDs (for its details alone, at most once an hour), as for a change of capabilities, since HAP's library frees a text it replaces while its server may still be sending it. Matter's attributes are updated in place; only the first version of a unit that had none builds the endpoint again.
 - The log has each unit's maker, model and firmware when its accessory is made, but not its serial number.
 
+## What a pairing rests on
+
+Nobody should have to pair again because the router restarted, an address changed or something was renamed (user's requirement, 2026-12-24). So nothing a home app recognizes the bridge or a unit by comes from a name, an IP address, a model or a firmware version:
+
+| | HomeKit | Matter |
+|---|---|---|
+| The bridge | The accessory's device ID and key pair: random, made at the first start with HomeKit, kept in `nvs` | The fabrics' credentials and node IDs, kept in `nvs` |
+| Its pairing code | Kept in `fctry`, which a settings reset doesn't reach | The same |
+| A unit | Its accessory ID (`aid` in the unit document), given when the unit is added and never given again | Its endpoint ID (`ep`), and `UniqueID`: the unit's ID, or its first 32 characters |
+| A unit's parts | Fixed instance IDs ([above](#shown-parts)) | The outdoor sensor's endpoint ID (`ep_out`) and `UniqueID` |
+
+- A unit's ID comes from the device: its MAC address, serial number or the number its cloud gives it. An adapter found at a new address keeps its unit.
+- **The one exception is SkyFi**, which reports neither: its unit's ID is made from its address, and nothing tells the bridge that an adapter at another address is the same one. Reserve its address in the router. Should it change, that one unit has to be added again; the pairing stays.
+- Renaming a unit or the bridge, updating either's firmware, and changing between HomeKit and Matter and back leave all of these as they are.
+- After a new address, the bridge announces itself again under the same IDs, which is how a home app finds it.
+- They end when the person ends them: Erase All Settings, Remove All Pairings, removing a unit (added again, it is a new accessory), or erasing the flash before installing. Beyond that only a damaged `nvs`, one that can't be opened, is erased at the start, which the log says.
+- A unit ID may be 47 characters long, so an integration whose IDs differ only after the 32nd would give two units the same `UniqueID`. New integrations keep theirs to 32.
+
 ## Matter
 
 - Stack: `esp-matter` (Espressif's SDK on top of the Matter reference implementation).
