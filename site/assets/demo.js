@@ -40,7 +40,8 @@
   var INTEG_CAPS = {
     comfortcloud: {setpoint_min: 16, setpoint_max: 30, features: ['powerful', 'nanoe']},
     aircloud: {outdoor: false, features: []},
-    echonet: {setpoint_min: 16, setpoint_max: 30, setpoint_step: 1, swing_h: false, humidity: true},
+    echonet: {setpoint_min: 16, setpoint_max: 30, setpoint_step: 1, swing_h: false, humidity: true,
+      fan: ['auto', 'quiet', '1', '2', '3', '4']},
     kumo: {swing_h: false, outdoor: false, features: [], fan: ['auto', 'quiet', '1', '2', '3', '4']},
     melectw: {room: false, outdoor: false, features: []},
     melec: {outdoor: false, features: []}
@@ -220,7 +221,8 @@
       id: d[0], integration: integ, name: name, brand: BRAND[integ], kind: d[2], protocol: w[0], cloud: w[1],
       supported: true, reason: null, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
       ip: w[2], mac: w[1] ? null : macOf(i),
-      firmware: ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
+      // ECHONET Lite has no property for a firmware version.
+      firmware: integ === 'echonet' ? null : ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
       mqtt_topic: mqttTopic() + '/' + slug(name, d[0])
     };
   }

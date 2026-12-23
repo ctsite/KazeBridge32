@@ -486,13 +486,15 @@ class Bridge:
                     "ip": c["ip"], "mac": None, "firmware": None, "last_error": None,
                     "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug)}
         return {
-            "caps": caps if dyson else None, "show": {},
+            "caps": caps if dyson else INTEG_CAPS.get(c["integration"]), "show": {},
             "product": dyson["product"] if dyson else None, "model": dyson["model"] if dyson else "",
             "cool_air": bool(dyson) and kind == "climate",
             "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
             "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "reason": None, "health": "online",
             "last_ok": now() - 5 - n * 3, "errors_today": 0, "state": state,
-            "ip": c["ip"], "mac": "02:00:00:a1:00:%02x" % (n + 1), "firmware": ["3.12.3", "1.14.48", "3.3.6"][n % 3],
+            "ip": c["ip"], "mac": "02:00:00:a1:00:%02x" % (n + 1),
+            # ECHONET Lite has no property for a firmware version.
+            "firmware": None if c["integration"] == "echonet" else ["3.12.3", "1.14.48", "3.3.6"][n % 3],
             "resp_ms": 150 + n * 60, "last_error": None, "last_error_at": None,
             "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug),
         }
@@ -785,6 +787,12 @@ KIND_CAPS = {
                    "features": []},
     "fan": {"modes": [], "mode_names": ["一般", "自然風", "睡眠風"], "fan": ["1", "2", "3", "4", "5"],
             "swing_v": False, "swing_h": True, "room": False, "outdoor": False, "features": ["nanoe"]},
+}
+# What a brand's climate units offer instead: Eolia's fan levels, whole
+# degrees and no horizontal swing.
+INTEG_CAPS = {
+    "echonet": {"fan": ["auto", "quiet", "1", "2", "3", "4"], "swing_h": False, "humidity": True,
+                "setpoint_min": 16, "setpoint_max": 30, "setpoint_step": 1},
 }
 ACTIVITY = {"cool": "cooling", "heat": "heating", "auto": "cooling", "dry": "drying", "fan": "fan"}
 

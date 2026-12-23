@@ -98,7 +98,7 @@ ECHONET Lite is Japan's standard for home appliances on the home network, made f
 - **Other makers.** Any air conditioner that answers the standard is controlled the same way. Some need ECHONET Lite, or HEMS, turned on in the maker's app or with the remote control. Air purifiers and ventilators that answer are listed, but can't be added yet.
 - **One controller at a time.** Panasonic says its air conditioners don't support several ECHONET Lite controllers. In a home with an AiSEG, or with ECHONET Lite in Home Assistant, use only one of them.
 - What the standard doesn't cover, such as nanoeX or the maker's own drying modes, stays in the maker's app.
-- An air conditioner sold in Japan by Daikin or Mitsubishi Electric may be listed twice, also under its maker's name. Add it there: the maker's own connection offers more.
+- An air conditioner sold in Japan by Daikin may be listed twice, also under Daikin. Add it there: Daikin's own connection offers more.
 
 ## Dyson
 

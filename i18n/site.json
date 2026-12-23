@@ -102,7 +102,7 @@
       ["Mitsubishi Heavy Industries", "Air conditioners from Mitsubishi Heavy Industries (a separate company from Mitsubishi Electric, which is listed below), two ways depending on their Wi-Fi part. With the WF-RAC adapter (the Smart M-Air app; Japan, Europe and other regions), the bridge finds them on your network and needs no account; it sends commands once its clock is set from the internet. In Taiwan, units with Up Young’s AIRMON controller (the AIRMON iLIVING app) go through AIRMON’s cloud with your account (sign in under AIRMON), and the bridge marks them as reached through the cloud. Thanks to Sunicer for helping test both."],
       ["Dyson", "Purifier fans and Hot+Cool heaters. Humidify+Cool units work as purifier fans; their humidifier settings aren’t offered yet. Your MyDyson account is used once, at sign-in, for the device list and each unit’s own password; after that the bridge talks to each unit on your home network, so they keep working when Dyson’s servers don’t. Hot+Cool heaters show as air conditioners in Apple Home and Matter, with heating and Dyson’s Cool (fan only) as their modes. Up to four units per bridge, on boards with PSRAM. Accounts from mainland China aren’t supported."],
       ["Mitsubishi Electric", "Air conditioners from Mitsubishi Electric (not Mitsubishi Heavy Industries, above). How the bridge reaches them depends on the country. In Taiwan, units with the IoT module (the 三菱電機空調 app) go through Mitsubishi Electric Taiwan’s cloud with your account. In Europe, Australia and New Zealand, the bridge controls units with a MAC-567IF-E to MAC-588IF-E Wi-Fi interface on your network, with no account: add each by its IP address. When you sign in to MELCloud Home, the bridge also lists your account’s units and reaches them through that cloud: always for the MAC-597IF-E, which has no local interface, and for the others until you enter their address, or when the interface doesn’t answer. In the United States and Canada, units of the Comfort and kumo cloud apps go through Mitsubishi’s cloud with your account. When the account gives the bridge the adapter’s password, enter the adapter’s IP address and the bridge controls that unit on your network instead. These two apps are supported from version 0.8.0. Support is new: if you have one of these units, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."],
-      ["ECHONET Lite (Japan)", "Air conditioners sold in Japan that speak ECHONET Lite, the country’s standard for home appliances on the home network. The bridge finds and controls them there, with no account and no internet connection. Panasonic’s Eolia comes first; units of other makers that answer the standard, such as Sharp, Toshiba, Fujitsu General and Corona, are controlled the same way. Some need HEMS or ECHONET Lite turned on first, in the maker’s app or with the remote control. Support for these starts with version 0.9.0: if you have one, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."]
+      ["ECHONET Lite (Japan)", "Air conditioners sold in Japan that speak ECHONET Lite, the country’s standard for home appliances on the home network. The bridge finds and controls them there, with no account and no internet connection. Panasonic’s Eolia comes first; units of other makers that speak the standard, such as Sharp, Toshiba, Fujitsu General and Corona, should work the same way. Some need HEMS or ECHONET Lite turned on first, in the maker’s app or with the remote control. Support for these starts with version 0.9.0: if you have one, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."]
     ],
     "apps_h3": "Which app do you use today?",
     "apps_p": "The app your devices were set up with says a lot about how the bridge can reach them. Find yours below. Whatever the app, setup searches your network, lists every unit it finds, and says why when one can’t be added.",
@@ -119,7 +119,7 @@
       ["Panasonic", [
         ["Panasonic IoT TW (Panasonic Smart App)", "Taiwan", "Account + network", "Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module. On the bridge, sign in under Panasonic with this app’s account: the bridge then controls them on your network and turns to the cloud only when that fails. Tip: sign the bridge in with a second account that your main account shares its devices with, so the app on your phone stays signed in.", "https://apps.apple.com/tw/app/id904484053"],
         ["Panasonic Comfort Cloud", "Most countries outside Taiwan and Japan", "Cloud account", "Air conditioners, ducted ones included, without control of their zones. On the bridge, sign in under Panasonic Comfort Cloud with this app’s Panasonic ID, and enter the code if Panasonic asks for one (from an authenticator app or a text message). No local interface is known, so these units are marked as reached through the cloud. The cloud limits how often it may be asked, so a change made with the remote can take 5 to 15 minutes to show, and longer when Panasonic’s cloud itself is behind or the bridge has more than three of the account’s units.", "https://apps.apple.com/app/id1348640525"],
-        ["エオリア アプリ (Eolia)", "Japan", "On your network", "Room air conditioners with built-in wireless LAN (from 2018 on), or with a CF-TA9, CF-TA10 or CF-TA11 adapter. No account needed: the bridge controls them on your network through ECHONET Lite, Japan’s standard for home appliances. On models from 2026 on, first turn HEMS on with the remote control. Panasonic says its air conditioners don’t support several such controllers, so use either the bridge or an AiSEG.", "https://apps.apple.com/jp/app/id1261216665"],
+        ["エオリア アプリ (Eolia)", "Japan", "On your network", "Room air conditioners with built-in wireless LAN (from 2018 on), or with a CF-TA9 (with its gateway), CF-TA10 or CF-TA11 adapter. No account needed: the bridge controls them on your network through ECHONET Lite, Japan’s standard for home appliances. On models from 2026 on, first turn HEMS on with the remote control. Panasonic says its air conditioners don’t support several such controllers, so use either the bridge or an AiSEG.", "https://apps.apple.com/jp/app/id1261216665"],
         ["Panasonic’s other apps", "Japan and other regions", "Not supported", "They use other cloud services and modules, which the bridge doesn’t speak.", ""]
       ]],
       ["Hitachi", [
@@ -189,6 +189,7 @@
       ["Daikin protocols", "docs/daikin-protocols.md", "Which adapters work, and why"],
       ["Panasonic protocols", "docs/panasonic-protocols.md", "Cloud, local module and the appliances supported"],
       ["Panasonic Comfort Cloud protocol", "docs/comfort-cloud-protocols.md", "Signing in with a Panasonic ID, and how often the cloud may be asked"],
+      ["ECHONET Lite protocol", "docs/echonet-protocols.md", "Japan’s standard for home appliances on your network: finding air conditioners and what they offer"],
       ["Hitachi protocols", "docs/hitachi-protocols.md", "Cloud sign-in and the air conditioner mapping"],
       ["Hitachi airCloud Go protocol", "docs/aircloud-protocols.md", "The cloud of airCloud Go and Japan’s 白くまくんアプリ"],
       ["Exosite protocols", "docs/exosite-protocols.md", "Signing in to an app’s cloud and the dehumidifier mapping"],
@@ -390,7 +391,7 @@
       ["三菱重工", "三菱重工的冷氣（不是三菱電機，那是另一家公司，見下方）。依加裝的 Wi-Fi 配件分成兩種：加裝 WF-RAC 模組（Smart M-Air App，日本、歐洲等地）的，橋接器會在區網裡找到，不需要帳號，但要等橋接器從網際網路校時後才會送出指令。在台灣加裝代理商上洋的 AIRMON 控制器（AIRMON iLIVING App）的，會用你的帳號透過 AIRMON 的雲端連線（在橋接器上選 AIRMON 登入），橋接器也會標示這些冷氣是經由雲端控制。感謝 Sunicer 協助測試這兩種。"],
       ["Dyson", "空氣清淨風扇和冷暖風扇（Hot+Cool）。加濕清淨風扇（Humidify+Cool）會當成空氣清淨風扇使用，目前還不能調整加濕設定。MyDyson 帳號只在登入時用一次，取得裝置清單和每台裝置自己的密碼；之後橋接器直接在家裡的區網和裝置溝通，Dyson 的伺服器停擺時照樣能控制。冷暖風扇在 Apple「家庭」和 Matter 裡顯示為冷氣，模式是暖氣和 Dyson 的涼風（只送風）。每台橋接器最多 4 台，需要有 PSRAM 的開發板。不支援中國大陸的帳號。"],
       ["三菱電機", "三菱電機的冷氣（不是上面的三菱重工），連線方式依國家而不同。在台灣裝 IoT 模組的（三菱電機空調 App），會用你的帳號透過台灣三菱電機的雲端連線。在歐洲、澳洲、紐西蘭裝 MAC-567IF-E 到 MAC-588IF-E Wi-Fi 介面的，橋接器在區網裡直接控制，不需要帳號，輸入介面的 IP 位址就能加入。登入 MELCloud Home 帳號的話，橋接器也會列出帳號裡的冷氣並經由雲端控制：MAC-597IF-E 沒有區網介面，一律如此；其他介面在輸入 IP 位址之前，或沒有回應時，才經由雲端。在美國和加拿大使用 Comfort 或 kumo cloud App 的，會用你的帳號透過三菱的雲端連線；帳號有提供 Wi-Fi 介面的密碼時，輸入介面的 IP 位址就能改在區網裡控制。這兩個 App 從 0.8.0 版開始支援。這是新加入的支援，如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"],
-      ["ECHONET Lite（日本）", "在日本販售、支援 ECHONET Lite 的冷氣。ECHONET Lite 是日本的家電區網標準，橋接器會在區網裡找到並直接控制它們，不需要帳號，也不需要連上網際網路。首先支援的是 Panasonic 的 Eolia；夏普、東芝、富士通將軍、CORONA 等其他廠牌的冷氣，只要會回應這個標準，也用同樣的方式控制。有些機種要先在原廠 App 或用遙控器開啟 HEMS 或 ECHONET Lite。這部分從 0.9.0 版開始支援；如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"]
+      ["ECHONET Lite（日本）", "在日本販售、支援 ECHONET Lite 的冷氣。ECHONET Lite 是日本的家電區網標準，橋接器會在區網裡找到並直接控制它們，不需要帳號，也不需要連上網際網路。首先支援的是 Panasonic 的 Eolia；夏普、東芝、富士通將軍、CORONA 等其他廠牌的冷氣，只要支援這個標準，應該也能用同樣的方式控制。有些機種要先在原廠 App 或用遙控器開啟 HEMS 或 ECHONET Lite。這部分從 0.9.0 版開始支援；如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"]
     ],
     "apps_h3": "你現在用哪個 App？",
     "apps_p": "設定裝置時用的 App，大致說明了橋接器能怎麼連到它們。在下面找找你的 App。不論是哪個 App，設定時都會搜尋區網、列出找到的每台裝置，無法加入的也會說明原因。",
@@ -407,7 +408,7 @@
       ["Panasonic", [
         ["Panasonic IoT TW（Panasonic Smart App）", "台灣", "帳號＋區網", "搭載 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。在橋接器上選 Panasonic，用這個 App 的帳號登入後，橋接器會在區網內直接控制它們，區網不通時才改走雲端。小提醒：橋接器改用另一個由主帳號分享裝置的帳號登入，手機上的 App 就不會被登出。", "https://apps.apple.com/tw/app/id904484053"],
         ["Panasonic Comfort Cloud", "台灣和日本以外的多數國家", "雲端帳號", "冷氣，包含吊隱式（不控制分區）。在橋接器上選 Panasonic Comfort Cloud，用這個 App 的 Panasonic ID 登入；Panasonic 要求驗證碼時，再輸入驗證 App 或簡訊裡的驗證碼。目前沒有已知的區網介面，所以橋接器會標示這些冷氣是經由雲端控制。這個雲端限制查詢次數，用遙控器做的變更可能要過 5 到 15 分鐘才會顯示；Panasonic 雲端本身的資料較舊，或橋接器加入這個帳號超過三台冷氣時，還會更久。", "https://apps.apple.com/app/id1348640525"],
-        ["エオリア アプリ（Eolia）", "日本", "區網直連", "內建無線網路的家用冷氣（2018 年以後的機種），或搭配 CF-TA9、CF-TA10、CF-TA11 網路卡的冷氣。不需要帳號，橋接器透過日本的家電標準 ECHONET Lite 在區網內直接控制。2026 年以後的機種，要先用遙控器開啟 HEMS。Panasonic 表示自家冷氣不支援同時使用多個這類控制器，所以橋接器和 AiSEG 請擇一使用。", "https://apps.apple.com/jp/app/id1261216665"],
+        ["エオリア アプリ（Eolia）", "日本", "區網直連", "內建 Wi-Fi 的家用冷氣（2018 年以後的機種），或搭配 CF-TA9（含其閘道器）、CF-TA10、CF-TA11 網路卡的冷氣。不需要帳號，橋接器透過日本的家電標準 ECHONET Lite 在區網內直接控制。2026 年以後的機種，要先用遙控器開啟 HEMS。Panasonic 表示自家冷氣不支援同時使用多個這類控制器，所以橋接器和 AiSEG 請擇一使用。", "https://apps.apple.com/jp/app/id1261216665"],
         ["Panasonic 其他地區的 App", "日本和其他地區", "不支援", "它們使用其他的雲端服務和模組，橋接器無法與之溝通。", ""]
       ]],
       ["日立", [
@@ -477,6 +478,7 @@
       ["大金通訊協定", "docs/daikin-protocols.md", "哪些網路卡可用，以及原因"],
       ["Panasonic 通訊協定", "docs/panasonic-protocols.md", "雲端、區網模組，以及支援的家電"],
       ["Panasonic Comfort Cloud 通訊協定", "docs/comfort-cloud-protocols.md", "以 Panasonic ID 登入，以及雲端的查詢次數限制"],
+      ["ECHONET Lite 通訊協定", "docs/echonet-protocols.md", "日本的家電區網標準：如何找到冷氣，以及能控制哪些功能"],
       ["日立通訊協定", "docs/hitachi-protocols.md", "雲端登入與冷氣的對應方式"],
       ["日立 airCloud Go 通訊協定", "docs/aircloud-protocols.md", "airCloud Go 與日本「白くまくんアプリ」的雲端"],
       ["Exosite 通訊協定", "docs/exosite-protocols.md", "登入 App 的雲端與除濕機的對應方式"],
@@ -678,7 +680,7 @@
       ["三菱重工", "三菱重工のエアコン（三菱電機とは別の会社です。三菱電機は下記）。付いている Wi-Fi 機器によって 2 通りあります。WF-RAC アダプター（Smart M-Air アプリ、日本やヨーロッパなど）のものは、ブリッジが自宅のネットワークで見つけ、アカウントは要りません。操作を送るのは、ブリッジがインターネットで時刻を合わせてからです。台湾で上洋（Up Young）の AIRMON コントローラー（AIRMON iLIVING アプリ）を付けたものは、アカウントを使って AIRMON のクラウド経由で接続し（ブリッジでは AIRMON を選んでサインイン）、クラウド経由であることを表示します。両方のテストに協力してくださった Sunicer さんに感謝します。"],
       ["Dyson", "空気清浄ファンと Hot+Cool（ファンヒーター）。Humidify+Cool（加湿空気清浄機）は空気清浄ファンとして使え、加湿の設定にはまだ対応していません。MyDyson のアカウントはサインイン時に一度だけ、機器の一覧と各機器のパスワードを取得するために使います。その後ブリッジは自宅のネットワークで各機器と直接通信するので、Dyson のサーバーが止まっても操作できます。Hot+Cool は Apple「ホーム」と Matter でエアコンとして表示され、モードは暖房と Dyson の Cool（送風のみ）です。1 台のブリッジにつき 4 台まで、PSRAM のあるボードが必要です。中国本土のアカウントには対応しません。"],
       ["三菱電機", "三菱電機のエアコン（上の三菱重工とは別の会社です）。つなぎ方は国によって変わります。台湾で IoT モジュールを付けたもの（三菱電機空調アプリ）は、アカウントを使って台湾三菱電機のクラウド経由で接続します。ヨーロッパ、オーストラリア、ニュージーランドで MAC-567IF-E〜MAC-588IF-E の Wi-Fi インターフェースを付けたものは、ブリッジが自宅のネットワークで直接操作し、アカウントは要りません。IP アドレスを入力して追加します。MELCloud Home にサインインすると、アカウントのエアコンも一覧に出て、クラウド経由で操作します。MAC-597IF-E にはローカルのインターフェースがないため、常にクラウド経由です。そのほかは、IP アドレスを入力するまでの間と、インターフェースが応答しないときだけクラウドを経由します。アメリカとカナダの Comfort アプリと kumo cloud アプリのエアコンは、アカウントを使って三菱のクラウド経由で操作します。アカウントからアダプターのパスワードが得られるときは、アダプターの IP アドレスを入力すれば自宅のネットワークで操作できます。この 2 つのアプリはバージョン 0.8.0 からの対応です。対応は始まったばかりです。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"],
-      ["ECHONET Lite（日本）", "日本の家電の標準規格 ECHONET Lite に対応したエアコン。ブリッジがネットワーク内で見つけて直接操作し、アカウントもインターネット接続も要りません。まずはパナソニックのエオリア。シャープ、東芝、富士通ゼネラル、コロナなど、この規格に応答するほかのメーカーのエアコンも同じ方法で操作します。機種によっては、先にメーカーのアプリやリモコンで HEMS または ECHONET Lite を有効にする必要があります。バージョン 0.9.0 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"]
+      ["ECHONET Lite（日本）", "日本の家電の標準規格 ECHONET Lite に対応したエアコン。ブリッジがネットワーク内で見つけて直接操作し、アカウントもインターネット接続も要りません。最初の対象はパナソニックのエオリアです。シャープ、東芝、富士通ゼネラル、コロナなど、この規格に対応したほかのメーカーのエアコンも、同じ方法で操作できるはずです。機種によっては、先にメーカーのアプリやリモコンで HEMS または ECHONET Lite を有効にする必要があります。バージョン 0.9.0 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"]
     ],
     "apps_h3": "いま使っているアプリは？",
     "apps_p": "機器の設定に使ったアプリで、ブリッジがどう接続できるかがおおよそわかります。お使いのアプリを下から探してください。どのアプリでも、セットアップではネットワークを検索して見つかった機器をすべて表示し、追加できないものには理由を添えます。",
@@ -695,7 +697,7 @@
       ["パナソニック", [
         ["Panasonic IoT TW（Panasonic Smart App）", "台湾", "アカウント＋ネットワーク", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。ブリッジでは Panasonic を選び、このアプリのアカウントでサインインすると、ブリッジはネットワーク内で直接操作し、うまくいかないときだけクラウドを使います。ヒント：メインのアカウントから機器を共有した別のアカウントでブリッジにサインインすれば、スマートフォンのアプリはサインアウトされません。", "https://apps.apple.com/tw/app/id904484053"],
         ["Panasonic Comfort Cloud", "台湾と日本を除く多くの国", "クラウドのアカウント", "エアコン。ダクト式も含みますが、ゾーンは操作できません。ブリッジでは Panasonic Comfort Cloud を選び、このアプリの Panasonic ID でサインインします。コードを求められたら、認証アプリまたは SMS のコードを入力します。ローカルのインターフェースが知られていないため、クラウド経由であることを表示します。このクラウドは問い合わせの回数を制限しているため、リモコンでの変更が反映されるまで 5〜15 分ほどかかることがあります。Panasonic のクラウド側の情報が古いときや、このアカウントのエアコンを 4 台以上追加しているときは、さらに長くなります。", "https://apps.apple.com/app/id1348640525"],
-        ["エオリア アプリ", "日本", "ネットワーク内で直接", "無線 LAN 内蔵のルームエアコン（2018 年以降の機種）、または CF-TA9、CF-TA10、CF-TA11 アダプターを付けたエアコン。アカウントは不要で、ECHONET Lite を使ってネットワーク内で直接操作します。2026 年以降の機種では、先にリモコンで HEMS を有効にしてください。パナソニックによると、複数の ECHONET Lite コントローラーの同時使用には対応していないため、ブリッジか AiSEG のどちらか一方をお使いください。", "https://apps.apple.com/jp/app/id1261216665"],
+        ["エオリア アプリ", "日本", "ネットワーク内で直接", "無線 LAN 内蔵のルームエアコン（2018 年以降の機種）、または CF-TA9（ゲートウェイ併用）、CF-TA10、CF-TA11 アダプターを付けたエアコン。アカウントは不要で、ECHONET Lite を使ってネットワーク内で直接操作します。2026 年以降の機種では、先にリモコンで HEMS を有効にしてください。パナソニックによると、同社のエアコンは複数の ECHONET Lite コントローラーの同時使用に対応していないため、ブリッジか AiSEG のどちらか一方をお使いください。", "https://apps.apple.com/jp/app/id1261216665"],
         ["Panasonic のその他のアプリ", "日本とその他の地域", "非対応", "別のクラウドサービスとモジュールを使っており、ブリッジは対応していません。", ""]
       ]],
       ["日立", [
@@ -765,6 +767,7 @@
       ["ダイキンの通信方式", "docs/daikin-protocols.md", "使えるアダプターとその理由"],
       ["パナソニックの通信方式", "docs/panasonic-protocols.md", "クラウド、ローカルモジュール、対応する家電"],
       ["Panasonic Comfort Cloud の通信方式", "docs/comfort-cloud-protocols.md", "Panasonic ID でのサインインと、クラウドへの問い合わせ回数の制限"],
+      ["ECHONET Lite の通信方式", "docs/echonet-protocols.md", "日本の家電の標準規格：ネットワーク内のエアコンの検索と、操作できる機能"],
       ["日立の通信方式", "docs/hitachi-protocols.md", "クラウドへのサインインとエアコンの対応"],
       ["日立 airCloud Go の通信方式", "docs/aircloud-protocols.md", "airCloud Go と日本の「白くまくんアプリ」のクラウド"],
       ["Exosite の通信方式", "docs/exosite-protocols.md", "アプリのクラウドへのサインインと除湿機の対応"],
