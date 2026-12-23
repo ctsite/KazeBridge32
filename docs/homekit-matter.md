@@ -42,7 +42,7 @@ Modes HomeKit has no state for (dry, fan) show as auto when the unit has auto, e
 | Air purifier | `AirPurifier`: `Active`, `TargetAirPurifierState` (auto or manual) when the unit has an automatic speed, `RotationSpeed` from 1 to the unit's number of levels, `SwingMode` when it oscillates. The air quality sensor is a [shown part](#shown-parts) |
 | Ventilator (heat exchanger) | `Fanv2`: `Active`, `RotationSpeed` from 1 to the unit's number of speeds, and `TargetFanState` (auto or manual) when the unit has an automatic speed. A speed of 0 comes with `Active` off and only switches the unit off. While on auto the slider shows the last manual speed. Indoor and outdoor temperature sensors are [shown parts](#shown-parts) |
 | Fan | The same `Fanv2` service, plus `SwingMode` when the fan oscillates. Turning it on or off sets every oscillation the unit has (side to side and up and down); it shows as on while either is on |
-| Hot+Cool heater (Dyson) | A climate unit: `HeaterCooler` with heat and cool, where cool is Dyson's fan-only mode, and the heating target from 1 to 37 °C in whole degrees. Heating shows from the unit's own heating flag, cooling while air moves |
+| Hot+Cool heater (Dyson) | A climate unit, since HomeKit has no other service with a heating target and a fan: `HeaterCooler` with heat and cool, where cool is Dyson's fan-only mode, and the heating target from 1 to 37 °C in whole degrees. Heating shows from the unit's own heating flag, cooling while air moves |
 
 The modes of a ventilator or a fan, like a dehumidifier's modes, are not in HomeKit yet (proposed): the reference shows one switch per mode, which adds a row of switches to the accessory. They can be set over MQTT (`ModeName`). The same goes for features such as Econo, Comfort or Powerful: HomeKit has no switches for them, and MQTT sets them ([mqtt.md](mqtt.md#commands-proposed)). Night mode, focused airflow and continuous monitoring are the exception: they can be shown as switches ([below](#shown-parts)).
 
@@ -72,6 +72,23 @@ Some Daikin adapters report heating and Auto on units that only cool (the refere
 **Names.** The main service carries the unit's name, as the device or its app gives it. The separate services (the fan speed, and the indoor and outdoor temperature sensors) carry the device's own name for them when it gives one, such as a Panasonic command list's 室外溫度; otherwise `Fan`, `Indoor` and `Outdoor` (owner's decision, 2026-12-15: names follow the device, not the web UI's language). A new name from the device rebuilds the accessory under the same ID.
 
 A unit that is not responding answers reads with an error, so Home shows "No Response".
+
+## Device details
+
+The home app's page about an accessory shows what the device says it is (user's request, 2026-12-23). Before 0.8.1, HomeKit had the bridge's own version as every unit's firmware, both had the brand as the manufacturer even where that is an app's name, and Matter had no model, serial number or firmware.
+
+| Shown as | HomeKit | Matter (Bridged Device Basic Information) | From |
+|---|---|---|---|
+| Manufacturer | `Manufacturer` | `VendorName` | The maker where the brand names an app or a service: Panasonic for Panasonic Comfort Cloud, Hitachi for Hitachi airCloud Go, Mitsubishi Electric for its Taiwanese and US/Canada apps, Mitsubishi Heavy Industries for AIRMON (`maker` in `kb_integration_t`), and what the device gives for Exosite. Else the brand |
+| Model | `Model` | `ProductName` | The model code (`HP04`), else the protocol |
+| Serial number | `SerialNumber` | `SerialNumber` | The device's own, where its protocol gives one: Dyson, Mitsubishi Electric's Wi-Fi interface, US/Canada units, and Panasonic Comfort Cloud (from the device's GUID). Else its MAC address, else its part of the unit ID. airCloud's serial number is masked, so it isn't used |
+| Firmware | `FirmwareRevision` | `SoftwareVersionString` | The device's own version, or its network adapter's |
+
+- **HomeKit takes only numbers** for the firmware, as `x[.y[.z]]`, so it gets the first run of up to three numbers in the device's version: `ECG2PF.02.04.003.0005` is `2.4.3`. It also requires a version, so a device that gives none (Panasonic Comfort Cloud, Hitachi airCloud Go, Mitsubishi Electric Taiwan) states the bridge's. Matter and the unit page have the version as the device writes it, and Matter leaves it out when there is none.
+- The accessory's name is always the unit's own (`Name`, Matter's `NodeLabel`), as named on the bridge. The product's name (Purifier Hot+Cool) is for the settings page only and reaches no home app (user's decision, 2026-12-23).
+- HomeKit refuses a model or a serial number of one character, so such a value counts as unknown.
+- The texts are kept in the unit's document (`maker`, `serial`, beside `model` and `fw`), so the accessory has them from the next start on. When one changes, HomeKit's accessory is rebuilt under the same IDs, as for a change of capabilities, since HAP's library frees a text it replaces while its server may still be sending it. Matter's attributes are updated in place; only the first version of a unit that had none builds the endpoint again.
+- The log has each unit's maker, model and firmware when its accessory is made, but not its serial number.
 
 ## Matter
 

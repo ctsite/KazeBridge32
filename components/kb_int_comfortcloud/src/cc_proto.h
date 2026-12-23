@@ -59,6 +59,9 @@ bool cc_api_key(int64_t unix_s, const char *access_token, char out[CC_KEY_LEN]);
 bool cc_local_id(const char *guid, char out[33]);
 // Whether a GUID can be used: printable ASCII, not too long.
 bool cc_guid_ok(const char *guid);
+// The device's serial number out of its GUID ("<model>+<serial>"), or the
+// whole GUID when it is written another way.
+const char *cc_guid_serial(const char *guid);
 // A GUID as it goes into a URL's path. The app writes a '/' in it as 'f';
 // `slash_encoded` percent-encodes it instead (see the spec).
 bool cc_guid_path(const char *guid, bool slash_encoded, char *out, size_t cap);

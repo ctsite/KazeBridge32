@@ -621,6 +621,7 @@ static esp_err_t kumo_open(kb_unit_t *unit, cJSON *cfg, void **drv)
     char mac[KB_MAC_LEN];
     mac_colons(u->mac, mac);
     kb_unit_set_info(unit, u->ip[0] ? u->ip : NULL, mac[0] ? mac : NULL, NULL, NULL, NULL);
+    kb_unit_set_identity(unit, NULL, NULL, u->serial);
     u->via_cloud = !has_local(u);
     set_path(u, u->via_cloud);
     *drv = u;
@@ -964,6 +965,7 @@ static const kb_account_decl_t ACCOUNT = {
 static const kb_integration_t KUMO = {
     .id = KM_INTEGRATION_ID,
     .brand = KM_BRAND,
+    .maker = "Mitsubishi Electric",
     .unit_stack = UNIT_STACK,
     .runs_reduced = kumo_runs_reduced,
     .needs_account = kumo_needs_account,

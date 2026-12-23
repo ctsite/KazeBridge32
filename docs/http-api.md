@@ -135,6 +135,7 @@ A candidate in `/api/units/discovered`:
   "brand": "Daikin",
   "kind": "climate",
   "name": "Living Room",
+  "product": null,
   "protocol": "DSIOT",
   "ip": "192.0.2.60",
   "status": "ready",
@@ -146,6 +147,7 @@ A candidate in `/api/units/discovered`:
 }
 ```
 
+- `product`: what the maker's app calls the device (`"Purifier Hot+Cool"`; Dyson only so far), else `null`.
 - `protocol`: the adapter's protocol, `""` when it isn't known.
 - `status`: `ready`, `needs_credential` or `unsupported`. A candidate whose credential was accepted is `ready`, with `credential_ok: true`.
 - `credential`: `{"type": "digits", "length": 13}` or `{"type": "password", "length": 64}` for a unit that takes a credential, else `null`; the page draws the matching sheet. `{"type": "account"}` for a device found on the network whose brand's account brings what it needs (a Dyson before the Dyson account is signed in, or one the sign-in didn't bring, such as a device bought later): the page offers that sign-in in its row, and after it the account lists the device as `ready`. It stays after the credential is accepted, so the page can still tell a key from a password.
@@ -262,6 +264,7 @@ A unit summary (in `/api/status` and the `unit` event):
   "name": "Living Room",
   "brand": "Daikin",
   "kind": "climate",
+  "product": null,
   "protocol": "DSIOT",
   "cloud": false,
   "supported": true,
@@ -270,6 +273,7 @@ A unit summary (in `/api/status` and the `unit` event):
   "updated_s": 12,
   "errors_today": 0,
   "silent_s": null,
+  "cool_air": false,
   "state": {
     "power": true,
     "mode": "cool",
@@ -297,6 +301,8 @@ A unit summary (in `/api/status` and the `unit` event):
 - `silent_s`: while offline, seconds since the last answer (or since start).
 - `supported`: `false` for a unit whose integration or kind this firmware doesn't have ([compatibility](architecture.md#compatibility-across-versions)); its `state` is `null`.
 - `reason`: why an unsupported unit isn't run, when the firmware knows: `needs_full` for a unit a [reduced bridge](architecture.md#full-and-reduced-bridges) doesn't run (a Daikin adapter other than DSIOT, or a unit of any other brand); else `null`.
+- `product`: as in a candidate.
+- `cool_air`: `true` for a climate unit whose `cool` mode only moves air (Dyson's Hot+Cool), so it has no target in that mode; else `false`.
 - `protocol`: as in a candidate, `""` when it isn't known.
 - `state`: `null` before the first answer. `mode` is a climate mode (`auto`, `cool`, `heat`, `dry`, `fan`); for other kinds it is `null` and `mode_name` carries the unit's own mode name. `fan` is `auto`, `quiet` or `1`…`10` (up to the unit's levels: five for most, ten for Dyson), or `null` for a unit without fan control. `activity` is `off`, `idle`, `heating`, `cooling`, `drying` or `fan`. `power_w` is the power draw for units that measure it, else `null`. Units that meter their own energy (`caps.energy`) add `energy_wh` (the total, which only grows), `energy_today_wh` and `energy_month_wh` (by the unit's own calendar), whole Wh, each `null` while unknown. `features` holds the unit's features only (`caps.features`): `econo`, `comfort`, `streamer`, `led`, `powerful`, `nanoe`, `buzzer`, `night` (night mode), `focus` (focused airflow) and `monitor` (continuous monitoring). Units that measure them add `pm10` (µg/m³), `voc` and `no2` (indexes, 0–10), and `hcho` (formaldehyde, mg/m³), each `null` while the sensor gives no value; units without them leave the keys out.
 

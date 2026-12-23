@@ -19,6 +19,7 @@
 #include "esp_mac.h"
 #include "esp_timer.h"
 #include "kb_core_priv.h"
+#include "kb_identity.h"
 #include "kb_platform.h"
 #include "kb_settings.h"
 #include "mbedtls/net_sockets.h"
@@ -246,6 +247,9 @@ static void info_from_doc(kb_unit_info_t *info, const cJSON *doc)
     strlcpy(info->mac, kb_json_str(doc, "mac", ""), sizeof(info->mac));
     strlcpy(info->firmware, kb_json_str(doc, "fw", ""), sizeof(info->firmware));
     strlcpy(info->model, kb_json_str(doc, "model", ""), sizeof(info->model));
+    strlcpy(info->maker, kb_json_str(doc, "maker", ""), sizeof(info->maker));
+    strlcpy(info->product, kb_json_str(doc, "product", ""), sizeof(info->product));
+    strlcpy(info->serial, kb_json_str(doc, "serial", ""), sizeof(info->serial));
     strlcpy(info->mqtt, kb_json_str(doc, "mqtt", ""), sizeof(info->mqtt));
     info->aid = (uint16_t)kb_json_num(doc, "aid", 0);
     info->endpoint = (uint16_t)kb_json_num(doc, "ep", 0);
@@ -292,7 +296,7 @@ static cJSON *caps_to_json(const kb_caps_t *c)
     int flags = (c->fan_control << 0) | (c->fan_auto << 1) | (c->fan_quiet << 2) | (c->swing_v << 3) |
                 (c->swing_h << 4) | (c->room_temp << 5) | (c->outdoor_temp << 6) | (c->humidity << 7) |
                 (c->pm25 << 8) | (c->power_meter << 9) | (c->pm10 << 10) | (c->voc << 11) | (c->no2 << 12) |
-                (c->hcho << 13) | (c->energy << 14);
+                (c->hcho << 13) | (c->energy << 14) | (c->cool_air << 15);
     cJSON_AddNumberToObject(o, "flags", flags);
     if (c->show_default_set) {
         cJSON_AddNumberToObject(o, "show_def", c->show_default);
@@ -358,6 +362,7 @@ static bool caps_from_json(const cJSON *o, kb_caps_t *c)
     c->no2 = (f >> 12) & 1;
     c->hcho = (f >> 13) & 1;
     c->energy = (f >> 14) & 1;
+    c->cool_air = (f >> 15) & 1;
     const cJSON *sd = cJSON_GetObjectItemCaseSensitive(o, "show_def");
     if (cJSON_IsNumber(sd)) {
         c->show_default_set = true;
@@ -421,7 +426,9 @@ const char *kb_unit_local_id(const kb_unit_t *unit)
 
 static bool set_field(cJSON *doc, char *dst, size_t len, const char *doc_key, const char *value)
 {
-    if (!value || strcmp(dst, value) == 0) {
+    // As far as the field holds it: a longer value would otherwise read as
+    // changed, and be saved, every time.
+    if (!value || strncmp(dst, value, len - 1) == 0) {
         return false;
     }
     strlcpy(dst, value, len);
@@ -443,7 +450,54 @@ void kb_unit_set_info(kb_unit_t *unit, const char *ip, const char *mac, const ch
     if (changed && !unit->removing) {
         kb_settings_save(unit->key, unit->doc);
     }
+    unit->info_changed |= changed;
     core_unlock();
+}
+
+void kb_unit_set_identity(kb_unit_t *unit, const char *maker, const char *product, const char *serial)
+{
+    core_lock();
+    kb_unit_info_t *i = &unit->info;
+    bool changed = false;
+    changed |= set_field(unit->doc, i->maker, sizeof(i->maker), "maker", maker);
+    changed |= set_field(unit->doc, i->product, sizeof(i->product), "product", product);
+    changed |= set_field(unit->doc, i->serial, sizeof(i->serial), "serial", serial);
+    if (changed && !unit->removing) {
+        kb_settings_save(unit->key, unit->doc);
+    }
+    unit->info_changed |= changed;
+    core_unlock();
+}
+
+void core_unit_brand(kb_unit_t *u)
+{
+    strlcpy(u->info.brand, u->integ->brand, sizeof(u->info.brand));
+    if (!u->info.maker[0]) {
+        strlcpy(u->info.maker, u->integ->maker ? u->integ->maker : u->integ->brand, sizeof(u->info.maker));
+    }
+}
+
+void kb_unit_identity(const kb_unit_info_t *u, kb_identity_t *out)
+{
+    kb_utf8_cut(out->maker, sizeof(out->maker), u->maker[0] ? u->maker : u->brand[0] ? u->brand : u->integration);
+    kb_model_text(u->model, u->protocol, out->model, sizeof(out->model));
+    kb_serial_text(u->serial, u->mac, u->id, out->serial, sizeof(out->serial));
+    kb_utf8_cut(out->firmware, sizeof(out->firmware), u->firmware);
+}
+
+uint32_t kb_identity_hash(const kb_identity_t *id)
+{
+    const char *const parts[] = {id->maker, id->model, id->serial, id->firmware};
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        for (const char *c = parts[i];; c++) {
+            h = (h ^ (uint8_t)*c) * 16777619u;
+            if (!*c) {
+                break;
+            }
+        }
+    }
+    return h | 1u;
 }
 
 void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...)
@@ -740,7 +794,9 @@ static void run_poll(kb_unit_t *u)
             cool_only_mask(u->info.kind, &caps);
         }
         bool caps_changed = !u->info.caps_known || memcmp(&caps, &u->info.caps, sizeof(caps)) != 0;
-        state_changed = !u->info.state_valid || caps_changed || memcmp(&st, &u->info.state, sizeof(st)) != 0;
+        state_changed = !u->info.state_valid || caps_changed || u->info_changed ||
+                        memcmp(&st, &u->info.state, sizeof(st)) != 0;
+        u->info_changed = false;
         u->info.state = st;
         u->info.caps = caps;
         u->info.state_valid = true;
@@ -1404,7 +1460,7 @@ esp_err_t kb_core_start(void)
             u->integ = NULL;
             ESP_LOGW("boot", "%s (%s) is not supported by this version; kept as is", u->info.name, u->info.id);
         } else {
-            strlcpy(u->info.brand, u->integ->brand, sizeof(u->info.brand));
+            core_unit_brand(u);
             if (g_core.edition == KB_EDITION_REDUCED && u->integ->runs_reduced &&
                 !u->integ->runs_reduced(cJSON_GetObjectItemCaseSensitive(u->doc, "cfg"))) {
                 u->info.supported = false;

@@ -167,6 +167,10 @@ typedef struct {
     // month's when it keeps them), not one shared with other units, as an
     // outdoor unit's meter is on a multi-split system.
     bool energy;
+    // A climate unit whose cool mode moves air without cooling it (Dyson's
+    // Hot+Cool): the page calls it air rather than cooling, and shows no
+    // target for it.
+    bool cool_air;
     // The parts a platform shows until the person chooses (kb_show_t);
     // show_default_set false keeps the parts shown before there was a
     // choice: the outdoor temperature and the air quality.

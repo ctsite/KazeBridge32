@@ -84,6 +84,12 @@ bool cc_guid_ok(const char *guid)
     return true;
 }
 
+const char *cc_guid_serial(const char *guid)
+{
+    const char *plus = strrchr(guid, '+');
+    return plus && plus != guid && strlen(plus + 1) > 1 ? plus + 1 : guid;
+}
+
 bool cc_guid_path(const char *guid, bool slash_encoded, char *out, size_t cap)
 {
     char g[CC_GUID_LEN];

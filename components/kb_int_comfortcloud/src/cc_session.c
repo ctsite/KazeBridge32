@@ -1620,6 +1620,7 @@ esp_err_t cc_unit_open(kb_unit_t *unit, const cJSON *cfg, cc_unit_t **out)
     cc_sched_init(&u->sched);
     kb_unit_set_via_cloud(unit, true);
     kb_unit_set_info(unit, NULL, NULL, CC_PROTOCOL_NAME, NULL, NULL);
+    kb_unit_set_identity(unit, NULL, NULL, cc_guid_serial(guid));
     lock();
     u->next = g.units;
     g.units = u;

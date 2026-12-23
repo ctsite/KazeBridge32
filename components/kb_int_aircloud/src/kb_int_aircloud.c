@@ -62,6 +62,7 @@ static const kb_account_decl_t s_account = {
 static const kb_integration_t s_aircloud = {
     .id = AG_INTEGRATION_ID,
     .brand = AG_BRAND,
+    .maker = "Hitachi",
     // poll and apply only hand requests to the cloud task and wait; the
     // TLS work runs there.
     .unit_stack = 4096,

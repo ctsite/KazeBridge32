@@ -23,6 +23,14 @@ static void test_products(void)
     CHECK_INT(dy_kind(dy_product("527E")), KB_KIND_CLIMATE);
     CHECK_INT(dy_kind(dy_product("635")), KB_KIND_CLIMATE);
     CHECK_INT(dy_kind(dy_product("438K")), KB_KIND_AIR_PURIFIER);
+    // Named by what the type does to the air.
+    CHECK_STR(dy_product_name(dy_product("438E")), "Purifier Cool");
+    CHECK_STR(dy_product_name(dy_product("475")), "Purifier Cool");
+    CHECK_STR(dy_product_name(dy_product("527")), "Purifier Hot+Cool");
+    CHECK_STR(dy_product_name(dy_product("455")), "Purifier Hot+Cool");
+    CHECK_STR(dy_product_name(dy_product("358E")), "Purifier Humidify+Cool");
+    CHECK_STR(dy_product_name(dy_product("635")), "Hot+Cool"); // it has no filter
+    CHECK_STR(dy_product_name(NULL), "");
     // Only air devices are listed: a known type, or category "ec" for one
     // the table doesn't know; without a category, a known type only.
     CHECK(dy_listed("ec", "438M"));
@@ -129,6 +137,7 @@ static void test_purifier(void)
     CHECK_FLOAT(st.no2, 1.1f);
     CHECK_FLOAT(st.hcho, 0.002f);
     CHECK(caps.fan_control && caps.fan_auto && !caps.fan_quiet);
+    CHECK(!caps.cool_air);
     CHECK_INT(caps.fan_levels, 10);
     CHECK(caps.swing_h && caps.room_temp && caps.humidity && caps.pm25 && caps.pm10 && caps.voc && caps.no2 &&
           caps.hcho);
@@ -216,6 +225,7 @@ static void test_heater(void)
     CHECK_INT(caps.modes, KB_MODE_BIT(KB_MODE_HEAT) | KB_MODE_BIT(KB_MODE_COOL));
     CHECK_FLOAT(caps.setpoint_min, 1);
     CHECK_FLOAT(caps.setpoint_max, 37);
+    CHECK(caps.cool_air); // its cool mode moves air only
     // An air conditioner's main service shows the room temperature itself.
     CHECK_INT(kb_show_effective(KB_KIND_CLIMATE, &caps, 0, 0), KB_SHOW_HUMIDITY | KB_SHOW_AIR);
 

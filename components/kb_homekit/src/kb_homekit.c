@@ -38,6 +38,7 @@
 #include "hap_apple_chars.h"
 #include "hap_apple_servs.h"
 #include "kb_core.h"
+#include "kb_identity.h"
 #include "kb_net.h"
 #include "kb_ota.h"
 #include "kb_settings.h"
@@ -70,6 +71,7 @@ typedef struct {
     hap_serv_t *hum;
     hap_serv_t *sw_night, *sw_focus, *sw_monitor;
     uint32_t shape;     // what the accessory was built with
+    uint32_t details;   // and the unit's details it states (kb_identity_hash)
     uint8_t last_fan;   // last speed other than auto, for turning the fan on
     bool short_build;   // a service couldn't be created (no memory)
     bool room_seen;     // the unit has reported a room temperature
@@ -286,6 +288,16 @@ static uint32_t shape_of(const kb_unit_info_t *u)
     h = fnv(h, c->name_room, strlen(c->name_room));
     h = fnv(h, c->name_outdoor, strlen(c->name_outdoor));
     return h | 1u;
+}
+
+// What the accessory says the unit is. HomeKit takes only numbers for the
+// firmware, and requires one, so a unit that gives no version it can read
+// states the bridge's, whose firmware the accessory is part of.
+static void details(const kb_unit_info_t *u, kb_identity_t *id)
+{
+    kb_unit_identity(u, id);
+    char rev[sizeof(id->firmware)];
+    strlcpy(id->firmware, kb_fw_numeric(id->firmware, rev, sizeof(rev)) ? rev : fw_rev(), sizeof(id->firmware));
 }
 
 // The device's name for a part, else the one given here, for devices that
@@ -1021,14 +1033,14 @@ static hap_cid_t cid_for(kb_kind_t k)
 
 static bool build(hk_unit_t *h, const kb_unit_info_t *u)
 {
-    char serial[24];
-    strlcpy(serial, u->mac[0] ? u->mac : strchr(u->id, ':') ? strchr(u->id, ':') + 1 : u->id, sizeof(serial));
+    kb_identity_t id;
+    details(u, &id);
     hap_acc_cfg_t cfg = {
         .name = (char *)u->name,
-        .manufacturer = (char *)(u->brand[0] ? u->brand : u->integration),
-        .model = (char *)(u->model[0] ? u->model : u->protocol[0] ? u->protocol : "Unit"),
-        .serial_num = serial,
-        .fw_rev = fw_rev(),
+        .manufacturer = id.maker,
+        .model = id.model,
+        .serial_num = id.serial,
+        .fw_rev = id.firmware,
         .hw_rev = NULL,
         .pv = "1.1.0",
         .cid = cid_for(u->kind),
@@ -1070,6 +1082,8 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
         return false;
     }
     h->shape = shape_of(u);
+    h->details = kb_identity_hash(&id);
+    ESP_LOGI(TAG, "%s: maker %s, model %s, firmware %s", u->name, id.maker, id.model, id.firmware);
     return true;
 }
 
@@ -1155,7 +1169,7 @@ static void remove_at(int i)
 
 static void rebuild(hk_unit_t *h, const kb_unit_info_t *u)
 {
-    ESP_LOGI(TAG, "%s: capabilities known, accessory updated", u->name);
+    ESP_LOGI(TAG, "%s: capabilities or details changed, accessory updated", u->name);
     hap_remove_bridged_accessory(h->acc);
     delete_later(h->acc);
     h->acc = NULL;
@@ -1298,7 +1312,11 @@ static void hap_task(void *arg)
         hk_unit_t *h = find_by_id(it.id);
         kb_unit_info_t *u = malloc(sizeof(*u));
         if (h && u && kb_core_unit_find(it.id, u)) {
-            if (u->caps_known && shape_of(u) != h->shape) {
+            kb_identity_t id;
+            details(u, &id);
+            // The details too take a new accessory: HAP frees a text it
+            // replaces while its server may still be sending it.
+            if (u->caps_known && (shape_of(u) != h->shape || kb_identity_hash(&id) != h->details)) {
                 rebuild(h, u);
             }
             push_state(h, u);

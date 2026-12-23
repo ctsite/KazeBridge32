@@ -55,6 +55,8 @@ typedef enum {
 #define KB_MAC_LEN 18
 #define KB_MODEL_LEN 32
 #define KB_FW_LEN 24
+#define KB_PRODUCT_LEN 32
+#define KB_SERIAL_LEN 33
 #define KB_ERR_LEN 64
 
 // A unit found by discovery, not added yet.
@@ -64,6 +66,7 @@ typedef struct {
     char protocol[KB_PROTO_LEN];  // shown to people, e.g. "DSIOT"
     char ip[KB_IP_LEN];           // empty for cloud-only units
     char mac[KB_MAC_LEN];         // "00:11:22:aa:bb:cc" or empty
+    char product[KB_PRODUCT_LEN]; // what the maker's app calls it ("Purifier Cool"), or ""
     char model[KB_MODEL_LEN];
     char firmware[KB_FW_LEN];
     kb_kind_t kind;
@@ -151,6 +154,10 @@ typedef struct {
 typedef struct kb_integration {
     const char *id;               // "daikin": the prefix of its unit IDs, at most KB_INTEG_ID_MAX ASCII characters
     const char *brand;            // "Daikin": shown in the UI, never translated, shorter than KB_BRAND_LEN
+    // Who makes the devices, for the home apps' manufacturer field, when the
+    // brand names an app or a service rather than the maker ("Panasonic"
+    // for Panasonic Comfort Cloud). NULL: the brand.
+    const char *maker;
     uint32_t unit_stack;          // stack size in bytes of each unit task; TLS needs more
     // Optional: the stack a unit needs, from its stored integration object
     // (for example more for a TLS adapter). NULL or 0 = unit_stack.
@@ -237,6 +244,13 @@ const char *kb_unit_local_id(const kb_unit_t *unit); // "001122aabbcc"
 // Connection details shown on the unit detail page. NULL leaves a field as is.
 void kb_unit_set_info(kb_unit_t *unit, const char *ip, const char *mac, const char *protocol,
                       const char *firmware, const char *model);
+
+// What the device says it is: its maker, where devices of one integration
+// have several, and its serial number, for the home apps (kb_identity.h);
+// and the product as the maker's app calls it, for the settings page. Kept
+// in the unit document, so the accessory has them from the next start on.
+// NULL leaves a field as is.
+void kb_unit_set_identity(kb_unit_t *unit, const char *maker, const char *product, const char *serial);
 
 // The reason for the last failure, English, e.g. "HTTP 429, retried after 2 s".
 void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...) __attribute__((format(printf, 2, 3)));

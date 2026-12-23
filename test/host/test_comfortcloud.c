@@ -93,6 +93,9 @@ static void test_requests(void)
     CHECK(cc_guid_ok(longest));
     CHECK(cc_guid_path(longest, false, out, sizeof(out)));
     CHECK_INT(strlen(out), 3 * (CC_GUID_LEN - 1));
+    CHECK_STR(cc_guid_serial("CS-AB12CDE+E000000001"), "E000000001");
+    CHECK_STR(cc_guid_serial("A000000001"), "A000000001");
+    CHECK_STR(cc_guid_serial("CS-AB12CDE+"), "CS-AB12CDE+");
     CHECK(!cc_guid_ok(NULL));
     CHECK(!cc_guid_ok(""));
     CHECK(!cc_guid_ok("a\r\nb"));

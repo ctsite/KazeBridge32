@@ -43,6 +43,7 @@ struct kb_unit {
     int failures;
     int day_key;
     bool logged_offline;
+    bool info_changed;            // connection or device details changed since the last good poll (core lock)
     kb_meter_t meter;             // the energy meter's total (kb_unit_set_energy); the unit's task
     double meter_reading;         // set by the poll running now, NAN when none
     int meter_saved_day;          // day_key when the unit document last took the meter
@@ -100,6 +101,7 @@ static inline void core_unlock(void)
 
 int64_t core_now_ms(void);
 void core_emit(kb_event_t ev, const char *unit_id);
+void core_unit_brand(kb_unit_t *u); // brand and maker from its integration
 int core_integ_index(const char *id);
 kb_unit_t *core_find_unit(const char *id); // with the lock held
 esp_err_t core_start_unit(kb_unit_t *u);

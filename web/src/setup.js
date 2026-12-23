@@ -423,7 +423,7 @@ function candRow(c, inAcct, bare) {
   var needKey = c.status === 'needs_credential' && !c.credential_ok && !c.added;
   var g = integration(c.integration) || {brand: c.brand};
   var b = multi() && !inAcct ? g.brand || c.brand : '';
-  var meta = [b, c.protocol !== b ? c.protocol : '', c.ip].filter(function (x) { return x; }).join(' · ');
+  var meta = [b, c.product, c.protocol !== b ? c.protocol : '', c.ip].filter(function (x) { return x; }).join(' · ');
   var h = '<div class="r' + (unsup || c.stale ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind, 24, c.integration) + '</span><span class="tx">' +
     '<span class="t1 el"' + langAttr(c.name) + '>' + esc(c.name) + '</span><span class="t2">' + esc(meta) + cloudMark(c.cloud) + '</span>';
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';

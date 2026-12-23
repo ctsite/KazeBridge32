@@ -15,6 +15,8 @@ This page is the spec of the `dyson` integration (`components/kb_int_dyson`). It
 | Unit ID | `dyson:<serial>`, the serial exactly as Dyson writes it (for example `XXX-XX-XXXXXXXX`). It never changes |
 | Unit settings | `root`, the MQTT topic root (product type with its variant letter, such as `438M`); `ip`, the last address it answered at |
 | Kind | Hot+Cool heaters: `climate`. Every other model: `air_purifier` |
+| Product name | "Purifier" and what the machine does to the air, as Dyson's app names it (user's decision, 2026-12-23): **Purifier Cool**, **Purifier Hot+Cool** for heaters, **Purifier Humidify+Cool** for humidifiers, and **Hot+Cool** for the HF1, which has no filter. The settings page shows it; the home apps show the unit's own name |
+| Model and firmware | From the account's device list (`m`, `f`); the type's usual model where the list has none. Units don't report their firmware over MQTT, so an update of the unit shows after the next sign-in |
 | Units per bridge | 4 at most, each holding one TCP connection ([Sockets](#sockets)) |
 | Kconfig | `KB_INT_DYSON` (depends on `!KB_REDUCED_ONLY`) |
 
@@ -119,7 +121,7 @@ The capabilities follow the keys a unit sends: a unit with no `hact` has no humi
 
 **Purifier fans** (`air_purifier`): power, ten fan levels plus automatic, oscillation as horizontal swing, room temperature, humidity, PM2.5, PM10, VOC, NO₂ and formaldehyde where the unit measures them, and the features night mode, focused airflow and continuous monitoring.
 
-**Hot+Cool heaters** (455, 527 and its variants, 635) are `climate` units, as the person asked: in Apple Home and Matter they appear as air conditioners. Their two modes use Dyson's own words: **heat** heats to the target (`hmod: HEAT`), **cool** moves air only (`hmod: OFF`), as the Dyson app's Cool mode does. They show "heating" while `hsta` is `HEAT` in heat mode, and "cooling" while air moves in cool mode. Both modes share the one target, `hmax`. They have the purifiers' fan levels, oscillation, readings and features too; the HF1 (635), a heater fan without a filter, has no automatic speed.
+**Hot+Cool heaters** (455, 527 and its variants, 635) are `climate` units, as the person asked: in Apple Home and Matter they appear as air conditioners, the only device type there with a heating target and a fan. The settings page names them by their product and never as air conditioners. Their two modes use Dyson's own words: **heat** heats to the target (`hmod: HEAT`), **cool** moves air only (`hmod: OFF`), as the Dyson app's Cool mode does. They show "heating" while `hsta` is `HEAT` in heat mode, and "cooling" while air moves in cool mode. Since nothing is cooled (`cool_air` in the capabilities), the settings page calls that mode "Cool air" and shows no target in it. Both modes share the one target, `hmax`. They have the purifiers' fan levels, oscillation, readings and features too; the HF1 (635), a heater fan without a filter, has no automatic speed.
 
 **Heating safety.** Switching a heater on without choosing a mode sends `hmod: OFF` with the power, as the Dyson app does and homebridge-dyson-pure-cool does by default, so a heater never starts heating unseen. Choosing heat (in Apple Home, Matter, MQTT or the page) turns heating on.
 

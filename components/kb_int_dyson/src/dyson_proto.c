@@ -61,6 +61,18 @@ kb_kind_t dy_kind(const dy_product_t *p)
     return p && (p->flags & DY_HEAT) ? KB_KIND_CLIMATE : KB_KIND_AIR_PURIFIER;
 }
 
+const char *dy_product_name(const dy_product_t *p)
+{
+    if (!p) {
+        return "";
+    }
+    if (p->flags & DY_HEAT) {
+        // The HF1 only heats and moves air: it has no filter to purify it.
+        return p->flags & DY_FAN_ONLY ? "Hot+Cool" : "Purifier Hot+Cool";
+    }
+    return p->flags & DY_HUMID ? "Purifier Humidify+Cool" : "Purifier Cool";
+}
+
 bool dy_listed(const char *category, const char *root)
 {
     // Robots, lamps, hair care, floor care and wearables stay out of the
@@ -448,6 +460,7 @@ void dy_to_kb(const dy_stat_t *s, const dy_product_t *p, kb_state_t *st, kb_caps
         bool running = s->heat ? s->heating : s->fan_moving;
         st->compressor = running ? KB_COMPRESSOR_RUNNING : KB_COMPRESSOR_STOPPED;
         caps->modes = KB_MODE_BIT(KB_MODE_HEAT) | KB_MODE_BIT(KB_MODE_COOL);
+        caps->cool_air = true;
         caps->setpoint_min = 1;
         caps->setpoint_max = 37;
         caps->setpoint_step = 1;

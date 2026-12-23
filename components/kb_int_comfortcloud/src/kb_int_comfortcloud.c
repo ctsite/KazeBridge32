@@ -66,6 +66,7 @@ static const kb_account_decl_t s_account = {
 static const kb_integration_t s_comfortcloud = {
     .id = CC_INTEGRATION_ID,
     .brand = CC_BRAND,
+    .maker = "Panasonic",
     // poll and apply only hand requests to the session task and wait; the
     // TLS work runs there.
     .unit_stack = 4096,

@@ -49,6 +49,9 @@ typedef struct {
 // the variant isn't listed; NULL when the bridge doesn't know it.
 const dy_product_t *dy_product(const char *root);
 kb_kind_t dy_kind(const dy_product_t *p);
+// "Purifier" and what the type does to the air ("Purifier Hot+Cool"), as
+// Dyson's app names its machines; "" for NULL.
+const char *dy_product_name(const dy_product_t *p);
 // Whether discovery lists an account's device: only Dyson's air devices,
 // meaning a product type this table knows, or the manifest's category "ec"
 // (environment care) for one it doesn't. `category` is empty for devices

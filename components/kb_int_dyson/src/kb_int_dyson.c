@@ -698,9 +698,25 @@ static uint32_t text_hash(const char *t)
     return h;
 }
 
+// What the unit is, for the page and the home apps. The account's list says
+// it best; the type's usual model stands in for a missing one. The firmware
+// is the one the list had, as units don't report theirs.
+static void take_details(dy_unit_t *u, const cJSON *d)
+{
+    const char *model = cfg_str(d, "m"), *fw = cfg_str(d, "f");
+    kb_unit_set_info(u->unit, NULL, NULL, DY_PROTOCOL, fw[0] ? fw : NULL,
+                     model[0]  ? model
+                     : u->prod ? u->prod->model
+                               : NULL);
+    kb_unit_set_identity(u->unit, NULL, dy_product_name(u->prod), u->serial);
+}
+
 static esp_err_t connect_unit(dy_unit_t *u, char *err, size_t err_len)
 {
     cJSON *d = account_device(u->serial);
+    if (d) {
+        take_details(u, d); // a new sign-in may have brought a new list
+    }
     const char *pass = cfg_str(d, "p");
     if (!pass[0]) {
         cJSON_Delete(d);
@@ -805,8 +821,10 @@ static esp_err_t dyson_open(kb_unit_t *unit, cJSON *cfg, void **drv)
     dy_stat_init(&u->stat);
     s_units++;
     kb_unit_set_gap(unit, 300);
-    kb_unit_set_info(unit, u->ip[0] ? u->ip : NULL, NULL, DY_PROTOCOL, NULL,
-                     u->prod ? u->prod->model : NULL);
+    kb_unit_set_info(unit, u->ip[0] ? u->ip : NULL, NULL, NULL, NULL, NULL);
+    cJSON *d = account_device(u->serial);
+    take_details(u, d);
+    cJSON_Delete(d);
     *drv = u;
     return ESP_OK;
 }
@@ -930,8 +948,8 @@ static esp_err_t dyson_apply(kb_unit_t *unit, void *drv, const kb_state_t *curre
 
 // ---- Discovery -------------------------------------------------------------------
 
-static void report(const char *serial, const char *root, const char *name, const char *ip, const char *pass,
-                   const char *firmware, kb_found_cb found, void *ctx)
+static void report(const char *serial, const char *root, const char *name, const char *model, const char *ip,
+                   const char *pass, const char *firmware, kb_found_cb found, void *ctx)
 {
     const dy_product_t *p = dy_product(root);
     kb_candidate_t c;
@@ -944,7 +962,8 @@ static void report(const char *serial, const char *root, const char *name, const
     }
     strlcpy(c.protocol, DY_PROTOCOL, sizeof(c.protocol));
     strlcpy(c.ip, ip ? ip : "", sizeof(c.ip));
-    strlcpy(c.model, p ? p->model : root, sizeof(c.model));
+    strlcpy(c.model, model && model[0] ? model : p ? p->model : root, sizeof(c.model));
+    strlcpy(c.product, dy_product_name(p), sizeof(c.product));
     strlcpy(c.firmware, firmware ? firmware : "", sizeof(c.firmware));
     c.kind = dy_kind(p);
     if (!p) {
@@ -999,7 +1018,8 @@ static esp_err_t dyson_discover(uint32_t timeout_ms, kb_found_cb found, void *ct
                 }
             }
         }
-        report(serial, cfg_str(d, "r"), cfg_str(d, "n"), ip, cfg_str(d, "p"), cfg_str(d, "f"), found, ctx);
+        report(serial, cfg_str(d, "r"), cfg_str(d, "n"), cfg_str(d, "m"), ip, cfg_str(d, "p"), cfg_str(d, "f"), found,
+               ctx);
         n++;
     }
     // Units on the network the account doesn't list (or no account yet).
@@ -1023,7 +1043,7 @@ static esp_err_t dyson_discover(uint32_t timeout_ms, kb_found_cb found, void *ct
                 break;
             }
         }
-        report(serial, type, NULL, ip, NULL, NULL, found, ctx);
+        report(serial, type, NULL, NULL, ip, NULL, NULL, found, ctx);
         n++;
     }
     cJSON_Delete(doc);

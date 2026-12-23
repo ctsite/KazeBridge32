@@ -403,6 +403,7 @@ cJSON *kb_core_candidates_json(void)
         cJSON_AddStringToObject(o, "brand", in ? in->brand : "");
         cJSON_AddStringToObject(o, "kind", kb_kind_name(c->kind));
         cJSON_AddStringToObject(o, "name", c->name);
+        add_str_or_null(o, "product", c->product);
         cJSON_AddStringToObject(o, "protocol", c->protocol);
         add_str_or_null(o, "ip", c->ip);
         cJSON_AddStringToObject(o, "status", c->credential_ok ? "ready" : status_name(c->status));
@@ -655,6 +656,9 @@ esp_err_t kb_core_add_units(const char *const *ids, int count, int *n_added)
         cJSON_AddStringToObject(doc, "mac", c->mac);
         cJSON_AddStringToObject(doc, "fw", c->firmware);
         cJSON_AddStringToObject(doc, "model", c->model);
+        if (c->product[0]) {
+            cJSON_AddStringToObject(doc, "product", c->product);
+        }
         cJSON_AddBoolToObject(doc, "cloud", c->cloud);
         cJSON_AddItemToObject(doc, "cfg", c->cfg ? cJSON_Duplicate(c->cfg, true) : cJSON_CreateObject());
         if (kb_settings_save(key, doc) != ESP_OK) {
@@ -675,7 +679,7 @@ esp_err_t kb_core_add_units(const char *const *ids, int count, int *n_added)
         u->integ = idx >= 0 ? g_core.integ[idx] : NULL;
         u->info.supported = u->integ != NULL;
         if (u->integ) {
-            strlcpy(u->info.brand, u->integ->brand, sizeof(u->info.brand));
+            core_unit_brand(u);
         }
         g_core.units[g_core.n_units++] = u;
         if (g_core.started) {

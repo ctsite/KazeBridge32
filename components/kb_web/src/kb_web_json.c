@@ -130,6 +130,7 @@ cJSON *json_unit_summary(const kb_unit_info_t *u)
     cJSON_AddStringToObject(o, "name", u->name);
     cJSON_AddStringToObject(o, "brand", u->brand[0] ? u->brand : u->integration);
     cJSON_AddStringToObject(o, "kind", kb_kind_name(u->kind));
+    add_str_or_null(o, "product", u->product);
     cJSON_AddStringToObject(o, "protocol", u->protocol);
     cJSON_AddBoolToObject(o, "cloud", u->cloud || u->health.via_cloud);
     cJSON_AddBoolToObject(o, "supported", u->supported);
@@ -151,6 +152,7 @@ cJSON *json_unit_summary(const kb_unit_info_t *u)
     } else {
         cJSON_AddNullToObject(o, "silent_s");
     }
+    cJSON_AddBoolToObject(o, "cool_air", u->caps.cool_air);
     if (u->supported && u->state_valid) {
         cJSON_AddItemToObject(o, "state", state_json(u));
     } else {

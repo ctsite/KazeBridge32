@@ -43,6 +43,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "kb_core.h"
+#include "kb_identity.h"
 #include "kb_net.h"
 #include "kb_settings.h"
 
@@ -292,6 +293,8 @@ struct mt_unit_t {
     uint32_t shape;       // the thermostat's modes and limits when built
     uint16_t out_ep;      // its outdoor temperature sensor's endpoint, 0 = none
     bool out_full;        // refused one for want of endpoints (logged once)
+    bool has_fw;          // the endpoint was built with a firmware version
+    uint32_t details;     // the unit's details as last reported (kb_identity_hash)
     kb_state_t state;
 };
 
@@ -601,12 +604,24 @@ static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u, uint16_t 
     }
     cluster_t *info = cluster::get(ep, BridgedDeviceBasicInformation::Id);
     if (info) {
+        namespace attrs = cluster::bridged_device_basic_information::attribute;
         char name[33];
-        strlcpy(name, u->name, sizeof(name));
-        cluster::bridged_device_basic_information::attribute::create_node_label(info, name, strlen(name));
-        char vendor[33];
-        strlcpy(vendor, u->brand[0] ? u->brand : u->integration, sizeof(vendor));
-        cluster::bridged_device_basic_information::attribute::create_vendor_name(info, vendor, strlen(vendor));
+        kb_utf8_cut(name, sizeof(name), u->name);
+        attrs::create_node_label(info, name, strlen(name));
+        // The device's own details. Its version as it writes it; a unit
+        // that gives none has no such attribute (unlike in HomeKit, it is
+        // optional here).
+        kb_identity_t id;
+        kb_unit_identity(u, &id);
+        attrs::create_vendor_name(info, id.maker, strlen(id.maker));
+        attrs::create_product_name(info, id.model, strlen(id.model));
+        attrs::create_serial_number(info, id.serial, strlen(id.serial));
+        m->has_fw = id.firmware[0] != '\0';
+        if (m->has_fw) {
+            attrs::create_software_version_string(info, id.firmware, strlen(id.firmware));
+        }
+        m->details = kb_identity_hash(&id);
+        ESP_LOGI(TAG, "%s: maker %s, model %s, firmware %s", u->name, id.maker, id.model, m->has_fw ? id.firmware : "unknown");
     }
 
     if (u->kind == KB_KIND_AIR_PURIFIER) {
@@ -680,20 +695,6 @@ static uint32_t shape_of(const kb_unit_info_t *u)
     return h | 1u;
 }
 
-// At most n - 1 bytes of s, never cutting a character in two.
-static void utf8_cut(char *out, size_t n, const char *s)
-{
-    size_t len = strlen(s);
-    if (len >= n) {
-        len = n - 1;
-        while (len && ((unsigned char)s[len] & 0xC0) == 0x80) {
-            len--;
-        }
-    }
-    memcpy(out, s, len);
-    out[len] = '\0';
-}
-
 // A part's UniqueID: the part's name, then the unit's ID, or a hash of it
 // where both don't fit in 32 characters, so two parts never share one.
 static void part_unique_id(const char *part, const char *id, char *out, size_t n)
@@ -743,7 +744,7 @@ static void outdoor_add(mt_unit_t *m, const kb_unit_info_t *u)
         // an English one, as the unit's other names.
         char full[KB_NAME_LEN + 40], name[33];
         snprintf(full, sizeof(full), "%s %s", u->name, u->caps.name_outdoor[0] ? u->caps.name_outdoor : "Outdoor");
-        utf8_cut(name, sizeof(name), full);
+        kb_utf8_cut(name, sizeof(name), full);
         cluster::bridged_device_basic_information::attribute::create_node_label(info, name, strlen(name));
     }
     endpoint::temperature_sensor::config_t tc;
@@ -832,7 +833,8 @@ static void add_unit(const kb_unit_info_t *u)
 // when a poll first finds a unit's energy meter (the first start of a
 // version that reads it), with the Electrical Sensor parts, once, since a
 // meter that goes missing later leaves them in place; and when the
-// thermostat's modes or limits change (shape_of).
+// thermostat's modes or limits change (shape_of); and when a unit first
+// gives its firmware version, which the endpoint was built without.
 static bool rebuild(int i, const kb_unit_info_t *u, bool for_energy)
 {
     mt_unit_t *m = s_units[i];
@@ -980,17 +982,46 @@ static bool outdoor_wanted(const kb_unit_info_t *u, const mt_unit_t *m)
             (kb_platform_parts(kb_matter_platform(), u->kind, &u->caps, u->show_on, u->show_off) & KB_SHOW_OUTDOOR));
 }
 
+// The unit's details where they changed (a device updated, or details first
+// read by a poll).
+static void push_details(mt_unit_t *m, const kb_unit_info_t *u)
+{
+    kb_identity_t id;
+    kb_unit_identity(u, &id);
+    uint32_t hash = kb_identity_hash(&id);
+    if (hash == m->details) {
+        return;
+    }
+    m->details = hash;
+    namespace Attr = BridgedDeviceBasicInformation::Attributes;
+    const struct {
+        uint32_t attr;
+        char *text;
+    } parts[] = {{Attr::VendorName::Id, id.maker},
+                 {Attr::ProductName::Id, id.model},
+                 {Attr::SerialNumber::Id, id.serial},
+                 {Attr::SoftwareVersionString::Id, id.firmware}};
+    for (const auto &p : parts) {
+        if (p.attr != Attr::SoftwareVersionString::Id || p.text[0]) {
+            report(m->ep, BridgedDeviceBasicInformation::Id, p.attr, esp_matter_char_str(p.text, strlen(p.text)));
+        }
+    }
+}
+
 // The unit's state to its endpoints: the unit's, built again first when its
-// energy meter has just appeared or its thermostat changed, and its outdoor
-// sensor's, added or removed as the person chose.
+// energy meter has just appeared, its thermostat changed or it first gave
+// its firmware version, and its outdoor sensor's, added or removed as the
+// person chose.
 static void refresh(int i, const kb_unit_info_t *u)
 {
     mt_unit_t *m = s_units[i];
     bool energy = u->state_valid && u->caps.energy && !m->energy && !m->rebuilt;
     bool shape = u->caps_known && shape_of(u) != m->shape;
-    if ((energy || shape) && !rebuild(i, u, energy)) {
+    bool firmware = u->firmware[0] && !m->has_fw;
+    if ((energy || shape || firmware) && !rebuild(i, u, energy)) {
         return;
     }
+    push_details(m, u);
     bool out = outdoor_wanted(u, m);
     if (out && !m->out_ep) {
         outdoor_add(m, u);

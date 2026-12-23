@@ -571,6 +571,9 @@ static esp_err_t melec_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_ca
     if (u->st.app_ver[0]) {
         kb_unit_set_info(unit, NULL, NULL, NULL, u->st.app_ver, NULL);
     }
+    if (u->st.serial[0]) {
+        kb_unit_set_identity(unit, NULL, NULL, u->st.serial);
+    }
     melec_status_t st = shown_status(u);
     melec_to_kb(&st, u->wide, state, caps);
     caps->power_meter = u->meter_seen;

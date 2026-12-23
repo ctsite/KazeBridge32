@@ -628,7 +628,8 @@ static void handle_reply(ex_session_t *S, const ex_msg_t *m)
                 ex_info_t info;
                 ex_status_t st;
                 ex_parse_get(m->data, &info, &st);
-                if (!d->info_valid || strcmp(info.model, d->info.model) || strcmp(info.firmware, d->info.firmware)) {
+                if (!d->info_valid || strcmp(info.model, d->info.model) || strcmp(info.firmware, d->info.firmware) ||
+                    strcmp(info.brand, d->info.brand)) {
                     d->info_pending = true;
                 }
                 d->info = info;
@@ -1346,6 +1347,7 @@ esp_err_t ex_unit_open(kb_unit_t *unit, const char *device, ex_unit_t **out)
     kb_unit_set_info(unit, NULL, info_valid && info.mac[0] ? info.mac : NULL, EX_PROTOCOL_NAME,
                      info_valid && info.firmware[0] ? info.firmware : NULL,
                      info_valid && info.model[0] ? info.model : NULL);
+    kb_unit_set_identity(unit, info_valid && info.brand[0] ? info.brand : NULL, NULL, NULL);
     *out = u;
     return ESP_OK;
 }
@@ -1424,6 +1426,7 @@ static esp_err_t poll_done(ex_unit_t *u, bool info, const ex_info_t *i, bool onl
     if (info) {
         kb_unit_set_info(u->unit, NULL, i->mac[0] ? i->mac : NULL, NULL, i->firmware[0] ? i->firmware : NULL,
                          i->model[0] ? i->model : NULL);
+        kb_unit_set_identity(u->unit, i->brand[0] ? i->brand : NULL, NULL, NULL);
     }
     kb_unit_set_via_cloud(u->unit, true);
     if (!online) {

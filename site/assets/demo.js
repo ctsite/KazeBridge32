@@ -66,6 +66,10 @@
       outdoor: false, humidity: true, setpoint_min: 1, setpoint_max: 37, setpoint_step: 1,
       features: ['night', 'focus', 'monitor'], pm25: true, pm10: true, voc: true, no2: true, hcho: false}
   };
+  var DYSON_IS = {air_purifier: ['Purifier Cool', 'TP09'], climate: ['Purifier Hot+Cool', 'HP09']};
+  // What Dyson's app calls the device, and its model; other brands' names
+  // are their models, which the demo's devices don't have.
+  function whatIs(integ, kind) { return integ === 'dyson' ? DYSON_IS[kind] : [null, '']; }
   function dyson(power, mode, sp, room, fan, extra) {
     var s = climate(power, mode, sp, room, fan);
     s.outdoor = null;
@@ -219,7 +223,7 @@
   function candFrom(i) {
     var w = wayOf(i), d = DEVICES[i], integ = d[0].split(':')[0];
     return {id: d[0], integration: integ, brand: BRAND[integ], kind: d[2], name: nameOf(d), protocol: w[0],
-      ip: w[2], status: d[6] ? 'unsupported' : 'ready', credential: null, credential_ok: false,
+      product: whatIs(integ, d[2])[0], ip: w[2], status: d[6] ? 'unsupported' : 'ready', credential: null, credential_ok: false,
       reason: d[6] || null, cloud: w[1], added: !!unit(d[0])};
   }
   function unit(id) {
@@ -252,6 +256,7 @@
   }
   function summary(u) {
     var s = {}, ks = ['id', 'name', 'brand', 'kind', 'protocol', 'cloud', 'supported', 'reason', 'health', 'errors_today', 'state'];
+    s.product = whatIs(u.integration, u.kind)[0]; s.cool_air = u.integration === 'dyson' && u.kind === 'climate';
     for (var i = 0; i < ks.length; i++) s[ks[i]] = clone(u[ks[i]]);
     s.updated_s = Math.max(0, Math.round((now() - u.last_ok) / 1000));
     s.silent_s = null;
@@ -259,7 +264,7 @@
   }
   function detail(u) {
     var d = summary(u);
-    d.ip = u.ip; d.mac = u.mac; d.firmware = u.firmware; d.model = ''; d.integration = u.integration;
+    d.ip = u.ip; d.mac = u.mac; d.firmware = u.firmware; d.model = whatIs(u.integration, u.kind)[1]; d.integration = u.integration;
     d.updated_at = Math.floor(u.last_ok / 1000); d.resp_ms = u.resp_ms; d.last_error = null; d.last_error_s = null;
     d.mqtt_topic = u.mqtt_topic; d.caps = caps(u); d.show = showParts(u);
     if (u.integration === 'daikin' && (u.kind || 'climate') === 'climate') d.cool_only = !!u.cool_only;

@@ -403,8 +403,52 @@ function callbacks() {
   }
 }
 
+// A Dyson Hot+Cool is a climate unit whose cool mode only moves air: the
+// page names the product, and never calls it cooling or an air conditioner.
+function products() {
+  const state = (mode) => ({power: true, mode, setpoint: 22, room: 24, fan: '4', swing_h: false, features: {}});
+  const hot = (mode) => ({id: 'dyson:X', integration: 'dyson', name: 'Heater', brand: 'Dyson', kind: 'climate', protocol: 'Dyson',
+    product: 'Purifier Hot+Cool', model: 'HP04', cool_air: true, supported: true, health: 'online', updated_s: 1, errors_today: 0,
+    state: state(mode), show: {}, caps: {modes: ['heat', 'cool'], mode_names: [], fan: ['auto', '1', '2', '3', '4'], features: [],
+      setpoint_min: 1, setpoint_max: 37, setpoint_step: 1, swing_h: true}});
+  const ac = {id: 'daikin:X', integration: 'daikin', name: 'AC', brand: 'Daikin', kind: 'climate', protocol: 'DSIOT', product: null,
+    model: 'RA', cool_air: false, supported: true, health: 'online', updated_s: 1, errors_today: 0, state: state('cool'), show: {},
+    caps: hot().caps};
+  const draw = (u, list) => {
+    const p = load({});
+    p.S.info = info();
+    p.S.bridge = {platform: 'homekit', heap_free: 1, heap_min: 1, uptime_s: 1};
+    p.S.units = [u];
+    p.S.ud = u;
+    return [p, list ? p.V.status() : p.V.unit()];
+  };
+  for (const platform of ['homekit', 'matter']) {
+    const [p] = draw(hot('cool'));
+    p.S.info.platform = platform;
+    const h = p.V.unit();
+    ok(h.includes(p.T('presAs') + '</span><span class="v">Heater<'), `${platform}: the home app shows a unit by its own name, not its product's`);
+    ok(h.includes('Purifier Hot+Cool') && h.includes('HP04'), `${platform}: its page names the product and the model`);
+  }
+  let [p, h] = draw(hot('cool'));
+  ok(h.includes(p.T('doing.air')) && !h.includes('Cooling to'), 'its cool mode is air, without a target');
+  ok(/data-a="step"[^>]*disabled/.test(h), 'and the target can\'t be set in it');
+  [p, h] = draw(hot('heat'));
+  ok(h.includes('Heating to 22') && !/data-a="step"[^>]*disabled/.test(h), 'its heat mode has a target');
+  [p, h] = draw(hot('cool'), true);
+  ok(h.includes('Purifier Hot+Cool') && !h.includes(p.T('unitsHd')) && !h.includes('Cooling'), 'the device list names it and calls nothing an air conditioner');
+  [p, h] = draw(ac);
+  ok(h.includes('Cooling to 22') && h.includes(p.T('presAs') + '</span><span class="v">AC<') && h.includes('>RA<'), 'an air conditioner still cools to its target');
+  ok(h.includes(p.T('ck.id')) && !h.includes(p.T('ck.mac')), 'a unit without a MAC address has its device ID there');
+  [p, h] = draw(Object.assign({}, ac, {mac: '02:00:00:00:00:01'}));
+  ok(h.includes('02:00:00:00:00:01') && !h.includes(p.T('ck.id')), 'and one with it has that alone');
+  [p, h] = draw(ac, true);
+  ok(h.includes(p.T('unitsHd')) && h.includes('DSIOT'), 'and is listed as one, by its protocol');
+  ok(p.candRow(dev('dyson', {product: 'Purifier Cool'})).includes('Purifier Cool'), 'the search names the product too');
+}
+
 (async () => {
   rows();
+  products();
   await signInAgain();
   await codes();
   await locked();

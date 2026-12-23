@@ -133,13 +133,17 @@ function unitNote(u) {
   return s + ' · ' + ago('upd', u.updated_s + since(u.rx)) + (u.errors_today ? ' · ' + tn('errs', u.errors_today) : '');
 }
 function join(a) { return a.filter(function (x) { return x; }).join(' · '); }
+// The mode of a climate unit, as the texts name it. Some units' cool mode
+// only moves air (Dyson's Hot+Cool): "air", which has no target.
+function modeKey(u, m) { return m === 'cool' && u.cool_air ? 'air' : m; }
 // What a unit is doing: "Cooling to 26°", "Off", the other kinds' mode.
-function doing(k, s) {
+function doing(u, s) {
+  var k = u.kind;
   if (s.power === false) return t('actOff');
   if (k === 'dehumidifier') return s.target_humidity != null ? t('dryTo', {n: num(s.target_humidity)}) : s.mode_name || t('actOn');
   if (k === 'air_purifier') return s.mode_name || t('actOn');
   if (k === 'ventilator' || k === 'fan') return join([s.mode_name || t('actOn'), s.fan != null ? fanText(s.fan) : '']);
-  var m = s.mode, sp = s.setpoint;
+  var m = modeKey(u, s.mode), sp = s.setpoint;
   if (!m) return t('actOff');
   return sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? te('to.', m, {t: num(sp)}) : te('doing.', m);
 }
@@ -177,19 +181,19 @@ function enRow(s, c) {
 // "Cooling to 26° · Room 27.5°" and the other kinds' equivalents.
 function activity(u) {
   var s = u.state;
-  return s ? join([doing(u.kind, s), readings(u.kind, s)]) : t('noState');
+  return s ? join([doing(u, s), readings(u.kind, s)]) : t('noState');
 }
 
 function unitRow(u) {
   var h = health(u);
   return '<button type="button" class="r" data-a="nav" data-v="#unit/' + esc(enc(u.id)) + '"><span class="dot c-' + h + '"></span><span class="tx">' +
-    '<span class="nm"><span class="t1 el"' + langAttr(u.name) + '>' + esc(u.name) + '</span><span class="pr">' + esc(u.protocol || u.brand || '') + cloudMark(u.cloud) + '</span></span>' +
+    '<span class="nm"><span class="t1 el"' + langAttr(u.name) + '>' + esc(u.name) + '</span><span class="pr">' + esc(u.product || u.protocol || u.brand || '') + cloudMark(u.cloud) + '</span></span>' +
     '<span class="t2">' + esc(u.supported === false ? unsupWord(u) : activity(u)) + '</span><span class="t3 x-' + h + '">' + esc(unitNote(u)) + '</span></span>' + CHEV + '</button>';
 }
 
 V.status = function () {
   var b = S.bridge, us = S.units || [];
-  var allAc = us.every(function (u) { return !u.kind || u.kind === 'climate'; });
+  var allAc = us.every(function (u) { return (!u.kind || u.kind === 'climate') && !u.product; });
   var h = '<div class="hdr"><h1 class="big">' + T('statusTitle') + '</h1><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
     T(S.wsUp ? 'live' : 'notLive') + '</span></div>' +
     (adm() === 'set' ? '' : '<div class="alert w wr"><span class="warn">' + ic('lock', 22) + '</span><span class="tx">' + T('noPwAlert') +
@@ -373,17 +377,17 @@ function controls(u) {
   var r = u.state, run = live && r.power !== false, spn = kindGlyph(k, u.integration) === 'fan';
   var h = '<div class="cs top"><span class="ct' + (run ? ' on' + (cl && (r.mode === 'heat' || r.activity === 'heating') ? ' warm' : '') + (spn ? ' spn' : '') : '') + '"' +
     (run && spn ? ' style="--d:' + fanDur(c.fan, r.fan) + '"' : '') + '>' + kindIcon(k, cl ? 32 : 26, u.integration) + '</span>' +
-    '<span class="tx"><span class="t1">' + esc(u.state ? doing(k, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="polite">' + sub + '</span></span>' +
+    '<span class="tx"><span class="t1">' + esc(u.state ? doing(u, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="polite">' + sub + '</span></span>' +
     '<button type="button" class="pwr" role="switch" data-a="power" aria-label="' + T('st.power') + '" aria-checked="' + (u.state ? s.power !== false : false) + '"' +
     dis(!live) + '>' + ic('power', 24) + '</button></div>';
   if (cl) {
-    var m = s.mode, sp = m === 'dry' || m === 'fan' ? null : s.setpoint, can = on && sp != null, rg = c.setpoint_max > c.setpoint_min;
+    var m = s.mode, sp = m === 'dry' || m === 'fan' || modeKey(u, m) === 'air' ? null : s.setpoint, can = on && sp != null, rg = c.setpoint_max > c.setpoint_min;
     h += '<div class="cs spr' + (can ? '' : ' dim') + '">' + stepBtn(-1, 'minus', 'spDown', !can || rg && sp <= c.setpoint_min) +
       '<span class="spv m-' + esc(m) + '"><b aria-live="polite">' + (sp != null ? deg(sp) : '—') + '</b><span>' + T('spLbl') + '</span></span>' +
       stepBtn(1, 'plus', 'spUp', !can || rg && sp >= c.setpoint_max) + '</div>';
   }
   var modes = (cl ? c.modes : c.mode_names) || [];
-  if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', x); });
+  if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', modeKey(u, x)); });
   if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on, cl && run);
   if (c.swing_v || c.swing_h) h += swingRow(c, s, !on, k === 'fan' || k === 'air_purifier');
   if (airList(c).length > 1) h += airRow(s, c);
@@ -416,7 +420,7 @@ function featRow(list, cur, off) {
 // temperature, as a sensor of its own, and only once it is turned on.
 function presCard(u) {
   var mt = S.info.platform === 'matter', sh = u.show || {}, names = Object.keys(sh), app = t(mt ? 'appMtName' : 'appHk');
-  var h = row(t('presAs'), te(mt ? 'mtAs.' : 'hkAs.', u.kind));
+  var h = row(t('presAs'), u.name);
   names.forEach(function (x) {
     var on = S.shPend && S.shPend.id === u.id && x in S.shPend.v ? S.shPend.v[x] : sh[x];
     h += '<div class="f"><label for="sh-' + esc(x) + '">' + esc(te('show.', x)) + '</label>' + sw(on, 'show', x, null, 'sh-' + x) + '</div>';
@@ -501,7 +505,7 @@ V.unit = function () {
   if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
   else html += controls(u) + '<p class="note">' + T('findHint') + '</p>' + (u.cool_only != null ? coolCard(u) : '') +
     (platHides(u.kind) || !S.info.platform ? '' : presCard(u));
-  html += hd(t('connHd')) + card(row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + row(t('ck.mac'), u.mac) + row(t('ck.afw'), u.firmware) +
+  html += hd(t('connHd')) + card((u.product ? row(t('ck.product'), u.product) : '') + (u.model ? row(t('ck.model'), u.model) : '') + row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + (u.mac ? row(t('ck.mac'), u.mac) : row(t('ck.id'), u.id.slice(u.id.indexOf(':') + 1))) + row(t('ck.afw'), u.firmware) +
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +
     row(t('ck.lastErr'), u.last_error ? u.last_error + (u.last_error_s != null ? ' (' + ago('agoAt', u.last_error_s + el) + ')' : '') : t('noErr'), u.last_error ? bad || 'warn' : '') +

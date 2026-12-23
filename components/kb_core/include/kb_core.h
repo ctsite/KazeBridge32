@@ -53,6 +53,9 @@ typedef struct {
     char mac[KB_MAC_LEN];
     char firmware[KB_FW_LEN];
     char model[KB_MODEL_LEN];
+    char maker[KB_BRAND_LEN];    // the manufacturer, which the brand may not name
+    char product[KB_PRODUCT_LEN]; // what the maker's app calls it, or ""; for the settings page only
+    char serial[KB_SERIAL_LEN];  // as the device or its service gives it, or ""
     char mqtt[33];               // ASCII topic part, fixed when the unit was added
     uint16_t aid;                // HomeKit accessory ID, stable
     uint16_t endpoint;           // Matter endpoint ID, stable
@@ -68,6 +71,19 @@ typedef struct {
     kb_health_t health;
     uint32_t show_on, show_off;  // parts the person turned on or off (KB_SHOW_*)
 } kb_unit_info_t;
+
+// What the home apps show about the unit itself: manufacturer, model,
+// serial number, and the device's own firmware version ("" when it gives
+// none), each as long as Matter allows.
+typedef struct {
+    char maker[33];
+    char model[33];
+    char serial[33];
+    char firmware[KB_FW_LEN];
+} kb_identity_t;
+void kb_unit_identity(const kb_unit_info_t *u, kb_identity_t *out);
+// Changes when any of it does. Never 0.
+uint32_t kb_identity_hash(const kb_identity_t *id);
 
 // The parts the platforms show for a unit beside its main service.
 static inline uint32_t kb_unit_shows(const kb_unit_info_t *u)

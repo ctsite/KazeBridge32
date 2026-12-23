@@ -76,6 +76,7 @@ static const kb_account_decl_t s_account = {
 static const kb_integration_t s_airmon = {
     .id = AM_INTEGRATION_ID,
     .brand = "AIRMON",
+    .maker = "Mitsubishi Heavy Industries",
     // poll and apply only leave requests for the session task and wait;
     // the TLS work runs there.
     .unit_stack = 4096,

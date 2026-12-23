@@ -412,6 +412,7 @@ class Bridge:
             out.append({
                 "id": cid, "integration": integration, "brand": brand,
                 "kind": kinds.get(cid.split(":")[1], "climate"), "name": name, "protocol": proto, "ip": ip,
+                "product": DYSON.get(cid, {}).get("product"),
                 "status": status, "credential": cred, "credential_ok": False,
                 "reason": {"daikin": "cloud_only", "melec": "unsupported_type"}.get(integration) if status == "unsupported" else None,
                 "cloud": cloud, "added": False,
@@ -476,6 +477,8 @@ class Bridge:
                     "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug)}
         return {
             "caps": caps if dyson else None, "show": {},
+            "product": dyson["product"] if dyson else None, "model": dyson["model"] if dyson else "",
+            "cool_air": bool(dyson) and kind == "climate",
             "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
             "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "reason": None, "health": "online",
             "last_ok": now() - 5 - n * 3, "errors_today": 0, "state": state,
@@ -488,7 +491,8 @@ class Bridge:
         t = now()
         last = u.get("last_ok")
         s = {k: u.get(k) for k in ("id", "name", "brand", "kind", "protocol", "cloud", "supported", "reason",
-                                   "health", "errors_today", "state")}
+                                   "health", "errors_today", "state", "product")}
+        s["cool_air"] = bool(u.get("cool_air"))
         s["updated_s"] = int(t - last) if last else None
         s["silent_s"] = int(t - (last or self.started)) if u.get("health") == "offline" else None
         if s["errors_today"] and s["health"] == "online":
@@ -498,7 +502,8 @@ class Bridge:
     def detail(self, u):
         d = self.summary(u)
         d.update({
-            "ip": u.get("ip"), "mac": u.get("mac"), "firmware": u.get("firmware"), "model": "",
+            "ip": u.get("ip"), "mac": u.get("mac"), "firmware": u.get("firmware"),
+            "model": u.get("model") or "",
             "integration": u.get("integration"), "updated_at": int(u["last_ok"]) if u.get("last_ok") else None,
             "resp_ms": u.get("resp_ms") if u.get("health") != "offline" else None,
             "last_error": u.get("last_error"), "last_error_s": 3600 if u.get("last_error") else None,
@@ -782,6 +787,7 @@ DYSON_REGIONS = ("AE,AT,AU,BE,CA,CH,CZ,DE,DK,ES,FI,FR,GB,HK,HR,HU,ID,IE,IL,IN,IT
 DYSON_FAN = ["auto"] + [str(n) for n in range(1, 11)]
 DYSON = {
     "dyson:mock-tp-0001": {
+        "product": "Purifier Cool", "model": "TP04",
         "state": {"power": True, "mode": None, "mode_name": None, "setpoint": None, "room": 24.6, "outdoor": None,
                   "humidity": 58, "target_humidity": None, "fan": "auto", "swing_v": False, "swing_h": True,
                   "activity": "fan", "pm25": 9, "pm10": 6, "voc": 0.4, "no2": 1.1, "hcho": 0.002,
@@ -791,6 +797,7 @@ DYSON = {
                  "pm10": True, "voc": True, "no2": True, "hcho": True, "show_default": ["temp", "humidity", "air"]},
     },
     "dyson:mock-hp-0002": {
+        "product": "Purifier Hot+Cool", "model": "HP04",
         "state": {"power": True, "mode": "heat", "mode_name": None, "setpoint": 22, "room": 20.5, "outdoor": None,
                   "humidity": 46, "target_humidity": None, "fan": "4", "swing_v": False, "swing_h": False,
                   "activity": "heating", "pm25": 5, "pm10": 3, "voc": 0.2, "no2": 0.6, "tank_full": False,
