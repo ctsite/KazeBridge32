@@ -103,6 +103,8 @@ function num(x) {
 }
 function deg(x) { return num(x) + '°'; }
 function kb(b) { return b == null ? '—' : t('u.kb', {n: Math.round(b / 1024)}); }
+// A part of the memory, and how much of all of it that is.
+function kbOf(b, all) { return b == null || !all ? kb(b) : t('memV', {v: kb(b), p: Math.floor(b * 100 / all)}); }
 function mb(b) { return b == null ? '—' : t('u.mb', {n: num(b / 1048576)}); }
 function dur(s) {
   s = Math.max(0, Math.floor(s || 0));

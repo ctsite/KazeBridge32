@@ -292,6 +292,7 @@ cJSON *json_bridge_status(void)
     add_str_or_null(o, "rssi_level", rssi_level_or_null(rssi));
     cJSON_AddNumberToObject(o, "heap_free", esp_get_free_heap_size());
     cJSON_AddNumberToObject(o, "heap_min", esp_get_minimum_free_heap_size());
+    cJSON_AddNumberToObject(o, "heap_total", heap_caps_get_total_size(MALLOC_CAP_DEFAULT));
     add_str_or_null(o, "platform", kb_platform_chosen());
     cJSON_AddNumberToObject(o, "controllers", json_controllers());
     cJSON_AddStringToObject(o, "mqtt", kb_mqtt_state_name(kb_mqtt_state()));
@@ -468,6 +469,7 @@ cJSON *json_bridge_info(void)
     cJSON *mem = cJSON_AddObjectToObject(o, "memory");
     cJSON_AddNumberToObject(mem, "heap_free", esp_get_free_heap_size());
     cJSON_AddNumberToObject(mem, "heap_min", esp_get_minimum_free_heap_size());
+    cJSON_AddNumberToObject(mem, "heap_total", heap_caps_get_total_size(MALLOC_CAP_DEFAULT));
     cJSON_AddNumberToObject(mem, "heap_largest", heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
     if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) {
         cJSON_AddNumberToObject(mem, "psram_free", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
@@ -551,8 +553,8 @@ char *text_bridge_debug(void)
            (int)kb_json_num(hw, "flash", 0), (int)kb_json_num(hw, "psram", 0));
     sb_add(&sb, "Uptime: %d s, restart reason %s, boot %d\n", (int)kb_json_num(run, "uptime_s", 0),
            kb_json_str(run, "restart_reason", "?"), (int)kb_json_num(run, "boot_count", 0));
-    sb_add(&sb, "Heap: free %d, min %d, largest %d\n", (int)kb_json_num(mem, "heap_free", 0),
-           (int)kb_json_num(mem, "heap_min", 0), (int)kb_json_num(mem, "heap_largest", 0));
+    sb_add(&sb, "Heap: free %d of %d, min %d, largest %d\n", (int)kb_json_num(mem, "heap_free", 0),
+           (int)kb_json_num(mem, "heap_total", 0), (int)kb_json_num(mem, "heap_min", 0), (int)kb_json_num(mem, "heap_largest", 0));
     sb_add(&sb, "Wi-Fi: signal %s, channel %s, hotspot %s\n", num_or_dash(t1, sizeof(t1), net, "rssi", " dBm"),
            num_or_dash(t2, sizeof(t2), net, "channel", ""),
            kb_json_bool(net, "hotspot", false) ? "on" : "off");

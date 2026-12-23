@@ -313,7 +313,7 @@
       edition: 'full', edition_reason: null};
   }
   function bridgeSummary() {
-    return {version: B.fw.version, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384,
+    return {version: B.fw.version, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384, heap_total: 307200,
       platform: B.platform, controllers: ctl(), mqtt: mqttState(), hotspot: false};
   }
   function bridgeInfo() {
@@ -324,7 +324,7 @@
         boot_count: B.boot, clock_synced: true, brownouts: 0, brownout_at: null},
       hardware: {chip: 'ESP32', revision: '3.1', cores: 2, mhz: 240, flash: 8388608, psram: 4194304, mac: '02:00:00:00:0a:1b',
         bridge_id: ID},
-      memory: {heap_free: heap(), heap_min: 144384, heap_largest: 110592, psram_free: 3900000},
+      memory: {heap_free: heap(), heap_min: 144384, heap_total: 307200, heap_largest: 110592, psram_free: 3900000},
       network: {ssid: L.ssid, rssi: rssi(), rssi_level: 'good', channel: 6, bssid: '02:00:00:00:00:01', hostname: HOST,
         ip: IP, netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1', hotspot: false},
       services: {platform: B.platform, controllers: ctl(),

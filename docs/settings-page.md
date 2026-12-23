@@ -31,7 +31,7 @@ An account the bridge can no longer sign in to puts an alert above the list: "Si
 | Firmware | `0.4.1` |
 | Uptime | 2 d 4 h 13 min |
 | Wi-Fi signal | -58 dBm, good |
-| Free memory | 180 KB (lowest 141 KB) |
+| Free memory | 180 KB (60%, lowest 141 KB) |
 | Platform | Apple Home, 2 controllers / Matter, 2 ecosystems |
 | MQTT | Connected / Connecting… / Off |
 
@@ -85,7 +85,7 @@ Cards at the top, each with its own "Save" button right under it where it has on
 | Firmware | Version and running slot (`0.4.1`, slot `ota_0`). Build date and time. ESP-IDF version. `esp-matter` and `esp-homekit-sdk` versions. Image size against the app slot size, so the room left for future versions shows. Last, a link to the project site ([Firmware](#firmware)) |
 | Running | Uptime (2 d 4 h 13 min). Started: date and time of the last start, or "clock not synced" before SNTP has synced. Last restart reason. Boot count. Low-voltage restarts, only when there were any. Clock: synced or not |
 | Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. Edition: "Full", or "Reduced (no PSRAM)" or "Reduced (4 MB flash)", with a line on what a reduced bridge controls ([architecture.md](architecture.md#full-and-reduced-bridges)). MAC address (the base MAC), with the bridge ID taken from it |
-| Memory | Free heap, lowest since start, largest free block. Free PSRAM, when there is PSRAM |
+| Memory | Free heap and the lowest since start, each with its share of the whole heap, and the largest free block. Free PSRAM with its share, when there is PSRAM. With PSRAM the heap is both kinds of memory together |
 | Network | Wi-Fi network, signal (dBm and level), channel, BSSID. Hostname, as the bridge actually got it. IP address, subnet mask, gateway, DNS server, and whether they are automatic (DHCP) or static. Setup hotspot: on or off |
 | Services | Platform, with controllers or ecosystems. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
 

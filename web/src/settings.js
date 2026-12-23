@@ -204,7 +204,7 @@ V.status = function () {
     link(t('addDevices'), 'nav', '#add', '', ic('plus', 22)), 't0') + accountRows();
   var plats = (S.info.platforms || []).length > 1, other = b.platform === 'matter' ? 'homekit' : 'matter';
   h += hd(t('bridgeHd')) + card(row(t('bk.fw'), b.version) + row(t('bk.up'), dur(b.uptime_s + since(b.rx))) +
-    row(t('bk.rssi'), rssiText(b.rssi, lvlOf(b.rssi))) + row(t('bk.heap'), t('heapV', {v: kb(b.heap_free), m: kb(b.heap_min)})) +
+    row(t('bk.rssi'), rssiText(b.rssi, lvlOf(b.rssi))) + row(t('bk.heap'), t('heapV', {v: kb(b.heap_free), p: Math.floor(b.heap_free * 100 / b.heap_total), m: kb(b.heap_min)})) +
     row(t('bk.plat'), platText(b.platform, b.controllers)) + row(t('bk.mqtt'), te('mq.', b.mqtt || 'off')) +
     (b.platform ? link(t('pairCode'), 'nav', '#pairing') : '') +
     (plats && b.platform ? link(t('switchTo', {to: t('pn.' + other)}), 'platAsk') : '') +
@@ -734,8 +734,8 @@ V.info = function () {
   if (ru.brownouts) h += '<div class="alert w"><span class="warn">' + ic('bang', 22) + '</span><span class="tx">' + T('boTip') + '</span></div>';
   h += grp(t('ig.hw'), row(t('bi.chip'), t('chipV', {chip: hw.chip, rev: hw.revision, cores: hw.cores, mhz: hw.mhz})) + row(t('bi.flash'), mb(hw.flash)) +
     row('PSRAM', hw.psram ? mb(hw.psram) : t('none')) + edRow() + row(t('bi.mac'), hw.mac ? t('macV', {mac: hw.mac, id: hw.bridge_id}) : null));
-  h += grp(t('ig.mem'), row(t('bi.heap'), kb(me.heap_free)) + row(t('bi.low'), kb(me.heap_min)) + row(t('bi.big'), kb(me.heap_largest)) +
-    (me.psram_free != null ? row(t('bi.psram'), kb(me.psram_free)) : ''));
+  h += grp(t('ig.mem'), row(t('bi.heap'), kbOf(me.heap_free, me.heap_total)) + row(t('bi.low'), kbOf(me.heap_min, me.heap_total)) + row(t('bi.big'), kb(me.heap_largest)) +
+    (me.psram_free != null ? row(t('bi.psram'), kbOf(me.psram_free, hw.psram)) : ''));
   h += grp(t('ig.net'), row(t('sumWifi'), n.ssid) + row(t('bk.rssi'), rssiText(n.rssi, lvlOf(n.rssi))) + row(t('bi.chan'), n.channel) + row('BSSID', n.bssid) +
     row(t('bi.host'), n.hostname) + row(t('ck.ip'), n.ip) + row(t('bi.mask'), n.netmask) + row(t('bi.gw'), n.gateway) + row(t('bi.dns'), n.dns) +
     row(t('sumHotspot'), t(n.hotspot ? 'onV' : 'offV')));

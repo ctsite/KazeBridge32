@@ -600,7 +600,7 @@ class Bridge:
     def bridge_summary(self):
         return {
             "version": self.version, "uptime_s": int(now() - self.started), "rssi": -58 - random.randint(0, 3),
-            "rssi_level": "good", "heap_free": 184320 - random.randint(0, 4096), "heap_min": 144384,
+            "rssi_level": "good", "heap_free": 184320 - random.randint(0, 4096), "heap_min": 144384, "heap_total": 307200,
             "platform": self.platform, "controllers": self.controllers(),
             "mqtt": self.mqtt["state"] if self.mqtt["enabled"] else "off", "hotspot": self.mode == "setup",
         }
@@ -1726,8 +1726,8 @@ class Handler(BaseHTTPRequestHandler):
             "hardware": {"chip": "ESP32", "revision": "3.1", "cores": 2, "mhz": 240,
                          "flash": 4194304 if b.sc["edition"] == "flash" else 8388608,
                          "psram": 0 if b.reduced() else 4194304, "mac": "02:00:00:00:0a:1b", "bridge_id": BRIDGE_ID},
-            "memory": {"heap_free": s["heap_free"], "heap_min": s["heap_min"], "heap_largest": 110592,
-                       "psram_free": None if b.reduced() else 3900000},
+            "memory": {"heap_free": s["heap_free"], "heap_min": s["heap_min"], "heap_total": s["heap_total"],
+                       "heap_largest": 110592, "psram_free": None if b.reduced() else 3900000},
             "network": dict(b.current(), ssid=b.net_ssid, rssi=s["rssi"], rssi_level="good", channel=6,
                             bssid="02:00:00:00:00:01", hostname=b.hostname + ".local", hotspot=b.mode == "setup"),
             "services": {"platform": b.platform, "controllers": s["controllers"],

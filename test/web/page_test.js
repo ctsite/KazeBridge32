@@ -417,7 +417,7 @@ function products() {
   const draw = (u, list) => {
     const p = load({});
     p.S.info = info();
-    p.S.bridge = {platform: 'homekit', heap_free: 1, heap_min: 1, uptime_s: 1};
+    p.S.bridge = {platform: 'homekit', heap_free: 184320, heap_min: 144384, heap_total: 307200, uptime_s: 1};
     p.S.units = [u];
     p.S.ud = u;
     return [p, list ? p.V.status() : p.V.unit()];
@@ -444,6 +444,10 @@ function products() {
   ok(h.includes('02:00:00:00:00:01') && !h.includes(p.T('ck.id')), 'and one with it has that alone');
   [p, h] = draw(ac, true);
   ok(h.includes(p.T('unitsHd')) && h.includes('DSIOT'), 'and is listed as one, by its protocol');
+  ok(h.includes('180 KB (60%, lowest 141 KB)'), 'free memory has its percentage');
+  p.S.bi = {hardware: {psram: 4194304}, memory: {heap_free: 184320, heap_min: 144384, heap_total: 307200, heap_largest: 1024, psram_free: 3900000}};
+  h = p.V.info();
+  ok(h.includes('180 KB (60%)') && h.includes('141 KB (47%)') && h.includes('3809 KB (92%)'), 'on Bridge Information too');
   ok(p.candRow(dev('dyson', {product: 'Purifier Cool'})).includes('Purifier Cool'), 'the search names the product too');
 }
 

@@ -223,6 +223,7 @@ Two requests of the user (2026-12-23): a Dyson Hot+Cool was shown as an air cond
 | Details in the home apps | Manufacturer, model, serial number and firmware come from the device, and say nothing made up: what the device doesn't tell falls back as listed in [homekit-matter.md](homekit-matter.md#device-details) | HomeKit showed the bridge's version as every unit's firmware, and Matter showed only the brand |
 | Names in the home apps | A unit's own name, as named on the bridge. The product's name stays on the settings page (user's decision, on seeing the candidate) | The name in the home app is the person's own; the product's name says which device it is while managing the bridge |
 | "Shown as" on the unit page | Called "Category", still the kind of accessory the unit is in the home app (user's correction, 2026-12-24) | "Shown as" read as the name the home app gives the unit |
+| Free memory | With its percentage, on Status and Bridge Information (user's request, 2026-12-24); the API gains `heap_total` | A number of kilobytes alone doesn't say whether it is much |
 | Firmware in HomeKit | The first three numbers of the device's version | HomeKit's specification allows only numbers there |
 | MQTT | Unchanged: Home Assistant's device has the brand and the model as before | Not asked for; it can follow if people want it |
 
