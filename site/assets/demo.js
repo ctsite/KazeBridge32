@@ -486,18 +486,13 @@
     B.disc = true;
     B.probe = null;
     log('I', 'poll', 'discovery started');
-    var found = [0, 1, 2, 6];
-    if (B.accounts.panasonic.state === 'connected') found.push(3, 4, 5);
-    if (B.accounts.hitachi.state === 'connected') found.push(7);
-    if (B.accounts.exosite.state === 'connected') found.push(8);
-    found.push(9);
-    if (B.accounts.airmon.state === 'connected') found.push(10);
-    found.push(11, 12);
-    if (B.accounts.melectw.state === 'connected') found.push(13);
-    if (B.accounts.melec.state === 'connected') found.push(14, 16);
-    if (B.accounts.comfortcloud.state === 'connected') found.push(17);
-    if (B.accounts.aircloud.state === 'connected') found.push(18);
-    if (B.accounts.kumo.state === 'connected') found.push(19, 20);
+    // What is on the network, and what the signed-in accounts list. Dyson
+    // units are found before the sign-in too.
+    var found = [];
+    DEVICES.forEach(function (d, i) {
+      var gid = d[0].split(':')[0], a = B.accounts[gid];
+      if (!PROBE_ONLY[d[0]] && (!a || gid === 'dyson' || a.state === 'connected')) found.push(i);
+    });
     B.cands = [];
     emit({type: 'discovery', running: true});
     function add(i) {
