@@ -422,11 +422,12 @@ function products() {
     p.S.ud = u;
     return [p, list ? p.V.status() : p.V.unit()];
   };
+  const category = {homekit: 'Air conditioner', matter: 'Thermostat'};
   for (const platform of ['homekit', 'matter']) {
     const [p] = draw(hot('cool'));
     p.S.info.platform = platform;
     const h = p.V.unit();
-    ok(h.includes(p.T('presAs') + '</span><span class="v">Heater<'), `${platform}: the home app shows a unit by its own name, not its product's`);
+    ok(h.includes(p.T('presAs') + '</span><span class="v">' + category[platform] + '<'), `${platform}: the home app's category is the accessory's, not the product's name`);
     ok(h.includes('Purifier Hot+Cool') && h.includes('HP04'), `${platform}: its page names the product and the model`);
   }
   let [p, h] = draw(hot('cool'));
@@ -437,7 +438,7 @@ function products() {
   [p, h] = draw(hot('cool'), true);
   ok(h.includes('Purifier Hot+Cool') && !h.includes(p.T('unitsHd')) && !h.includes('Cooling'), 'the device list names it and calls nothing an air conditioner');
   [p, h] = draw(ac);
-  ok(h.includes('Cooling to 22') && h.includes(p.T('presAs') + '</span><span class="v">AC<') && h.includes('>RA<'), 'an air conditioner still cools to its target');
+  ok(h.includes('Cooling to 22') && h.includes(p.T('presAs') + '</span><span class="v">Thermostat<') && h.includes('>RA<'), 'an air conditioner still cools to its target');
   ok(h.includes(p.T('ck.id')) && !h.includes(p.T('ck.mac')), 'a unit without a MAC address has its device ID there');
   [p, h] = draw(Object.assign({}, ac, {mac: '02:00:00:00:00:01'}));
   ok(h.includes('02:00:00:00:00:01') && !h.includes(p.T('ck.id')), 'and one with it has that alone');

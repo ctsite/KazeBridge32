@@ -420,7 +420,7 @@ function featRow(list, cur, off) {
 // temperature, as a sensor of its own, and only once it is turned on.
 function presCard(u) {
   var mt = S.info.platform === 'matter', sh = u.show || {}, names = Object.keys(sh), app = t(mt ? 'appMtName' : 'appHk');
-  var h = row(t('presAs'), u.name);
+  var h = row(t('presAs'), te(mt ? 'mtAs.' : 'hkAs.', u.kind));
   names.forEach(function (x) {
     var on = S.shPend && S.shPend.id === u.id && x in S.shPend.v ? S.shPend.v[x] : sh[x];
     h += '<div class="f"><label for="sh-' + esc(x) + '">' + esc(te('show.', x)) + '</label>' + sw(on, 'show', x, null, 'sh-' + x) + '</div>';
