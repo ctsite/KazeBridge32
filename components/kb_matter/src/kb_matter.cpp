@@ -26,6 +26,7 @@
 #include <crypto/CHIPCryptoPAL.h>
 #include <data_model_provider/clusters/electrical_energy_measurement/integration.h>
 #include <data_model_provider/clusters/electrical_power_measurement/integration.h>
+#include <data_model_provider/clusters/temperature_measurement/integration.h>
 #include <esp_matter.h>
 #include <esp_matter_providers.h>
 #include <lib/support/Span.h>
@@ -747,9 +748,7 @@ static void outdoor_add(mt_unit_t *m, const kb_unit_info_t *u)
         kb_utf8_cut(name, sizeof(name), full);
         cluster::bridged_device_basic_information::attribute::create_node_label(info, name, strlen(name));
     }
-    endpoint::temperature_sensor::config_t tc;
-    float t = u->state.outdoor_temp;
-    tc.temperature_measurement.measured_value = isnan(t) ? nullable<int16_t>() : nullable<int16_t>(centi(t));
+    endpoint::temperature_sensor::config_t tc; // its reading comes with push_state
     endpoint::temperature_sensor::add(ep, &tc);
     endpoint::set_parent_endpoint(ep, s_aggregator);
     uint16_t id = endpoint::get_id(ep);
@@ -911,6 +910,23 @@ static void push_energy(mt_unit_t *m, const kb_state_t *st)
     EEM::NotifyCumulativeEnergyMeasured(m->ep, chip::app::DataModel::MakeNullable(e), chip::app::DataModel::NullNullable);
 }
 
+// The SDK's Temperature Measurement cluster owns its reading: it takes none
+// from the endpoint's configuration, and the data model refuses to set the
+// read-only attribute. The cluster takes it through its own call, which
+// reports it only when it changes.
+static void push_outdoor(const mt_unit_t *m, const kb_state_t *st)
+{
+    chip::app::DataModel::Nullable<int16_t> t;
+    if (!isnan(st->outdoor_temp)) {
+        t.SetNonNull(centi(st->outdoor_temp));
+    }
+    lock::ScopedChipStackLock lock(portMAX_DELAY);
+    CHIP_ERROR err = TemperatureMeasurement::SetMeasuredValue(m->out_ep, t);
+    if (err != CHIP_NO_ERROR) {
+        ESP_LOGW(TAG, "Endpoint %u: outdoor temperature not set: %" CHIP_ERROR_FORMAT, m->out_ep, err.Format());
+    }
+}
+
 static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
 {
     bool reachable = u->health.state != KB_HEALTH_OFFLINE;
@@ -934,9 +950,7 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
         push_energy(m, st);
     }
     if (m->out_ep) {
-        report(m->out_ep, TemperatureMeasurement::Id, TemperatureMeasurement::Attributes::MeasuredValue::Id,
-               esp_matter_nullable_int16(isnan(st->outdoor_temp) ? nullable<int16_t>()
-                                                                 : nullable<int16_t>(centi(st->outdoor_temp))));
+        push_outdoor(m, st);
     }
     if (m->kind == KB_KIND_AIR_PURIFIER || m->kind == KB_KIND_VENTILATOR || m->kind == KB_KIND_FAN) {
         report(m->ep, FanControl::Id, FanControl::Attributes::FanMode::Id, esp_matter_enum8(st->power ? 3 : 0));
