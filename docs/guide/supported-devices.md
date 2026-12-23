@@ -119,7 +119,7 @@ If a device gets another address:
 
 | Devices | What happens |
 |---|---|
-| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson | The bridge finds the device at its new address by itself, usually within a few minutes, sometimes after about ten |
+| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson, ECHONET Lite | The bridge finds the device at its new address by itself, usually within a few minutes, sometimes after about ten |
 | Mitsubishi Electric's Wi-Fi interfaces, and kumo cloud adapters added by address | Enter the new address under **Enter IP Address**. The device stays the same one in the home app |
 | **Daikin SkyFi** | Remove the unit and add it again at its new address. The home app then sees a new accessory, so choose its room and set its automations again. The bridge's own pairing and the other devices aren't affected |
 | Devices reached through a cloud | Nothing: their address doesn't matter |
