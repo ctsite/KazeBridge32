@@ -108,6 +108,11 @@ bool el_node_id_ok(const uint8_t *id, size_t len);
 // object's class and instance ("-3001": its group is always 01).
 bool el_local_id(const uint8_t *node_id, size_t node_len, const uint8_t mac[6], uint32_t obj, char out[EL_LOCAL_ID_LEN]);
 
+// The objects in an instance list (0xD6) that are for the air, of which the
+// bridge runs the home air conditioners. Returns how many, at most `cap`.
+#define EL_NODE_OBJS 8
+int el_air_objects(const el_prop_t *p, uint32_t *out, int cap);
+
 // The maker's name for its code (0x8A), "" when it isn't in the table.
 const char *el_maker(uint32_t code);
 #define EL_MAKER_PANASONIC 0x00000Bu

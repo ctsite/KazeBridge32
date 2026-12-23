@@ -37,6 +37,7 @@
 #define KB_INT_AIRCLOUD 1        // Hitachi (outside Taiwan): airCloud Go account, Japan's Shirokuma-kun app included
 #define KB_INT_EXOSITE 1         // Exosite cloud account (HOTAI Smart Home)
 #define KB_INT_MHI 1             // Mitsubishi Heavy Industries: the local WF-RAC adapter (Smart M-Air)
+#define KB_INT_ECHONET 1         // ECHONET Lite: air conditioners sold in Japan, on the local network
 #define KB_INT_AIRMON 1          // Mitsubishi Heavy Industries (Taiwan): AIRMON cloud account
 #define KB_INT_DYSON 1           // Dyson fans, purifiers and Hot+Cool heaters (account once, then local)
 #define KB_INT_MELECTW 1         // Mitsubishi Electric (Taiwan): cloud account of Mitsubishi Electric Taiwan's app

@@ -45,6 +45,9 @@
 #if CONFIG_KB_INT_MHI
 #include "kb_int_mhi.h"
 #endif
+#if CONFIG_KB_INT_ECHONET
+#include "kb_int_echonet.h"
+#endif
 #if CONFIG_KB_INT_DYSON
 #include "kb_int_dyson.h"
 #endif
@@ -241,6 +244,11 @@ void app_main(void)
         kb_core_register(kb_int_mhi());
     }
 #endif
+#if CONFIG_KB_INT_ECHONET
+    if (full) {
+        kb_core_register(kb_int_echonet());
+    }
+#endif
 #if CONFIG_KB_INT_AIRMON
     if (full) {
         kb_core_register(kb_int_airmon());
@@ -273,6 +281,7 @@ void app_main(void)
         kb_core_skip_integration("aircloud");
         kb_core_skip_integration("exosite");
         kb_core_skip_integration("mhi");
+        kb_core_skip_integration("echonet");
         kb_core_skip_integration("airmon");
         kb_core_skip_integration("dyson");
         kb_core_skip_integration("melectw");

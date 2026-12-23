@@ -66,6 +66,7 @@ OPTIONS = {
     "KB_INT_AIRCLOUD": ("bool", "CONFIG_KB_INT_AIRCLOUD", None),
     "KB_INT_EXOSITE": ("bool", "CONFIG_KB_INT_EXOSITE", None),
     "KB_INT_MHI": ("bool", "CONFIG_KB_INT_MHI", None),
+    "KB_INT_ECHONET": ("bool", "CONFIG_KB_INT_ECHONET", None),
     "KB_INT_AIRMON": ("bool", "CONFIG_KB_INT_AIRMON", None),
     "KB_INT_DYSON": ("bool", "CONFIG_KB_INT_DYSON", None),
     "KB_INT_MELECTW": ("bool", "CONFIG_KB_INT_MELECTW", None),

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 ECHONET Lite"
+
+    config KB_INT_ECHONET
+        bool "Air conditioners that speak ECHONET Lite (Panasonic Eolia and others)"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Home air conditioners sold in Japan that answer ECHONET Lite on
+            the local network. Official images include every integration.
+            Turn this off only in a custom build, for example to save flash.
+
+endmenu

@@ -140,6 +140,16 @@ static void test_nodes(void)
     CHECK_STR(out, "m020000a1000b-3001");
     CHECK(!el_local_id(id, n, NULL, 0x013001, out) && !out[0]);
 
+    // An air conditioner, a light and a purifier; a list cut short.
+    uint8_t b[16];
+    uint32_t objs[EL_NODE_OBJS];
+    n = hex("03013001029101013501", b);
+    CHECK_INT(el_air_objects(&(el_prop_t){.len = (uint8_t)n, .data = b}, objs, EL_NODE_OBJS), 2);
+    CHECK(objs[0] == 0x013001 && objs[1] == 0x013501);
+    CHECK_INT(el_air_objects(&(el_prop_t){.len = (uint8_t)n, .data = b}, objs, 1), 1);
+    CHECK_INT(el_air_objects(&(el_prop_t){.len = 5, .data = b}, objs, EL_NODE_OBJS), 1);
+    CHECK_INT(el_air_objects(&(el_prop_t){0}, objs, EL_NODE_OBJS), 0);
+
     CHECK_STR(el_maker(EL_MAKER_PANASONIC), "Panasonic");
     CHECK_STR(el_maker(0x000008), "Daikin");
     CHECK_STR(el_maker(0xFFFFFF), "");

@@ -181,6 +181,19 @@ bool el_local_id(const uint8_t *node_id, size_t node_len, const uint8_t mac[6], 
     return true;
 }
 
+int el_air_objects(const el_prop_t *p, uint32_t *out, int cap)
+{
+    int n = 0;
+    for (int i = 0; p->len && i < p->data[0] && 1 + 3 * (i + 1) <= p->len && n < cap; i++) {
+        uint32_t obj = rd24(p->data + 1 + 3 * i);
+        uint16_t cls = EL_CLASS(obj);
+        if (cls == EL_CLASS_AC || cls == EL_CLASS_VENT || cls == EL_CLASS_AC_VENT || cls == EL_CLASS_PURIFIER) {
+            out[n++] = obj;
+        }
+    }
+    return n;
+}
+
 // Makers of home air conditioners, by the codes the ECHONET Consortium
 // gives them.
 static const struct {
