@@ -240,7 +240,7 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Socket | One for all units, on UDP port 3610, open only while something uses it | Nodes answer to port 3610 only, and an integration without units should hold nothing |
 | Bridges | Full only | A reduced bridge is for Daikin DSIOT adapters |
 | Units another integration reaches too | Listed by both for now; the guide says to add them under the maker's name | Open: hiding one of the two needs a sure way to tell they are the same unit |
-| Hitachi airCloud Pro | Joins 0.9.0 if its protocol turns out to be public (user's decision, 2026-12-24) | |
+| Hitachi airCloud Pro | Was to join 0.9.0 if its protocol turned out to be public (user's decision, 2026-12-24). It isn't, so it doesn't | Nothing is published about its cloud. Its gateway (HC-IOTGW) has a web page on the local network that controls indoor units, and three small projects use it, but they disagree on the names of the command and status fields, one saw commands accepted that never reached a unit, and none has a user who confirmed it. It takes one owner of a gateway: the control page's source, a recording of a command that worked, raw status answers, its TLS version, and anything that identifies the gateway besides its IP address |
 
 ## Open questions
 
