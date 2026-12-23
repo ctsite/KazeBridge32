@@ -228,7 +228,7 @@ Two requests of the user (2026-12-23): a Dyson Hot+Cool was shown as an air cond
 | What a pairing rests on | Checked for this version (user's requirement, 2026-12-24): nothing the home apps recognize the bridge or a unit by comes from a name, an address, a model or a firmware version ([homekit-matter.md](homekit-matter.md#what-a-pairing-rests-on)). The exception is a SkyFi unit, whose adapter reports only its address | A router's restart or a new name must not make people pair again |
 | MQTT | Unchanged: Home Assistant's device has the brand and the model as before | Not asked for; it can follow if people want it |
 
-## 0.9.0
+## 0.9.0 (beta 1 on 2026-12-24)
 
 The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta first. ECHONET Lite on the local network comes before the cloud of the Eolia app.
 
@@ -240,6 +240,9 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Socket | One for all units, on UDP port 3610, open only while something uses it | Nodes answer to port 3610 only, and an integration without units should hold nothing |
 | Bridges | Full only | A reduced bridge is for Daikin DSIOT adapters |
 | Units another integration reaches too | Listed by both for now; the guide says to add them under the maker's name | Open: hiding one of the two needs a sure way to tell they are the same unit |
+| On the site | Listed as supported during the beta, as 0.8.0's brands were; the brand card says that support starts with 0.9.0 | The version says what a visitor needs |
+| Tests without a unit | Run on an ESP32-S3 with HomeKit and with Matter against a stand-in on the local network: finding, adding, reading, commands, notifications, a new address, repeated adding and removing | They show that the code runs on the chip within its memory, not that every maker's units answer like the standard. That takes reports |
+| Matter's outdoor temperature sensor | Fixed in this version: it had no reading from 0.7.0 to 0.8.1, because the SDK keeps that value itself and refused the bridge's ([homekit-matter.md](homekit-matter.md#matter)) | Found while testing ECHONET Lite with Matter |
 | Hitachi airCloud Pro | Was to join 0.9.0 if its protocol turned out to be public (user's decision, 2026-12-24). It isn't, so it doesn't | Nothing is published about its cloud. Its gateway (HC-IOTGW) has a web page on the local network that controls indoor units, and three small projects use it, but they disagree on the names of the command and status fields, one saw commands accepted that never reached a unit, and none has a user who confirmed it. It takes one owner of a gateway: the control page's source, a recording of a command that worked, raw status answers, its TLS version, and anything that identifies the gateway besides its IP address |
 
 ## Open questions
