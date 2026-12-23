@@ -113,7 +113,7 @@
         ["Daikin Online Controller, or Onecta with a BRP069A/B adapter", "Europe", "On your network", "These earlier adapters keep their local interface, whichever app set them up.", ""],
         ["Onecta with a BRP069C adapter", "Europe", "Firmware 2.8.0+", "Before firmware 2.8.0 these adapters work only through Daikin’s cloud; 2.8.0 added a local interface. Setup tells the two apart.", ""],
         ["Daikin Comfort Control", "United States", "Some models", "BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin’s cloud, which the bridge doesn’t use.", ""],
-        ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password.", ""]
+        ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password. Reserve that address in your router: if it changes, the unit has to be added again.", ""]
       ]],
       ["Panasonic", [
         ["Panasonic IoT TW (Panasonic Smart App)", "Taiwan", "Account + network", "Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module. On the bridge, sign in under Panasonic with this app’s account: the bridge then controls them on your network and turns to the cloud only when that fails. Tip: sign the bridge in with a second account that your main account shares its devices with, so the app on your phone stays signed in.", "https://apps.apple.com/tw/app/id904484053"],
@@ -399,7 +399,7 @@
         ["Daikin Online Controller，或搭配 BRP069A/B 網路卡的 Onecta", "歐洲", "區網直連", "這些較早的網路卡保有區網介面，不論是用哪個 App 設定的。", ""],
         ["搭配 BRP069C 網路卡的 Onecta", "歐洲", "需韌體 2.8.0 以上", "這款網路卡在韌體 2.8.0 之前只能透過大金雲端控制，2.8.0 起才有區網介面。設定時會分辨出這兩種情況。", ""],
         ["Daikin Comfort Control", "美國", "部分機型", "BRP072C42 網路卡可以使用，需要標籤上的 13 位數金鑰。用這個 App 設定的內建 Wi-Fi 機種（例如 ATMOSPHERA）只能透過大金雲端控制，而橋接器不使用大金雲端。", ""],
-        ["Daikin Airbase、Daikin SkyFi", "澳洲", "區網直連", "搭配 AirBase（BRP15B61）或 SkyFi 網路卡的吊隱式系統。SkyFi 要用位址加入，並輸入它的密碼。", ""]
+        ["Daikin Airbase、Daikin SkyFi", "澳洲", "區網直連", "搭配 AirBase（BRP15B61）或 SkyFi 網路卡的吊隱式系統。SkyFi 要用 IP 位址加入，並輸入它的密碼。請在路由器上固定這個位址：位址一變，這一台就要重新加入。", ""]
       ]],
       ["Panasonic", [
         ["Panasonic IoT TW（Panasonic Smart App）", "台灣", "帳號＋區網", "搭載 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。在橋接器上選 Panasonic，用這個 App 的帳號登入後，橋接器會在區網內直接控制它們，區網不通時才改走雲端。小提醒：橋接器改用另一個由主帳號分享裝置的帳號登入，手機上的 App 就不會被登出。", "https://apps.apple.com/tw/app/id904484053"],
@@ -685,7 +685,7 @@
         ["Daikin Online Controller、または BRP069A/B アダプターの Onecta", "ヨーロッパ", "ネットワーク内で直接", "これら以前のアダプターは、どのアプリで設定してもローカルのインターフェースを保っています。", ""],
         ["BRP069C アダプターの Onecta", "ヨーロッパ", "ファームウェア 2.8.0 以降", "このアダプターはファームウェア 2.8.0 より前はダイキンのクラウド経由でしか操作できず、2.8.0 でローカルのインターフェースが加わりました。セットアップで両者を見分けます。", ""],
         ["Daikin Comfort Control", "アメリカ", "一部の機種", "BRP072C42 アダプターは、ラベルにある 13 桁のキーで使えます。このアプリで設定した Wi-Fi 内蔵機（ATMOSPHERA など）はダイキンのクラウド経由でしか操作できず、ブリッジはそのクラウドを使いません。", ""],
-        ["Daikin Airbase、Daikin SkyFi", "オーストラリア", "ネットワーク内で直接", "AirBase（BRP15B61）または SkyFi アダプターのダクト式システム。SkyFi はアドレスとパスワードで追加します。", ""]
+        ["Daikin Airbase、Daikin SkyFi", "オーストラリア", "ネットワーク内で直接", "AirBase（BRP15B61）または SkyFi アダプターのダクト式システム。SkyFi は IP アドレスとパスワードで追加します。アドレスが変わると、その機器は追加し直しになるため、ルーターで固定しておいてください。", ""]
       ]],
       ["パナソニック", [
         ["Panasonic IoT TW（Panasonic Smart App）", "台湾", "アカウント＋ネットワーク", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。ブリッジでは Panasonic を選び、このアプリのアカウントでサインインすると、ブリッジはネットワーク内で直接操作し、うまくいかないときだけクラウドを使います。ヒント：メインのアカウントから機器を共有した別のアカウントでブリッジにサインインすれば、スマートフォンのアプリはサインアウトされません。", "https://apps.apple.com/tw/app/id904484053"],

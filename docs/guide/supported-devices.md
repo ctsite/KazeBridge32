@@ -12,7 +12,7 @@ The quickest way to tell whether a device can work is the app it was set up with
 | Daikin Online Controller, or Onecta with a BRP069A/B adapter | Europe | On your network | These earlier adapters keep their local interface, whichever app set them up |
 | Onecta with a BRP069C adapter | Europe | Firmware 2.8.0 or later | Before 2.8.0 these adapters work only through Daikin's cloud; 2.8.0 added a local interface. Setup tells the two apart |
 | Daikin Comfort Control | United States | Some models | BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin's cloud, which the bridge doesn't use |
-| Daikin Airbase, Daikin SkyFi | Australia | On your network | Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password |
+| Daikin Airbase, Daikin SkyFi | Australia | On your network | Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by address, with their password. [Reserve that address](#when-your-router-restarts) in your router: if it changes, the unit has to be added again |
 
 A Daikin unit that works only through Daikin's cloud still appears in the list, dimmed, so it's clear why it can't be added. The bridge doesn't sign in to Daikin's cloud ([roadmap.md](../roadmap.md)).
 
@@ -99,3 +99,18 @@ No local interface is known for these units, so the bridge signs in to the app's
 Each Dyson unit with Wi-Fi answers on your network, but only with a password that, on newer models, only Dyson's account knows. So the bridge signs in once with the MyDyson account: email and password, then the code Dyson emails you. It reads the device list and the units' passwords, keeps neither the account password nor the sign-in, and from then on talks to the units on your network alone. Units it sees on the network before the sign-in offer it. The search lists only the account's air treatment devices; robot vacuums, lamps, hair care and other Dyson products on the account stay out of it.
 
 Hot+Cool heaters appear in Apple Home and Matter as air conditioners, with heat and Dyson's Cool mode, which only moves air. Turning one on from the home app leaves heating off unless you choose heat, as the Dyson app does. On each unit's page you choose which of its sensors (temperature, humidity, air quality) and switches (night mode, focused airflow, continuous monitoring) appear beside it in Apple Home. A bridge runs up to four Dyson units, on boards with PSRAM. Humidifier settings, oscillation angles and filter life aren't offered yet.
+
+## When your router restarts
+
+You don't have to pair again. The home app knows the bridge and its devices by IDs that don't depend on a name or an IP address, so a restarted router, a new address, a new name or a firmware update leaves the pairing, rooms and automations as they are.
+
+If a device gets another address:
+
+| Devices | What happens |
+|---|---|
+| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson | The bridge finds the device at its new address by itself, usually within a few minutes, and up to about ten |
+| Mitsubishi Electric's Wi-Fi interfaces, and kumo cloud adapters added by address | Enter the new address under **Enter IP Address**. The device stays the same one in the home app |
+| **Daikin SkyFi** | Remove the unit and add it again at its new address. The home app then sees a new accessory, so choose its room and set its automations again. The bridge's own pairing and the other devices aren't affected |
+| Devices reached through a cloud | Nothing: their address doesn't matter |
+
+SkyFi is the exception because its adapter tells the bridge nothing else to recognize it by, neither a MAC address nor a serial number. **Reserve its address in your router** (often called DHCP reservation, address reservation or static lease) and this never comes up. Reserving is worth doing for Mitsubishi Electric's interfaces too.
