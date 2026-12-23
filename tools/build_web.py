@@ -6,8 +6,9 @@
 
 Reads web/src/ and the language data in i18n/ (the registry languages.json
 and the string tables ui/<code>.json, through tools/i18n.py), inlines the
-CSS, the JavaScript, every language's strings and what the page needs from
-the registry into one HTML file, and writes DIR/index.html and
+CSS, the JavaScript, the browser tab's icon (site/assets/icon.svg), every
+language's strings and what the page needs from the registry into one HTML
+file, and writes DIR/index.html and
 DIR/index.html.gz (default DIR: web/dist/). --langs builds in only the
 listed languages (a custom build's KB_UI_LANGUAGES, from
 config/user_config.h through the firmware build), and --default-lang
@@ -27,6 +28,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 from pathlib import Path
 
 # The shared language module; no bytecode cache in the source tree.
@@ -36,6 +38,8 @@ import i18n  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "src"
+# The project's mark, the website's icon too.
+ICON = ROOT / "site" / "assets" / "icon.svg"
 DEFAULT_OUT = ROOT / "web" / "dist"
 
 # 128 KB gzipped (user's decision, 2026-12-17, raised from 64 KB): the page is
@@ -214,6 +218,13 @@ def subset(reg, strings, langs=None, default=None):
     return reg, {c: strings[c] for c in langs}
 
 
+def icon_uri(svg):
+    """The icon as a data: URI, so that the page stays one file."""
+    svg = re.sub(r"<!--.*?-->", "", svg, flags=re.S)
+    svg = re.sub(r">\s+<", "><", svg.strip()).replace('"', "'")
+    return "data:image/svg+xml," + urllib.parse.quote(svg, safe=" =:/'(),;")
+
+
 def build(i18n_dir=i18n.I18N_DIR, langs=None, default_lang=None):
     try:
         reg = i18n.load_registry(i18n_dir)
@@ -249,7 +260,7 @@ def build(i18n_dir=i18n.I18N_DIR, langs=None, default_lang=None):
     if html.count('<html lang="@LANG@">') != 1:
         raise BuildError('index.html must start with <html lang="@LANG@">')
     html = html.replace('<html lang="@LANG@">', '<html lang="%s">' % reg["by_code"][default]["html"])
-    for marker, body in (("/*@CSS@*/", css), ("/*@JS@*/", js)):
+    for marker, body in (("@ICON@", icon_uri(read(ICON))), ("/*@CSS@*/", css), ("/*@JS@*/", js)):
         if html.count(marker) != 1:
             raise BuildError("index.html must contain %s exactly once" % marker)
         html = html.replace(marker, body)

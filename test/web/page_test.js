@@ -451,7 +451,16 @@ function products() {
   ok(p.candRow(dev('dyson', {product: 'Purifier Cool'})).includes('Purifier Cool'), 'the search names the product too');
 }
 
+// The browser's tab: the project's mark, inside the page itself.
+function tabIcon() {
+  const m = page.match(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)">/);
+  const svg = m ? decodeURIComponent(m[1]) : '';
+  ok(svg.startsWith('<svg ') && svg.endsWith('</svg>') && svg.includes("fill='url(#bg)'"), 'the tab has the mark');
+  ok(m && !/[#<>]/.test(m[1]), 'escaped as an address');
+}
+
 (async () => {
+  tabIcon();
   rows();
   products();
   await signInAgain();

@@ -19,7 +19,7 @@ add_custom_command(
     COMMAND ${python} "${PROJECT_DIR}/tools/build_web.py" --out "${page_dir}"
             --langs "${KB_CFG_UI_LANGUAGES}" --default-lang "${KB_CFG_UI_DEFAULT_LANGUAGE}"
     DEPENDS ${page_sources} "${PROJECT_DIR}/i18n/languages.json" "${PROJECT_DIR}/tools/build_web.py"
-            "${PROJECT_DIR}/tools/i18n.py"
+            "${PROJECT_DIR}/tools/i18n.py" "${PROJECT_DIR}/site/assets/icon.svg"
     COMMENT "Building the web UI"
     VERBATIM)
 add_custom_target(kb_web_page DEPENDS "${page}")
