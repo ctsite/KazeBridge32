@@ -5,6 +5,7 @@
 
 #include "kb_int_echonet.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,11 +17,13 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "kb_core.h"
 
 #define UNIT_STACK 4096
 #define GAP_MS 300
 #define POLL_MS 30000
-#define ANSWER_MS 6000           // a node's answer to a read; its limit is 20 s, few need more than one
+#define ANSWER_MS 6000           // a node's answer to a read; few need more than a second
+#define FIRST_MS 30000           // to the first ones: the specification allows 20 s, some take longer
 #define WRITE_MS 10000
 #define FULL_EVERY_MS 25000      // a notification between two reads needs none of its own
 #define SETTLE_MS 4000           // units take a write before they do it, and read back the old value meanwhile
@@ -28,7 +31,9 @@
 #define RELOCATE_AFTER_FAILS 3
 #define RELOCATE_EVERY_MS (10 * 60 * 1000)
 #define SEARCH_MS 3000
-#define MAX_NODES 16
+#define RELOCATE_MS 10000
+#define NODE_MS 2000             // what a search left out, asked of the node itself
+#define MAX_NODES 48             // lights, meters and water heaters answer a search too
 
 static const char *TAG = "poll";
 
@@ -103,32 +108,40 @@ static void heard(const char *ip, const el_frame_t *f)
 
 // ---- Reading ----------------------------------------------------------------------
 
-static esp_err_t get(el_unit_t *u, const uint8_t *epcs, int n)
+static esp_err_t get(el_unit_t *u, const uint8_t *epcs, int n, uint32_t timeout_ms)
 {
     el_prop_t p[BATCH_MAX];
     for (int i = 0; i < n; i++) {
         p[i] = (el_prop_t){.epc = epcs[i]};
     }
-    return el_net_ask(u->ip, u->obj, EL_GET, p, n, &u->reply, ANSWER_MS);
+    return el_net_ask(u->ip, u->obj, EL_GET, p, n, &u->reply, timeout_ms);
 }
 
 typedef void (*take_fn)(el_unit_t *u, const el_frame_t *f);
 
 // Read properties, as many at a time as the unit answers. Some answer
 // nothing at all when asked for more than they can: one that still answers
-// a single property is asked for half as many from then on.
-static esp_err_t read_props(el_unit_t *u, const uint8_t *epcs, int n, take_fn take)
+// a single property, but not the same read again, is asked for half as many
+// from then on.
+static esp_err_t read_props(el_unit_t *u, const uint8_t *epcs, int n, uint32_t timeout_ms, take_fn take)
 {
     int done = 0;
+    bool again = false;
     while (done < n) {
         int k = n - done < u->batch ? n - done : u->batch;
-        esp_err_t e = get(u, epcs + done, k);
+        esp_err_t e = get(u, epcs + done, k, timeout_ms);
         if (e == ESP_ERR_TIMEOUT && k > 1) {
             static const uint8_t POWER = 0x80;
-            e = get(u, &POWER, 1);
+            e = get(u, &POWER, 1, timeout_ms);
             if (e != ESP_OK) {
                 return e;
             }
+            timeout_ms = ANSWER_MS; // it is there, and awake now
+            if (!again) {
+                again = true;
+                continue;
+            }
+            again = false;
             u->batch = (uint8_t)((k + 1) / 2);
             ESP_LOGI(TAG, "%s: reading %d properties at a time", kb_unit_id(u->unit), u->batch);
             continue;
@@ -188,7 +201,7 @@ static esp_err_t read_all(el_unit_t *u)
     static const uint8_t ABOUT[] = {EL_EPC_SET_MAP, EL_EPC_GET_MAP, EL_EPC_MAKER, EL_EPC_PRODUCT, EL_EPC_SERIAL};
     esp_err_t e = ESP_OK;
     if (!u->have_maps) {
-        e = read_props(u, ABOUT, sizeof(ABOUT), take_about);
+        e = read_props(u, ABOUT, sizeof(ABOUT), FIRST_MS, take_about);
         if (e != ESP_OK) {
             return e;
         }
@@ -203,11 +216,64 @@ static esp_err_t read_all(el_unit_t *u)
         }
     }
     uint8_t list[EL_AC_POLL_MAX];
-    e = read_props(u, list, el_ac_poll_list(&u->get, list), take_state);
+    e = read_props(u, list, el_ac_poll_list(&u->get, list), ANSWER_MS, take_state);
     if (e == ESP_OK && !u->ac.have_power) {
         return ESP_ERR_INVALID_RESPONSE;
     }
     return e;
+}
+
+// ---- Nodes ------------------------------------------------------------------------
+
+static esp_err_t ask_node(const char *ip, uint8_t epc, el_reply_t *reply, int64_t end, el_prop_t *out)
+{
+    int64_t left = end - now_ms();
+    const el_prop_t p = {.epc = epc};
+    if (left < 200) {
+        return ESP_ERR_TIMEOUT;
+    }
+    esp_err_t e = el_net_ask(ip, EL_OBJ_NODE, EL_GET, &p, 1, reply, left < NODE_MS ? (uint32_t)left : NODE_MS);
+    if (e == ESP_OK && !el_find(&reply->f, epc, out)) {
+        *out = (el_prop_t){.epc = epc}; // refused
+    }
+    return e;
+}
+
+// Ask a node itself for what its answer to a search left out. Which number
+// a unit is known by is for good, so it must not hang on a lost or a short
+// answer: false when the node doesn't say. A node without a number of its
+// own is asked too, which also puts its MAC address in the network stack's
+// table: a search alone doesn't.
+static bool complete(el_seen_t *s, el_reply_t *reply, int64_t end)
+{
+    el_prop_t p;
+    if (!s->have_objs) {
+        if (ask_node(s->ip, EL_EPC_INSTANCES, reply, end, &p) != ESP_OK) {
+            return false;
+        }
+        s->n_objs = (uint8_t)el_air_objects(&p, s->objs, EL_NODE_OBJS);
+        s->have_objs = true;
+    }
+    if (s->n_objs && !el_node_id_ok(s->id, s->id_len)) {
+        if (ask_node(s->ip, EL_EPC_ID, reply, end, &p) != ESP_OK) {
+            return false;
+        }
+        s->id_len = p.len == EL_NODE_ID_LEN ? p.len : 0;
+        if (s->id_len) {
+            memcpy(s->id, p.data, p.len);
+        }
+    }
+    return true;
+}
+
+static bool has_obj(const el_seen_t *s, uint32_t obj)
+{
+    for (int i = 0; i < s->n_objs; i++) {
+        if (s->objs[i] == obj) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // A unit that stopped answering may have a new address: look for its
@@ -219,6 +285,7 @@ static bool relocate(el_unit_t *u)
         return false;
     }
     u->searched_ms = now;
+    int64_t end = now + RELOCATE_MS;
     el_seen_t *seen = calloc(MAX_NODES, sizeof(*seen));
     if (!seen) {
         return false;
@@ -228,6 +295,9 @@ static bool relocate(el_unit_t *u)
     for (int i = 0; i < n && !moved; i++) {
         uint8_t mac[6];
         char id[EL_LOCAL_ID_LEN];
+        if (!complete(&seen[i], &u->reply, end) || !has_obj(&seen[i], u->obj)) {
+            continue;
+        }
         bool have_mac = el_net_mac(seen[i].ip, mac);
         if (!el_local_id(seen[i].id, seen[i].id_len, have_mac ? mac : NULL, u->obj, id) ||
             strcmp(id, kb_unit_local_id(u->unit)) || !strcmp(seen[i].ip, u->ip)) {
@@ -505,6 +575,10 @@ static esp_err_t look(const char *ip, uint32_t timeout_ms, kb_found_cb found, vo
     int n = e == ESP_OK ? el_net_search(ip, SEARCH_MS, seen, ip ? 1 : MAX_NODES) : 0;
     *n_found = 0;
     for (int i = 0; i < n; i++) {
+        if (!complete(&seen[i], reply, end)) {
+            ESP_LOGW(TAG, "ECHONET Lite: %s didn't say what it is", seen[i].ip);
+            continue;
+        }
         for (int k = 0; k < seen[i].n_objs; k++) {
             int64_t left = end - now_ms();
             report(&seen[i], seen[i].objs[k], reply, left < 0 ? 0 : left < 2000 ? (uint32_t)left : 2000, found, ctx);

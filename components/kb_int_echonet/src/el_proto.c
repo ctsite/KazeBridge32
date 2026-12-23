@@ -2,6 +2,7 @@
 
 #include "el_proto.h"
 
+#include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -148,11 +149,13 @@ bool el_map_read(const uint8_t *data, size_t len, el_map_t *map)
 
 bool el_node_id_ok(const uint8_t *id, size_t len)
 {
-    if (len != EL_NODE_ID_LEN) {
+    // FE, the maker's code, then 13 bytes of the maker's own. All the same
+    // byte in those tells no node from another. 00 at the start is a number
+    // never set, and older versions of the specification had other forms,
+    // one of them drawn at random.
+    if (len != EL_NODE_ID_LEN || id[0] != 0xFE) {
         return false;
     }
-    // FE, the maker's code, then 13 bytes of the maker's own. All the same
-    // byte in those tells no node from another.
     for (int i = 5; i < EL_NODE_ID_LEN; i++) {
         if (id[i] != id[4]) {
             return true;
@@ -165,9 +168,11 @@ bool el_local_id(const uint8_t *node_id, size_t node_len, const uint8_t mac[6], 
 {
     char *p = out;
     if (el_node_id_ok(node_id, node_len)) {
+        uint64_t h = 0xcbf29ce484222325ull; // FNV-1a, 64 bits
         for (int i = 0; i < EL_NODE_ID_LEN; i++) {
-            p += snprintf(p, 3, "%02x", node_id[i]);
+            h = (h ^ node_id[i]) * 0x100000001b3ull;
         }
+        p += snprintf(p, 17, "%016" PRIx64, h);
     } else if (mac) {
         *p++ = 'm';
         for (int i = 0; i < 6; i++) {

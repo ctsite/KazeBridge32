@@ -125,12 +125,29 @@ static void test_nodes(void)
     CHECK_INT(n, EL_NODE_ID_LEN);
     CHECK(el_node_id_ok(id, n));
     CHECK(el_local_id(id, n, mac, 0x013001, out));
-    CHECK_STR(out, "fe00000b0000013001020000a1000b0000-3001");
-    // With the integration's name it just fits kb_core's IDs (48 bytes).
-    CHECK_INT(strlen(EL_INTEGRATION_ID ":") + strlen(out) + 1, 48);
+    char first[EL_LOCAL_ID_LEN];
+    snprintf(first, sizeof(first), "%s", out);
+    CHECK_INT(strlen(out), 21);
+    CHECK_STR(out + 16, "-3001");
+    // This value is for good: another would make every unit a new one.
+    CHECK_STR(out, "56cf0ec899de39be-3001");
+    // With the integration's name it fits Matter's UniqueID, 32 characters.
+    CHECK(strlen(EL_INTEGRATION_ID ":") + strlen(out) <= 32);
     // Two units behind one node, such as a gateway, differ by instance.
     CHECK(el_local_id(id, n, mac, 0x013002, out));
-    CHECK_STR(out + 34, "-3002");
+    CHECK_STR(out + 16, "-3002");
+    CHECK(!memcmp(out, first, 16));
+    // The number decides, whatever the MAC address: it may be unknown.
+    CHECK(el_local_id(id, n, NULL, 0x013001, out));
+    CHECK_STR(out, first);
+    // Another node.
+    id[16] = 1;
+    CHECK(el_local_id(id, n, mac, 0x013001, out) && memcmp(out, first, 16));
+    // Not the maker's own number: never set, or drawn at random.
+    id[0] = 0x00;
+    CHECK(!el_node_id_ok(id, n));
+    id[0] = 0xFF;
+    CHECK(!el_node_id_ok(id, n));
     // No number, or one of zeros: the MAC address.
     CHECK(el_local_id(NULL, 0, mac, 0x013001, out));
     CHECK_STR(out, "m020000a1000b-3001");

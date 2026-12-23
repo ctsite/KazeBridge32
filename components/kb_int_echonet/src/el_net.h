@@ -38,12 +38,14 @@ typedef struct {
 esp_err_t el_net_ask(const char *ip, uint32_t obj, uint8_t esv, const el_prop_t *props, int n, el_reply_t *reply,
                      uint32_t timeout_ms);
 
-// A node that answered a search.
+// A node that answered a search. It may have left out its number (id_len
+// 0) or its objects (have_objs false): some answer only the first property.
 typedef struct {
     char ip[EL_IP_LEN];
     uint8_t id[EL_NODE_ID_LEN];
     uint8_t id_len;
-    uint8_t n_objs;
+    bool have_objs;
+    uint8_t n_objs;            // those for the air
     uint32_t objs[EL_NODE_OBJS];
 } el_seen_t;
 

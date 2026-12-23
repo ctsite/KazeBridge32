@@ -50,7 +50,7 @@ static el_heard_cb s_heard;
 static wait_t *s_waits;
 static int s_users;
 static int s_sock = -1;
-static bool s_joined;
+static bool s_joined;            // the receiving task's
 static atomic_bool s_stop;
 static uint16_t s_tid;
 
@@ -111,6 +111,7 @@ static void take_seen(wait_t *w, const char *ip, const el_frame_t *f)
     }
     if (el_find(f, EL_EPC_INSTANCES, &p) && p.len) {
         s->n_objs = (uint8_t)el_air_objects(&p, s->objs, EL_NODE_OBJS);
+        s->have_objs = true;
         w->got = true;
         if (w->addr) {
             xSemaphoreGive(w->done);
@@ -161,10 +162,25 @@ static void take(in_addr_t addr, const uint8_t *buf, size_t len)
     xSemaphoreGive(s_lock);
 }
 
+// Notifications come by multicast. The home network only: the hotspot has
+// none of these devices. A unit may start before the bridge has its
+// address, so this is tried until it works; the membership then lasts
+// through a change of address.
+static void join(void)
+{
+    in_addr_t sta = sta_addr();
+    if (s_joined || !sta) {
+        return;
+    }
+    struct ip_mreq m = {.imr_multiaddr.s_addr = inet_addr(EL_GROUP), .imr_interface.s_addr = sta};
+    s_joined = setsockopt(s_sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, &m, sizeof(m)) == 0;
+}
+
 static void rx_task(void *arg)
 {
     uint8_t *buf = arg;
     while (!atomic_load(&s_stop)) {
+        join();
         struct sockaddr_in from;
         socklen_t fl = sizeof(from);
         int n = recvfrom(s_sock, buf, EL_FRAME_MAX + 1, 0, (struct sockaddr *)&from, &fl);
@@ -180,18 +196,6 @@ static void rx_task(void *arg)
 }
 
 // ---- The socket -------------------------------------------------------------------
-
-// Notifications come by multicast. The home network only: the hotspot has
-// none of these devices.
-static void join(void)
-{
-    in_addr_t sta = sta_addr();
-    if (s_joined || !sta) {
-        return;
-    }
-    struct ip_mreq m = {.imr_multiaddr.s_addr = inet_addr(EL_GROUP), .imr_interface.s_addr = sta};
-    s_joined = setsockopt(s_sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, &m, sizeof(m)) == 0;
-}
 
 static esp_err_t open_socket(void)
 {
@@ -232,7 +236,6 @@ esp_err_t el_net_use(void)
     esp_err_t e = s_users ? ESP_OK : open_socket();
     if (e == ESP_OK) {
         s_users++;
-        join();
     }
     xSemaphoreGive(s_life);
     return e;
@@ -364,14 +367,7 @@ int el_net_search(const char *ip, uint32_t timeout_ms, el_seen_t *out, int cap)
         answered = xSemaphoreTake(w.done, pdMS_TO_TICKS(timeout_ms / 2)) == pdTRUE;
     }
     end_wait(&w);
-    int n = 0;
-    for (int i = 0; i < w.n_seen; i++) {
-        // Those that said what they have.
-        if (out[i].n_objs) {
-            out[n++] = out[i];
-        }
-    }
-    return n;
+    return w.n_seen;
 }
 
 // The network stack's table belongs to its own task, so it is read there.

@@ -98,14 +98,16 @@ bool el_map_has(const el_map_t *map, uint8_t epc);
 // ---- Nodes ------------------------------------------------------------------------
 
 #define EL_NODE_ID_LEN 17
-#define EL_LOCAL_ID_LEN 40
+#define EL_LOCAL_ID_LEN 22
 
-// Whether the 17 bytes of 0x83 tell this node from others: some report
-// zeros.
+// Whether the 17 bytes of 0x83 tell this node from others for good: some
+// report zeros, and only those starting with FE are the maker's own.
 bool el_node_id_ok(const uint8_t *id, size_t len);
-// The local part of a unit's ID, which never changes: the node's 17 bytes
-// in hex, or "m" and its MAC address where they say nothing, then the
-// object's class and instance ("-3001": its group is always 01).
+// The local part of a unit's ID, which never changes: a hash of the node's
+// 17 bytes, or "m" and its MAC address where they say nothing, then the
+// object's class and instance ("-3001": its group is always 01). With the
+// integration's name it fits Matter's UniqueID (32 characters), so units of
+// one node keep apart there too.
 bool el_local_id(const uint8_t *node_id, size_t node_len, const uint8_t mac[6], uint32_t obj, char out[EL_LOCAL_ID_LEN]);
 
 // The objects in an instance list (0xD6) that are for the air, of which the

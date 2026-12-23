@@ -377,9 +377,9 @@ class Bridge:
             # Named by maker and product code, or by the end of the MAC address;
             # other devices for the air are listed, not supported.
             "echonet": [
-                ("echonet:fe00000b0000013001020000d100010000-3001", "Panasonic CS-X404D2", "ECHONET Lite", "192.0.2.75",
+                ("echonet:35420e2093d7a0e0-3001", "Panasonic CS-X404D2", "ECHONET Lite", "192.0.2.75",
                  "ready", None, False),
-                ("echonet:fe0000050000013501020000d100020000-3501", "Sharp 0002", "ECHONET Lite", "192.0.2.76",
+                ("echonet:428da1d70f16e892-3501", "Sharp 0002", "ECHONET Lite", "192.0.2.76",
                  "unsupported", None, False),
             ],
             "airmon": [
@@ -411,7 +411,7 @@ class Bridge:
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
                  "00000000000000000000000000000002": "unknown",
                  "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier",
-                 "fe0000050000013501020000d100020000-3501": "air_purifier"}
+                 "428da1d70f16e892-3501": "air_purifier"}
         brand = {"daikin": "Daikin", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
                  "mhi": "Mitsubishi Heavy Industries", "echonet": "ECHONET Lite", "airmon": "AIRMON", "dyson": "Dyson",
                  "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric",
@@ -1283,7 +1283,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif g["id"] == "echonet":
                         # Without a product code: the maker and the MAC's end.
                         mac = "020000d2%04d" % n
-                        c.update(id="echonet:fe00000b000001300%s0000-3001" % ("1" + mac), integration="echonet",
+                        c.update(id="echonet:0b1c%s-3001" % mac, integration="echonet",
                                  brand=g["brand"], name="Panasonic " + mac[-4:].upper(), protocol="ECHONET Lite",
                                  status="ready", credential=None)
                     elif g["id"] == "melec":
