@@ -63,7 +63,9 @@ Discovery lists only the account's air devices (user's decision, 2026-12-21, an 
 
 - TCP port 1883, no TLS, MQTT 3.1 (`MQIsdp`, level 3). User name: the serial. Password: `apPasswordHash`.
 - Client id `kb32-<base MAC in hex>`: one per bridge, so a unit drops a connection it still holds for this bridge when a new one arrives. Some models keep dead connections until their broker refuses new clients (the ha-dyson README names TP07, TP09, HP07 and HP09; power-cycling clears it), so the bridge keeps **one** connection per unit, sends DISCONNECT before closing, and never opens a second.
-- Keep-alive 60 s; the bridge pings after 45 s without sending anything.
+- Keep-alive 60 s; the bridge pings after 45 s without sending anything, and after 45 s without hearing anything. A ping that nothing follows for 20 s ends the connection: sending goes on working for many minutes after a unit lost its power, so without this it would stay online with its last values.
+- A connection that opens but gives no good poll is tried again after 10 s, then doubling to 5 minutes, like one that doesn't open.
+- Until the first sensor readings after a start arrive, the unit keeps the sensors it is known to have, so they don't leave the home apps and come back.
 - CONNACK 4 or 5 means the password was refused; the unit's error says to sign in to Dyson again.
 - Subscribe to `<root>/<serial>/status/current`; publish to `<root>/<serial>/command`, QoS 0.
 - The address is the one stored, or `<serial>.local` by mDNS when there is none or two connections in a row failed; a new address is saved.

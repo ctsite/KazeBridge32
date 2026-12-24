@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -66,6 +67,7 @@ static const char *TAG_CLOUD = "cloud";
 #define ENV_EVERY_US (30LL * 1000000)
 #define STATE_EVERY_US (300LL * 1000000)
 #define PING_AFTER_US (45LL * 1000000)
+#define SILENT_US (20LL * 1000000) // a ping unanswered for this long: the unit is gone
 // After a failed connection the next waits 10 s, doubling up to 5 min: some
 // models keep dead connections until they refuse new ones.
 #define RETRY_FIRST_US (10LL * 1000000)
@@ -87,6 +89,8 @@ typedef struct {
     size_t rx_len;
     dy_stat_t stat;
     int64_t last_tx_us, env_at_us, state_at_us;
+    int64_t last_rx_us;     // when the unit last said anything
+    int64_t unanswered_us;  // when a ping went out that nothing followed, or 0
     int fails;
     int connack;            // the last CONNACK's return code, -1 before one
     int64_t retry_at_us;    // no new connection before this
@@ -95,7 +99,7 @@ typedef struct {
     char why[KB_ERR_LEN];   // why the last connection failed, shown while waiting
 } dy_unit_t;
 
-static int s_units;          // units opened, against MAX_UNITS
+static atomic_int s_units;   // units opened, against MAX_UNITS; their tasks open and close them
 static char *s_challenge;    // the sign-in waiting for its emailed code
 static char s_challenge_user[96];
 static char s_challenge_region[4];
@@ -616,9 +620,9 @@ static bool request(dy_unit_t *u, const char *msg)
 }
 
 // Read what arrived within wait_ms (0: only what is there), handling each
-// packet. *type_seen gets the last packet type; false when the connection
-// is gone.
-static bool pump(dy_unit_t *u, uint32_t wait_ms, uint8_t *type_seen)
+// packet. *types_seen gets a bit per packet type, as one read can bring
+// several; false when the connection is gone.
+static bool pump(dy_unit_t *u, uint32_t wait_ms, uint16_t *types_seen)
 {
     int64_t until = now_us() + (int64_t)wait_ms * 1000;
     for (;;) {
@@ -638,6 +642,8 @@ static bool pump(dy_unit_t *u, uint32_t wait_ms, uint8_t *type_seen)
         if (n <= 0) {
             return false;
         }
+        u->last_rx_us = now_us();
+        u->unanswered_us = 0;
         u->rx_len += (size_t)n;
         for (;;) {
             uint8_t type;
@@ -660,8 +666,8 @@ static bool pump(dy_unit_t *u, uint32_t wait_ms, uint8_t *type_seen)
                     dy_parse(payload, pl, &u->stat);
                 }
             }
-            if (type_seen) {
-                *type_seen = type;
+            if (types_seen) {
+                *types_seen |= (uint16_t)(1u << type);
             }
             memmove(u->rx, u->rx + total, u->rx_len - total);
             u->rx_len -= total;
@@ -677,11 +683,11 @@ static bool await(dy_unit_t *u, uint8_t want)
 {
     int64_t until = now_us() + IO_MS * 1000LL;
     while (now_us() < until) {
-        uint8_t seen = 0;
+        uint16_t seen = 0;
         if (!pump(u, 250, &seen)) {
             return false;
         }
-        if (seen == want) {
+        if (seen & (1u << want)) {
             return true;
         }
     }
@@ -778,6 +784,7 @@ static esp_err_t connect_unit(dy_unit_t *u, char *err, size_t err_len)
         return ESP_FAIL;
     }
     u->env_at_us = u->state_at_us = now_us();
+    u->unanswered_us = 0;
     // The first answers decide the unit's capabilities: wait for both.
     int64_t until = now_us() + IO_MS * 1000LL;
     while ((!u->stat.have_state || !u->stat.have_env) && now_us() < until) {
@@ -838,10 +845,22 @@ static void dyson_close(kb_unit_t *unit, void *drv)
     s_units--;
 }
 
+static void retry_later(dy_unit_t *u)
+{
+    int64_t wait = RETRY_FIRST_US << (u->fails > 6 ? 5 : u->fails - 1);
+    u->retry_at_us = now_us() + (wait < RETRY_MAX_US ? wait : RETRY_MAX_US);
+}
+
 static esp_err_t fail(dy_unit_t *u, const char *why)
 {
     drop(u, false);
     u->fails++;
+    if (u->fails > 1) {
+        // Connected again and lost again without a good poll in between: a
+        // unit that keeps dead connections must not be given one each time.
+        retry_later(u);
+        strlcpy(u->why, why, sizeof(u->why));
+    }
     kb_unit_set_error(u->unit, "%s", why);
     return ESP_FAIL;
 }
@@ -861,8 +880,7 @@ static esp_err_t ensure(dy_unit_t *u)
     esp_err_t e = connect_unit(u, u->why, sizeof(u->why));
     if (e != ESP_OK) {
         u->fails++;
-        int64_t wait = RETRY_FIRST_US << (u->fails > 6 ? 5 : u->fails - 1);
-        u->retry_at_us = now_us() + (wait < RETRY_MAX_US ? wait : RETRY_MAX_US);
+        retry_later(u);
         kb_unit_set_error(u->unit, "%s", u->why);
     } else {
         u->retry_at_us = 0;
@@ -898,10 +916,19 @@ static esp_err_t dyson_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_ca
         u->state_at_us = t;
         asked = true;
     }
-    if (!asked && t - u->last_tx_us >= PING_AFTER_US) {
+    // Sending works for many minutes after a unit lost its power, as the
+    // network stack keeps trying, so silence is what tells. A ping must be
+    // answered by any unit, even one that sends no readings.
+    if (u->unanswered_us && t - u->unanswered_us >= SILENT_US) {
+        return fail(u, "The unit stopped answering");
+    }
+    if (t - u->last_rx_us >= PING_AFTER_US || (!asked && t - u->last_tx_us >= PING_AFTER_US)) {
         uint8_t b[2];
         if (!tx(u, b, dy_mq_pingreq(b, sizeof(b)))) {
             return fail(u, "The unit stopped answering");
+        }
+        if (!u->unanswered_us) {
+            u->unanswered_us = t;
         }
         asked = true;
     }
@@ -912,7 +939,19 @@ static esp_err_t dyson_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_ca
         return fail(u, "No state from the unit");
     }
     u->fails = 0;
+    kb_caps_t known = *caps; // from earlier starts
     dy_to_kb(&u->stat, u->prod, state, caps);
+    if (!u->stat.have_env) {
+        // The first readings are still to come. Without this the sensors
+        // would leave the home apps and come back with the next answer.
+        caps->room_temp = known.room_temp;
+        caps->humidity = known.humidity;
+        caps->pm25 = known.pm25;
+        caps->pm10 = known.pm10;
+        caps->voc = known.voc;
+        caps->no2 = known.no2;
+        caps->hcho = known.hcho;
+    }
     kb_unit_set_via_cloud(unit, false);
     return ESP_OK;
 }
