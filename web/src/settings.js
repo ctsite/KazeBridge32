@@ -525,7 +525,7 @@ V.unit = function () {
   if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
   else html += controls(u) + '<p class="note">' + T('findHint') + '</p>' + (u.cool_only != null ? coolCard(u) : '') +
     (platHides(u.kind) || !S.info.platform ? '' : presCard(u));
-  html += hd(t('connHd')) + card((u.product ? row(t('ck.product'), u.product) : '') + (u.model ? row(t('ck.model'), u.model) : '') + row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + (u.mac ? row(t('ck.mac'), u.mac) : row(t('ck.id'), u.id.slice(u.id.indexOf(':') + 1))) + row(t('ck.afw'), u.firmware) +
+  html += hd(t('connHd')) + card((u.product ? row(t('ck.product'), u.product) : '') + (u.model ? row(t('ck.model'), u.model) : '') + row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + (u.mac ? macRow(t('ck.mac'), u.mac) : row(t('ck.id'), u.id.slice(u.id.indexOf(':') + 1))) + row(t('ck.afw'), u.firmware) +
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +
     row(t('ck.lastErr'), u.last_error ? u.last_error + (u.last_error_s != null ? ' (' + ago('agoAt', u.last_error_s + el) + ')' : '') : t('noErr'), u.last_error ? bad || 'warn' : '') +
@@ -753,7 +753,7 @@ V.info = function () {
   // crashes it causes look like the firmware's: say what to check.
   if (ru.brownouts) h += '<div class="alert w"><span class="warn">' + ic('bang', 22) + '</span><span class="tx">' + T('boTip') + '</span></div>';
   h += grp(t('ig.hw'), row(t('bi.chip'), t('chipV', {chip: hw.chip, rev: hw.revision, cores: hw.cores, mhz: hw.mhz})) + row(t('bi.flash'), mb(hw.flash)) +
-    row('PSRAM', hw.psram ? mb(hw.psram) : t('none')) + edRow() + row(t('bi.mac'), hw.mac ? t('macV', {mac: hw.mac, id: hw.bridge_id}) : null));
+    row('PSRAM', hw.psram ? mb(hw.psram) : t('none')) + edRow() + (hw.mac ? macRow(t('bi.mac'), hw.mac, t('macV', {mac: hw.mac, id: hw.bridge_id})) : row(t('bi.mac'), null)));
   h += grp(t('ig.mem'), row(t('bi.heap'), kbOf(me.heap_free, me.heap_total)) + row(t('bi.low'), kbOf(me.heap_min, me.heap_total)) + row(t('bi.big'), kb(me.heap_largest)) +
     (me.psram_free != null ? row(t('bi.psram'), kbOf(me.psram_free, hw.psram)) : ''));
   h += grp(t('ig.net'), row(t('sumWifi'), n.ssid) + row(t('bk.rssi'), rssiText(n.rssi, lvlOf(n.rssi))) + row(t('bi.chan'), n.channel) + row('BSSID', n.bssid) +

@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['S', 'A', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart'];
+const NAMES = ['macRow', 'S', 'A', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -499,6 +499,27 @@ function statusPage() {
   ok(!/ style="(?!--d:|height:|width:)/.test(js), 'looks are in the style sheet, only measures in the page');
 }
 
+// A MAC address is shown with a button that copies the address alone.
+function macCopy() {
+  const p = load({}), mac = '02:00:00:00:0a:1b', took = [];
+  let lets = true, focused = 0;
+  p.S.info = info();
+  const h = p.macRow(p.t('bi.mac'), mac, p.t('macV', {mac, id: '0A1B'}));
+  ok(h.includes('02:00:00:<wbr>00:0a:1b <span class="wh">(bridge ID 0A1B)</span>') && h.includes('data-a="copyMac" data-v="' + mac + '"') && h.includes('aria-label="Copy MAC Address"'), "the bridge's address has its button, for the address without the ID");
+  ok((js.match(/ macRow\(t\('(ck|bi)\.mac'\)/g) || []).length === 2 && !/[^c]row\(t\('ck\.mac'\)/i.test(js), 'so has a device\'s');
+  Object.assign(p.document, {
+    activeElement: {focus: () => { focused++; }}, body: {appendChild: () => {}, removeChild: () => {}},
+    createElement: () => { const e = {style: {}, setAttribute: () => {}, select: () => took.push(e.value), setSelectionRange: () => {}}; return e; },
+    execCommand: () => lets
+  });
+  p.A.copyMac(mac);
+  ok(took[0] === mac && p.S.toast === p.t('copied') && !p.S.sheet && focused === 1, 'copied, said, and the button keeps the focus');
+  p.S.toast = '';
+  lets = false;
+  p.A.copyMac(mac);
+  ok(!p.S.toast && p.S.sheet.k === 'text' && p.S.sheet.text === mac && p.S.focusId === 'cptext', 'a browser that refuses gets the address in a sheet, not "Copied"');
+}
+
 // The browser's tab: the project's mark, inside the page itself.
 function tabIcon() {
   const m = page.match(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)">/);
@@ -512,6 +533,7 @@ function tabIcon() {
   rows();
   products();
   statusPage();
+  macCopy();
   await signInAgain();
   await codes();
   await locked();

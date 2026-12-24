@@ -280,6 +280,7 @@
  "codeMt": "Matter Manual Pairing Code",
  "copyCode": "Copy Code",
  "copied": "Copied",
+ "copyMac": "Copy MAC Address",
  "openHome": "Open in Home",
  "openHomeNote": "Experimental. If the Home app doesn’t open, follow the steps below.",
  "qrAria": "Pairing QR code",

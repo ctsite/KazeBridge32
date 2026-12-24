@@ -6,6 +6,7 @@
 
 // [viewBox size, stroke width, inner SVG]
 var ICONS = {
+  copy: [24, 2, '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 5V4a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 4v9A1.5 1.5 0 0 0 5 14.5"/>'],
   back: [20, 2.4, '<path d="M13 3 6 10l7 7"/>'],
   globe: [20, 1.6, '<circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c2.4 2.4 2.4 13.6 0 16M10 2c-2.4 2.4-2.4 13.6 0 16"/>'],
   chev: [14, 2, '<path d="m5 1.5 5 5.5-5 5.5"/>'],
@@ -85,6 +86,14 @@ function card(html, cls) { return '<div class="card' + (cls ? ' ' + cls : '') + 
 function row(k, v, cls) {
   return '<div class="r"><span class="k">' + esc(k) + '</span><span class="v' + (cls ? ' ' + cls : '') + '">' + esc(v == null || v === '' ? '—' : v) + '</span></div>';
 }
+// A MAC address, with a button that copies the address alone; text is the
+// line it is shown in. Too long for one line, it breaks before what follows
+// the address, then in the address's middle.
+function macRow(k, mac, text) {
+  return '<div class="r"><span class="k">' + esc(k) + '</span><span class="v">' + esc(text || mac).replace(/^((?:[0-9a-f]{2}:){3})([0-9a-f:]+)(\s*)(.*)$/i, '$1<wbr>$2$3<span class="wh">$4</span>') + '</span>' +
+    '<button type="button" class="ib cp" data-a="copyMac" data-v="' + esc(mac) + '" aria-label="' + T('copyMac') + '">' + ic('copy', 22) + '</button></div>';
+}
+A.copyMac = function (v) { if (copyText(v, 'mac')) toast(t('copied')); };
 // A tappable row that opens something.
 // The project site, for news and guides; its folder follows the page's
 // language (i18n/languages.json "site").
@@ -211,7 +220,7 @@ function sheetBtns(label, act, o) {
 
 // Text that couldn't be copied automatically, to copy by hand.
 SHEETS.text = function (sh) {
-  return sheetHead(t('copyTitle'), t('copyLead')) + '<textarea class="in" readonly id="cptext">' + esc(sh.text) + '</textarea>' +
+  return sheetHead(t('copyTitle'), t('copyLead')) + '<textarea class="in" readonly id="cptext" aria-labelledby="sh-t">' + esc(sh.text) + '</textarea>' +
     '<div class="row2">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) + '</div>';
 };
 

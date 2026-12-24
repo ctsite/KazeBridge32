@@ -262,6 +262,8 @@ function draw() {
     var f = document.getElementById(S.focusId);
     S.focusId = null;
     if (f) f.focus();
+    // Text to copy by hand comes selected.
+    if (f && f.readOnly) f.select();
   }
   document.body.style.overflow = S.sheet || S.wait ? 'hidden' : '';
 }
@@ -317,7 +319,7 @@ function go(scr, arg) {
 // exist. Copy through a selected textarea, synchronously inside the click;
 // if the browser refuses, show the text in a sheet to copy by hand.
 function copyText(text, key) {
-  var ta = document.createElement('textarea');
+  var ta = document.createElement('textarea'), had = document.activeElement;
   ta.value = text;
   ta.setAttribute('readonly', '');
   ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
@@ -327,13 +329,17 @@ function copyText(text, key) {
   var ok = false;
   try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   document.body.removeChild(ta);
+  // The button keeps the focus the text took from it.
+  if (had && had.focus) had.focus({preventScroll: true});
   if (ok) {
     S.copied = key;
     S.copiedUntil = Date.now() + 1800;
   } else {
     S.sheet = {k: 'text', text: text};
+    S.focusId = 'cptext';
   }
   R();
+  return ok;
 }
 function copyLabel(key, label) { return S.copied === key ? T('copied') : label; }
 

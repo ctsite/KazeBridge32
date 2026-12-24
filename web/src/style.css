@@ -48,6 +48,9 @@ svg { flex: none; }
 .stp .bar i.on { background: var(--accent); }
 .stp span { max-width: 100%; font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ib { min-width: 44px; height: 44px; border: 0; background: transparent; color: var(--accent); display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 22px; padding: 0 8px; font-size: 13px; font-weight: 600; }
+/* Beside a value: 44px to touch without making the row taller. */
+.r .v .wh { display: inline-block; }
+.ib.cp { flex: none; margin: -9px -10px -9px -11px; }
 .sp { width: 44px; height: 44px; flex: none; }
 .main { flex: 1; display: flex; flex-direction: column; padding: 4px 20px 28px; }
 .tabbed { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
