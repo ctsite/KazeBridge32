@@ -9,7 +9,7 @@ var SET = {status: 1, unit: 1, info: 1, logs: 1, mqtt: 1, fw: 1, add: 1, pairing
 V.boot = function () { return wait(t('loading')); };
 V.offline = function () {
   return '<div class="hero badc">' + ic('bang', 36) + '</div><h1>' + T('offTitle') + '</h1><p class="lead">' + T('offLead') + '</p>' +
-    '<div class="live" style="justify-content:center;margin-top:20px">' + spin(16) + '<span>' + T('retrying') + '</span></div>';
+    '<div class="live ctr">' + spin(16) + '<span>' + T('retrying') + '</span></div>';
 };
 POLL.offline = [3000, 3000, function () { return boot(); }];
 
@@ -174,6 +174,7 @@ function start() {
     var a = el.getAttribute('data-a');
     if (a === 'stay' || !A[a]) return;
     if (el.tagName === 'A') e.preventDefault();
+    tapped(el);
     A[a](el.getAttribute('data-v'), el);
     R();
   });

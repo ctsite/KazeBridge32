@@ -451,6 +451,44 @@ function products() {
   ok(p.candRow(dev('dyson', {product: 'Purifier Cool'})).includes('Purifier Cool'), 'the search names the product too');
 }
 
+// Status: a row per unit, with what is wrong said by the fact itself, and
+// the way to add one more at the title's right.
+function statusPage() {
+  const unit = (o) => Object.assign({id: 'daikin:X', name: 'AC', brand: 'Daikin', kind: 'climate', protocol: 'DSIOT', supported: true,
+    health: 'online', updated_s: 12, errors_today: 0, silent_s: null, state: {power: true, mode: 'cool', setpoint: 26, room: 27.5}}, o);
+  const draw = (us, o) => {
+    const p = load({});
+    p.S.info = Object.assign(info(), o);
+    p.S.bridge = {platform: 'homekit', heap_free: 184320, heap_min: 144384, heap_total: 307200, uptime_s: 1};
+    p.S.units = us;
+    return [p, p.V.status()];
+  };
+  const add = /<button type="button" class="pill pri" data-a="nav" data-v="#add" aria-label="Add Devices">/;
+  let [p, h] = draw([unit()]);
+  ok(add.test(h) && (h.match(/data-v="#add"/g) || []).length === 1, 'a device is added from the title, and nowhere else');
+  ok(h.indexOf('data-v="#add"') < h.indexOf('data-v="#unit/'), 'above the list, however long it is');
+  ok(h.includes('<span class="tile ut on">') && !h.includes('class="dot c-'), 'a running unit has its mark lit, and no dot');
+  ok(h.includes('<span class="facts"><span>updated 12 s ago</span></span>'), 'all is well: one fact, in no colour');
+  ok(!/data-v="#unit[^]*?role="switch"/.test(h), 'and no switch in the list');
+  [p, h] = draw([unit({state: {power: true, mode: 'heat', setpoint: 22, room: 20}}), unit({id: 'daikin:Y', state: {power: false, mode: 'heat', setpoint: 22, room: 20}})]);
+  ok(h.includes('tile ut on warm') && h.includes('<span class="tile ut">'), 'warm while it heats, unlit while it is off');
+  [p, h] = draw([unit({health: 'errors', errors_today: 2})]);
+  ok(h.includes('<span>updated 12 s ago</span><span class="warn">2 errors today</span>'), 'errors take the colour, not the update');
+  [p, h] = draw([unit({health: 'offline', silent_s: 240, errors_today: 14})]);
+  ok(h.includes('<span class="bad">no reply for 4 min</span><span>14 errors today</span>') && h.includes('<span class="tile ut">'), 'silence takes it, and the mark goes out');
+  [p, h] = draw([unit({supported: false, state: null, health: 'unknown'})]);
+  ok(h.includes(p.T('unsupNote')) && h.includes('<span class="tile ut">'), 'a unit this version does not know is kept, and says so');
+  [p, h] = draw([]);
+  ok(!add.test(h) && h.includes(p.T('noUnits')) && h.includes('data-v="#add">Add Devices</button>'), "an empty list has the button itself, instead of the title's");
+  p.S.bridge = null;
+  ok(p.V.status().includes('class="r sk"') && !p.V.status().includes(p.T('noUnits')), 'a list still loading shows its shape, not an empty one');
+  p.A.restartAsk();
+  ok(!p.SHEETS.ask(p.S.sheet).includes('bred'), 'a restart takes nothing away, so its button is not red');
+  p.S.ssid = 'x';
+  ok(!p.V.pw().includes('class="grow"'), "Join is right under the password, clear of the phone's keyboard");
+  ok(!/ style="(?!--d:|height:|width:)/.test(js), 'looks are in the style sheet, only measures in the page');
+}
+
 // The browser's tab: the project's mark, inside the page itself.
 function tabIcon() {
   const m = page.match(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)">/);
@@ -463,6 +501,7 @@ function tabIcon() {
   tabIcon();
   rows();
   products();
+  statusPage();
   await signInAgain();
   await codes();
   await locked();

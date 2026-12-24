@@ -132,7 +132,19 @@ function unitNote(u) {
   if (h === 'unknown' || u.updated_s == null) return s;
   return s + ' · ' + ago('upd', u.updated_s + since(u.rx)) + (u.errors_today ? ' · ' + tn('errs', u.errors_today) : '');
 }
-function join(a) { return a.filter(function (x) { return x; }).join(' · '); }
+// The third line of a row on Status: when the unit last answered and
+// today's errors, each in its place, so they read down the list. The one
+// that is wrong is coloured, and says why.
+function facts(u) {
+  var h = health(u), off = h === 'offline', f;
+  if (u.supported === false) f = '<span>' + esc(unitNote(u)) + '</span>';
+  else {
+    f = '<span' + (off ? ' class="bad"' : '') + '>' + esc(off || h === 'unknown' || u.updated_s == null ? unitNote(u) : ago('upd', u.updated_s + since(u.rx))) + '</span>' +
+      (u.errors_today ? '<span' + (off ? '' : ' class="warn"') + '>' + Tn('errs', u.errors_today) + '</span>' : '');
+  }
+  return '<span class="facts">' + f + '</span>';
+}
+function join(a) { return a.filter(function (x) { return x; }).join(t('factSep')); }
 // The mode of a climate unit, as the texts name it. Some units' cool mode
 // only moves air (Dyson's Hot+Cool): "air", which has no target.
 function modeKey(u, m) { return m === 'cool' && u.cool_air ? 'air' : m; }
@@ -178,30 +190,38 @@ function enRow(s, c) {
   });
   return h + '</div></div>';
 }
-// "Cooling to 26° · Room 27.5°" and the other kinds' equivalents.
+// "Cooling to 26°, Room 27.5°" and the other kinds' equivalents.
 function activity(u) {
   var s = u.state;
   return s ? join([doing(u, s), readings(u.kind, s)]) : t('noState');
 }
 
+// Whether a unit runs, as it reports: its mark is lit then, in warm
+// colours while it heats.
+function lit(u) {
+  var s = u.state;
+  if (!s || u.supported === false || u.health === 'offline' || s.power === false) return '';
+  return ' on' + ((!u.kind || u.kind === 'climate') && (s.mode === 'heat' || s.activity === 'heating') ? ' warm' : '');
+}
 function unitRow(u) {
-  var h = health(u);
-  return '<button type="button" class="r" data-a="nav" data-v="#unit/' + esc(enc(u.id)) + '"><span class="dot c-' + h + '"></span><span class="tx">' +
+  return '<button type="button" class="r" data-a="nav" data-v="#unit/' + esc(enc(u.id)) + '"><span class="tile ut' + lit(u) + '">' + kindIcon(u.kind, 24, u.integration || String(u.id).split(':')[0]) + '</span><span class="tx">' +
     '<span class="nm"><span class="t1 el"' + langAttr(u.name) + '>' + esc(u.name) + '</span><span class="pr">' + esc(u.product || u.protocol || u.brand || '') + cloudMark(u.cloud) + '</span></span>' +
-    '<span class="t2">' + esc(u.supported === false ? unsupWord(u) : activity(u)) + '</span><span class="t3 x-' + h + '">' + esc(unitNote(u)) + '</span></span>' + CHEV + '</button>';
+    '<span class="t2">' + esc(u.supported === false ? unsupWord(u) : activity(u)) + '</span>' + facts(u) + '</span>' + CHEV + '</button>';
 }
 
 V.status = function () {
   var b = S.bridge, us = S.units || [];
-  var allAc = us.every(function (u) { return (!u.kind || u.kind === 'climate') && !u.product; });
-  var h = '<div class="hdr"><h1 class="big">' + T('statusTitle') + '</h1><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
-    T(S.wsUp ? 'live' : 'notLive') + '</span></div>' +
+  var allAc = us.length ? us.every(function (u) { return (!u.kind || u.kind === 'climate') && !u.product; }) : !multi(), none = b && !us.length;
+  // Without a device yet, the way to add one is the list's own button.
+  var h = '<div class="hdr"><h1 class="big">' + T('statusTitle') + '</h1>' +
+    (none ? '' : '<button type="button" class="pill pri" data-a="nav" data-v="#add" aria-label="' + T('addDevices') + '">' + ic('plus', 16) + T('addShort') + '</button>') + '</div>' +
     (adm() === 'set' ? '' : '<div class="alert w wr"><span class="warn">' + ic('lock', 22) + '</span><span class="tx">' + T('noPwAlert') +
       '</span><button type="button" class="pill" data-a="setPw">' + T('setPw') + '</button></div>') +
-    accountAlerts() + hd(t(allAc ? 'unitsHd' : 'unitsHdAny'));
-  if (!b) return h + card(wait(t('loading')), 't0');
-  h += card((us.length ? us.map(unitRow).join('') : '<div class="r"><span class="tx t2" style="margin:0">' + T('noUnits') + '</span></div>') +
-    link(t('addDevices'), 'nav', '#add', '', ic('plus', 22)), 't0') + accountRows();
+    accountAlerts() + '<div class="hd hl"><span>' + T(allAc ? 'unitsHd' : 'unitsHdAny') + '</span><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
+    T(S.wsUp ? 'live' : 'notLive') + '</span></div>';
+  if (!b) return h + card(skel(t('loading'), 3), 't0');
+  h += (none ? card('<div class="hero">' + kindIcon(allAc ? 'climate' : 'fan', 40) + '</div><h2>' + T('noUnits') + '</h2><p class="lead">' + T('noUnitsLead') + '</p>' +
+    btn(t('addDevices'), 'nav', {v: '#add'}), 't0 empty') : card(us.map(unitRow).join(''), 't0')) + accountRows();
   var plats = (S.info.platforms || []).length > 1, other = b.platform === 'matter' ? 'homekit' : 'matter';
   h += hd(t('bridgeHd')) + card(row(t('bk.fw'), b.version) + row(t('bk.up'), dur(b.uptime_s + since(b.rx))) +
     row(t('bk.rssi'), rssiText(b.rssi, lvlOf(b.rssi))) + row(t('bk.heap'), t('heapV', {v: kb(b.heap_free), p: Math.floor(b.heap_free * 100 / b.heap_total), m: kb(b.heap_min)})) +
@@ -374,8 +394,8 @@ function controls(u) {
   // water moves in a dehumidifier's drop, the other kinds' fan turns at
   // their speed, and air ripples from a brand's own mark (Dyson's loop).
   // Warm colours while heating.
-  var r = u.state, run = live && r.power !== false, spn = kindGlyph(k, u.integration) === 'fan';
-  var h = '<div class="cs top"><span class="ct' + (run ? ' on' + (cl && (r.mode === 'heat' || r.activity === 'heating') ? ' warm' : '') + (spn ? ' spn' : '') : '') + '"' +
+  var r = u.state, run = lit(u), spn = kindGlyph(k, u.integration) === 'fan';
+  var h = '<div class="cs now"><span class="ct' + (run ? run + (spn ? ' spn' : '') : '') + '"' +
     (run && spn ? ' style="--d:' + fanDur(c.fan, r.fan) + '"' : '') + '>' + kindIcon(k, cl ? 32 : 26, u.integration) + '</span>' +
     '<span class="tx"><span class="t1">' + esc(u.state ? doing(u, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="polite">' + sub + '</span></span>' +
     '<button type="button" class="pwr" role="switch" data-a="power" aria-label="' + T('st.power') + '" aria-checked="' + (u.state ? s.power !== false : false) + '"' +
@@ -491,15 +511,15 @@ function edRow() {
   var i = S.info, red = i.edition === 'reduced';
   if (!i.edition) return '';
   return row(t('bi.ed'), t(red ? 'ed.' + (i.edition_reason || 'no_psram') : 'ed.full')) +
-    (red ? '<div class="r"><span class="tx t2" style="margin:0">' + T('edNote') + '</span></div>' : '');
+    (red ? noteRow(t('edNote')) : '');
 }
 
 V.unit = function () {
   var u = S.ud;
   if (!u) return wait(t('loading'));
   var h = health(u), bad = h === 'online' ? '' : 'x-' + h, el = since(u.rx);
-  var html = '<div class="hdr" style="justify-content:flex-start"><span class="dot big c-' + h + '"></span><h1' + langAttr(u.name) + '>' + esc(u.name) + '</h1></div>' +
-    '<p class="lead x-' + h + '" style="font-weight:600;margin-top:6px">' + esc(u.supported === false ? stateWord(u) : unitNote(u)) + '</p>';
+  var html = '<div class="hdr un"><span class="dot big c-' + h + '"></span><h1' + langAttr(u.name) + '>' + esc(u.name) + '</h1></div>' +
+    '<p class="lead sts x-' + h + '">' + esc(u.supported === false ? stateWord(u) : unitNote(u)) + '</p>';
   if (u.cloud) html += '<p class="note">' + ic('cloud', 14) + ' ' + T('cloudNote') + '</p>';
   if (u.supported !== false && platHides(u.kind)) html += hideNote();
   if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
@@ -743,7 +763,7 @@ V.info = function () {
   h += grp(t('ig.svc'), row(t('bk.plat'), platText(sv.platform, sv.controllers)) + row(t('tab.mqtt'), te('mq.', mq.state || 'off')) +
     (mq.broker ? row(t('bi.broker'), mq.broker) + row('TLS', t(mq.tls ? 'onV' : 'offV')) + row(t('bi.client'), mq.client_id) : '') + ints);
   return h + '<div class="ac">' + btn(copyLabel('info', T('copyInfo')), 'copyInfo', {cls: 'b2 sm', html: 1}) +
-    btn(t('restart'), 'restartAsk', {cls: 'b3 bd'}) + '</div>';
+    btn(t('restart'), 'restartAsk', {cls: 'b3'}) + '</div>';
 };
 A.copyInfo = function () {
   if (S.bdbg) return copyText(S.bdbg, 'info');
@@ -752,7 +772,7 @@ A.copyInfo = function () {
     R();
   });
 };
-A.restartAsk = function () { ask(t('restartTitle'), t('restartLead'), t('restart'), 'restartGo', true); };
+A.restartAsk = function () { ask(t('restartTitle'), t('restartLead'), t('restart'), 'restartGo'); };
 A.restartGo = function () {
   S.busy.ask = true;
   api('POST', '/api/restart').then(function (r) {
@@ -917,7 +937,7 @@ V.mqtt = function () {
   // An empty device name means the default (docs/mqtt.md#topic-names).
   var tp = S.v['mq-topic'] || '', badTp = !/^[A-Za-z0-9_-]{0,32}$/.test(tp), e = S.mqErr;
   var pwSet = m.password && m.password.set && !S.mqClear;
-  h += '<div class="card" style="margin-top:10px">' + mqSw('en', t('mf.en')) +
+  h += '<div class="card">' + mqSw('en', t('mf.en')) +
     mqField('mq-host', t('mf.host'), {bad: e === 'host', max: 63}) + mqField('mq-port', t('mf.port'), {mode: 'numeric', flt: 'd5', bad: e === 'port'}) +
     // A reduced bridge offers no TLS; the switch stays only to turn a restored one off.
     (S.info.edition !== 'reduced' || S.mqOn.tls ? mqSw('tls', t('mf.tls')) : '') + mqField('mq-user', t('mf.user'), {ac: 'off', max: 63}) +
@@ -927,7 +947,7 @@ V.mqtt = function () {
   // Characters the field took out say why, though what is left is valid.
   var bad = badTp || (S.dropped && !e) ? 'topic' : e;
   if (bad) h += errLine(t(mqWhy(bad)));
-  if (pwSet) h += '<button type="button" class="tl" data-a="mqClear" style="align-self:flex-start">' + T('mqPwClear') + '</button>';
+  if (pwSet) h += '<button type="button" class="tl lft" data-a="mqClear">' + T('mqPwClear') + '</button>';
   // Topics preview, with the device name as typed: each unit is a level
   // below it.
   var u = S.mqUnit, bt = tp || m.topic_default || m.topic || '', lines = [];
@@ -1044,15 +1064,15 @@ function relCard(f, chk) {
   if (run || !chk) {
     return h + card('<div role="status" aria-label="' + T('fwChecking') + '" class="rel"><i class="skl w40"></i><i class="skl"></i><i class="skl w70"></i></div>', 't0');
   }
-  if (chk.err) return h + card('<div class="rel"><p class="bad" role="alert" style="margin:0">' + esc(chk.err) + '</p></div>', 't0');
+  if (chk.err) return h + card('<div class="rel"><p class="bad" role="alert">' + esc(chk.err) + '</p></div>', 't0');
   var same = chk.latest === f.version, tag = chk.available ? 'new' : same ? 'run' : chk.newer ? 'nofile' : 'old';
   var b = '<div class="rel"><div class="rv"><span class="t1">' + esc(chk.latest) + '</span><span class="bdg ' + (tag === 'new' ? 'bo' : 'bn') + '">' +
     T('fwTag.' + tag) + '</span></div>';
   var notes = chk.notes || [];
   b += notes.length ? '<div class="tips">' + notes.map(function (n) { return '<div>' + esc(n) + '</div>'; }).join('') + '</div>' :
-    '<p class="note" style="margin:8px 0 0">' + T('fwNoNotes') + '</p>';
+    '<p class="note">' + T('fwNoNotes') + '</p>';
   if (tag === 'new') b += btn(t('fwUpdate', {v: chk.latest}), 'fwInstall', {cls: 'mt'});
-  else b += '<p class="note" style="margin:12px 0 0">' + T('fwNote.' + tag) + '</p>';
+  else b += '<p class="note">' + T('fwNote.' + tag) + '</p>';
   return h + card(b + '</div>', 't0');
 }
 V.fw = function () {
@@ -1073,7 +1093,7 @@ V.fw = function () {
     var label = te('ph.', ph, {f: S.up ? S.up.file : '', v: o.version || ''});
     h += '<div class="pc"><div class="hdr"><span>' + esc(label) + '</span><span>' + (done != null ? t('u.pct', {n: done}) : '') + '</span></div>' +
       '<div class="prog' + (dl && done == null ? ' ind' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (done != null ? ' aria-valuenow="' + done + '"' : '') + ' aria-label="' + esc(label) + '">' +
-      '<i' + (dl && done == null ? '' : ' style="width:' + (done != null ? done : 100) + '%"') + '></i></div><p class="note" style="margin:12px 0 0">' + T('fwKeepPower', {v: f.version}) + '</p></div>';
+      '<i' + (dl && done == null ? '' : ' style="width:' + (done != null ? done : 100) + '%"') + '></i></div><p class="note">' + T('fwKeepPower', {v: f.version}) + '</p></div>';
   } else {
     // The bridge keeps reporting "done" until the next install; hide it once
     // the person moves on to another check or upload.
@@ -1083,7 +1103,7 @@ V.fw = function () {
     var rej = S.fwRej || (ph === 'rejected' ? o : null);
     if (rej && rej.error) {
       h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span><b>' + T('fwRejTitle') + '</b>' + esc(rejText(rej)) +
-        '<br><span style="color:var(--sub)">' + T('fwStill', {v: f.version}) + '</span></span></div>';
+        '<br><span class="sub">' + T('fwStill', {v: f.version}) + '</span></span></div>';
     }
     h += relCard(f, chk);
     h += '<div class="ac"><div class="upl">' + btn(t('fwUpload'), 'fwPick', {cls: 'b2 sm'}) +
@@ -1103,11 +1123,11 @@ A.fwHelp = function () { S.sheet = {k: 'fwHelp'}; };
 SHEETS.fwHelp = function () {
   var f = S.fw || {}, h = sheetHead(t('fwHelpTitle'), t('fwHelpLead'));
   if (f.build) {
-    h += card('<div class="r"><span class="tx mono" style="overflow-wrap:anywhere">kazebridge32-' + esc(f.version) + '-' + esc(f.build) + '.bin</span></div>', 't0') +
+    h += card('<div class="r"><span class="tx mono">kazebridge32-' + esc(f.version) + '-' + esc(f.build) + '.bin</span></div>', 't0') +
       '<p class="note">' + T('fwHelpVer', {v: f.version}) + '</p>';
   }
-  h += '<div class="tips" style="padding:8px 0 0"><div>' + T('fwHelpNot') + '</div><div>' + T('fwHelpSafe') + '</div><div>' + T('fwHelpOld') + '</div></div>';
-  return h + '<div class="row2" style="margin-top:22px">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) +
+  h += '<div class="tips"><div>' + T('fwHelpNot') + '</div><div>' + T('fwHelpSafe') + '</div><div>' + T('fwHelpOld') + '</div></div>';
+  return h + '<div class="row2">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) +
     '<a class="b" href="' + RELEASES + '" target="_blank" rel="noopener">' + T('fwHelpGo') + '</a></div>';
 };
 
@@ -1226,7 +1246,7 @@ A.bkAsk = function () {
 SHEETS.backup = function (sh) {
   return sheetHead(t('bkTitle'), t('bkLead')) + '<form data-f="backup" class="col">' + userField() + '<label class="lbl" for="bkp">' + T('adminPw') + '</label>' +
     inp('bkp', {cls: 'in', pw: 1, ac: 'current-password', bad: !!sh.err}) + errLine(sh.err) +
-    '<div class="alert w" style="color:var(--warn)">' + T('bkWarn') + '</div>' +
+    '<div class="alert w warn">' + T('bkWarn') + '</div>' +
     sheetBtns(sh.busy ? t('bkBusy') : t('bkGo'), null, {type: 'submit', off: !S.v.bkp || sh.busy}) + '</form>';
 };
 A.backup = function () {
@@ -1254,12 +1274,12 @@ function erAp() { return 'KazeBridge32-' + (S.info.bridge_id || ''); }
 SHEETS.erase = function (sh) {
   var id = S.info.bridge_id || '', pw = adm() === 'set';
   if (sh.n === 2) {
-    return sheetHead(t('erTitle')) + '<div class="hero badc">' + (sh.left > 0 ? '<b style="font-size:34px">' + sh.left + '</b>' : spin(40)) +
+    return sheetHead(t('erTitle')) + '<div class="hero badc">' + (sh.left > 0 ? '<b>' + sh.left + '</b>' : spin(40)) +
       '</div><p class="lead ctr" role="status">' + (sh.left > 0 ? T('erCount', {n: sh.left}) : T('waitTitle')) + '</p>' + (sh.left > 0 ? btn(t('cancel'), 'close', {cls: 'b2 mt'}) : '');
   }
   if (!sh.n) {
     return sheetHead(t('erTitle'), t('erLead', {ap: erAp()})) + '<div class="tips">' + tl('erList').map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') +
-      '</div><p class="note">' + T('erAfter') + '</p><button type="button" class="tl" data-a="bkAsk" style="align-self:flex-start">' + T('bkBtn') + '</button>' +
+      '</div><p class="note">' + T('erAfter') + '</p><button type="button" class="tl lft" data-a="bkAsk">' + T('bkBtn') + '</button>' +
       sheetBtns(t('cont'), 'erNext', {cls: 'bred'});
   }
   return sheetHead(t('erTitle'), t('erType', {id: id})) + '<form data-f="erGo" class="col">' + userField() +

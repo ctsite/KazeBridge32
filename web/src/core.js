@@ -209,7 +209,18 @@ function fail(r) { if (r.status !== 401) toast(errText(r)); }
 
 // ---- Rendering ---------------------------------------------------------
 
-var app, raf = 0, lastScr = '';
+var app, raf = 0, lastScr = '', lastSheet = null, lastHead = '', opener = null;
+
+// What was tapped to open a sheet gets the focus back when it closes. Kept
+// as it is written, since the button may be drawn anew meanwhile.
+function tapped(el) {
+  if (!S.sheet) opener = {a: el.getAttribute('data-a'), v: el.getAttribute('data-v')};
+}
+function openerNow() {
+  var o = opener, all = o ? app.querySelectorAll('.main [data-a="' + o.a + '"]') : [], i;
+  for (i = 0; i < all.length; i++) if (all[i].getAttribute('data-v') === o.v && !all[i].disabled) return all[i];
+  return app.querySelector('.main h1');
+}
 
 function R() {
   if (!raf) raf = (window.requestAnimationFrame || setTimeout)(draw);
@@ -219,14 +230,34 @@ function draw() {
   raf = 0;
   var d = document.createElement('div');
   d.innerHTML = view();
+  var i, ts = d.querySelectorAll('h1, #sh-t'), over = d.querySelector('.scrim'), had = document.activeElement;
+  for (i = 0; i < ts.length; i++) ts[i].setAttribute('tabindex', '-1');
+  // Behind a sheet nothing can be reached, by Tab either.
+  for (i = 0; over && i < d.children.length; i++) {
+    if (d.children[i] !== over && d.children[i].className !== 'toast') d.children[i].setAttribute('inert', '');
+  }
+  var held = !!(had && had.closest && had.closest('.sheet'));
   morph(app, d);
+  // A sheet's step is told by its title.
+  var title = document.getElementById('sh-t'), says = title ? title.textContent : '';
   if (S.scr !== lastScr) {
     // Move focus to the new screen's title, except on the first screen.
     var h = app.querySelector('.main h1');
-    if (h && lastScr && lastScr !== 'boot' && lastScr !== 'offline') { h.setAttribute('tabindex', '-1'); h.focus(); }
+    if (h && lastScr && lastScr !== 'boot' && lastScr !== 'offline') h.focus();
     lastScr = S.scr;
     window.scrollTo(0, 0);
+  } else if (title && !S.focusId && (S.sheet !== lastSheet || says !== lastHead)) {
+    // Once, when it opens or goes on to its next step: a draw comes every second.
+    title.focus();
+  } else if (title && held && !document.contains(had)) {
+    // The button that had the focus is gone.
+    title.focus({preventScroll: true});
+  } else if (!title && lastHead && !S.focusId) {
+    var back = openerNow();
+    if (back) back.focus({preventScroll: true});
   }
+  lastSheet = S.sheet;
+  lastHead = says;
   if (S.focusId) {
     var f = document.getElementById(S.focusId);
     S.focusId = null;

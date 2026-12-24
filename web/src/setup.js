@@ -9,9 +9,9 @@
 
 V.welcome = function () {
   var h = '<div class="hero app">' + ic('hero', 50) + '</div><h1 class="big">' + T('welcomeTitle') + '</h1><p class="lead">' +
-    T(multi() ? 'welcomeLeadAny' : 'welcomeLead') + '</p><div class="card" style="margin-top:28px">';
+    T(multi() ? 'welcomeLeadAny' : 'welcomeLead') + '</p><div class="card m24">';
   for (var i = 1; i <= 5; i++) {
-    h += '<div class="r"><span class="num">' + i + '</span><span class="tx"><span class="t1" style="font-size:16px">' + T('intro' + i) +
+    h += '<div class="r"><span class="num">' + i + '</span><span class="tx"><span class="t1">' + T('intro' + i) +
       '</span><span class="t2">' + T('intro' + i + 'Sub') + '</span></span></div>';
   }
   return h + '</div><div class="grow"></div>' + btn(t('start'), 'start') +
@@ -55,7 +55,7 @@ V.wifi = function () {
   else if (!nets.length) h += '<div class="wait">' + T('noNets') + '</div>';
   else nets.forEach(function (n, i) {
     var lvl = Math.max(1, Math.min(3, n.level || 1));
-    h += '<button type="button" class="r" data-a="pick" data-v="' + i + '" style="min-height:54px"><span class="tx el" style="font-size:17px"' +
+    h += '<button type="button" class="r net" data-a="pick" data-v="' + i + '"><span class="tx el"' +
       langAttr(n.ssid) + '>' + esc(n.ssid) + '</span>' + (n.secure ? LOCK.replace('%', T('secured')) : '') + bars(lvl) + CHEV + '</button>';
   });
   // A hidden network, or one the scan missed.
@@ -78,8 +78,8 @@ V.pw = function () {
   var o = S.other, n = encodeURIComponent(S.v.ssid || '').replace(/%../g, '.').length, p = (S.v.pw || '').length;
   return head(o ? t('otherTitle') : t('pwTitle', {net: S.ssid}), t('pwLead')) + '<form class="col" data-f="join">' +
     (o ? '<div class="pw"><label for="ssid">' + T('ssidLbl') + '</label>' + inp('ssid', {max: 32}) + '</div>' : '') +
-    pwField('pw', t('pwLabel'), 'current-password', o && t('pwOpen')) + '<div class="grow"></div>' +
-    btn(t('connect'), null, {type: 'submit', off: p < 8 && !(o && !p) || o && (!n || n > 32)}) + '</form>';
+    pwField('pw', t('pwLabel'), 'current-password', o && t('pwOpen')) +
+    btn(t('connect'), null, {type: 'submit', cls: 'm16', off: p < 8 && !(o && !p) || o && (!n || n > 32)}) + '</form>';
 };
 A.join = function () {
   if (S.other) { S.ssid = S.v.ssid; S.secure = !!S.v.pw; }
@@ -126,10 +126,10 @@ V.connecting = function () {
   var r1 = ph === 'failed' ? (e === 'no_ip' ? 'done' : 'fail') : ph === 'dhcp' || ph === 'joined' ? 'done' : 'active';
   var r2 = ph === 'joined' ? 'done' : ph === 'dhcp' ? 'active' : ph === 'failed' && e === 'no_ip' ? 'fail' : 'todo';
   var rows = [[r1, t('conn1', {net: S.ssid}), t('conn1Sub')], [r2, t('conn2'), t('conn2Sub')]];
-  var h = '<div class="hero" style="background:none">' + spin(64) + '</div><h1>' + T('connTitle') + '</h1><p class="lead">' + esc(S.chg ? chgLead() : t('connLead')) + '</p><div class="card" style="margin-top:28px">';
+  var h = '<div class="hero bare">' + spin(64) + '</div><h1>' + T('connTitle') + '</h1><p class="lead">' + esc(S.chg ? chgLead() : t('connLead')) + '</p><div class="card m24">';
   rows.forEach(function (r) {
-    h += '<div class="r"><span style="width:26px;display:flex;justify-content:center">' + mark(r[0]) + '</span><span class="tx"><span class="t1' +
-      (r[0] === 'fail' ? ' bad' : '') + '" style="font-size:16px">' + esc(r[1]) + '</span><span class="t2">' + esc(r[2]) + '</span></span></div>';
+    h += '<div class="r"><span class="mk">' + mark(r[0]) + '</span><span class="tx"><span class="t1' +
+      (r[0] === 'fail' ? ' bad' : '') + '">' + esc(r[1]) + '</span><span class="t2">' + esc(r[2]) + '</span></span></div>';
   });
   h += '</div>';
   if (S.connFails > 4) h += '<p class="note ctr">' + (S.chg ? T('chgLost', {net: S.ssid, host: S.info.hostname || ''}) : T('connLost', {ap: S.info.hotspot || ''})) + '</p>';
@@ -143,7 +143,7 @@ V.error = function () {
   if (e !== 'not_found' && e !== 'no_ip') e = 'wrong_password';
   var x = tl('ew.' + e, {net: S.ssid});
   var h = '<div class="hero badc">' + ic('bang', 36) + '</div><h1>' + esc(x[0]) + '</h1><p class="lead">' + esc(x[1]) + '</p>' +
-    '<div class="card tips" style="margin-top:26px"><div class="h">' + T('tryThis') + '</div>';
+    '<div class="card tips m24"><div class="h">' + T('tryThis') + '</div>';
   for (var i = 3; i < x.length; i++) h += '<div>' + esc(x[i]) + '</div>';
   return h + '</div><div class="grow"></div>' + btn(x[2], 'retry', {v: e}) + btn(t('otherNet'), 'otherNet', {cls: 'b3'});
 };
@@ -181,7 +181,7 @@ V.joined = function () {
     h += '<a class="addr" href="http://' + esc(a.ip) + '/">http://' + esc(a.ip) + (a.host ? '<small>' + T('joinedAlt', {host: a.host}) + '</small>' : '') + '</a>';
   }
   h += steps([t('joinedStep1', {net: a.net}), t('joinedStep2')]) +
-    '<div class="live" style="margin:18px 0 0 4px">' + spin(16) + '<span>' + T('joinedWait', {net: a.net}) + '</span></div>' +
+    '<div class="live">' + spin(16) + '<span>' + T('joinedWait', {net: a.net}) + '</span></div>' +
     (S.chg ? '' : '<p class="note">' + T('joinedKeep') + '</p>') + '<div class="grow"></div>';
   if (!set) h += btn(t('otherNet'), 'otherNet', {cls: 'b3'});
   return h;
@@ -334,7 +334,7 @@ function skel(label, n) {
   var r = '<div class="r sk" aria-hidden="true"><span class="tile"></span><span class="tx"><i></i><i></i></span></div>';
   return '<div role="status" aria-label="' + esc(label) + '">' + new Array((n || 2) + 1).join(r) + '</div>';
 }
-function noteRow(text, cls) { return '<div class="r"><span class="tx t2' + (cls ? ' ' + cls : '') + '" style="margin:0">' + esc(text) + '</span></div>'; }
+function noteRow(text, cls) { return '<div class="r"><span class="tx t2' + (cls ? ' ' + cls : '') + '">' + esc(text) + '</span></div>'; }
 // An account whose device list came back empty; a brand may say where its
 // devices come from.
 function acctNone(id) {
@@ -355,7 +355,7 @@ function netCard(list, run, m) {
   });
   if (run) rows += skel(t(m ? 'findingTextAny' : 'findingText'), list.length ? 1 : 2);
   else if (bad.length) {
-    rows += '<div class="r"><span class="tx bad" style="margin:0">' + T('searchFail', {brand: bad.map(function (g) { return g.brand; }).join(t('listSep'))}) +
+    rows += '<div class="r"><span class="tx bad">' + T('searchFail', {brand: bad.map(function (g) { return g.brand; }).join(t('listSep'))}) +
       '</span><button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>';
   } else if (!list.length) rows += noteRow(t('noneHere'));
   if (integrations().some(function (g) { return g.probe; })) rows += link(t('probeOpen'), 'probe', '', '', ic('plus', 22));
@@ -369,7 +369,7 @@ function acctSection(g, list, run) {
     '<span class="tx"><span class="t1">' + esc(g.brand) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' + esc(sub) + '</span></span>' +
     (st === 'connecting' ? spin(20) : CHEV) + '</button>';
   if (st === 'error') {
-    rows += '<div class="r"><span class="tx bad" style="margin:0">' + T('acctError') + '</span>' +
+    rows += '<div class="r"><span class="tx bad">' + T('acctError') + '</span>' +
       '<button type="button" class="pill" data-a="acct" data-v="' + esc(g.id) + '">' + T('acctAgain') + '</button></div>';
   }
   rows += sorted(list).map(function (c) { return candRow(c, true); }).join('');
@@ -377,7 +377,7 @@ function acctSection(g, list, run) {
     // "No devices on this account" only for a list that was read and came back empty.
     var failed = S.disc && (S.disc.failed || []).indexOf(g.id) >= 0;
     rows += run ? skel(t('findingTextAny')) : failed ?
-      '<div class="r"><span class="tx bad" style="margin:0">' + T('acctListFail', {brand: g.brand}) + '</span>' +
+      '<div class="r"><span class="tx bad">' + T('acctListFail', {brand: g.brand}) + '</span>' +
         '<button type="button" class="pill" data-a="disc">' + T('searchAgain') + '</button></div>' : noteRow(acctNone(g.id));
   }
   return h + (rows ? card(rows, 't0') : '') + '</section>';
@@ -423,14 +423,14 @@ function candRow(c, inAcct, bare) {
   var needKey = c.status === 'needs_credential' && !c.credential_ok && !c.added;
   var g = integration(c.integration) || {brand: c.brand};
   var b = multi() && !inAcct ? g.brand || c.brand : '';
-  var meta = [b, c.product, c.protocol !== b ? c.protocol : '', c.ip].filter(function (x) { return x; }).join(' · ');
+  var meta = join([b, c.product, c.protocol !== b ? c.protocol : '', c.ip]);
   var h = '<div class="r' + (unsup || c.stale ? ' dim' : '') + '"><span class="tile">' + kindIcon(c.kind, 24, c.integration) + '</span><span class="tx">' +
     '<span class="t1 el"' + langAttr(c.name) + '>' + esc(c.name) + '</span><span class="t2">' + esc(meta) + cloudMark(c.cloud) + '</span>';
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
   if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : c.reason === 'not_on_account' ? 'notOnAcct' : 'cantUse') + '</span>';
-  else if (platHides(c.kind)) h += '<span class="t2" style="color:var(--warn)">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
+  else if (platHides(c.kind)) h += '<span class="t2 warn">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
   if (needKey) {
     if (!bare) h += ac ? '<button type="button" class="pill" data-a="acct" data-again="1" data-v="' + esc(c.integration) + '">' + T('signIn') + '</button>' :
@@ -525,7 +525,7 @@ function accountRows() {
     if (st === 'none') return;
     var sub = st === 'connected' ? t('acctAs', {user: g.account.user || ''}) : st === 'connecting' ? t('acctConnecting') : t('acctError');
     h += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '">' + mono(g.brand) + '<span class="tx">' +
-      '<span class="t1" style="font-size:16px">' + T('acctName', {brand: g.brand}) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
+      '<span class="t1">' + T('acctName', {brand: g.brand}) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
       esc(sub) + '</span></span>' + (st === 'connecting' ? spin(20) : CHEV) + '</button>';
   });
   if (none.length) {
@@ -537,7 +537,7 @@ function accountRows() {
 // An account the bridge can no longer sign in to, shown above the units.
 function accountAlerts() {
   return integrations().filter(function (g) { return g.account && g.account.state === 'error'; }).map(function (g) {
-    return '<button type="button" class="alert w" data-a="acct" data-v="' + esc(g.id) + '" style="width:100%;border:0;text-align:left">' +
+    return '<button type="button" class="alert w" data-a="acct" data-v="' + esc(g.id) + '">' +
       '<span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + T('acctAlert', {brand: g.brand}) + '</span>' + CHEV + '</button>';
   }).join('');
 }
@@ -554,7 +554,7 @@ SHEETS.acctPick = function () {
       (on ? '<span class="bdg bo">' + T('signedIn') + '</span>' : '') + '</span>' + CHEV + '</button>';
   }).join('');
   return sheetHead(t('pickTitle'), t('pickLead')) + card(rows, 't0 mt') +
-    '<div class="row2" style="margin-top:22px">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) + '</div>';
+    '<div class="row2">' + btn(t('closeBtn'), 'close', {cls: 'b2'}) + '</div>';
 };
 // One account per brand (user's decision, 2026-12-21). An account the
 // bridge keeps but can't reach opens with its user filled in, to sign in
@@ -608,7 +608,7 @@ A.acctRe = function () { S.sheet.again = true; S.focusId = 'acp'; };
 A.acctOutAsk = function () { S.sheet.out = true; S.sheet.err = null; };
 A.acctOutBack = function () { S.sheet.out = false; };
 function acctBtns(label, o, sh) {
-  return '<div class="row2" style="margin-top:22px">' + btn(t(sh.back ? 'back' : 'cancel'), sh.back ? 'acctBack' : 'close', {cls: 'b2'}) + btn(label, null, o) + '</div>';
+  return '<div class="row2">' + btn(t(sh.back ? 'back' : 'cancel'), sh.back ? 'acctBack' : 'close', {cls: 'b2'}) + btn(label, null, o) + '</div>';
 }
 SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
@@ -620,7 +620,7 @@ SHEETS.acct = function (sh) {
     // sign-in first, and signing out behind it.
     return sheetHead(t('acctName', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
       (sh.back ? '<p class="note">' + T('acctOne', {brand: g.brand}) + '</p>' : '') + '<p class="note">' + T('acctReLead', {brand: g.brand}) + '</p>' +
-      '<div class="row2" style="margin-top:22px">' + btn(t(sh.back ? 'back' : 'cancel'), sh.back ? 'acctBack' : 'close', {cls: 'b2'}) + btn(t('acctAgain'), 'acctRe') + '</div>' +
+      '<div class="row2">' + btn(t(sh.back ? 'back' : 'cancel'), sh.back ? 'acctBack' : 'close', {cls: 'b2'}) + btn(t('acctAgain'), 'acctRe') + '</div>' +
       '<button type="button" class="tl ctr" data-a="acctOutAsk">' + T('acctOutOf', {user: a.user || ''}) + '</button>';
   }
   if ((a.state === 'connected' && !sh.busy && !sh.again) || sh.out) {
@@ -630,7 +630,7 @@ SHEETS.acct = function (sh) {
     return sheetHead(t('acctOutTitle', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
       (sh.back && !sh.out ? '<p class="note">' + T('acctOne', {brand: g.brand}) + '</p>' : '') +
       '<p class="note">' + Tn('acctOutLead', (g.account && g.account.units != null ? g.account.units : g.units) || 0, {brand: g.brand, app: app}) + '</p>' +
-      (sh.out || sh.back ? '<div class="row2" style="margin-top:22px">' + btn(t('back'), sh.out ? 'acctOutBack' : 'acctBack', {cls: 'b2'}) +
+      (sh.out || sh.back ? '<div class="row2">' + btn(t('back'), sh.out ? 'acctOutBack' : 'acctBack', {cls: 'b2'}) +
         btn(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}) + '</div>' : sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}));
   }
   if (sh.step === 'code') {
@@ -639,7 +639,7 @@ SHEETS.acct = function (sh) {
     return sheetHead(t('codeTitle'), t(sh.from === 'app' ? 'codeLeadApp' : sh.from === 'sms' ? 'codeLeadSms' : 'codeLead', {brand: g.brand, user: S.v.acu || ''})) + '<form data-f="acctIn" class="col">' +
       '<label class="lbl" for="acc">' + T('codeLabel') + '</label>' +
       inp('acc', {cls: 'in key', mode: 'numeric', ac: 'one-time-code', max: 12, bad: sh.bad}) + errLine(sh.err) +
-      '<div class="row2" style="margin-top:22px">' + btn(t('back'), 'acctStep1', {cls: 'b2'}) +
+      '<div class="row2">' + btn(t('back'), 'acctStep1', {cls: 'b2'}) +
       btn(sh.busy ? t('signingIn') : t('signIn'), null, {type: 'submit', off: !cv || sh.busy}) + '</div>' +
       // An authenticator app makes its codes by itself: nothing to send.
       (sh.from === 'app' ? '' : '<button type="button" class="tl ctr" data-a="acctResend"' + dis(sh.busy) + '>' + T('codeAgain') + '</button>') + '</form>';
@@ -744,7 +744,7 @@ function devsView(sh, g) {
   var rows = list.map(function (c) { return candRow(c, true, true); }).join('');
   if (run) rows += skel(t('acctDevsWait', v), list.length ? 1 : 2);
   else if (!list.length) {
-    rows += failed ? '<div class="r"><span class="tx bad" style="margin:0">' + T('acctListFail', v) + '</span>' +
+    rows += failed ? '<div class="r"><span class="tx bad">' + T('acctListFail', v) + '</span>' +
       '<button type="button" class="pill" data-a="devsAgain">' + T('searchAgain') + '</button></div>' : noteRow(acctNone(sh.id));
   }
   // Something to add, or still looking: "Not Now" and "Add". Otherwise
@@ -752,7 +752,7 @@ function devsView(sh, g) {
   var bar = can || run ? btn(t('notNow'), 'close', {cls: 'b2'}) +
     btn(n ? tn('addAny', n) : t(can ? 'pickOne' : 'addDevices'), 'acctAdd', {off: !n || sh.busy}) : btn(t('doneBtn'), 'close');
   return '<div class="okm" aria-hidden="true">' + mono(g.brand) + '<span class="okb">' + ic('tick', 12) + '</span></div>' +
-    '<h2 id="sh-t" tabindex="-1">' + T('acctDevsT', v) + '</h2><p class="lead" aria-live="polite">' + T(lead, v) + '</p>' +
+    '<h2 id="sh-t">' + T('acctDevsT', v) + '</h2><p class="lead" aria-live="polite">' + T(lead, v) + '</p>' +
     card(rows, 't0 mt') + errLine(sh.err) + '<div class="row2 sbar">' + bar + '</div>';
 }
 A.devsAgain = function () {
@@ -798,13 +798,13 @@ SHEETS.probe = function (sh) {
     h += '<div class="lbl" id="prb-l">' + T('probeBrand') + '</div><div class="card t0" role="radiogroup" aria-labelledby="prb-l">' + l.map(function (g) {
       var on = sh.id === g.id;
       return '<button type="button" class="r" role="radio" aria-checked="' + on + '" data-a="prb" data-v="' + esc(g.id) + '">' + mono(g.brand) +
-        '<span class="tx t1">' + esc(g.brand) + '</span>' + (on ? '<span style="color:var(--accent)">' + ic('tick', 20) + '</span>' : '') + '</button>';
+        '<span class="tx t1">' + esc(g.brand) + '</span>' + (on ? '<span class="tk">' + ic('tick', 20) + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
   // A brand may say where its address is found (probeTip.<integration>).
   var tip = sh.id ? 'probeTip.' + sh.id : '';
   h += '<label class="lbl" for="pra">' + T('probeLabel') + '</label>' + inp('pra', {cls: 'in', mode: 'url', ph: t('probePh'), bad: !!sh.err, max: 63}) +
-    (sh.busy ? '<div class="live" style="margin-top:10px">' + spin(16) + '<span>' + T('probing', {address: sh.addr}) + '</span></div>' : errLine(sh.err)) +
+    (sh.busy ? '<div class="live">' + spin(16) + '<span>' + T('probing', {address: sh.addr}) + '</span></div>' : errLine(sh.err)) +
     (tip in BASE ? '<div class="box">' + T(tip) + '</div>' : '');
   return h + sheetBtns(t('probeBtn'), null, {type: 'submit', off: !sh.id || !(S.v.pra || '').trim() || sh.busy}) + '</form>';
 };
@@ -879,8 +879,8 @@ V.choose = function () {
 function platOpt(p) {
   var on = S.plat === p, x = t(p === 'matter' ? 'optMatter' : 'optHome');
   var h = '<button type="button" class="opt" role="radio" aria-checked="' + on + '" data-a="plat" data-v="' + p + '">' +
-    '<span class="tile" style="width:40px;height:40px">' + ic(p === 'matter' ? 'matter' : 'home', 22) + '</span><span class="tx"><span class="t1" style="display:block">' + esc(x[0]) +
-    '</span><span class="t2" style="display:block">' + esc(x[1]) + '</span><span class="fx">';
+    '<span class="tile">' + ic(p === 'matter' ? 'matter' : 'home', 22) + '</span><span class="tx"><span class="t1">' + esc(x[0]) +
+    '</span><span class="t2">' + esc(x[1]) + '</span><span class="fx">';
   for (var i = 2; i < x.length; i++) h += '<span><b class="' + (i < 4 ? 'ok">✓' : 'warn">!') + '</b>' + esc(x[i]) + '</span>';
   return h + '</span></span><span class="ring">' + (on ? ic('tick', 12) : '') + '</span></button>';
 }
@@ -970,7 +970,7 @@ V.pair = V.pairing = function () {
   var hk = p.platform !== 'matter', name = bridgeName();
   var h = head(t(hk ? 'pairTitleHk' : 'pairTitleMt'), setup ? '' : t('pairLead'));
   if (p.paired) h += '<div class="alert g">' + ic('tick', 20) + '<span>' + Tn(hk ? 'pairedHk' : 'pairedMt', p.controllers || 0) + '</span></div>';
-  h += '<div class="card mid"><span class="note" style="margin:0">' + T(hk ? 'codeHk' : 'codeMt') + '</span><span class="code" translate="no">' + esc(p.code) +
+  h += '<div class="card mid"><span class="note">' + T(hk ? 'codeHk' : 'codeMt') + '</span><span class="code" translate="no">' + esc(p.code) +
     '</span><button type="button" class="tl" data-a="copyCode">' + copyLabel('code', T('copyCode')) + '</button></div>';
   if (hk && p.setup_uri && isIOS()) {
     h += '<a class="b mt" href="' + esc(p.setup_uri) + '">' + ic('home', 22) + T('openHome') + '</a><p class="note ctr">' + T('openHomeNote') + '</p>';
@@ -978,7 +978,7 @@ V.pair = V.pairing = function () {
   h += steps(tl(hk ? 'stepsHk' : 'stepsMt', {name: name}));
   if (p.qr && p.qr.size) {
     h += '<div class="card mid">' + qrSvg(p.qr) + '<button type="button" class="tl" data-a="saveQr">' + T('saveQR') + '</button>' +
-      (p.factory ? '<span class="note" style="margin:0">' + T('qrPrinted') + '</span>' : '') + '</div>';
+      (p.factory ? '<span class="note">' + T('qrPrinted') + '</span>' : '') + '</div>';
   }
   if (setup) h += '<div class="grow"></div>' + btn(t('addedIt'), 'added', {cls: 'mt'}) + btn(t('pairLater'), 'pairLater', {cls: 'b3'});
   else if (p.paired) h += pairingRows(p) + card(link(t('unpairBtn'), 'unpairAsk', null, 'bd'));
@@ -992,7 +992,7 @@ function pairingRows(p) {
   list.forEach(function (f) {
     var app = vidName(f.vendor_id);
     apple2 = apple2 || f.vendor_id === 4996;
-    h += '<div class="r"><span class="tx"><span class="t1" style="font-size:16px">' + esc(app) + '</span>' +
+    h += '<div class="r"><span class="tx"><span class="t1">' + esc(app) + '</span>' +
       (f.label && f.label !== app ? '<span class="t2">' + esc(f.label) + '</span>' : '') + '</span>' +
       '<button type="button" class="tl bd" data-a="unpairOneAsk" data-v="' + f.id + '">' + T('remove') + '</button></div>';
   });

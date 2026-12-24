@@ -198,7 +198,7 @@ function sheetView() {
   var sh = S.sheet;
   if (!sh || !SHEETS[sh.k]) return '';
   return '<div class="scrim" data-a="close" data-k="sh-' + sh.k + '"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-a="stay">' +
-    '<div class="grab"></div>' + SHEETS[sh.k](sh) + '</div></div>';
+    SHEETS[sh.k](sh) + '</div></div>';
 }
 // Title, lead and the body of a sheet. html: body
 function sheetHead(title, lead) {
@@ -206,7 +206,7 @@ function sheetHead(title, lead) {
 }
 // Cancel plus a primary button. o as in btn().
 function sheetBtns(label, act, o) {
-  return '<div class="row2" style="margin-top:22px">' + btn(t('cancel'), 'close', {cls: 'b2'}) + btn(label, act, o) + '</div>';
+  return '<div class="row2">' + btn(t('cancel'), 'close', {cls: 'b2'}) + btn(label, act, o) + '</div>';
 }
 
 // Text that couldn't be copied automatically, to copy by hand.
@@ -229,7 +229,7 @@ function menuView() {
   Object.keys(LANGS).forEach(function (c) {
     var on = S.lang === c;
     h += '<button type="button" role="menuitemradio" id="lm-' + c + '" aria-checked="' + on + '" lang="' + LANGS[c].html + '" data-a="lang" data-v="' + c + '"><span>' +
-      esc(LANGS[c].name) + '</span>' + (on ? '<span style="color:var(--accent)">' + ic('tick', 16) + '</span>' : '') + '</button>';
+      esc(LANGS[c].name) + '</span>' + (on ? '<span class="tk">' + ic('tick', 16) + '</span>' : '') + '</button>';
   });
   return h + '</div>';
 }

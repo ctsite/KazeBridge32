@@ -13,16 +13,20 @@ After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.l
 
 ## Status
 
-Title "Status" with a pulsing **Live** indicator: the page receives updates without reloading.
+Title "Status", with **Add** at its right. It opens **Add Devices**, which runs the same discovery as [setup](setup-flow.md#discover) and adds the chosen units without leaving the settings pages. It was the list's last row before 0.9.0, where a longer list pushed it off the screen (user's decision, 2026-12-24).
 
 An account the bridge can no longer sign in to puts an alert above the list: "Sign in to <brand> again: its devices reached through the cloud aren't answering." Tapping it opens the sign-in sheet.
 
-**Air conditioners** (**Devices** when the bridge has other kinds), one row per added unit, each opening its unit detail:
+**Air conditioners** (**Devices** when the bridge has other kinds), one row per added unit, each opening its unit detail. The heading has a pulsing **Live** indicator at its right: the page receives updates without reloading.
 
-- A status dot: green = Online, amber = Online, with errors, red = Not responding.
+- The device's mark ([web-ui.md](web-ui.md#look-and-feel)), lit while the unit runs and in warm colours while it heats; grey while it is off, doesn't answer or isn't supported. It replaced a status dot (user's decision, 2026-12-24): what is wrong is said by the facts below.
 - Name and protocol (for example `DSIOT`, `BRP072C`, `BRP069`).
-- What it is doing: "Cooling to 26° · Room 27.5°", "Heating to 22° · …", or "Off · …".
-- Freshness: "updated 12 s ago", plus "2 errors today" when there were errors, or "no reply for 4 min" when not responding.
+- What it is doing: "Cooling to 26°, Room 27.5°", "Heating to 22°, …", or "Off, …".
+- The facts that tell whether to trust that, each in its own column so they read down the list (user's decision, 2026-12-24): when the unit last answered ("Updated 12 s ago"), then "2 errors today" when there were errors. Both are grey while all is well. The one that is wrong takes the colour: errors amber, and "No reply for 4 min" red in place of the update time.
+
+A row has no switch (user's decision, 2026-12-24): a unit is controlled on its own page.
+
+While the list loads, it shows skeleton rows. With no units, a card says "No devices yet" with an **Add Devices** button, and the title has none.
 
 **Bridge**:
 
@@ -34,8 +38,6 @@ An account the bridge can no longer sign in to puts an alert above the list: "Si
 | Free memory | 180 KB (60%, lowest 141 KB) |
 | Platform | Apple Home, 2 controllers / Matter, 2 ecosystems |
 | MQTT | Connected / Connecting… / Off |
-
-The unit list ends with **Add Devices**, which runs the same discovery as [setup](setup-flow.md#discover) and adds the chosen units without leaving the settings pages.
 
 **Accounts**, when the bridge runs an integration that signs in (never on a [reduced bridge](architecture.md#full-and-reduced-bridges)): one row per account in use, with its mark, "<brand> Account", and "Signed in as <user>", "Signing in…" or "Sign-in failed.", then one row for the rest, however many brands the image has (user's request, 2026-12-21): "Sign In to a Brand Account…" while none is signed in, "Sign In to Another Brand Account…" once one is (user's wording, 2026-12-21), which open the app picker ([discover](setup-flow.md#discover)); in an image with a single account brand, "Sign In to <brand>…". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, after which the sheet lists the account's devices to add, or sign out after a confirmation that says how many of its devices go with it: signing out removes the account's devices from the bridge, and so from the home app (with their rooms and automations there) and MQTT (user's decision, 2026-12-19).
 
@@ -93,7 +95,7 @@ Cards at the top, each with its own "Save" button right under it where it has on
 
 **Low-voltage restarts** (user's request, 2026-12-21). The chip tells a restart for low voltage (brownout) apart, but the last restart reason keeps only the latest start, and unsteady power also corrupts memory, so its crashes look like the firmware's. The bridge therefore counts low-voltage restarts since the power was last connected (a power-on start, which is when someone has moved or replugged it, starts over at zero) and keeps the time of the last one once the clock is known. While the count isn't zero, the Running group shows it, as "3 since the power was connected, last at …", with a warning under the group: the power dropped too low; plug the bridge into the computer's own USB port or a USB charger, or try another cable. Every start with a count logs it as a `boot` warning.
 
-**Restart Bridge**, after a confirmation, restarts the bridge; the page waits for it and reloads.
+**Restart Bridge**, after a confirmation, restarts the bridge; the page waits for it and reloads. Neither is red: nothing is lost.
 
 **Copy Information** copies the page as English text for bug reports. The copy leaves out the Wi-Fi network name, the BSSID, the IP addresses, the MAC address and the MQTT broker's host, and keeps the bridge ID. It shows "Copied" briefly.
 
@@ -101,7 +103,7 @@ Labels are translated like the rest of the UI. Versions, chip names and addresse
 
 ## Unit detail
 
-Header: status dot, unit name, and state text with its freshness, as in the Status row ("Online · updated 12 s ago · 2 errors today", "no reply for 4 min").
+Header: a status dot (green = Online, amber = Online, with errors, red = Not responding), unit name, and state text with its freshness ("Online · updated 12 s ago · 2 errors today", "no reply for 4 min").
 
 A unit whose kind the chosen platform doesn't show gets a warning under the header: "Matter doesn't support this kind of device, so it doesn't appear in your smart home app. You can still use it on this page and over MQTT." Today that is a dehumidifier with Matter, which has no dehumidifier device type (user's decision, 2026-12-19; [homekit-matter.md](homekit-matter.md#matter)). The platform's kinds come from `platform_kinds` in `GET /api/info`, so the page names no kind itself.
 

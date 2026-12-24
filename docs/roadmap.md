@@ -232,7 +232,7 @@ Two requests of the user (2026-12-23): a Dyson Hot+Cool was shown as an air cond
 
 Two fixes from 0.9.0's first beta, released to everyone at the user's word, on a branch from 0.8.1, since `main` already had the beta: Matter's outdoor temperature sensor has its reading, which it lacked from 0.7.0 on ([homekit-matter.md](homekit-matter.md#matter)), and the settings page shows the project's mark on its browser tab.
 
-## 0.9.0 (beta 1 and beta 2 on 2026-12-24)
+## 0.9.0 (beta 1 to beta 3 on 2026-12-24)
 
 The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta first. ECHONET Lite on the local network comes before the cloud of the Eolia app.
 
@@ -248,6 +248,10 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Tests without a unit | Run on an ESP32-S3 with HomeKit and with Matter against a stand-in on the local network: finding, adding, reading, commands, notifications, a new address, repeated adding and removing | They show that the code runs on the chip within its memory, not that every maker's units answer like the standard. That takes reports |
 | Matter's outdoor temperature sensor | Fixed in this version and in 0.8.2: it had no reading from 0.7.0 to 0.8.1, because the SDK keeps that value itself and refused the bridge's ([homekit-matter.md](homekit-matter.md#matter)) | Found while testing ECHONET Lite with Matter |
 | Hitachi airCloud Pro | Was to join 0.9.0 if its protocol turned out to be public (user's decision, 2026-12-24). It isn't, so it doesn't | Nothing is published about its cloud. Its gateway (HC-IOTGW) has a web page on the local network that controls indoor units, and three small projects use it, but they disagree on the names of the command and status fields, one saw commands accepted that never reached a unit, and none has a user who confirmed it. It takes one owner of a gateway: the control page's source, a recording of a command that worked, raw status answers, its TLS version, and anything that identifies the gateway besides its IP address |
+| Device rows on Status (beta 3) | The device's mark, lit while it runs, replaces the status dot; the time of the last answer and the day's errors stand in columns, and the one that is wrong takes the colour. No switches in the list (user's decision, 2026-12-24) | The dot needed its colours learned, and the line under it ran the facts together. A switch a thumb's width from the row that opens the unit gets hit by mistake |
+| Adding a device (beta 3) | A button at the right of Status's title, no longer the list's last row (user's decision, 2026-12-24); an empty list has the button itself. The Live indicator moved to the list's heading | With seven devices the row was behind the tab bar |
+| Sheets (beta 3) | The focus moves into a sheet when it opens, stays in it and goes back to what opened it. The grab handle is gone, and a restart is no longer red ([web-ui.md](web-ui.md#look-and-feel)) | By keyboard or screen reader, a sheet opened unannounced and Tab went on behind it. The handle couldn't be pulled, and a restart takes nothing away |
+| Traditional Chinese wording (beta 3) | One word for each thing: 返回, 設定頁, 伺服器, 搜尋, 重新開機, 狀態回報間隔, 開啟 and 關閉 (user's decision, 2026-12-24). API names and MQTT topics stay | The page had several words for one thing |
 
 ## Open questions
 
