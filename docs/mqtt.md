@@ -19,6 +19,7 @@ The bridge has a device topic, `<topic>`, and each unit is a level below it, `<t
 - **Subscriptions.** The bridge subscribes to `cmnd/<topic>/+/+`, one filter for every unit, so it never receives the commands of other devices on the broker. The bridge's own topic takes no commands. A new connection subscribes again.
 - **Unit LWT.** `Online` while the unit answers, also when it had errors in the last hour; `Offline` when it isn't responding or hasn't been polled yet. It is published when the bridge connects and at once when it changes. It is retained, so it isn't repeated every telemetry interval.
 - Retained topics are published with QoS 1, the others with QoS 0.
+- **Retained commands are ignored.** A `cmnd` message published with the retain flag reaches a connected bridge as usual. The copy the broker keeps would come again at every connection and switch a unit long after it was meant, so the bridge drops it.
 
 ## Unit topic part
 
@@ -75,7 +76,7 @@ The bridge's own `tele/<topic>/STATE` has its uptime (`UptimeSec`), free heap (`
 
 ## Home Assistant discovery (proposed)
 
-When enabled (the default), each unit publishes retained discovery configs once it has first answered, because its capabilities come with that answer, and again when the capabilities its climate config carries change (modes, fan speeds, swing, setpoint range: a unit marked as cooling only):
+When enabled (the default), each unit publishes retained discovery configs once it has first answered, because its capabilities come with that answer, and again when the capabilities its climate config carries change (modes, fan speeds, swing, setpoint range: a unit marked as cooling only) or a reading appears that it didn't have, such as the power of a unit that was off when it was added. A reading that goes missing doesn't publish them again:
 
 | Topic | Entity |
 |---|---|

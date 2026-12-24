@@ -81,6 +81,7 @@ typedef struct {
     bool lwt_sent;
     bool disc_sent;  // discovery config published in the current session
     uint32_t disc_caps; // disc_caps_of when it was published
+    uint32_t sensors;   // sensor_bits then
     bool state_sent; // state_hash holds the last STATE published
     uint32_t state_hash;
 } tracked_t;
@@ -96,7 +97,7 @@ static struct {
     kb_mqtt_listener_t listener;
     void *listener_ctx;
     char bridge_dt[MQR_TOPIC_MAX + 1];
-    tracked_t units[MAX_TRACKED];
+    tracked_t *units; // MAX_TRACKED of them, only while MQTT is on
     int n_units;
     int64_t next_tele_ms;
     int64_t disc_ms;   // when to publish discovery in a new session; 0: done
@@ -106,6 +107,11 @@ static struct {
 // Guards s.units against the client's task, which looks up the unit of a
 // command in it while the MQTT task changes it.
 static portMUX_TYPE s_units_mux = portMUX_INITIALIZER_UNLOCKED;
+
+// Uptime of the client's last try to connect, which it makes every ten
+// seconds. Its own task writes it.
+static volatile uint32_t s_tried_s;
+#define TRIES_STOPPED_S 180
 
 // ---- Settings ------------------------------------------------------------------
 
@@ -567,7 +573,7 @@ static tracked_t *track(const kb_unit_info_t *u)
             return &s.units[i];
         }
     }
-    if (s.n_units >= MAX_TRACKED) {
+    if (!s.units || s.n_units >= MAX_TRACKED) {
         return NULL;
     }
     tracked_t n = {0};
@@ -851,6 +857,17 @@ static uint32_t disc_caps_of(const kb_unit_info_t *u)
     return h;
 }
 
+// The readings with a sensor of their own. One that appears later, such as
+// the power of a unit that was off when it was added, needs the discovery
+// again; one that goes missing doesn't, or it would come and go.
+static uint32_t sensor_bits(const kb_unit_info_t *u)
+{
+    const kb_caps_t *c = &u->caps;
+    return (uint32_t)c->outdoor_temp | (uint32_t)c->room_temp << 1 | (uint32_t)c->humidity << 2 |
+           (uint32_t)c->pm25 << 3 | (uint32_t)c->pm10 << 4 | (uint32_t)c->voc << 5 | (uint32_t)c->no2 << 6 |
+           (uint32_t)c->hcho << 7 | (uint32_t)c->power_meter << 8 | (uint32_t)c->energy << 9;
+}
+
 static void publish_discovery(const kb_unit_info_t *u, bool remove)
 {
     char dt[72], uid[64], topic[176];
@@ -865,6 +882,7 @@ static void publish_discovery(const kb_unit_info_t *u, bool remove)
     if (t) {
         t->disc_sent = true;
         t->disc_caps = disc_caps_of(u);
+        t->sensors = sensor_bits(u);
     }
     if (!present) {
         pub(topic, "", true);
@@ -1151,8 +1169,15 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         set_state(KB_MQTT_ERROR, code);
         break;
     }
+    case MQTT_EVENT_BEFORE_CONNECT:
+        s_tried_s = (uint32_t)(esp_timer_get_time() / 1000000);
+        break;
     case MQTT_EVENT_DATA: {
-        // cmnd/<topic>/<slug>/<Command>
+        // cmnd/<topic>/<slug>/<Command>. One the broker kept comes again
+        // with every connection, long after it was meant.
+        if (ev->retain) {
+            break;
+        }
         if (ev->topic_len < 6 || ev->topic_len > 120 || ev->data_len > 64 || ev->current_data_offset) {
             break;
         }
@@ -1231,7 +1256,16 @@ static void start_client(void)
     load_cfg(&s.cfg);
     strlcpy(s.bridge_dt, s.cfg.topic, sizeof(s.bridge_dt));
     if (!s.cfg.enabled || !s.cfg.host[0]) {
+        free(s.units); // no client uses it, and none is started
+        s.units = NULL;
         return;
+    }
+    if (!s.units) {
+        s.units = calloc(MAX_TRACKED, sizeof(*s.units));
+        if (!s.units) {
+            start_failed();
+            return;
+        }
     }
     if (s.cfg.tls && kb_core_edition() == KB_EDITION_REDUCED) {
         // Kept from a full bridge or a backup: say why it stays off.
@@ -1287,6 +1321,11 @@ static void start_client(void)
         start_failed();
         return;
     }
+    // A line or two for every try, every ten seconds while the broker is
+    // away, would push the rest out of the log; on_event says it once.
+    esp_log_level_set("mqtt_client", ESP_LOG_NONE);
+    esp_log_level_set("transport_base", ESP_LOG_NONE);
+    s_tried_s = (uint32_t)(esp_timer_get_time() / 1000000);
     esp_mqtt_client_register_event(s.client, MQTT_EVENT_ANY, on_event, NULL);
     set_state(KB_MQTT_CONNECTING, NULL);
     ESP_LOGI(TAG, "Connecting to %s:%d%s", s.cfg.host, s.cfg.port, s.cfg.tls ? " (TLS)" : "");
@@ -1450,7 +1489,8 @@ static void mqtt_task(void *arg)
                         // A unit that first answers after the session
                         // started gets its config now, and one whose
                         // capabilities changed gets it again.
-                        if (discovered && t && (!t->disc_sent || t->disc_caps != disc_caps_of(u))) {
+                        if (discovered && t && (!t->disc_sent || t->disc_caps != disc_caps_of(u) ||
+                                                (sensor_bits(u) & ~t->sensors))) {
                             publish_discovery(u, false);
                         }
                         publish_state(u, false);
@@ -1470,6 +1510,14 @@ static void mqtt_task(void *arg)
         }
         if (s.retry_ms && now >= s.retry_ms) {
             s.retry_ms = 0;
+            start_client();
+        }
+        if (s.client && s.state != KB_MQTT_CONNECTED && (uint32_t)(now / 1000) - s_tried_s > TRIES_STOPPED_S) {
+            // The client ends its task without a word when it finds no
+            // memory for a new connection: start another.
+            ESP_LOGW(TAG, "The MQTT client stopped trying; it is started again");
+            stop_client();
+            discovered = false;
             start_client();
         }
         if (s.state == KB_MQTT_CONNECTED && now >= s.next_tele_ms) {
