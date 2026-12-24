@@ -75,6 +75,8 @@ static volatile bool s_provisioning;
 static volatile channel_t s_ch;          // where the current request came from
 static volatile channel_t s_provision_ch; // where the Wi-Fi settings came from
 static bool s_started;
+// Recursive: a join that fails at once reports its result from inside the
+// request that started it.
 static SemaphoreHandle_t s_rpc_lock;
 
 static void out(const uint8_t *data, size_t len)
@@ -157,7 +159,7 @@ void net_improv_on_result(bool ok)
     if (!s_provisioning) {
         return;
     }
-    xSemaphoreTake(s_rpc_lock, portMAX_DELAY);
+    xSemaphoreTakeRecursive(s_rpc_lock, portMAX_DELAY);
     s_ch = s_provision_ch;
     s_provisioning = false;
     if (ok) {
@@ -167,7 +169,7 @@ void net_improv_on_result(bool ok)
         send_error(E_UNABLE_TO_CONNECT);
         send_state(ST_READY);
     }
-    xSemaphoreGive(s_rpc_lock);
+    xSemaphoreGiveRecursive(s_rpc_lock);
 }
 
 static void handle_rpc(const uint8_t *d, uint8_t len)
@@ -307,14 +309,14 @@ static void improv_task(void *arg)
                 for (size_t k = 0; k < have - 1; k++) {
                     sum += pkt[k];
                 }
-                xSemaphoreTake(s_rpc_lock, portMAX_DELAY);
+                xSemaphoreTakeRecursive(s_rpc_lock, portMAX_DELAY);
                 s_ch = ch;
                 if (sum == pkt[have - 1] && pkt[7] == T_RPC) {
                     handle_rpc(pkt + 9, pkt[8]);
                 } else if (sum != pkt[have - 1]) {
                     send_error(E_INVALID_RPC);
                 }
-                xSemaphoreGive(s_rpc_lock);
+                xSemaphoreGiveRecursive(s_rpc_lock);
                 have = 0;
             }
         }
@@ -329,7 +331,7 @@ void kb_net_improv_start(const char *firmware_name, const char *firmware_version
     strlcpy(s_name, firmware_name, sizeof(s_name));
     strlcpy(s_version, firmware_version, sizeof(s_version));
     strlcpy(s_chip, chip, sizeof(s_chip));
-    s_rpc_lock = xSemaphoreCreateMutex();
+    s_rpc_lock = xSemaphoreCreateRecursiveMutex();
     s_started = true;
 #if IMPROV_UART
     if (uart_is_driver_installed(UART_NUM_0) || uart_driver_install(UART_NUM_0, 512, 1024, 0, NULL, 0) == ESP_OK) {
