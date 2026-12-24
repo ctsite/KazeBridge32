@@ -232,7 +232,7 @@ Two requests of the user (2026-12-23): a Dyson Hot+Cool was shown as an air cond
 
 Two fixes from 0.9.0's first beta, released to everyone at the user's word, on a branch from 0.8.1, since `main` already had the beta: Matter's outdoor temperature sensor has its reading, which it lacked from 0.7.0 on ([homekit-matter.md](homekit-matter.md#matter)), and the settings page shows the project's mark on its browser tab.
 
-## 0.9.0 (beta 1 to beta 3 on 2026-12-24)
+## 0.9.0 (beta 1 and beta 2 on 2026-12-24, beta 3 on 2026-12-25)
 
 The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta first. ECHONET Lite on the local network comes before the cloud of the Eolia app.
 
@@ -252,6 +252,8 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Adding a device (beta 3) | A button at the right of Status's title, no longer the list's last row (user's decision, 2026-12-24); an empty list has the button itself. The Live indicator moved to the list's heading | With seven devices the row was behind the tab bar |
 | Sheets (beta 3) | The focus moves into a sheet when it opens, stays in it and goes back to what opened it. The grab handle is gone, and a restart is no longer red ([web-ui.md](web-ui.md#look-and-feel)) | By keyboard or screen reader, a sheet opened unannounced and Tab went on behind it. The handle couldn't be pulled, and a restart takes nothing away |
 | Traditional Chinese wording (beta 3) | One word for each thing: 返回, 設定頁, 伺服器, 搜尋, 重新開機, 狀態回報間隔, 開啟 and 關閉 (user's decision, 2026-12-24). API names and MQTT topics stay | The page had several words for one thing |
+| Review before the release (user's request, 2026-12-25) | Every component was read again, and what was found was checked in the source before it was changed. No leak that grows without end was found. Applied, among smaller things: a request with deeply nested JSON no longer restarts the bridge, from any computer on the network and without a password; Change Network applies the new details (after setup the driver refused them, joined the old network and saved the new ones as joined); a lost network is tried again after a failed change too; a Dyson unit without power goes offline; MELCloud Home's energy is read; tokens aren't renewed at every poll; MQTT takes its unit table only while it is on; the bridge tells what a crash was | A stable version should have had its rare paths read, not only its common ones run |
+| Found and not applied (2026-12-25) | A lost datagram between tasks can stop live updates until the page reconnects; a Daikin DSIOT unit whose abilities change back and forth writes flash each time; a unit's task can write over a backup restored at that moment; Matter removes an endpoint outside its stack lock and doesn't retry a failed rebuild; the stacks of Improv and of the HomeKit loop have room to spare | None was seen to happen. Each needs a test this project can't run yet (a Matter controller, a classic ESP32 or C6 under load), or changes more than it cures |
 
 ## Open questions
 
