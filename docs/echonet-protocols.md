@@ -114,6 +114,6 @@ One SetC with every property a change needs; power on comes first, power off las
 
 A property refused beside others is sent once more alone, which some adapters need. One refused again, or refused alone, is reported ("Refused property 0xB0").
 
-## Not decided
+## Units another integration reaches too
 
-- **Units another integration reaches too.** A Daikin or Mitsubishi Electric air conditioner sold in Japan may answer ECHONET Lite beside its maker's own protocol, and is then listed twice. The maker's protocol offers more. Whether to hide one is open.
+A Daikin or Mitsubishi Electric air conditioner sold in Japan may answer ECHONET Lite beside its maker's own protocol, which offers more. A unit the maker's integration can control is listed there alone ([architecture.md](architecture.md#one-device-two-integrations)). Entering its address under ECHONET Lite lists it here all the same.

@@ -614,6 +614,7 @@ static const kb_integration_t ECHONET = {
     .brand = EL_BRAND,
     .unit_stack = UNIT_STACK,
     .runs_reduced = echonet_runs_reduced,
+    .yields = true,
     .min_gap_ms = GAP_MS,
     .poll_ms = POLL_MS,
     .account = NULL,

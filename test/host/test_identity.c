@@ -89,11 +89,56 @@ static void test_cut(void)
     CHECK_STR(out, "abc\xc3\xa9");
 }
 
+static void test_same_device(void)
+{
+    const char *mac = "02:00:00:a1:00:01", *other = "02:00:00:a1:00:02";
+    CHECK(kb_same_device(mac, "192.0.2.1", mac, "192.0.2.2"));                 // it moved between the two
+    CHECK(kb_same_device("02:00:00:A1:00:01", "", mac, "192.0.2.2"));
+    CHECK(kb_same_device(mac, "192.0.2.1", other, "192.0.2.1"));               // states another MAC than it sends from
+    CHECK(kb_same_device("", "192.0.2.1", mac, "192.0.2.1"));
+    CHECK(!kb_same_device(mac, "192.0.2.1", other, "192.0.2.2"));
+    // Nothing known on either side is no match, as for units of a cloud.
+    CHECK(!kb_same_device("", "", "", ""));
+    CHECK(!kb_same_device(NULL, NULL, mac, "192.0.2.1"));
+    CHECK(!kb_same_device("", "192.0.2.1", "", ""));
+}
+
+static void test_listed_once(void)
+{
+    const char *mac = "02:00:00:a1:00:01", *ip = "192.0.2.1";
+    const kb_listing_t standard = {.mac = mac, .ip = ip, .yields = true, .works = true};
+    const kb_listing_t maker = {.mac = mac, .ip = ip, .works = true};
+    kb_listing_t c = standard, o = maker;
+    CHECK(kb_listed_by(&c, &o));
+    CHECK(!kb_listed_by(&o, &c));       // never the other way round
+    c.works = false;                    // a kind the standard's integration can't control
+    CHECK(kb_listed_by(&c, &o));
+    c = standard;
+    c.kept = true;                      // added, or its address entered
+    CHECK(!kb_listed_by(&c, &o));
+    c = standard;
+    o.works = false;                    // no support, a key missing, or a unit that doesn't answer
+    CHECK(!kb_listed_by(&c, &o));
+    o = maker;
+    o.cloud = true;
+    CHECK(!kb_listed_by(&c, &o));
+    o = maker;
+    o.yields = true;                    // two standards
+    CHECK(!kb_listed_by(&c, &o));
+    o = maker;
+    o.mac = "02:00:00:a1:00:02";
+    CHECK(kb_listed_by(&c, &o));
+    o.ip = "192.0.2.2";                 // another device
+    CHECK(!kb_listed_by(&c, &o));
+}
+
 int main(void)
 {
     test_firmware();
     test_model();
     test_serial();
     test_cut();
+    test_same_device();
+    test_listed_once();
     return check_done();
 }

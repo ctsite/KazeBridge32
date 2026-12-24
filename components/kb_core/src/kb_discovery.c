@@ -12,6 +12,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "kb_core_priv.h"
+#include "kb_identity.h"
 #include "kb_settings.h"
 
 static const char *TAG = "poll";
@@ -118,6 +119,60 @@ static kb_candidate_t *find_candidate(const char *id)
     return NULL;
 }
 
+static const kb_integration_t *integration_of(const char *id)
+{
+    char integ[16];
+    const char *colon = strchr(id, ':');
+    if (!colon || (size_t)(colon - id) >= sizeof(integ)) {
+        return NULL;
+    }
+    memcpy(integ, id, (size_t)(colon - id));
+    integ[colon - id] = '\0';
+    return kb_core_integration_find(integ);
+}
+
+static kb_listing_t candidate_listing(const kb_candidate_t *c, const kb_integration_t *in)
+{
+    return (kb_listing_t){.mac = c->mac, .ip = c->ip, .yields = in->yields, .cloud = c->cloud,
+                          .works = c->status == KB_CAND_READY || c->credential_ok,
+                          .kept = c->asked || core_find_unit(c->id) != NULL};
+}
+
+// With the lock held: the integration that lists this candidate's device in
+// its place (kb_listed_by), or NULL.
+static const kb_integration_t *listed_by(const kb_candidate_t *c)
+{
+    const kb_integration_t *in = integration_of(c->id);
+    if (!in || !in->yields) {
+        return NULL;
+    }
+    kb_listing_t own = candidate_listing(c, in);
+    for (int i = 0; i < g_core.n_units; i++) {
+        const kb_unit_t *u = g_core.units[i];
+        const kb_unit_info_t *f = &u->info;
+        if (!u->integ) {
+            continue;
+        }
+        kb_listing_t other = {.mac = f->mac, .ip = f->ip, .yields = u->integ->yields, .cloud = f->cloud,
+                              .works = f->supported && !f->unsupported[0] &&
+                                       (f->health.state == KB_HEALTH_ONLINE || f->health.state == KB_HEALTH_ERRORS)};
+        if (kb_listed_by(&own, &other)) {
+            return u->integ;
+        }
+    }
+    for (int i = 0; i < d.n; i++) {
+        const kb_integration_t *by = integration_of(d.items[i].id);
+        if (!by) {
+            continue;
+        }
+        kb_listing_t other = candidate_listing(&d.items[i], by);
+        if (kb_listed_by(&own, &other)) {
+            return by;
+        }
+    }
+    return NULL;
+}
+
 static void on_found(kb_candidate_t *c, void *ctx)
 {
     (void)ctx;
@@ -132,6 +187,7 @@ static void on_found(kb_candidate_t *c, void *ctx)
     if (slot) {
         // A later report replaces the earlier one, but a verified
         // credential stays verified.
+        c->asked = c->asked || slot->asked;
         bool ok = slot->credential_ok;
         cJSON *old = slot->cfg;
         if (ok && !c->credential_ok) {
@@ -160,9 +216,20 @@ static void on_found(kb_candidate_t *c, void *ctx)
     } else {
         cJSON_Delete(c->cfg);
     }
+    const kb_integration_t *by = listed_by(c);
     core_unlock();
-    ESP_LOGI(TAG, "Found %s \"%s\" %s %s", c->id, c->name, c->protocol, c->ip);
+    ESP_LOGI(TAG, "Found %s \"%s\" %s %s%s%s", c->id, c->name, c->protocol, c->ip, by ? ", listed as " : "",
+             by ? by->brand : "");
     core_emit(KB_EV_DISCOVERY, c->id);
+}
+
+// At an address a person entered, so it is always listed.
+static void on_probed(kb_candidate_t *c, void *ctx)
+{
+    if (c) {
+        c->asked = true;
+    }
+    on_found(c, ctx);
 }
 
 // One task searches the integrations in turn, in their registration order
@@ -296,7 +363,7 @@ typedef struct {
 static void probe_task(void *arg)
 {
     probe_job_t *job = arg;
-    esp_err_t err = job->integ->probe(job->address, DISCOVER_TIMEOUT_MS, on_found, (void *)job->integ);
+    esp_err_t err = job->integ->probe(job->address, DISCOVER_TIMEOUT_MS, on_probed, (void *)job->integ);
     core_lock();
     bool found = err == ESP_OK;
     // Something other than silence at that address is told apart.
@@ -385,18 +452,10 @@ cJSON *kb_core_candidates_json(void)
     cJSON *arr = cJSON_AddArrayToObject(root, "candidates");
     for (int i = 0; i < d.n; i++) {
         const kb_candidate_t *c = &d.items[i];
-        const kb_integration_t *in = NULL;
-        const char *colon = strchr(c->id, ':');
-        if (colon) {
-            char integ[16];
-            size_t n = (size_t)(colon - c->id);
-            if (n >= sizeof(integ)) {
-                n = sizeof(integ) - 1;
-            }
-            memcpy(integ, c->id, n);
-            integ[n] = '\0';
-            in = kb_core_integration_find(integ);
+        if (listed_by(c)) {
+            continue;
         }
+        const kb_integration_t *in = integration_of(c->id);
         cJSON *o = cJSON_CreateObject();
         cJSON_AddStringToObject(o, "id", c->id);
         cJSON_AddStringToObject(o, "integration", in ? in->id : "");

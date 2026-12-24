@@ -4,6 +4,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 void kb_utf8_cut(char *out, size_t n, const char *s)
 {
@@ -98,4 +99,18 @@ void kb_serial_text(const char *serial, const char *mac, const char *unit_id, ch
 {
     const char *colon = strchr(unit_id, ':');
     kb_utf8_cut(out, n, known(serial) ? serial : known(mac) ? mac : colon && known(colon + 1) ? colon + 1 : unit_id);
+}
+
+bool kb_same_device(const char *mac_a, const char *ip_a, const char *mac_b, const char *ip_b)
+{
+    return (known(mac_a) && known(mac_b) && strcasecmp(mac_a, mac_b) == 0) ||
+           (known(ip_a) && known(ip_b) && strcmp(ip_a, ip_b) == 0);
+}
+
+bool kb_listed_by(const kb_listing_t *c, const kb_listing_t *other)
+{
+    // Through a cloud, the other is no better than the standard on the home
+    // network, and the address it knows may have gone to another device.
+    return c->yields && !c->kept && !other->yields && other->works && !other->cloud &&
+           kb_same_device(c->mac, c->ip, other->mac, other->ip);
 }

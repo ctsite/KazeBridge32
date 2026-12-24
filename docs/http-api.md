@@ -126,7 +126,7 @@ These endpoints serve the setup flow. Discovery, credentials, accounts, adding u
 | `PUT` | `/api/setup/screen` | `{"screen"}`: remember the screen reached |
 | `POST` | `/api/setup/finish` | Ends setup mode and starts the 5-minute hotspot shutdown. `409 {"error": "no_password"}` while the admin password was neither created nor declined. The bridge also ends setup by itself once a HomeKit controller or Matter fabric has paired, if the password was created or declined; until then, the hotspot turns off 30 minutes after the bridge joined the network |
 
-A candidate in `/api/units/discovered`:
+A device that two integrations found is listed once ([architecture.md](architecture.md#one-device-two-integrations)). A candidate in `/api/units/discovered`:
 
 ```json
 {

@@ -130,6 +130,17 @@ The interface is `kb_integration_t` in `components/kb_core/include/kb_integratio
 
 A unit that meters its own energy sets `caps.energy`, and its poll passes the meter's reading to `kb_unit_set_energy`. Meters start again from zero (Daikin's rolls over at 10,000 kWh; other brands count per run or per month), so `kb_core` keeps the total that platforms see (`state.energy_wh`), which only grows: a reading below half the one before means the meter started again, and what it had counted is added to a base; a smaller drop is taken for a misreading and ignored. The base and the last reading are kept in the unit's document (`meter`: `{"base", "last"}`, Wh), saved when the meter starts again and once a day, so a restart neither loses the total nor counts it twice, and the unit's removal takes them away. An integration may also fill today's and this month's energy (`energy_today_wh`, `energy_month_wh`) when the unit keeps them, by the unit's own calendar. A meter shared with other units, such as an outdoor unit's on a multi-split system, isn't the unit's own and doesn't set `caps.energy`. The platforms: Matter makes the unit an Electrical Sensor too ([homekit-matter.md](homekit-matter.md#energy)), MQTT publishes it with sensors for Home Assistant ([mqtt.md](mqtt.md)), and the unit page shows it. HomeKit has no energy service.
 
+### One device, two integrations
+
+An integration for a standard (`yields` in `kb_integration_t`; ECHONET Lite so far) also finds devices that their maker's integration reaches in its own way. Such a device is listed once, by its maker's integration, which offers more (user's decision, 2026-12-24). kb_core leaves the other entry out of the list when a unit that is answering, or a candidate that is ready to be added, of an integration that doesn't yield has the same MAC address or the same IP address (`kb_listed_by`). The entry stays in the list when:
+
+- the maker's integration can't control the device as it is: it doesn't support it, or still needs a key or a password. The standard may then be the only way in, and the entry goes once the key is accepted;
+- the maker's integration reaches the device through a cloud: the home network comes first, and the address a cloud knows may be out of date;
+- a person entered the device's address under the standard's own name;
+- it has already been added.
+
+Units on the bridge are never changed or removed by this.
+
 ## Full and reduced bridges
 
 A bridge offers every feature when its RAM and flash are enough for them, and a reduced set when they aren't (user's decision, 2026-12-17, after a classic ESP32 without PSRAM ran out of memory signing in to cloud accounts).

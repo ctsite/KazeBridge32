@@ -76,6 +76,7 @@ typedef struct {
     bool credential_ok;           // a credential was verified for it
     bool cloud;                   // reached through a vendor cloud
     char reason[24];              // why it is unsupported: "cloud_only", or ""
+    bool asked;                   // found at an address a person entered; set by kb_core
     cJSON *cfg;                   // the integration's own object for the unit document; kb_core owns it after report
 } kb_candidate_t;
 
@@ -174,6 +175,11 @@ typedef struct kb_integration {
     // that report heating and Auto on units that only cool (Daikin): those
     // modes then leave the unit's capabilities everywhere.
     bool offers_cool_only;
+    // It speaks a standard that other integrations' devices may answer too.
+    // A device one of those can control already is listed there alone,
+    // unless a person enters its address here
+    // (docs/architecture.md#one-device-two-integrations).
+    bool yields;
     uint32_t min_gap_ms;          // default minimum gap between two requests to one unit
     uint32_t poll_ms;             // default interval between status polls
     const kb_account_decl_t *account; // NULL when the integration has no account
