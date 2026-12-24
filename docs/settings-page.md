@@ -17,7 +17,7 @@ Title "Status", with **Add** at its right. It opens **Add Devices**, which runs 
 
 An account the bridge can no longer sign in to puts an alert above the list: "Sign in to <brand> again: its devices reached through the cloud aren't answering." Tapping it opens the sign-in sheet.
 
-**Air conditioners** (**Devices** when the bridge has other kinds), one row per added unit, each opening its unit detail. The heading has a pulsing **Live** indicator at its right: the page receives updates without reloading.
+**Air conditioners** (**Devices** when the bridge has other kinds), one row per added unit, each opening its unit detail. The heading has a pulsing **Live** indicator at its right: the page receives updates without reloading. While they are lost it says **Reconnecting…**, and after 5 seconds the other settings pages say so too, at the top. A connection that brought nothing for 70 seconds counts as lost (the bridge sends something every 10).
 
 - The device's mark ([web-ui.md](web-ui.md#look-and-feel)), lit while the unit runs and in warm colours while it heats; grey while it is off, doesn't answer or isn't supported. It replaced a status dot (user's decision, 2026-12-24): what is wrong is said by the facts below.
 - Name and protocol (for example `DSIOT`, `BRP072C`, `BRP069`).
@@ -95,7 +95,7 @@ Cards at the top, each with its own "Save" button right under it where it has on
 
 **Low-voltage restarts** (user's request, 2026-12-21). The chip tells a restart for low voltage (brownout) apart, but the last restart reason keeps only the latest start, and unsteady power also corrupts memory, so its crashes look like the firmware's. The bridge therefore counts low-voltage restarts since the power was last connected (a power-on start, which is when someone has moved or replugged it, starts over at zero) and keeps the time of the last one once the clock is known. While the count isn't zero, the Running group shows it, as "3 since the power was connected, last at …", with a warning under the group: the power dropped too low; plug the bridge into the computer's own USB port or a USB charger, or try another cable. Every start with a count logs it as a `boot` warning.
 
-**Restart Bridge**, after a confirmation, restarts the bridge; the page waits for it and reloads. Neither is red: nothing is lost.
+**Restart Bridge**, after a confirmation, restarts the bridge; the page waits for it and starts over. After a minute without the bridge, the wait adds what to check. Neither is red: nothing is lost.
 
 **Copy Information** copies the page as English text for bug reports. The copy leaves out the Wi-Fi network name, the BSSID, the IP addresses, the MAC address and the MQTT broker's host, and keeps the bridge ID. It shows "Copied" briefly.
 

@@ -14,6 +14,8 @@ V.offline = function () {
 POLL.offline = [3000, 3000, function () { return boot(); }];
 
 function setInfo(d) {
+  // Another version answers after an update: it has its own page.
+  if (S.info.version && d && d.version && d.version !== S.info.version) location.reload();
   S.info = d || {};
   applyLang(S.picked || S.info.lang || detectLang());
   document.title = 'KazeBridge32' + (S.info.bridge_id ? ' ' + S.info.bridge_id : '');
@@ -168,11 +170,15 @@ function start() {
   S.logHold = [];
   applyLang(detectLang());
 
+  var down = null;
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-a]') : null;
+    var el = e.target.closest ? e.target.closest('[data-a]') : null, from = down;
+    down = null;
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
     var a = el.getAttribute('data-a');
     if (a === 'stay' || !A[a]) return;
+    // A press that began in the sheet, such as selecting text, ends there.
+    if (el.className === 'scrim' && from && from !== el) return;
     if (el.tagName === 'A') e.preventDefault();
     tapped(el);
     A[a](el.getAttribute('data-v'), el);
@@ -199,6 +205,7 @@ function start() {
     R();
   }
   document.addEventListener('pointerdown', function (e) {
+    down = e.target;
     var el = e.target.closest ? e.target.closest('[data-sl]') : null;
     if (!el || e.button || el.getAttribute('aria-disabled') === 'true') return;
     slide = el;
@@ -232,6 +239,7 @@ function start() {
   });
 
   document.addEventListener('visibilitychange', onVisible);
+  if (document.hidden) onVisible(); // opened in the background
 
   R();
   boot();

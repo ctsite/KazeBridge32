@@ -186,6 +186,9 @@ function header(s) {
     h += '<div class="bar" aria-hidden="true">';
     for (var i = 1; i <= names.length; i++) h += '<i' + (i <= step ? ' class="on"' : '') + '></i>';
     h += '</div><span>' + T('stepOf', {n: step, name: names[step - 1]}) + '</span>';
+  } else if (!S.wait && s !== 'status' && TAB_OF[s] && S.wsLost && S.now - S.wsLost > 5000) {
+    // Status says it beside its list; the other settings pages say it here.
+    h += '<div class="live"><span class="dot"></span>' + T('notLive') + '</div>';
   }
   h += '</div>';
   // An image built with one language has nothing to choose.
@@ -246,7 +249,8 @@ function menuView() {
 // A restart, or a move to another address (url), named as the title.
 function waitView() {
   var w = S.wait;
-  return '<div class="hero">' + spin(40) + '</div><h1>' + (w.url ? esc(w.url.slice(7)) : T('waitTitle')) + '</h1><p class="lead">' + esc(w.msg) + '</p>';
+  return '<div class="hero">' + spin(40) + '</div><h1>' + (w.url ? esc(w.url.slice(7)) : T('waitTitle')) + '</h1><p class="lead">' + esc(w.msg) + '</p>' +
+    (S.now - w.from > 60000 ? '<p class="note">' + T('offLead') + '</p>' : '');
 }
 
 // ---- Shared bits ---------------------------------------------------------

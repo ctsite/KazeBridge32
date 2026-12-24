@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'S', 'A', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart'];
+const NAMES = ['macRow', 'S', 'A', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -26,7 +26,7 @@ function load(routes) {
     console, Promise, Date, JSON, Math, Intl, encodeURIComponent, calls,
     setTimeout: (f, ms) => (ms > 3000 ? 0 : setTimeout(f, 0)), clearTimeout: () => {},
     navigator: {languages: ['en-US'], language: 'en-US'},
-    location: {hash: '', href: 'http://bridge/', host: 'bridge', protocol: 'http:', hostname: 'bridge'},
+    location: {hash: '', href: 'http://bridge/', host: 'bridge', protocol: 'http:', hostname: 'bridge', reload: () => calls.push(['reload'])},
     localStorage: {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; }},
     document: {title: '', documentElement: {}, getElementById: () => null, addEventListener: () => {}},
     fetch: (url, init) => {
@@ -520,6 +520,139 @@ function macCopy() {
   ok(!p.S.toast && p.S.sheet.k === 'text' && p.S.sheet.text === mac && p.S.focusId === 'cptext', 'a browser that refuses gets the address in a sheet, not "Copied"');
 }
 
+// ---- Changes on a device's page ------------------------------------------------
+
+const UNIT = {id: 'daikin:1', kind: 'climate', name: 'Room', health: 'online', supported: true,
+  caps: {setpoint_min: 16, setpoint_max: 30, setpoint_step: 0.5, modes: ['cool']}, state: {power: true, mode: 'cool', setpoint: 26}};
+const unit = (setpoint) => Object.assign({}, UNIT, {state: Object.assign({}, UNIT.state, {setpoint})});
+// Timers up to 3 s run at once here; this lets them and their answers pass.
+const later = async () => { await new Promise((r) => setTimeout(r, 10)); await settle(); };
+function onUnit(routes) {
+  const p = load(routes);
+  p.S.info = info();
+  p.S.scr = 'unit';
+  p.S.arg = UNIT.id;
+  p.S.ud = unit(26);
+  p.S.now = Date.now();
+  return p;
+}
+async function taps() {
+  const url = 'POST /api/units/daikin%3A1/command';
+  const sent = (p) => p.calls.filter((c) => c[0] === url).map((c) => JSON.stringify(c[1]));
+  let p = onUnit({[url]: [202, {}]});
+  p.A.step(1);
+  await later();
+  p.A.step(1); // waits for the taps to stop
+  p.S.ud = unit(26.5);
+  p.settle(p.S.ud); // the answer to the first tap
+  await later();
+  ok(sent(p).join() === '{"setpoint":26.5},{"setpoint":27}', 'a tap made while the first is answered is sent too: ' + sent(p));
+  p.settle(unit(26.5));
+  ok(p.S.pend[UNIT.id], 'and waits for its own answer, not the one before');
+  p.settle(unit(27));
+  ok(!p.S.pend[UNIT.id], 'which ends it');
+
+  let answer;
+  p = onUnit({[url]: () => answer});
+  answer = [409, {error: 'unit_offline'}];
+  p.A.power();
+  p.A.step(1);
+  await later();
+  ok(!p.S.pend[UNIT.id] && p.S.toast, 'a refused change is dropped, and said');
+}
+
+// An answer that comes when the person is somewhere else changes nothing there.
+async function lateAnswers() {
+  let p = onUnit({'GET /api/units/daikin%3A1': UNIT});
+  const other = Object.assign({}, UNIT, {id: 'daikin:2'});
+  p.POLL.unit[2]();
+  p.S.arg = 'daikin:2';
+  p.S.ud = other;
+  await later();
+  ok(p.S.ud === other, 'a late answer doesn\'t replace the device on screen');
+
+  p = load({'PUT /api/units': {}});
+  p.S.info = info();
+  p.S.scr = 'add';
+  p.S.disc = {candidates: [dev('mhi', {})]};
+  p.S.sel[p.S.disc.candidates[0].id] = true;
+  p.A.addUnits();
+  p.S.scr = 'status';
+  await later();
+  ok(p.S.scr === 'status' && p.S.toast && !p.calls.some((c) => /platform/.test(c[0])), 'leaving Add Devices early stays out of setup');
+}
+
+// A session that ended, and a bridge that came back as another version.
+async function comingBack() {
+  for (const [mode, via, admin, want] of [['setup', 'home', true, 'login'], ['setup', 'home', false, 'protect'], ['setup', 'hotspot', true, 'discover'], ['normal', 'home', true, 'login']]) {
+    const p = load({'GET /api/units/discovered': [401, {error: 'login'}]});
+    p.S.info = Object.assign(info(), {mode, via, admin_set: admin, admin_password: admin ? 'set' : 'unset'});
+    p.S.scr = 'discover';
+    await p.api('GET', '/api/units/discovered');
+    ok(p.S.scr === want, `${mode} on ${via}: a session that ended leads to ${want}, not ${p.S.scr}`);
+  }
+  let version = '1.0.0';
+  const p = load({'GET /api/info': () => Object.assign(info(), {version, logged_in: false, admin_set: true})});
+  await p.boot();
+  await p.boot();
+  ok(!p.calls.some((c) => c[0] === 'reload'), 'the same version keeps the page');
+  version = '1.1.0';
+  await p.boot();
+  ok(p.calls.filter((c) => c[0] === 'reload').length === 1, 'another version brings its own page');
+
+  // Without a password nothing asks to sign in after an update.
+  version = '1.0.0';
+  const q = load({'GET /api/info': () => Object.assign(info(), {version}), 'GET /api/firmware': () => ({version, channel: 'stable', ota: {phase: 'restart'}})});
+  await q.boot();
+  await q.POLL.fw[2]();
+  version = '1.1.0';
+  await q.POLL.fw[2]();
+  await later();
+  ok(q.calls.filter((c) => c[0] === 'reload').length === 1, 'nor does a sign-in have to come first');
+}
+
+// Live updates alone fill the tabs, but a first request that failed is
+// made again, the session is kept, and a connection gone silent is replaced.
+async function liveTabs() {
+  let mqtt = [503, {error: 'no_memory'}];
+  const p = load({'GET /api/mqtt': () => mqtt, 'GET /api/info': info(), 'GET /api/status': {bridge: {}, units: []}});
+  p.S.info = info();
+  p.wsStart();
+  p.sockets[0].onopen();
+  p.go('mqtt');
+  await later();
+  ok(!p.S.mq, 'the first answer is an error');
+  mqtt = {enabled: false, host: '', state: 'off'};
+  p.S.lastPoll = Date.now() - 5000;
+  p.tick();
+  await later();
+  ok(p.S.mq, 'the form is read again');
+  const infos = () => p.calls.filter((c) => c[0] === 'GET /api/info').length, was = infos();
+  p.S.lastPoll = Date.now() - 500000;
+  p.tick();
+  await later();
+  ok(infos() === was, 'nothing else is asked for meanwhile');
+  p.S.lastPoll = Date.now() - 600001;
+  p.tick();
+  await later();
+  ok(infos() === was + 1, 'but the session is kept');
+
+  const q = load({'GET /api/status': {bridge: {}, units: []}});
+  q.S.info = info();
+  q.S.scr = 'logs';
+  q.S.logsLoaded = true;
+  q.wsStart();
+  q.sockets[0].onopen();
+  q.S.lastPoll = Date.now();
+  q.tick();
+  ok(q.sockets.length === 1, 'a live connection stays');
+  const real = Date.now;
+  Date.now = () => real() + 71000;
+  q.tick();
+  Date.now = real;
+  ok(q.sockets.length === 2 && q.sockets[0].closed, 'one that says nothing for over a minute is replaced');
+}
+
 // The browser's tab: the project's mark, inside the page itself.
 function tabIcon() {
   const m = page.match(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)">/);
@@ -543,6 +676,10 @@ function tabIcon() {
   await searches();
   await keys();
   await costs();
+  await taps();
+  await lateAnswers();
+  await comingBack();
+  await liveTabs();
   callbacks();
   console.log(`page_test: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

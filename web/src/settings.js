@@ -32,7 +32,8 @@ V.login = function () {
   var wait = S.retryAt && S.retryAt > S.now ? Math.ceil((S.retryAt - S.now) / 1000) : 0;
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('loginTitle') + '</h1><p class="lead">' + T('loginLead', {name: bridgeName()}) + '</p>' +
     '<form class="col" data-f="login">' + userField() + pwField('apw', t('adminPw'), 'current-password', ' ') +
-    errLine(wait ? t('e.too_many_attempts', {n: wait}) : S.err) +
+    // The seconds count down for the eye; they are read out once.
+    (wait ? '<p class="fe" aria-hidden="true">' + T('e.too_many_attempts', {n: wait}) + '</p><p class="vh" role="alert">' + T('e.too_many_attempts', {n: S.retryS}) + '</p>' : errLine(S.err)) +
     btn(t('loginBtn'), null, {type: 'submit', cls: 'm16', off: !(S.v.apw || '').length || S.busy.login || wait}) +
     '<p class="note">' + T('resetNote') + '</p></form>';
 };
@@ -56,7 +57,7 @@ function signIn(path) {
       // /api/info says more to a signed-in page (account names).
       boot();
     } else if (r.error === 'password_set') go('login');
-    else if (r.error === 'too_many_attempts') S.retryAt = Date.now() + (r.data && r.data.retry_s || 60) * 1000;
+    else if (r.error === 'too_many_attempts') S.retryAt = Date.now() + (S.retryS = r.data && r.data.retry_s || 60) * 1000;
     else S.err = errText(r);
     R();
   });
@@ -255,9 +256,14 @@ A.platGo = function () {
 
 function loadUnit(id) {
   return api('GET', '/api/units/' + enc(id)).then(function (r) {
+    if (S.scr !== 'unit' || S.arg !== id) return; // another screen by now
     if (r.ok) { S.ud = r.data; S.ud.rx = Date.now(); settle(S.ud); R(); }
     else if (r.status === 404) { nav('#status'); return; }
-    return api('GET', '/api/units/' + enc(id) + '/debug').then(function (d) { if (d.ok) S.udbg = String(d.data); });
+    // Only for Copy, so not with every poll.
+    if (S.udbg && Date.now() - S.udbgAt < 60000) return;
+    return api('GET', '/api/units/' + enc(id) + '/debug').then(function (d) {
+      if (d.ok && S.arg === id) { S.udbg = String(d.data); S.udbgAt = Date.now(); }
+    });
   });
 }
 ENTER.unit = function (id) {
@@ -274,7 +280,7 @@ function fanText(f) { return f == null ? '—' : /^\d+$/.test(f) ? t('fanLvl', {
 // A change waits in S.pend[id].v until the unit reports it, and shows as
 // sending until then: the page is also how people find which unit is
 // which, so it must not claim what the unit hasn't confirmed. b holds what
-// the unit reported when the change was made. A change still unconfirmed
+// the unit reported, or was last asked for, when the change was made. A change still unconfirmed
 // after CMD_WAIT (a slow request plus one queued ahead of it) is dropped
 // with a note.
 var CMD_WAIT = 20000;
@@ -307,6 +313,7 @@ function settle(u) {
   var p = pend(u.id), s = u.state, k, x;
   if (!p || !s) return;
   for (k in p.v) {
+    if (p.q[k]) continue; // not sent yet: this answers an earlier change
     x = s[k];
     if (x === p.v[k] || k === 'setpoint' && x != null && x !== p.b[k] && Math.abs(x - p.v[k]) <= 0.5 ||
       k === 'features' && featsIn(x, p.v[k])) delete p.v[k];
@@ -327,7 +334,7 @@ function expire(id) {
 function change(ch, later) {
   var id = S.ud.id, p = S.pend[id] || (S.pend[id] = {v: {}, b: {}, q: {}}), k;
   for (k in ch) {
-    if (!(k in p.v)) p.b[k] = S.ud.state[k];
+    p.b[k] = k in p.v && k !== 'features' ? p.v[k] : S.ud.state[k];
     p.v[k] = k === 'features' ? merge(p.v[k], ch[k]) : ch[k];
     p.q[k] = 1;
   }
@@ -348,8 +355,8 @@ function send(p, id, body) {
   api('POST', '/api/units/' + enc(id) + '/command', body).then(function (r) {
     // Without live updates, read the unit again soon.
     if (r.ok) return setTimeout(function () { S.lastPoll = 0; }, 1500);
-    for (var k in body) delete p.v[k];
-    if (!pend(id) && S.pend[id] === p) delete S.pend[id];
+    for (var k in body) if (!p.q[k]) delete p.v[k]; // a newer change still goes out
+    if (!Object.keys(p.v).length) { clearTimeout(p.tm); if (S.pend[id] === p) delete S.pend[id]; }
     fail(r);
     R();
   });
@@ -397,7 +404,7 @@ function controls(u) {
   var r = u.state, run = lit(u), spn = kindGlyph(k, u.integration) === 'fan';
   var h = '<div class="cs now"><span class="ct' + (run ? run + (spn ? ' spn' : '') : '') + '"' +
     (run && spn ? ' style="--d:' + fanDur(c.fan, r.fan) + '"' : '') + '>' + kindIcon(k, cl ? 32 : 26, u.integration) + '</span>' +
-    '<span class="tx"><span class="t1">' + esc(u.state ? doing(u, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="polite">' + sub + '</span></span>' +
+    '<span class="tx"><span class="t1">' + esc(u.state ? doing(u, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="' + (cf || pend(u.id) ? 'polite' : 'off') + '">' + sub + '</span></span>' +
     '<button type="button" class="pwr" role="switch" data-a="power" aria-label="' + T('st.power') + '" aria-checked="' + (u.state ? s.power !== false : false) + '"' +
     dis(!live) + '>' + ic('power', 24) + '</button></div>';
   if (cl) {
@@ -582,6 +589,7 @@ A.removeGo = function () {
 // ---- Bridge information ----------------------------------------------------------
 
 function loadInfo() {
+  if (S.bi && !S.net) return loadNet(); // it failed when the page opened
   return api('GET', '/api/bridge').then(function (r) {
     if (!r.ok) return;
     S.bi = r.data;
@@ -859,7 +867,7 @@ function addLog(l) {
 }
 EV.log = function (m) { if (S.logsLoaded) addLog(m); };
 ENTER.logs = function () { loadLogs().then(R); };
-POLL.logs = [0, 4000, loadLogs];
+POLL.logs = [function () { return S.logsLoaded ? 0 : 4000; }, 4000, loadLogs];
 
 V.logs = function () {
   var f = S.logF || 'all', hold = S.logHold.length;
@@ -899,7 +907,7 @@ function mqForm(d) {
 }
 ENTER.mqtt = function () {
   S.mq = null;
-  api('GET', '/api/mqtt').then(function (r) {
+  return api('GET', '/api/mqtt').then(function (r) {
     if (r.ok) { S.mq = r.data; mqForm(r.data); }
     R();
     return S.units && S.units.length ? null : loadStatus();
@@ -909,7 +917,8 @@ ENTER.mqtt = function () {
     return api('GET', '/api/units/' + enc(u.id)).then(function (r) { if (r.ok) S.mqUnit = {name: r.data.name, topic: r.data.mqtt_topic, kind: r.data.kind || 'climate'}; });
   }).then(R);
 };
-POLL.mqtt = [function () { return S.mqSaving ? 2000 : 0; }, function () { return S.mqSaving ? 1500 : 10000; }, function () {
+POLL.mqtt = [function () { return S.mqSaving ? 2000 : S.mq ? 0 : 4000; }, function () { return S.mqSaving ? 1500 : S.mq ? 10000 : 4000; }, function () {
+  if (!S.mq) return ENTER.mqtt();
   if (S.mqSaving && Date.now() > S.mqSaveUntil) S.mqSaving = false;
   return api('GET', '/api/mqtt').then(function (r) {
     if (!r.ok || !S.mq) return;
@@ -1028,7 +1037,10 @@ function loadFw() {
       if (!hold.down && Date.now() - hold.at < 40000) return;
       S.fwHold = null;
     }
-    if (r.ok) S.fw = r.data;
+    if (!r.ok) return;
+    // Without a password no sign-in follows an update, which reads this again.
+    if (S.fw && S.fw.version !== r.data.version) api('GET', '/api/info', undefined, {quiet: 1}).then(function (i) { if (i.ok) setInfo(i.data); });
+    S.fw = r.data;
   });
 }
 // The tab shows what the chosen channel offers, its notes included, so it
@@ -1042,8 +1054,8 @@ function autoChk() {
 ENTER.fw = function () { loadFw().then(function () { autoChk(); R(); }); };
 function fwPhase() { return S.up ? S.up.phase : S.fwHold ? 'restart' : S.fw && S.fw.ota && S.fw.ota.phase || 'idle'; }
 function fwBusy() { return /^(download|upload|verify|restart|confirm)$/.test(fwPhase()); }
-POLL.fw = [function () { return fwBusy() ? 2000 : 0; }, function () { return fwBusy() ? 2000 : 10000; }, function () { return loadFw().then(autoChk); }];
-EV.ota = function (m) { if (S.fw && !S.fwHold) S.fw.ota = m; };
+POLL.fw = [function () { return fwBusy() ? 2000 : S.fw ? 0 : 4000; }, function () { return fwBusy() ? 2000 : 10000; }, function () { return loadFw().then(autoChk); }];
+EV.ota = function (m) { if (S.fw && !S.fwHold) { S.fw.ota = m; autoChk(); } };
 
 function rejText(e) {
   var x = e.error, k = 'rej.' + x;
@@ -1133,13 +1145,14 @@ SHEETS.fwHelp = function () {
 
 // Another channel: the bridge answers with its source, and the last check
 // (the other channel's) no longer applies.
-I.fwCh = function (v) {
+I.fwCh = function (v, el) {
   if (!S.fw || v === S.fw.channel) return;
+  var was = S.fwChk;
   S.busy.ch = true;
   S.fwChk = null;
   api('PUT', '/api/firmware/channel', {channel: v}).then(function (r) {
     S.busy.ch = false;
-    if (r.ok) { S.fw = r.data; fwAsk(); } else fail(r);
+    if (r.ok) { S.fw = r.data; fwAsk(); } else { S.fwChk = was; el.value = S.fw.channel; fail(r); }
     R();
   });
 };

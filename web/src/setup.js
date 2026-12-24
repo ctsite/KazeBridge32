@@ -448,9 +448,11 @@ A.sel = function (id) {
 };
 A.disc = function () { startDisc(); };
 A.addUnits = function () {
-  var ids = cands().filter(isSel).map(function (c) { return c.id; });
+  var ids = cands().filter(isSel).map(function (c) { return c.id; }), scr = S.scr;
   var next = function () {
-    if (S.scr === 'add') { nav('#status'); if (ids.length) toast(tn('addedToast', ids.length)); }
+    // Left before the bridge answered: the screen stays.
+    if (S.scr !== scr) toast(tn('addedToast', ids.length));
+    else if (scr === 'add') { nav('#status'); if (ids.length) toast(tn('addedToast', ids.length)); }
     else go('pair');
   };
   if (!ids.length) return next();

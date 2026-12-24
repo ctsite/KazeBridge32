@@ -131,10 +131,12 @@ function bridgeName() { return 'KazeBridge32 ' + (S.info.bridge_id || ''); }
 
 // ---- HTTP API ----------------------------------------------------------
 
-var LOGIN_SCREENS = {login: 1, create: 1};
+var LOGIN_SCREENS = {login: 1, create: 1, protect: 1};
 
 // Calls the bridge and always resolves, with {ok, status, data, error}.
-// status 0 means no answer. A 401 opens the login screen unless o.quiet.
+// status 0 means no answer, or none in full within the time; the request
+// is then given up, so a command can't arrive long after the page said it
+// failed. A 401 opens the login screen unless o.quiet.
 function api(method, path, body, o) {
   o = o || {};
   var init = {method: method, headers: {}, credentials: 'same-origin', cache: 'no-store'};
@@ -148,7 +150,9 @@ function api(method, path, body, o) {
       init.headers['Content-Type'] = 'application/json';
     }
   }
-  return timed(fetch(path, init), o.timeout || 15000).then(function (r) {
+  var ac = window.AbortController ? new AbortController() : null;
+  if (ac) init.signal = ac.signal;
+  return timed(fetch(path, init).then(function (r) {
     var ct = r.headers.get('Content-Type') || '';
     var read = o.blob && r.ok ? r.blob() : /json/.test(ct) ? r.json() : r.text();
     return read.then(null, function () { return null; }).then(function (d) {
@@ -157,14 +161,14 @@ function api(method, path, body, o) {
       if (r.status === 401 && !o.quiet) needLogin();
       return res;
     });
-  }, function () {
+  }), o.timeout || 15000, ac).then(null, function () {
     return {ok: false, status: 0, data: null, error: 'network'};
   });
 }
 
-function timed(p, ms) {
+function timed(p, ms, ac) {
   return new Promise(function (res, rej) {
-    var tm = setTimeout(function () { rej(new Error('timeout')); }, ms);
+    var tm = setTimeout(function () { rej(new Error('timeout')); if (ac) ac.abort(); }, ms);
     p.then(function (v) { clearTimeout(tm); res(v); }, function (e) { clearTimeout(tm); rej(e); });
   });
 }
@@ -173,11 +177,12 @@ function enc(id) { return encodeURIComponent(id); }
 
 // Session ended or never started: ask for the password. A restart in
 // progress keeps its own screen; the login comes when the bridge is back.
+// Setup needs a session too once it is on the home network.
 function needLogin() {
-  if (S.info.mode !== 'normal' || S.wait) return;
+  if (S.wait || S.info.mode !== 'normal' && S.info.via !== 'home') return;
   S.info.logged_in = false;
   wsStop();
-  if (!LOGIN_SCREENS[S.scr]) go(adm() === 'set' ? 'login' : 'create');
+  if (!LOGIN_SCREENS[S.scr]) go(adm() === 'set' ? 'login' : S.info.mode === 'setup' ? 'protect' : 'create');
 }
 
 // Shows an error code as a short message at the bottom.
@@ -209,7 +214,7 @@ function fail(r) { if (r.status !== 401) toast(errText(r)); }
 
 // ---- Rendering ---------------------------------------------------------
 
-var app, raf = 0, lastScr = '', lastSheet = null, lastHead = '', opener = null;
+var app, raf = 0, lastScr = '', lastSheet = null, lastHead = '', opener = null, offEl = null;
 
 // What was tapped to open a sheet gets the focus back when it closes. Kept
 // as it is written, since the button may be drawn anew meanwhile.
@@ -238,6 +243,12 @@ function draw() {
   }
   var held = !!(had && had.closest && had.closest('.sheet'));
   morph(app, d);
+  // A button that waits for its answer can't hold the focus: it gets it back.
+  if (had && had.disabled && app.contains(had)) offEl = had;
+  else if (offEl && !offEl.disabled) {
+    if (document.activeElement === document.body && app.contains(offEl)) offEl.focus({preventScroll: true});
+    offEl = null;
+  }
   // A sheet's step is told by its title.
   var title = document.getElementById('sh-t'), says = title ? title.textContent : '';
   if (S.scr !== lastScr) {
@@ -357,7 +368,9 @@ function saveBlob(blob, name) {
 
 // ---- Live updates ------------------------------------------------------
 
-var ws = null, wsTry = 0, wsTimer = 0, wsOff = true;
+// The bridge sends something every ten seconds. wsAt: when it last did;
+// wsUpAt: when the connection opened; S.wsLost: when it was lost.
+var ws = null, wsTry = 0, wsTimer = 0, wsOff = true, wsAt = 0, wsUpAt = 0, WS_SILENT = 70000;
 
 function wsStart() {
   wsOff = false;
@@ -365,15 +378,23 @@ function wsStart() {
   try {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws');
   } catch (e) { ws = null; wsRetry(); return; }
-  ws.onopen = function () { wsTry = 0; S.wsUp = true; R(); };
+  ws.onopen = function () { wsAt = wsUpAt = Date.now(); S.wsUp = true; S.wsLost = 0; R(); };
   ws.onmessage = function (e) {
     var m;
+    wsAt = Date.now();
     try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m && EV[m.type]) { EV[m.type](m); R(); }
   };
   ws.onclose = function () {
     ws = null;
-    if (S.wsUp) { S.wsUp = false; R(); }
+    if (S.wsUp) {
+      // The bridge keeps a few live pages and drops the oldest for a new one:
+      // pages dropped at once must not take turns every second.
+      if (Date.now() - wsUpAt > 60000) wsTry = 0;
+      S.wsUp = false;
+      S.wsLost = Date.now();
+      R();
+    }
     wsRetry();
   };
 }
@@ -386,6 +407,7 @@ function wsStop() {
   clearTimeout(wsTimer);
   if (ws) { ws.onclose = null; try { ws.close(); } catch (e) { /* closed */ } ws = null; }
   S.wsUp = false;
+  S.wsLost = wsTry = 0;
 }
 
 // A page nobody looks at costs the bridge a connection, and work for every
@@ -426,10 +448,15 @@ function tick() {
   S.now = Date.now();
   if (S.toast && S.now > S.toastUntil) S.toast = '';
   if (S.copied && S.now > S.copiedUntil) S.copied = '';
+  // A connection can die without a word, as when the phone slept. Not
+  // sooner: a sign-in to a brand holds the bridge's server for up to 45 s.
+  if (S.wsUp && S.now - wsAt > WS_SILENT) { wsStop(); wsStart(); S.lastPoll = 0; }
   var p = S.wait ? POLL.wait : away ? POLL.away : POLL[S.scr];
   if (p && !S.polling) {
     var every = S.wsUp ? p[0] : p[1];
     if (typeof every === 'function') every = every();
+    // Live updates alone don't keep the session.
+    if (!every && S.info.logged_in) { p = POLL.away; every = p[0]; }
     if (every && S.now - (S.lastPoll || 0) >= every) {
       S.lastPoll = S.now;
       S.polling = true;
