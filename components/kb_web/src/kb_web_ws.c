@@ -18,6 +18,7 @@
 #include "kb_net.h"
 #include "kb_ota.h"
 #include "kb_web_priv.h"
+#include "lwip/sockets.h"
 
 static const char *TAG = "http";
 
@@ -457,7 +458,14 @@ esp_err_t ws_admit(httpd_req_t *req)
 // After it. The server doesn't call the handler for the handshake itself.
 esp_err_t ws_welcome(httpd_req_t *req)
 {
-    add_client(httpd_req_to_sockfd(req), s_admit_wifi_only);
+    // Live updates are sent on the server's only task. A page that went out
+    // of reach with its buffer full must not hold up every other request
+    // for the server's ten seconds: it is closed after this and connects
+    // again when it is back.
+    int fd = httpd_req_to_sockfd(req);
+    struct timeval tv = {.tv_sec = 2};
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    add_client(fd, s_admit_wifi_only);
     cJSON *hello = typed("hello");
     cJSON_AddNumberToObject(hello, "seq", kb_log_last_seq());
     char *text = cJSON_PrintUnformatted(hello);

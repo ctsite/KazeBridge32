@@ -3,7 +3,7 @@ idf_component_register(
     SRCS "src/kb_web.c" "src/kb_web_api.c" "src/kb_web_auth.c" "src/kb_web_json.c" "src/kb_web_ws.c"
          "src/kb_web_qr.c"
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES kb_core kb_settings kb_log kb_net kb_mqtt kb_ota esp_http_server esp_timer esp_system
+    PRIV_REQUIRES kb_core kb_settings kb_log kb_net kb_mqtt kb_ota esp_app_format esp_http_server esp_timer esp_system
                   esp_hw_support heap mbedtls lwip log freertos spi_flash espressif__qrcode)
 
 # The one-file web UI, built from web/src/ and the language data in i18n/

@@ -62,7 +62,9 @@ static void restart_later(const char *reason)
 {
     kb_sys_set_restart_reason(reason);
     ESP_LOGI("boot", "Restarting (%s)", reason);
-    xTaskCreate(restart_task, "kb_restart", 2048, NULL, 5, NULL);
+    if (xTaskCreate(restart_task, "kb_restart", 2048, NULL, 5, NULL) != pdPASS) {
+        esp_restart(); // without the answer reaching the page
+    }
 }
 
 static void url_decode(const char *in, size_t n, char *out, size_t len)

@@ -75,6 +75,9 @@ web_admin_t auth_admin(void)
     int a = s_admin;
     if (a < 0) {
         cJSON *doc = kb_settings_load("admin");
+        if (!doc && kb_settings_exists("admin")) {
+            return WEB_ADMIN_SET; // no memory to read it: locked, and read again next time
+        }
         a = doc && kb_json_str(doc, "hash", "")[0] ? WEB_ADMIN_SET
             : kb_json_bool(doc, "declined", false) ? WEB_ADMIN_DECLINED
                                                     : WEB_ADMIN_UNSET;

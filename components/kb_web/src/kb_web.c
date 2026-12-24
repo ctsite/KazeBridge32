@@ -8,7 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "kb_net.h"
@@ -113,6 +115,8 @@ esp_err_t web_text(httpd_req_t *req, const char *text)
 
 // ---- Requests ----------------------------------------------------------------
 
+#define BODY_TIME_US (20 * 1000000LL)
+
 char *web_read_body(httpd_req_t *req, size_t max, size_t *len)
 {
     size_t total = req->content_len;
@@ -125,7 +129,13 @@ char *web_read_body(httpd_req_t *req, size_t max, size_t *len)
     }
     size_t got = 0;
     int timeouts = 0;
+    // The server has one task: a body that trickles in must not hold it.
+    int64_t until = esp_timer_get_time() + BODY_TIME_US;
     while (got < total) {
+        if (esp_timer_get_time() > until) {
+            free(buf);
+            return NULL;
+        }
         int r = httpd_req_recv(req, buf + got, total - got);
         if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) {
             continue;
@@ -170,6 +180,9 @@ bool web_setup_mode(void)
         return c & 1;
     }
     cJSON *doc = kb_settings_load("setup");
+    if (!doc && kb_settings_exists("setup")) {
+        return false; // no memory to read it: no reason to open setup, nor to keep this answer
+    }
     bool done = doc && kb_json_bool(doc, "done", false);
     cJSON_Delete(doc);
     cached = gen << 2 | 2 | (done ? 0 : 1);
@@ -275,6 +288,16 @@ static esp_err_t page_handler(httpd_req_t *req)
         httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
         httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
         httpd_resp_set_hdr(req, "Referrer-Policy", "no-referrer");
+        // The browser asks each time, and gets the page again only when the
+        // firmware, and so perhaps the page, is another.
+        char tag[24] = "\"", had[64];
+        esp_app_get_elf_sha256(tag + 1, sizeof(tag) - 2);
+        strcat(tag, "\"");
+        httpd_resp_set_hdr(req, "ETag", tag);
+        if (httpd_req_get_hdr_value_str(req, "If-None-Match", had, sizeof(had)) == ESP_OK && strstr(had, tag) != NULL) {
+            httpd_resp_set_status(req, "304 Not Modified");
+            return httpd_resp_send(req, NULL, 0);
+        }
         return httpd_resp_send(req, (const char *)page_start, page_end - page_start);
     }
     if (hotspot) {

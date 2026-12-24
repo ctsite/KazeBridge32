@@ -436,7 +436,9 @@ static void restart_task(void *arg)
 static void restart_soon(void)
 {
     set_phase(KB_OTA_RESTART, NULL);
-    xTaskCreate(restart_task, "kb_ota_rst", 2048, NULL, 5, NULL);
+    if (xTaskCreate(restart_task, "kb_ota_rst", 2048, NULL, 5, NULL) != pdPASS) {
+        esp_restart(); // the image is in place; better now than never
+    }
 }
 
 // An image ESP-IDF refused after it was written: tell an unsigned one from

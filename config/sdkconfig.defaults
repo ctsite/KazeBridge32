@@ -47,6 +47,14 @@ CONFIG_LWIP_SO_REUSE_RXTOALL=y
 CONFIG_LWIP_SNTP_MAX_SERVERS=2
 CONFIG_LWIP_DHCP_GET_NTP_SRV=y
 CONFIG_LWIP_IRAM_OPTIMIZATION=n
+# Give a connection up after about a minute and a half without an answer,
+# not nineteen: until then a phone that left with a page or the Home app
+# open can hold up the server that keeps sending to it.
+CONFIG_LWIP_TCP_MAXRTX=6
+
+# JSON nested deeper than anything the bridge reads or writes would only
+# overflow the stack of the task that parses it.
+CONFIG_CJSON_NESTING_LIMIT=32
 
 # HTTP server: web UI and WebSocket on port 80
 CONFIG_HTTPD_WS_SUPPORT=y
