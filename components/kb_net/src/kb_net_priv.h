@@ -23,6 +23,7 @@ typedef struct {
     bool fell_back;               // a join failed and the saved network is being rejoined
     bool on_saved;                // the station is set to the saved network: keep reconnecting
     volatile bool switching;      // the station is being set to another network
+    volatile bool linked;         // the station is on a network, with an address or not yet
 
     bool setup_done;
     bool ap_on;
@@ -38,7 +39,8 @@ typedef struct {
     bool got_ip;
     int64_t lost_since_us;
     uint32_t backoff_ms;
-    esp_timer_handle_t dhcp_timer;
+    esp_timer_handle_t dhcp_timer;    // a join: until it is on the network, then until it has an address
+    esp_timer_handle_t offline_timer; // on the saved network, but without an address
     esp_timer_handle_t reconnect_timer;
 
     bool sntp_started;

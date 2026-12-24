@@ -97,7 +97,7 @@ The first full implementation had to pick an answer for several open questions b
 |---|---|
 | Unit limit per chip | 8 on a classic ESP32 without PSRAM (user's decision, 2026-12-17: about 6–7 fit with HomeKit, measured), 12 on one with PSRAM, 24 on chips with more RAM (`CONFIG_KB_MAX_UNITS`); below it, a unit is added only while memory allows. The setup page shows `unit_limit` when either is reached |
 | Bridge-wide TLS limit | A counting semaphore in `kb_core` with 2 slots without PSRAM, 4 with it (`CONFIG_KB_TLS_SLOTS`). Hitachi's and Exosite's permanent connections each hold one slot while connected; discovery, sign-in, BRP072C, the Panasonic cloud, MQTT over TLS and OTA share the rest |
-| Hotspot after the saved network is lost | It comes back after 5 minutes without the network and goes away 5 minutes after the network returns |
+| Hotspot after the saved network is lost | It comes back after 5 minutes without the network, or without an address from it, and goes away 5 minutes after the network returns |
 | Self-provisioned codes | HomeKit setup code and ID, Matter passcode, discriminator and salt are made on first boot and kept in the `fctry` partition, so they survive settings resets and restores; only erasing the flash changes them |
 | Capabilities cache | A unit's last known capabilities are kept in its document (`caps`), so HomeKit and Matter can build its accessory before it first answers after a restart |
 | Outdoor temperature in HomeKit | A Temperature Sensor service on the unit's own accessory, not a separate accessory |

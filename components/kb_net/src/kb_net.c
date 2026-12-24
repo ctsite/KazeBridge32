@@ -36,6 +36,7 @@ static const char *TAG = "wifi";
 
 #define JOIN_ATTEMPTS 3
 #define DHCP_TIMEOUT_US (20 * 1000 * 1000LL)
+#define JOIN_TIMEOUT_US (60 * 1000 * 1000LL) // one attempt; no event tells of one that never began
 #define LOST_HOTSPOT_AFTER_US (5 * 60 * 1000 * 1000LL)
 #define SETUP_HOTSPOT_AFTER_JOIN_S (30 * 60)
 #define MAX_NETWORKS 24
@@ -247,14 +248,15 @@ static esp_err_t set_sta_config(const char *ssid, const char *password)
     return esp_wifi_set_config(WIFI_IF_STA, &sta);
 }
 
-// Leave the network and set the station to another. The driver refuses new
-// details while it is connecting, and would go on with the old ones, so the
-// event of this leaving must not connect again (`switching`). The caller
-// connects.
+// Leave the network and connect to another. The driver refuses new details
+// while it is connecting, and would go on with the old ones, so the event of
+// this leaving must not connect again (`switching`) until the new connection
+// is under way.
 static esp_err_t switch_sta(const char *ssid, const char *password)
 {
     esp_err_t err = ESP_FAIL;
     g_net.switching = true;
+    g_net.linked = false;
     for (int i = 0; i < 10; i++) {
         esp_wifi_disconnect();
         err = set_sta_config(ssid, password);
@@ -263,10 +265,16 @@ static esp_err_t switch_sta(const char *ssid, const char *password)
         }
         vTaskDelay(pdMS_TO_TICKS(100));
     }
-    g_net.switching = false;
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Setting the network failed: %s", esp_err_to_name(err));
+    } else {
+        net_ipv4_prepare(ssid);
+        err = esp_wifi_connect();
+        if (err == ESP_ERR_WIFI_CONN) {
+            err = ESP_OK; // under way already
+        }
     }
+    g_net.switching = false;
     return err;
 }
 
@@ -314,12 +322,8 @@ esp_err_t kb_net_join(const char *ssid, const char *password)
     esp_timer_stop(g_net.dhcp_timer);
     ESP_LOGI(TAG, "Joining \"%s\"", ssid);
     esp_timer_stop(g_net.reconnect_timer);
-    esp_err_t err = switch_sta(ssid, password);
-    if (err == ESP_OK) {
-        net_ipv4_prepare(ssid);
-        err = esp_wifi_connect();
-    }
-    if (err != ESP_OK) {
+    esp_timer_start_once(g_net.dhcp_timer, JOIN_TIMEOUT_US);
+    if (switch_sta(ssid, password) != ESP_OK) {
         // Nothing was tried, so nothing may be saved as joined.
         join_failed(KB_WIFI_ERR_NOT_FOUND);
         return ESP_OK;
@@ -415,13 +419,18 @@ static kb_wifi_error_t classify(uint8_t reason)
     }
 }
 
+static void connect_later(void)
+{
+    esp_timer_stop(g_net.reconnect_timer);
+    esp_timer_start_once(g_net.reconnect_timer, 30 * 1000 * 1000);
+}
+
 // Connect to the saved network. Every failure to connect ends in an event
 // that starts the timer again, except a call that failed itself.
 static void connect_saved(void)
 {
     if (esp_wifi_connect() != ESP_OK) {
-        esp_timer_stop(g_net.reconnect_timer);
-        esp_timer_start_once(g_net.reconnect_timer, 30 * 1000 * 1000);
+        connect_later();
     }
 }
 
@@ -451,9 +460,9 @@ static void join_failed(kb_wifi_error_t err)
         if (!g_net.lost_since_us) {
             g_net.lost_since_us = esp_timer_get_time();
         }
-        switch_sta(saved, pass);
-        net_ipv4_prepare(saved);
-        connect_saved();
+        if (switch_sta(saved, pass) != ESP_OK) {
+            connect_later();
+        }
     } else {
         esp_wifi_disconnect();
     }
@@ -465,7 +474,26 @@ static void dhcp_timer_cb(void *arg)
 {
     (void)arg;
     if (g_net.joining && !g_net.got_ip) {
-        join_failed(KB_WIFI_ERR_NO_IP);
+        join_failed(g_net.phase == KB_WIFI_DHCP ? KB_WIFI_ERR_NO_IP : KB_WIFI_ERR_NOT_FOUND);
+    }
+}
+
+static void offline_timer_cb(void *arg)
+{
+    (void)arg;
+    if (!g_net.got_ip && !g_net.joining && !g_net.ap_on) {
+        ESP_LOGW(TAG, "No address for 5 minutes; starting the setup hotspot");
+        hotspot_start();
+    }
+}
+
+// On the saved network without an address: no event may come any more, so a
+// timer brings the hotspot back. One that runs already goes on: only an
+// address stops it.
+static void watch_address(void)
+{
+    if (!esp_timer_is_active(g_net.offline_timer)) {
+        esp_timer_start_once(g_net.offline_timer, LOST_HOTSPOT_AFTER_US);
     }
 }
 
@@ -510,19 +538,31 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
         net_scan_done();
         break;
     case WIFI_EVENT_STA_CONNECTED:
-        g_net.lost_since_us = 0;
+        // `lost_since_us` goes on until there is an address: a router that
+        // gives none is as good as away.
+        g_net.linked = true;
         if (g_net.joining) {
             g_net.phase = KB_WIFI_DHCP;
             esp_timer_stop(g_net.dhcp_timer);
             esp_timer_start_once(g_net.dhcp_timer, DHCP_TIMEOUT_US);
             net_notify();
+        } else {
+            watch_address();
         }
         break;
     case WIFI_EVENT_STA_DISCONNECTED: {
         wifi_event_sta_disconnected_t *ev = data;
         bool had_ip = g_net.got_ip;
         g_net.got_ip = false;
+        g_net.linked = false;
         if (g_net.switching) {
+            break;
+        }
+        if (g_net.joining && g_net.phase == KB_WIFI_JOINING &&
+            (ev->reason == WIFI_REASON_ASSOC_LEAVE || ev->reason == WIFI_REASON_STA_LEAVING)) {
+            // Our own leaving of the network before, told late: no attempt.
+            // The new one is under way, and the driver then refuses this.
+            esp_wifi_connect();
             break;
         }
         if (g_net.joining) {
@@ -534,6 +574,7 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             } else {
                 g_net.phase = KB_WIFI_JOINING;
                 esp_timer_stop(g_net.dhcp_timer);
+                esp_timer_start_once(g_net.dhcp_timer, JOIN_TIMEOUT_US);
                 esp_wifi_connect();
             }
             break;
@@ -576,12 +617,24 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
     if (id != IP_EVENT_STA_GOT_IP) {
         if (id == IP_EVENT_STA_LOST_IP) {
             g_net.got_ip = false;
+            if (!g_net.lost_since_us) {
+                g_net.lost_since_us = esp_timer_get_time();
+            }
+            if (g_net.linked) {
+                watch_address();
+            }
             net_notify();
         }
         return;
     }
+    // A static address is told as soon as it is set, while the network before
+    // may still be up: only an address on a link says that joining worked.
+    if (!g_net.linked) {
+        return;
+    }
     ip_event_got_ip_t *ev = data;
     esp_timer_stop(g_net.dhcp_timer);
+    esp_timer_stop(g_net.offline_timer);
     g_net.got_ip = true;
     g_net.on_saved = true;
     g_net.lost_since_us = 0;
@@ -651,6 +704,8 @@ esp_err_t kb_net_init(void)
 
     const esp_timer_create_args_t dhcp = {.callback = dhcp_timer_cb, .name = "kb_dhcp"};
     esp_timer_create(&dhcp, &g_net.dhcp_timer);
+    const esp_timer_create_args_t off = {.callback = offline_timer_cb, .name = "kb_offline"};
+    esp_timer_create(&off, &g_net.offline_timer);
     const esp_timer_create_args_t ap = {.callback = hotspot_timer_cb, .name = "kb_ap"};
     esp_timer_create(&ap, &g_net.ap_timer);
     const esp_timer_create_args_t rc = {.callback = reconnect_timer_cb, .name = "kb_reconn"};
