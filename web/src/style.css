@@ -358,8 +358,8 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .pc .hdr { font-size: 15px; font-weight: 600; margin: 0; }
 .pc .note { margin: 12px 0 0; }
 
-.tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; z-index: 5; display: flex; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--sep); background: var(--card); }
-.tabs button { flex: 1; min-width: 0; min-height: 52px; border: 0; background: transparent; color: var(--sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; }
+.tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; z-index: 5; display: flex; padding: 6px 4px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--sep); background: var(--card); }
+.tabs button { flex: 1; min-width: 0; min-height: 52px; padding: 0; border: 0; background: transparent; color: var(--sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; }
 .tabs [aria-current=page] { color: var(--accent); }
 .tabs span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
