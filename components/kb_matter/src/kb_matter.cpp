@@ -287,6 +287,7 @@ struct mt_unit_t {
     kb_kind_t kind;
     bool removed;
     bool pushed;          // what was last reported, to report changes only
+    volatile bool written; // a controller wrote a value: report the unit's own after it
     bool reachable;
     bool energy;          // the endpoint is an Electrical Sensor too
     bool rebuilt;         // built again for its energy meter, once at most
@@ -515,6 +516,11 @@ static esp_err_t on_attribute(attribute::callback_type_t type, uint16_t endpoint
     }
     (void)endpoint_id;
     esp_err_t err = kb_core_command(m->id, &c, NULL, NULL);
+    if (err == ESP_OK) {
+        // The attribute takes the value now. If the unit refuses it, its
+        // state doesn't change and nothing else would correct the home app.
+        m->written = true;
+    }
     return err == ESP_OK ? ESP_OK : ESP_FAIL;
 }
 
@@ -938,7 +944,8 @@ static void push_state(mt_unit_t *m, const kb_unit_info_t *u)
                    BridgedDeviceBasicInformation::Attributes::Reachable::Id, esp_matter_bool(reachable));
         }
     }
-    bool same = m->pushed && memcmp(&m->state, &u->state, sizeof(kb_state_t)) == 0;
+    bool same = m->pushed && !m->written && memcmp(&m->state, &u->state, sizeof(kb_state_t)) == 0;
+    m->written = false;
     m->pushed = true;
     m->reachable = reachable;
     if (!u->state_valid || same) {
