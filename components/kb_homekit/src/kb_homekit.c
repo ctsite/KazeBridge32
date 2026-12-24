@@ -27,6 +27,7 @@
 
 #include "esp_event.h"
 #include "esp_heap_caps.h"
+#include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -37,6 +38,7 @@
 #include "hap.h"
 #include "hap_apple_chars.h"
 #include "hap_apple_servs.h"
+#include "hap_platform_httpd.h"
 #include "kb_core.h"
 #include "kb_identity.h"
 #include "kb_net.h"
@@ -1088,31 +1090,34 @@ static bool build(hk_unit_t *h, const kb_unit_info_t *u)
     return true;
 }
 
-static void add_unit(const kb_unit_info_t *u)
+static bool add_unit(const kb_unit_info_t *u)
 {
     if (!u->supported || !u->aid || s_n >= CONFIG_KB_MAX_UNITS || find_by_id(u->id)) {
-        return;
+        return false;
     }
     hk_unit_t *h = calloc(1, sizeof(*h));
     if (!h) {
-        return;
+        return false;
     }
     strlcpy(h->id, u->id, sizeof(h->id));
     h->aid = u->aid;
     if (!build(h, u)) {
         free(h);
         ESP_LOGW(TAG, "%s: no memory for its accessory", u->name);
-        return;
+        return false;
     }
     hap_add_bridged_accessory(h->acc, h->aid);
     xSemaphoreTake(s_lock, portMAX_DELAY);
     s_units[s_n++] = h;
     xSemaphoreGive(s_lock);
+    return true;
 }
 
-// HAP sends a changed value from its own task a moment later, through a
-// queue of characteristic pointers, so an accessory taken off the bridge
-// is deleted only once that has surely happened. HomeKit task only.
+// HAP sends a changed value from its server's task a moment later, through
+// a queue of characteristic pointers, so an accessory taken off the bridge
+// is held until that has surely started, and then deleted by that same
+// task: a controller that went away can keep it busy for much longer than
+// any time held here. HomeKit task only.
 #define DEAD_HOLD_MS 10000
 #define DEAD_MAX CONFIG_KB_MAX_UNITS // a sign-out can remove every unit at once
 static struct {
@@ -1121,12 +1126,22 @@ static struct {
 } s_dead[DEAD_MAX];
 static int s_n_dead;
 
+static void delete_acc(void *acc)
+{
+    hap_acc_delete(acc);
+}
+
+static bool delete_on_server(hap_acc_t *acc)
+{
+    httpd_handle_t *srv = hap_platform_httpd_get_handle();
+    return srv && *srv && httpd_queue_work(*srv, delete_acc, acc) == ESP_OK;
+}
+
 static void reap(void)
 {
     int64_t now = esp_timer_get_time() / 1000;
     for (int i = 0; i < DEAD_MAX; i++) {
-        if (s_dead[i].acc && now - s_dead[i].at_ms >= DEAD_HOLD_MS) {
-            hap_acc_delete(s_dead[i].acc);
+        if (s_dead[i].acc && now - s_dead[i].at_ms >= DEAD_HOLD_MS && delete_on_server(s_dead[i].acc)) {
             s_dead[i].acc = NULL;
             s_n_dead--;
         }
@@ -1149,7 +1164,9 @@ static void delete_later(hap_acc_t *acc)
         }
     }
     if (s_dead[slot].acc) {
-        hap_acc_delete(s_dead[slot].acc);
+        if (!delete_on_server(s_dead[slot].acc)) {
+            ESP_LOGW(TAG, "An old accessory's memory is lost"); // rather than used after it is freed
+        }
         s_n_dead--;
     }
     s_dead[slot].acc = acc;
@@ -1170,16 +1187,24 @@ static void remove_at(int i)
 
 static void rebuild(hk_unit_t *h, const kb_unit_info_t *u)
 {
-    ESP_LOGI(TAG, "%s: capabilities or details changed, accessory updated", u->name);
-    hap_remove_bridged_accessory(h->acc);
-    delete_later(h->acc);
-    h->acc = NULL;
+    // The new one first: without the memory for it the old one stays, as a
+    // home that finds the accessory gone forgets its room and automations.
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    hk_unit_t old = *h;
     bool ok = build(h, u);
-    xSemaphoreGive(s_lock);
-    if (ok) {
-        hap_add_bridged_accessory(h->acc, h->aid);
+    if (!ok) {
+        *h = old;
     }
+    xSemaphoreGive(s_lock);
+    if (!ok) {
+        ESP_LOGW(TAG, "%s: no memory to update its accessory", u->name);
+        return;
+    }
+    ESP_LOGI(TAG, "%s: capabilities or details changed, accessory updated", u->name);
+    hap_remove_bridged_accessory(old.acc);
+    delete_later(old.acc);
+    hap_add_bridged_accessory(h->acc, h->aid);
+    hap_update_config_number();
 }
 
 // ---- Keeping values current ------------------------------------------------------------------
@@ -1279,29 +1304,41 @@ static void sync_units(void)
     if (!u) {
         return;
     }
+    bool changed = false;
     for (int i = 0; i < s_n;) {
         if (!kb_core_unit_find(s_units[i]->id, u)) {
             ESP_LOGI(TAG, "Accessory %u removed", s_units[i]->aid);
             remove_at(i);
+            changed = true;
         } else {
             i++;
         }
     }
     for (int i = 0; i < kb_core_unit_count(); i++) {
-        if (kb_core_unit_get(i, u) && !find_by_id(u->id)) {
-            add_unit(u);
+        if (kb_core_unit_get(i, u) && !find_by_id(u->id) && add_unit(u)) {
             ESP_LOGI(TAG, "%s added as accessory %u", u->name, u->aid);
+            changed = true;
         }
     }
     free(u);
+    if (changed) {
+        hap_update_config_number(); // once for all of them
+    }
 }
 
 #define DETAILS_GAP_MS (60 * 60 * 1000) // between two rebuilds of a unit for its details alone
+#define RETRY_GAP_MS (5 * 60 * 1000)    // between two tries to add a unit there was no memory for
+
+static int64_t now_ms(void)
+{
+    return esp_timer_get_time() / 1000;
+}
 
 static void hap_task(void *arg)
 {
     (void)arg;
     q_item_t it;
+    int64_t retried_ms = 0;
     for (;;) {
         bool got = xQueueReceive(s_q, &it, s_n_dead ? pdMS_TO_TICKS(1000) : portMAX_DELAY) == pdTRUE;
         reap();
@@ -1331,6 +1368,11 @@ static void hap_task(void *arg)
                 rebuild(h, u);
             }
             push_state(h, u);
+        } else if (!h && u && now_ms() - retried_ms > RETRY_GAP_MS && kb_core_unit_find(it.id, u) && u->supported &&
+                   u->aid) {
+            // Its accessory couldn't be made when the unit came.
+            retried_ms = now_ms();
+            sync_units();
         }
         free(u);
     }
@@ -1407,6 +1449,7 @@ static esp_err_t hk_start(void)
     cfg.unique_param = UNIQUE_NONE;
     cfg.max_event_notif_chars = 16;
     cfg.task_stack_size = 6144;
+    cfg.disable_config_num_update = true; // told once per change, not at each step of it
     hap_set_config(&cfg);
     s_hap_init = true;
     if (hap_init(HAP_TRANSPORT_WIFI) != HAP_SUCCESS) {
