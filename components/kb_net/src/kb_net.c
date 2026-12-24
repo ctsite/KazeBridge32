@@ -26,6 +26,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "kb_config_gen.h"
 #include "kb_net_priv.h"
 #include "kb_settings.h"
@@ -229,7 +230,7 @@ bool kb_net_is_hotspot_client(uint32_t addr)
 
 // ---- Station ----------------------------------------------------------------------
 
-static void set_sta_config(const char *ssid, const char *password)
+static esp_err_t set_sta_config(const char *ssid, const char *password)
 {
     wifi_config_t sta = {0};
     // A 32-byte SSID, and a password given as the 64-digit hex key, fill
@@ -243,7 +244,30 @@ static void set_sta_config(const char *ssid, const char *password)
     sta.sta.threshold.authmode = WIFI_AUTH_OPEN;
     sta.sta.pmf_cfg.capable = true;
     sta.sta.pmf_cfg.required = false;
-    esp_wifi_set_config(WIFI_IF_STA, &sta);
+    return esp_wifi_set_config(WIFI_IF_STA, &sta);
+}
+
+// Leave the network and set the station to another. The driver refuses new
+// details while it is connecting, and would go on with the old ones, so the
+// event of this leaving must not connect again (`switching`). The caller
+// connects.
+static esp_err_t switch_sta(const char *ssid, const char *password)
+{
+    esp_err_t err = ESP_FAIL;
+    g_net.switching = true;
+    for (int i = 0; i < 10; i++) {
+        esp_wifi_disconnect();
+        err = set_sta_config(ssid, password);
+        if (err != ESP_ERR_WIFI_STATE) {
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    g_net.switching = false;
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Setting the network failed: %s", esp_err_to_name(err));
+    }
+    return err;
 }
 
 bool kb_net_saved_ssid(char *out, size_t len)
@@ -269,6 +293,8 @@ static bool password_ok(const char *p)
     return true;
 }
 
+static void join_failed(kb_wifi_error_t err);
+
 esp_err_t kb_net_join(const char *ssid, const char *password)
 {
     if (!ssid || !ssid[0] || strlen(ssid) > 32 || !password_ok(password)) {
@@ -278,6 +304,8 @@ esp_err_t kb_net_join(const char *ssid, const char *password)
     strlcpy(g_net.join_ssid, ssid, sizeof(g_net.join_ssid));
     strlcpy(g_net.join_pass, password ? password : "", sizeof(g_net.join_pass));
     g_net.joining = true;
+    g_net.on_saved = false;
+    g_net.fell_back = false;
     g_net.attempts = 0;
     g_net.phase = KB_WIFI_JOINING;
     g_net.error = KB_WIFI_ERR_NONE;
@@ -285,10 +313,17 @@ esp_err_t kb_net_join(const char *ssid, const char *password)
     xSemaphoreGive(g_net.lock);
     esp_timer_stop(g_net.dhcp_timer);
     ESP_LOGI(TAG, "Joining \"%s\"", ssid);
-    esp_wifi_disconnect();
-    set_sta_config(ssid, password);
-    net_ipv4_prepare(ssid);
-    esp_wifi_connect();
+    esp_timer_stop(g_net.reconnect_timer);
+    esp_err_t err = switch_sta(ssid, password);
+    if (err == ESP_OK) {
+        net_ipv4_prepare(ssid);
+        err = esp_wifi_connect();
+    }
+    if (err != ESP_OK) {
+        // Nothing was tried, so nothing may be saved as joined.
+        join_failed(KB_WIFI_ERR_NOT_FOUND);
+        return ESP_OK;
+    }
     net_notify();
     return ESP_OK;
 }
@@ -380,6 +415,16 @@ static kb_wifi_error_t classify(uint8_t reason)
     }
 }
 
+// Connect to the saved network. Every failure to connect ends in an event
+// that starts the timer again, except a call that failed itself.
+static void connect_saved(void)
+{
+    if (esp_wifi_connect() != ESP_OK) {
+        esp_timer_stop(g_net.reconnect_timer);
+        esp_timer_start_once(g_net.reconnect_timer, 30 * 1000 * 1000);
+    }
+}
+
 static void join_failed(kb_wifi_error_t err)
 {
     xSemaphoreTake(g_net.lock, portMAX_DELAY);
@@ -397,13 +442,18 @@ static void join_failed(kb_wifi_error_t err)
     if (have) {
         kb_settings_get_str("net", "pass", pass, sizeof(pass));
     }
-    if (have && (strcmp(saved, g_net.join_ssid) != 0 || strcmp(pass, g_net.join_pass) != 0)) {
+    if (have) {
         ESP_LOGI(TAG, "Back to \"%s\"", saved);
-        g_net.fell_back = true;
-        esp_wifi_disconnect();
-        set_sta_config(saved, pass);
+        // The very same details failed: they worked once, so the network is
+        // probably away, and joining it later isn't a failed change.
+        g_net.fell_back = strcmp(saved, g_net.join_ssid) != 0 || strcmp(pass, g_net.join_pass) != 0;
+        g_net.on_saved = true;
+        if (!g_net.lost_since_us) {
+            g_net.lost_since_us = esp_timer_get_time();
+        }
+        switch_sta(saved, pass);
         net_ipv4_prepare(saved);
-        esp_wifi_connect();
+        connect_saved();
     } else {
         esp_wifi_disconnect();
     }
@@ -423,7 +473,7 @@ static void reconnect_timer_cb(void *arg)
 {
     (void)arg;
     if (!g_net.got_ip && !g_net.joining) {
-        esp_wifi_connect();
+        connect_saved();
     }
 }
 
@@ -472,6 +522,9 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
         wifi_event_sta_disconnected_t *ev = data;
         bool had_ip = g_net.got_ip;
         g_net.got_ip = false;
+        if (g_net.switching) {
+            break;
+        }
         if (g_net.joining) {
             kb_wifi_error_t err = classify(ev->reason);
             g_net.attempts++;
@@ -491,8 +544,9 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             g_net.backoff_ms = 1000;
             net_notify();
         }
-        if (g_net.phase == KB_WIFI_JOINED || g_net.phase == KB_WIFI_IDLE || g_net.fell_back) {
-            // Keep trying the saved network with a growing pause.
+        if (g_net.on_saved) {
+            // Keep trying the saved network with a growing pause, whatever
+            // `phase` still says of a change that failed before.
             uint32_t ms = g_net.backoff_ms ? g_net.backoff_ms : 1000;
             g_net.backoff_ms = ms * 2 > 30000 ? 30000 : ms * 2;
             esp_timer_stop(g_net.reconnect_timer);
@@ -529,6 +583,7 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
     ip_event_got_ip_t *ev = data;
     esp_timer_stop(g_net.dhcp_timer);
     g_net.got_ip = true;
+    g_net.on_saved = true;
     g_net.lost_since_us = 0;
     g_net.backoff_ms = 0;
     bool was_joining = g_net.joining;
@@ -630,7 +685,8 @@ esp_err_t kb_net_start(bool setup_done)
         net_ipv4_prepare(ssid);
         ESP_LOGI(TAG, "Connecting to \"%s\"", ssid);
         g_net.lost_since_us = esp_timer_get_time();
-        esp_wifi_connect();
+        g_net.on_saved = true;
+        connect_saved();
     } else {
         ESP_LOGI(TAG, "No network saved; waiting for setup");
     }

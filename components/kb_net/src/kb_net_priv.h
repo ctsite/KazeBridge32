@@ -21,6 +21,8 @@ typedef struct {
     bool static_ip;               // a static address is set on the station
     esp_timer_handle_t ipv4_timer;
     bool fell_back;               // a join failed and the saved network is being rejoined
+    bool on_saved;                // the station is set to the saved network: keep reconnecting
+    volatile bool switching;      // the station is being set to another network
 
     bool setup_done;
     bool ap_on;
