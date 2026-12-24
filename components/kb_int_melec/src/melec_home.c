@@ -62,6 +62,10 @@
 #define AUTO_RETRY_US (60LL * 1000 * 1000)
 #define CONTEXT_MAX_AGE_US (55LL * 1000 * 1000)
 #define ENERGY_EVERY_US (15LL * 60 * 1000 * 1000)
+#define ENERGY_QUERY_MAX 200
+#define API_PATH_MAX (sizeof("/telemetry/telemetry/energy/?") + MH_ID_LEN + ENERGY_QUERY_MAX) // the longest path
+#define TOKEN_KEEP_US (5LL * 60 * 1000 * 1000)   // a token this young is not renewed for one refusal
+#define CONTEXT_RETRY_US (5LL * 60 * 1000 * 1000) // for a unit polled on the network: it only wants the meter
 #define OVERLAY_US (15LL * 1000 * 1000)    // the context can show the old values this long after a command
 #define MAX_UNITS CONFIG_KB_INT_MELEC_MAX_UNITS
 
@@ -108,6 +112,7 @@ static struct {
     mh_ata_t *units; // the last context
     int n_units;
     int64_t context_us;
+    int64_t token_us; // when this start got its tokens, or 0
 } g;
 
 struct mh_unit {
@@ -118,6 +123,7 @@ struct mh_unit {
     uint32_t sent_mask;   // KB_CHG_* bits it changed
     int64_t sent_us;
     int64_t energy_us;    // when the day's energy was last read
+    int64_t context_try_us; // when mh_unit_energy last asked for the context
     double energy_today;  // Wh, NAN until read
     bool energy_ok;
     int last_vane;        // the vertical vane's last fixed position
@@ -204,7 +210,8 @@ static bool set_tokens(kb_wa_tokens_t *t, bool own)
     g.access = t->access;
     t->access = NULL;
     g.refresh = refresh;
-    g.access_until_us = now_us() + (int64_t)(t->expires_in > 0 ? t->expires_in : 3600) * 1000000;
+    g.token_us = now_us();
+    g.access_until_us = g.token_us + (int64_t)(t->expires_in > 0 ? t->expires_in : 3600) * 1000000;
     g.tokens_loaded = true;
     unlock();
     save_tokens();
@@ -936,8 +943,11 @@ static esp_err_t ensure_session(conn_t *k, char *err, size_t err_len)
 // the session's (it answers so in bursts now and then), so the tokens stay.
 static esp_err_t call_on(conn_t *k, job_t *job)
 {
-    char url[160];
-    snprintf(url, sizeof(url), MH_API_BASE "%s", job->path);
+    char url[sizeof(MH_API_BASE) + API_PATH_MAX];
+    if (snprintf(url, sizeof(url), MH_API_BASE "%s", job->path) >= (int)sizeof(url)) {
+        snprintf(job->err, sizeof(job->err), "address too long");
+        return ESP_ERR_INVALID_SIZE;
+    }
     esp_err_t e = ESP_FAIL;
     for (int attempt = 0; attempt < 2; attempt++) {
         e = ensure_session(k, job->err, sizeof(job->err));
@@ -967,10 +977,17 @@ static esp_err_t call_on(conn_t *k, job_t *job)
             return ESP_OK;
         }
         if (job->status == 401 && attempt == 0) {
+            // One just renewed is refused for another reason: renewing at
+            // every poll would only wear the flash and risk the session.
             lock();
-            g.access_until_us = 0; // renew before the next try
+            bool renew = !g.token_us || now_us() - g.token_us > TOKEN_KEEP_US;
+            if (renew) {
+                g.access_until_us = 0; // renew before the next try
+            }
             unlock();
-            continue;
+            if (renew) {
+                continue;
+            }
         }
         if (job->status == 429) {
             snprintf(job->err, sizeof(job->err), "HTTP 429, paused for 60 s");
@@ -1397,7 +1414,7 @@ static void energy_read(mh_unit_t *u, const mh_ata_t *a)
         return;
     }
     time_t t = time(NULL);
-    char q[200], path[sizeof(q) + sizeof("/telemetry/telemetry/energy/?") + MH_ID_LEN];
+    char q[ENERGY_QUERY_MAX], path[API_PATH_MAX];
     if (!mh_energy_query(local_midnight(t), (long long)t, q, sizeof(q))) {
         return;
     }
@@ -1441,6 +1458,12 @@ void mh_unit_energy(mh_unit_t *u, kb_state_t *state, kb_caps_t *caps)
     }
     mh_ata_t a;
     if (!context_unit(u->id, &a)) {
+        // The unit itself answers on the network: with the cloud out of
+        // reach, its polls mustn't wait for that every time.
+        if (u->context_try_us && now_us() - u->context_try_us < CONTEXT_RETRY_US) {
+            return;
+        }
+        u->context_try_us = now_us();
         char err[64];
         if (context_fetch(CONTEXT_MAX_AGE_US * 15, POLL_GATE_MS, err, sizeof(err)) != ESP_OK ||
             !context_unit(u->id, &a)) {

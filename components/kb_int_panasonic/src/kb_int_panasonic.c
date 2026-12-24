@@ -196,7 +196,8 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
             } else {
                 kb_unit_set_error(unit, "Cloud: %s", cerr);
             }
-            return err;
+            // Dropped too often by now to go on showing the old state.
+            return err == ESP_ERR_NOT_FINISHED ? ESP_ERR_TIMEOUT : err;
         }
         via_cloud = true;
     }

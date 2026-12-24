@@ -106,6 +106,7 @@ typedef struct {
     int code;              // the service's own number
     cc_answer_t answer;    // valid once `answered`
     bool answered;
+    bool silent;           // the last request got no HTTP answer at all
     char *resp;            // the answer, NUL-terminated; the submitter frees it
     uint32_t epoch;        // the sign-in this job belongs to
     esp_err_t result;
@@ -176,6 +177,7 @@ struct cc_unit {
     cc_sched_t sched;
     bool told;              // what the unit has was logged
     bool told_old;          // so was that its status is an old one
+    bool silent;            // its last request got no answer at all
 };
 
 static int64_t now_us(void)
@@ -641,7 +643,7 @@ static int timeout_for(const job_t *job)
 
 // One request to the service with the session's headers; `token` and
 // `client` are the caller's copies.
-static esp_err_t ask(conn_t *k, const job_t *job, const char *token, const char *client, const char *path,
+static esp_err_t ask(conn_t *k, job_t *job, const char *token, const char *client, const char *path,
                      const char *body, const char *what, size_t cap, answer_t *a, char *err, size_t err_len)
 {
     int64_t wait = g.last_us ? g.last_us + GAP_US - now_us() : 0;
@@ -687,6 +689,7 @@ static esp_err_t ask(conn_t *k, const job_t *job, const char *token, const char 
     unlock();
     esp_err_t e = https(k, &q, a, err, err_len);
     g.last_us = now_us();
+    job->silent = e != ESP_OK;
     wipe_free(bearer);
     free(url);
     return e;
@@ -1687,6 +1690,7 @@ static esp_err_t read_status(cc_unit_t *u, bool live, cc_ac_t *ac, cc_got_t *got
             unit_refusal(&job, "read", err, err_len);
         }
         wipe_free(job.resp);
+        u->silent = e != ESP_OK && job.silent;
         if (e == ESP_FAIL && job.answered && job.answer == CC_ANS_NO_ANSWER) {
             *got = CC_GOT_NO_ANSWER;
         }
@@ -1807,6 +1811,11 @@ static esp_err_t poll_unit(cc_unit_t *u, kb_state_t *state, kb_caps_t *caps)
         // running isn't left alone for as long as one that is off.
         took(u, &ac, what);
         interval = cc_interval_s(units, u->ac.operate == 1);
+    }
+    if (got == CC_GOT_TROUBLE && u->silent && what != CC_READ_LIST) {
+        // Nothing was reached, so nothing was asked of the account: don't
+        // wait longer each time, or an outage outlasts itself by half an hour.
+        u->sched.troubles = 0;
     }
     lock();
     int64_t start = g.start_us;

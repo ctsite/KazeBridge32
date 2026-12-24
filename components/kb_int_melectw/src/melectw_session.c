@@ -49,6 +49,7 @@
 #define LIST_GATE_MS 15000
 #define AUTO_LOGIN_GAP_US (10LL * 60 * 1000 * 1000)
 #define AUTO_RETRY_US (60LL * 1000 * 1000)
+#define TOKEN_KEEP_US (5LL * 60 * 1000 * 1000) // a token this young is not renewed for one refusal
 #define RESP_CAP 16384
 #define OVERLAY_MS 10000 // after a command, the cloud may still report the old values this long
 #define MAX_DEVICES CONFIG_KB_INT_MELECTW_MAX_DEVICES
@@ -86,6 +87,7 @@ static struct {
     char *access, *refresh;
     char device_key[37]; // the bridge's installation id, kept across sign-ins
     int family;          // HasGroup at the last sign-in: 1, 0, or -1 unknown
+    int64_t token_us;    // when this start got its tokens from the service, or 0
     bool tokens_loaded;
     bool login_rejected;
     int64_t next_auto_login_us;
@@ -169,6 +171,7 @@ static bool set_tokens(char *access, char *refresh, bool own)
     if (refresh) {
         g.refresh = refresh;
     }
+    g.token_us = esp_timer_get_time();
     g.tokens_loaded = true;
     unlock();
     return true;
@@ -595,7 +598,8 @@ static esp_err_t do_refresh(conn_t *k, char *err, size_t err_len)
     } else {
         log_reply("renewal", status, resp, &r, root != NULL);
         snprintf(err, err_len, "session renewal refused (HTTP %d)", status);
-        e = ESP_FAIL;
+        // Only the service's own refusal means the token is worthless.
+        e = login_refused(status) || (status == 200 && root && !r.success) ? ESP_ERR_INVALID_ARG : ESP_FAIL;
     }
     cJSON_Delete(root);
     wipe_free(resp);
@@ -659,13 +663,21 @@ static esp_err_t call_on(conn_t *k, job_t *job)
             report(KB_ACCOUNT_CONNECTED, NULL);
             return ESP_OK;
         }
-        if (token_refused && attempt == 0) {
+        // One just renewed is refused for another reason: renewing at every
+        // poll would only wear the flash and the account.
+        lock();
+        bool renew = !g.token_us || esp_timer_get_time() - g.token_us > TOKEN_KEEP_US;
+        unlock();
+        if (token_refused && attempt == 0 && renew) {
             ESP_LOGI(TAG, ME_BRAND ": the access token expired (code %s)", code[0] ? code : "none");
-            if (do_refresh(k, job->err, sizeof(job->err)) != ESP_OK) {
+            esp_err_t re = do_refresh(k, job->err, sizeof(job->err));
+            if (re == ESP_ERR_INVALID_ARG || re == ESP_ERR_INVALID_STATE) {
                 lock();
                 free_tokens();
                 g.tokens_loaded = true; // don't reuse the stored, expired ones
                 unlock();
+            } else if (re != ESP_OK) {
+                return re; // no answer: the tokens stay for the next poll
             }
             continue;
         }

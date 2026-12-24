@@ -271,7 +271,7 @@ What the bridge reads from the answers:
 - **Storage (decision, 2026-12-21).** The refresh token alone is saved in the account's token document (`t_melec`, `{"refresh": …}`) at each renewal: about one small NVS write an hour, some 9k a year, which NVS spreads over its pages. After a restart the bridge renews from it, with no password sent. The other option, keeping it in RAM, would post the password after every restart.
 - **The password is kept** in the account document (the user's rule for brands that need it: [roadmap](roadmap.md)). The service ends a sign-in every few weeks (one client measured 18.5 and about 22 days); the renewal then answers HTTP 400 `invalid_grant`, the bridge forgets the refresh token and signs in again with the stored password. Any other refused renewal is the service's trouble, and the refresh token is kept.
 - **No sign-in loop.** A stored sign-in runs at most every 15 minutes. One that stops before the password goes out may run again after a minute. Once the service refuses the password, or answers a page the bridge can't, the bridge stops until someone signs in on the page.
-- **A 401 from the API** renews the token and repeats the request once. Another 401 right after is left alone: the service answers 401 in bursts with good tokens now and then.
+- **A 401 from the API** renews the token and repeats the request once. Another 401 right after is left alone, and so is one within 5 minutes of a renewal: the service answers 401 in bursts with good tokens now and then, and renewing at every poll would only rewrite the stored token.
 
 ### REST
 
