@@ -81,8 +81,11 @@ uint32_t kb_settings_generation(void)
     return s_generation;
 }
 
+void kb_crash_init(void); // kb_crash.c
+
 static void sys_init(void)
 {
+    kb_crash_init();
     nvs_handle_t h;
     if (nvs_open(NS_SYS, NVS_READWRITE, &h) != ESP_OK) {
         return;
@@ -402,7 +405,9 @@ uint32_t kb_sys_brownouts(int64_t *last_at)
 
 const char *kb_sys_restart_reason(void)
 {
-    if (s_recorded_reason[0]) {
+    // The recorded reason is for a restart the firmware makes; a crash in
+    // the moment before it is still a crash.
+    if (s_recorded_reason[0] && esp_reset_reason() == ESP_RST_SW) {
         return s_recorded_reason;
     }
     switch (esp_reset_reason()) {

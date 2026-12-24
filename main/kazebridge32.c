@@ -196,6 +196,16 @@ void app_main(void)
     uint32_t brownouts = kb_sys_brownouts(NULL);
     if (brownouts) {
         ESP_LOGW(TAG, "%u low-voltage restart(s) since the power was connected: check the power supply and cable",
+    const kb_crash_t *crash = kb_sys_crash();
+    if (crash) {
+        char trace[KB_CRASH_TRACE * 11 + 1];
+        kb_sys_crash_trace(trace, sizeof(trace));
+        ESP_LOGE(TAG, "Crashed after %u s in task %s (core %u) at 0x%08x: %s", (unsigned)crash->uptime_s, crash->task,
+                 crash->core, (unsigned)crash->pc, crash->why);
+        if (trace[0]) {
+            ESP_LOGE(TAG, "Backtrace: %s", trace);
+        }
+    }
                  (unsigned)brownouts);
     }
     if (KB_CFG_CHANGED[0]) {

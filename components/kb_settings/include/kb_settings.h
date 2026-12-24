@@ -93,6 +93,20 @@ const char *kb_sys_recorded_restart_reason(void);
 // (power_on, reset_button, restart, crash, watchdog, brownout, unknown).
 const char *kb_sys_restart_reason(void);
 
+// What the crash that caused this start left behind, or NULL.
+#define KB_CRASH_TRACE 12
+typedef struct {
+    uint32_t pc;       // where it happened
+    uint32_t uptime_s;
+    uint8_t core;
+    char task[16];     // the task that ran on that core
+    char why[80];      // the exception, or the text of abort()
+    uint32_t trace[KB_CRASH_TRACE]; // the callers, up to a 0 (Xtensa chips only)
+} kb_crash_t;
+const kb_crash_t *kb_sys_crash(void);
+// Its trace as addresses separated by spaces, for addr2line; "" without one.
+void kb_sys_crash_trace(char *out, size_t len);
+
 // Restarts for low voltage (brownout) since the power was last connected;
 // *last_at gets the start time of the last one, 0 while the clock wasn't
 // known since it.

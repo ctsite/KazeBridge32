@@ -377,6 +377,8 @@ A unit summary (in `/api/status` and the `unit` event):
 
 `restart_reason`: `power_on`, `reset_button`, `update`, `rollback`, `platform_switch`, `restore`, `restart`, `watchdog`, `crash`, `brownout`, `unknown`.
 
+After a crash, `running` also has `crash`: `{"task": "httpd", "why": "LoadProhibited", "pc": 1107558400, "trace": "0x42012345 0x42023456", "uptime_s": 4560}`: the task that ran, the exception or the text of `abort()`, its address, the callers' addresses (Xtensa chips only), and how long the bridge had run. The same is in the log's first lines. It is kept in RTC memory through the restart, without writing flash, and only the start right after the crash shows it. The addresses belong to that version's ELF file.
+
 `brownouts`: restarts for low voltage since the power was last connected (a power-on start sets it to 0); `brownout_at`: the start time of the last one, `null` when there was none or the clock wasn't known since it. From 0.7.0.
 
 ## Logs

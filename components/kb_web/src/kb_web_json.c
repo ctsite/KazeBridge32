@@ -436,6 +436,17 @@ cJSON *json_bridge_info(void)
         cJSON_AddNullToObject(run, "started_at");
     }
     cJSON_AddStringToObject(run, "restart_reason", kb_sys_restart_reason());
+    const kb_crash_t *crash = kb_sys_crash();
+    if (crash) {
+        char trace[KB_CRASH_TRACE * 11 + 1];
+        kb_sys_crash_trace(trace, sizeof(trace));
+        cJSON *c = cJSON_AddObjectToObject(run, "crash");
+        cJSON_AddStringToObject(c, "task", crash->task);
+        cJSON_AddStringToObject(c, "why", crash->why);
+        cJSON_AddNumberToObject(c, "pc", crash->pc);
+        cJSON_AddStringToObject(c, "trace", trace);
+        cJSON_AddNumberToObject(c, "uptime_s", crash->uptime_s);
+    }
     cJSON_AddNumberToObject(run, "boot_count", kb_sys_boot_count());
     int64_t bo_at = 0;
     cJSON_AddNumberToObject(run, "brownouts", kb_sys_brownouts(&bo_at));
