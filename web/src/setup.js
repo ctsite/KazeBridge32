@@ -279,9 +279,12 @@ ENTER.discover = ENTER.add = function () {
 };
 POLL.discover = POLL.add = [function () { return S.disc.running || probing() ? 1500 : 6000; }, 1500, loadDisc];
 EV.discovery = function (m) {
-  if (S.disc) S.disc.running = !!m.running;
+  var shown = S.scr === 'discover' || S.scr === 'add' || S.scr === 'done' || devsOpen();
+  // A list on screen goes on looking until the read below brings what the
+  // search ended with: until then it would say that nothing was found.
+  if (S.disc && (m.running || !shown)) S.disc.running = !!m.running;
   if (m.running) S.discRunSeen = true;
-  if (S.scr === 'discover' || S.scr === 'add' || S.scr === 'done' || devsOpen()) discNews();
+  if (shown) discNews();
 };
 // A search tells of each device it finds, many at once: one read at a time,
 // and one more for what came meanwhile.

@@ -343,6 +343,16 @@ async function costs() {
   await settle();
   ok(asked('GET /api/units/discovered') === lists + 2, 'eight found at once take two reads of the list');
 
+  // The search is over, its list not read yet: still looking, not "nothing here".
+  p.S.disc = {candidates: [], running: true, failed: []};
+  p.EV.discovery({running: false});
+  ok(p.S.disc.running, 'a search that ends keeps looking until its list is read');
+  p.S.scr = 'status';
+  p.EV.discovery({running: false});
+  ok(!p.S.disc.running, 'with no list on screen, the end of a search is taken as told');
+  await settle();
+  p.S.scr = 'add';
+
   // Leaving a unit's page ends the reads its polls ask for.
   p.S.scr = 'status';
   p.S.lastPoll = 7;
