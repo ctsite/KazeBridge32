@@ -34,6 +34,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "kb_core.h"
+#include "kb_retry.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "cloud";
@@ -393,8 +394,9 @@ static esp_err_t session_login(const char *host, const char *user, const char *p
     if (status == 200 && t && ex_session_token(resp, t, EX_TOKEN_MAX)) {
         *token = t;
         e = ESP_OK;
-    } else if (status >= 400 && status < 500) {
+    } else if (status >= 400 && status < 500 && status != 408 && status != 429) {
         // "Auth fail." with 400 for a wrong password or an unknown email.
+        // A timeout or a rate limit says nothing about them.
         snprintf(err, len, "email or password rejected (HTTP %d)", status);
         e = ESP_ERR_INVALID_ARG;
         free(t);
@@ -1050,7 +1052,9 @@ static void session_task(void *arg)
         backoff_s = backoff_s ? (backoff_s * 2 > BACKOFF_MAX_S ? BACKOFF_MAX_S : backoff_s * 2) : BACKOFF_FIRST_S;
         task_state(S, KB_ACCOUNT_ERROR, err);
         ESP_LOGW(TAG, "Exosite: %s; retrying in %" PRIu32 " s", err, backoff_s);
-        xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff_s * 1000));
+        if (kb_retry_wait(S->ev, EV_STOP, backoff_s)) {
+            backoff_s = 0;
+        }
     }
     xSemaphoreGive(S->done);
     vTaskDelete(NULL);
@@ -1385,6 +1389,9 @@ void ex_unit_close(ex_unit_t *u)
 // returns with it held.
 static void wait_for_connect_locked(void)
 {
+    if (s_sess && !s_sess->running) {
+        wake_locked(); // it had no memory to start, perhaps
+    }
     for (int i = 0; i < FIRST_CONNECT_WAIT_MS / 100; i++) {
         ex_session_t *S = s_sess;
         if (!S || !S->running || S->connected || S->failed || S->stop) {

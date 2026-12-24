@@ -240,7 +240,7 @@ static void info_from_doc(kb_unit_info_t *info, const cJSON *doc)
 {
     strlcpy(info->id, kb_json_str(doc, "id", ""), sizeof(info->id));
     strlcpy(info->integration, kb_json_str(doc, "integ", ""), sizeof(info->integration));
-    strlcpy(info->name, kb_json_str(doc, "name", ""), sizeof(info->name));
+    kb_utf8_cut(info->name, sizeof(info->name), kb_json_str(doc, "name", ""));
     info->kind = kb_kind_from_name(kb_json_str(doc, "kind", ""));
     strlcpy(info->protocol, kb_json_str(doc, "proto", ""), sizeof(info->protocol));
     strlcpy(info->ip, kb_json_str(doc, "ip", ""), sizeof(info->ip));
@@ -509,6 +509,7 @@ void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...)
     va_end(ap);
     core_lock();
     strlcpy(unit->info.health.last_error, buf, sizeof(unit->info.health.last_error));
+    unit->error_set = true;
     core_unlock();
 }
 
@@ -633,6 +634,9 @@ static void health_success(kb_unit_t *u, uint32_t resp_ms)
         h->answered_locally = true;
     }
     u->failures = 0;
+    if (!u->error_set) {
+        h->last_error[0] = '\0';
+    }
     h->state = (h->last_error_ms && now - h->last_error_ms < ERRORS_WINDOW_MS) ? KB_HEALTH_ERRORS : KB_HEALTH_ONLINE;
 }
 
@@ -648,7 +652,7 @@ static void health_failure(kb_unit_t *u, esp_err_t err)
     h->errors_today++;
     h->last_try_ms = now;
     h->last_error_ms = now;
-    if (!h->last_error[0]) {
+    if (!u->error_set || !h->last_error[0]) {
         strlcpy(h->last_error, esp_err_to_name(err), sizeof(h->last_error));
     }
     u->failures++;
@@ -717,6 +721,7 @@ static void run_command(kb_unit_t *u)
     u->n_waiters = 0;
     kb_state_t cur = u->info.state;
     u->info.health.last_error[0] = '\0';
+    u->error_set = false;
     core_unlock();
 
     char what[96];
@@ -766,7 +771,7 @@ static void run_poll(kb_unit_t *u)
     bool manual = u->poll_now;
     u->poll_now = false;
     kb_health_state_t before = u->info.health.state;
-    u->info.health.last_error[0] = '\0';
+    u->error_set = false; // the last text stays until this poll knows better
     core_unlock();
 
     wait_gap(u);
@@ -1482,8 +1487,16 @@ esp_err_t kb_core_start(void)
     return ESP_OK;
 }
 
+static volatile uint32_t s_net_ups;
+
+uint32_t kb_core_network_ups(void)
+{
+    return s_net_ups;
+}
+
 void kb_core_network_up(void)
 {
+    s_net_ups = s_net_ups + 1; // only main's network listener calls this
     core_lock();
     if (!g_core.online) {
         g_core.online = true;

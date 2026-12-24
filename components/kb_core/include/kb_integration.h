@@ -304,6 +304,9 @@ void kb_unit_set_unsupported(kb_unit_t *unit, const char *reason);
 // bridge-wide number of slots. Returns false when no slot freed up in time.
 bool kb_core_tls_acquire(uint32_t timeout_ms);
 void kb_core_tls_release(void);
+// How often the station has got onto its network since the start. A wait
+// after failures ends early when it changes (kb_retry.h).
+uint32_t kb_core_network_ups(void);
 // What a failed TLS handshake means, from mbedTLS's error (either sign):
 // KB_ERR_TLS when the other side speaks TLS but no secure connection could
 // be agreed on, ESP_ERR_NO_MEM, or ESP_FAIL when nothing there spoke TLS.

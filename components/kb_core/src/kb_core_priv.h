@@ -43,6 +43,7 @@ struct kb_unit {
     int failures;
     int day_key;
     bool logged_offline;
+    bool error_set;               // the driver gave last_error its text during this request (core lock)
     bool info_changed;            // connection or device details changed since the last good poll (core lock)
     kb_meter_t meter;             // the energy meter's total (kb_unit_set_energy); the unit's task
     double meter_reading;         // set by the poll running now, NAN when none

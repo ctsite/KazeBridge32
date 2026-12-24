@@ -99,8 +99,9 @@ static inline uint32_t kb_unit_shows(const kb_unit_info_t *u)
 esp_err_t kb_core_init(void);                                   // after kb_settings
 esp_err_t kb_core_register(const kb_integration_t *integration); // before kb_core_start
 esp_err_t kb_core_start(void);                                  // open units, start their tasks, start accounts
-// The station has an address. Units make their first request only after
-// this, one after another rather than all at once.
+// The station has got an address; called at each change to connected. Units
+// make their first request only after the first, one after another rather
+// than all at once.
 void kb_core_network_up(void);
 
 // ---- Edition -------------------------------------------------------------

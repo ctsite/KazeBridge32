@@ -15,6 +15,19 @@ void kb_utf8_cut(char *out, size_t n, const char *s)
             len--;
         }
     }
+    // It may come already cut by a shorter buffer: HomeKit refuses a text
+    // that ends inside a character.
+    size_t start = len;
+    while (start && ((unsigned char)s[start - 1] & 0xC0) == 0x80) {
+        start--;
+    }
+    if (start) {
+        unsigned char lead = (unsigned char)s[start - 1];
+        size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        if (len - (start - 1) < need) {
+            len = start - 1;
+        }
+    }
     memcpy(out, s, len);
     out[len] = '\0';
 }

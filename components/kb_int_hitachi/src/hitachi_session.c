@@ -37,6 +37,7 @@
 #include "hitachi_proto.h"
 #include "hitachi_sigv4.h"
 #include "kb_core.h"
+#include "kb_retry.h"
 #include "mqtt_client.h"
 #include "sdkconfig.h"
 
@@ -1131,7 +1132,9 @@ static void session_task(void *arg)
         backoff_s = backoff_s ? (backoff_s * 2 > BACKOFF_MAX_S ? BACKOFF_MAX_S : backoff_s * 2) : BACKOFF_FIRST_S;
         task_state(S, KB_ACCOUNT_ERROR, err);
         ESP_LOGW(TAG, "Hitachi: %s; retrying in %" PRIu32 " s", err, backoff_s);
-        xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff_s * 1000));
+        if (kb_retry_wait(S->ev, EV_STOP, backoff_s)) {
+            backoff_s = 0;
+        }
     }
     xSemaphoreGive(S->done);
     vTaskDelete(NULL);
@@ -1463,6 +1466,9 @@ static esp_err_t poll_done(hi_unit_t *u, bool info, const hi_registration_t *reg
 // returns with it held.
 static void wait_for_connect_locked(void)
 {
+    if (s_sess && !s_sess->running) {
+        wake_locked(); // it had no memory to start, perhaps
+    }
     for (int i = 0; i < FIRST_CONNECT_WAIT_MS / 100; i++) {
         hi_session_t *S = s_sess;
         if (!S || !S->running || S->connected || S->failed || S->stop) {

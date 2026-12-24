@@ -87,6 +87,17 @@ static void test_cut(void)
     CHECK_STR(out, "abcd");
     kb_utf8_cut(out, sizeof(out), "abc\xc3\xa9");
     CHECK_STR(out, "abc\xc3\xa9");
+    // Cut before it came here, inside a character of two, three or four bytes.
+    kb_utf8_cut(out, sizeof(out), "abc\xc3");
+    CHECK_STR(out, "abc");
+    kb_utf8_cut(out, sizeof(out), "ab\xe5\x86");
+    CHECK_STR(out, "ab");
+    kb_utf8_cut(out, sizeof(out), "a\xf0\x9f\x8c");
+    CHECK_STR(out, "a");
+    kb_utf8_cut(out, sizeof(out), "ab\xe5\x86\xb7");
+    CHECK_STR(out, "ab\xe5\x86\xb7");
+    kb_utf8_cut(out, sizeof(out), "");
+    CHECK_STR(out, "");
 }
 
 static void test_same_device(void)

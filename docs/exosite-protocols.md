@@ -27,7 +27,7 @@ The app is published by Karo's Industrial, and the solution's model is named aft
 - `200` with `{"id", "token", "encoded_user_id"}`. The token is a JWT valid for 30 days (`exp` minus `iat` is 2,592,000 s).
 - `400` with the text `Auth fail.` for a wrong password and for an unknown email alike.
 
-Sign-in tries every known app in order and keeps the first that answers `200`; when every app answers 4xx the login is rejected. The bridge stores the token with the user and app in the account's token document, so restarts reuse it, and signs in again a day before it expires, or when the cloud refuses it. A rejected password stops the retries until someone signs in from the settings, as for the other account brands.
+Sign-in tries every known app in order and keeps the first that answers `200`; when every app answers 4xx the login is rejected (except 408 and 429, which say nothing about the password and are tried again). The bridge stores the token with the user and app in the account's token document, so restarts reuse it, and signs in again a day before it expires, or when the cloud refuses it. A rejected password stops the retries until someone signs in from the settings, as for the other account brands.
 
 The app also has Google, Apple and Facebook sign-in (`/api:1/social/handle/...`) and `POST /api:1/refreshSession`. The bridge uses neither: only email and password accounts work.
 
@@ -90,7 +90,7 @@ Every device on the account is listed in discovery. Dehumidifiers that declare p
 - **Polling.** Every 60 s. The cloud pushes every change, so a status under 2 minutes old answers the poll directly. Otherwise the unit asks for a `get` and waits up to 10 s; a lost reply is forgiven while the last status is under 3 minutes old. Two `get`s in a row without a reply close the connection. A device the cloud reports offline fails its poll, so it shows as not responding.
 - **Pushed state** reaches kb_core within a second: an event wakes the unit's task (`kb_unit_request_poll()`), whose poll answers from the status just received.
 - **Commands** wait up to 10 s for the cloud's reply. A second reply with the same id, which a client of another Exosite solution reports (the device's acknowledgement), is ignored.
-- **Reconnects.** Failures back off 30 s, doubling to 10 minutes. A connection that lasted a minute or more and then dropped reconnects at once. TCP keepalive (60 s idle, three probes 10 s apart) finds a connection that died silently.
+- **Reconnects.** Failures back off 30 s, doubling to 10 minutes, and start over when the bridge itself comes back to its network. A connection that lasted a minute or more and then dropped reconnects at once. TCP keepalive (60 s idle, three probes 10 s apart) finds a connection that died silently.
 
 ## Memory
 

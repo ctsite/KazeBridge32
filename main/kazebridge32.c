@@ -100,9 +100,12 @@ static void report_failed_allocs(void *arg)
 static void on_net(void *ctx)
 {
     (void)ctx;
-    if (kb_net_connected()) {
+    static bool was; // the listener also hears of other changes
+    bool up = kb_net_connected();
+    if (up && !was) {
         kb_core_network_up();
     }
+    was = up;
 }
 
 static bool setup_done(void)
@@ -193,9 +196,6 @@ void app_main(void)
     }
     ESP_LOGI(TAG, "KazeBridge32 %s on %s, start %u, restart reason %s", kb_ota_version(), kb_ota_chip_name(),
              (unsigned)kb_sys_boot_count(), kb_sys_restart_reason());
-    uint32_t brownouts = kb_sys_brownouts(NULL);
-    if (brownouts) {
-        ESP_LOGW(TAG, "%u low-voltage restart(s) since the power was connected: check the power supply and cable",
     const kb_crash_t *crash = kb_sys_crash();
     if (crash) {
         char trace[KB_CRASH_TRACE * 11 + 1];
@@ -206,6 +206,9 @@ void app_main(void)
             ESP_LOGE(TAG, "Backtrace: %s", trace);
         }
     }
+    uint32_t brownouts = kb_sys_brownouts(NULL);
+    if (brownouts) {
+        ESP_LOGW(TAG, "%u low-voltage restart(s) since the power was connected: check the power supply and cable",
                  (unsigned)brownouts);
     }
     if (KB_CFG_CHANGED[0]) {

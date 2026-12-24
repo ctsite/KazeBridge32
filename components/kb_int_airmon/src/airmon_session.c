@@ -38,6 +38,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "kb_core.h"
+#include "kb_retry.h"
 #include "mqtt_client.h"
 #include "sdkconfig.h"
 
@@ -51,6 +52,7 @@ static const char *TAG_POLL = "poll";
 #define STATUS_WAIT_MS 20000      // a poll waits this long for a REST read
 #define STATUS_FRESH_MS 120000    // a pushed status this recent answers a poll without asking
 #define REST_REFRESH_MS 600000    // read over REST at least this often (the room temperature comes that way)
+#define REST_BACK_MS 60000        // a unit REST calls offline but that still speaks: ask again this often
 #define STATUS_STALE_MS 300000    // a failed read is forgiven while the last status is this recent
 #define PUSH_WAIT_MS 5000         // after a command, wait this long for the unit's new state
 #define MESSAGE_GAP_MS 300        // between the messages of one change
@@ -980,7 +982,7 @@ static void handle_message(am_session_t *S, const char *topic, int topic_len, co
         if (online >= 0) {
             am_device_t x = {.online = online};
             dev_details(d, &x);
-        } else if (d->online == 0) {
+        } else if (d->online == 0 && now_ms() - d->rest_ms >= REST_BACK_MS) {
             // The unit speaks, but only REST says whether it is back online.
             d->get_wanted = true;
         }
@@ -1137,6 +1139,14 @@ static esp_err_t check_acl(char *err, size_t len)
     char *token;
     esp_err_t e = auth_tokens(true, &token, NULL, 0, NULL, NULL, err, len);
     wipe_free(token);
+    if (e != ESP_OK) {
+        // Not renewed: check them all again at the next try.
+        lock();
+        for (int i = 0; i < s_n_devs; i++) {
+            s_devs[i].acl_refreshed = false;
+        }
+        unlock();
+    }
     return e;
 }
 
@@ -1535,7 +1545,9 @@ static void session_task(void *arg)
         backoff_s = next_backoff(backoff_s);
         task_state(S, KB_ACCOUNT_ERROR, err);
         ESP_LOGW(TAG, "AIRMON: %s; retrying in %" PRIu32 " s", err, backoff_s);
-        xEventGroupWaitBits(S->ev, EV_STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff_s * 1000));
+        if (kb_retry_wait(S->ev, EV_STOP, backoff_s)) {
+            backoff_s = 0;
+        }
     }
     xSemaphoreGive(S->done);
     vTaskDelete(NULL);
@@ -1865,6 +1877,9 @@ void am_unit_close(am_unit_t *u)
 // with it held.
 static void wait_for_connect_locked(void)
 {
+    if (s_sess && !s_sess->running) {
+        wake_locked(); // it had no memory to start, perhaps
+    }
     for (int i = 0; i < FIRST_CONNECT_WAIT_MS / 100; i++) {
         am_session_t *S = s_sess;
         if (!S || !S->running || S->authed || S->failed || S->stop) {
