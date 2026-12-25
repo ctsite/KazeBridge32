@@ -129,11 +129,12 @@ function platText(p, n) {
 }
 function bridgeName() { return 'KazeBridge32 ' + (S.info.bridge_id || ''); }
 // The browser tab tells several bridges apart: by the name somebody gave,
-// or by the ID while the bridge has the name it came with.
+// or by the ID while the bridge has the name it came with. A bridge named
+// after the product doesn't say it twice.
 function setTitle() {
-  var id = S.info.bridge_id || '', h = String(S.info.hostname || '').replace(/\.local$/, '');
-  if (!h || h.toLowerCase() === ('kazebridge32-' + id).toLowerCase()) h = id;
-  document.title = 'KazeBridge32' + (h ? ' - ' + h : '');
+  var p = 'KazeBridge32', id = S.info.bridge_id || '', h = String(S.info.hostname || '').replace(/\.local$/, ''), l = h.toLowerCase();
+  if (!h || l === (p + '-' + id).toLowerCase()) h = id;
+  document.title = p + (h && l !== p.toLowerCase() ? ' - ' + h : '');
 }
 
 // ---- HTTP API ----------------------------------------------------------

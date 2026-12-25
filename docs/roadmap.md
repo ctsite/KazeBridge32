@@ -261,7 +261,7 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 |---|---|---|
 | Capitals in the bridge's name | Kept as typed, in every project of the family (user's decision, 2026-12-25); before, the page and the bridge lowercased them ([setup-flow.md](setup-flow.md#name)) | A name like `Living-Room` is easier to read. An address is the same with and without capitals, so nothing else changes, and an older version still reads the name, in lower case |
 | The version named during the self-test | The one the bridge would go back to. The Firmware tab named the new one | It told people that the bridge would switch back to the version they had just installed |
-| The browser tab's title | The product and the bridge's name, `KazeBridge32 - Hall`, or its ID while it has the name it came with (user's decision, 2026-12-25; [web-ui.md](web-ui.md#look-and-feel)). Before, always the ID | With several bridges at home, the tab says which one it is |
+| The browser tab's title | The product and the bridge's name, `KazeBridge32 - Hall`, or its ID while it has the name it came with; the product alone when that is the name it was given (user's decisions, 2026-12-25; [web-ui.md](web-ui.md#look-and-feel)). Before, always the ID | With several bridges at home, the tab says which one it is |
 
 ## Open questions
 
