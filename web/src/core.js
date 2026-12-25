@@ -128,6 +128,13 @@ function platText(p, n) {
   return tn(p === 'matter' ? 'platMt' : 'platHk', n || 0);
 }
 function bridgeName() { return 'KazeBridge32 ' + (S.info.bridge_id || ''); }
+// The browser tab tells several bridges apart: by the name somebody gave,
+// or by the ID while the bridge has the name it came with.
+function setTitle() {
+  var id = S.info.bridge_id || '', h = String(S.info.hostname || '').replace(/\.local$/, '');
+  if (!h || h.toLowerCase() === ('kazebridge32-' + id).toLowerCase()) h = id;
+  document.title = 'KazeBridge32' + (h ? ' - ' + h : '');
+}
 
 // ---- HTTP API ----------------------------------------------------------
 

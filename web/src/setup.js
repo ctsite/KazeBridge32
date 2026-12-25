@@ -850,6 +850,7 @@ function saveHost(v, then, done) {
   var old = String(S.info.hostname || '').toLowerCase(), now = v + '.local';
   saveCard('hn', '/api/network', {hostname: v}, function (d) {
     S.info.hostname = now;
+    setTitle();
     if (now.toLowerCase() === old || !follow(old, 'http://' + now, then)) done(d);
   });
 }

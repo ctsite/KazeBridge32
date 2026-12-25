@@ -608,6 +608,24 @@ async function names() {
   }
 }
 
+// The browser tab says which bridge it is.
+async function titles() {
+  for (const [host, want] of [['kazebridge32-7f3a.local', 'KazeBridge32 - 7F3A'], ['KazeBridge32-7F3A.local', 'KazeBridge32 - 7F3A'], ['Hall.local', 'KazeBridge32 - Hall'], [undefined, 'KazeBridge32 - 7F3A']]) {
+    const p = load({'GET /api/info': Object.assign(info(), {bridge_id: '7F3A', hostname: host})});
+    await p.boot();
+    ok(p.document.title === want, (host || 'no name') + ' is ' + want + ' in the tab, not ' + p.document.title);
+  }
+  const p = load({'PUT /api/network': (b) => ({hostname: b.hostname})});
+  p.S.info = Object.assign(info(), {bridge_id: '7F3A', hostname: 'Hall.local'});
+  p.S.scr = 'info';
+  for (const [name, want] of [['Living-Room', 'KazeBridge32 - Living-Room'], ['kazebridge32-7f3a', 'KazeBridge32 - 7F3A']]) {
+    p.S.v.hn = name;
+    p.A.hnSave();
+    await settle();
+    ok(p.document.title === want, 'saved as ' + name + ', the tab says ' + want + ', not ' + p.document.title);
+  }
+}
+
 // During the self-test the bridge already runs the new version: the one it
 // would go back to is the previous one.
 function goingBack() {
@@ -716,6 +734,7 @@ function tabIcon() {
   await taps();
   await lateAnswers();
   await names();
+  await titles();
   goingBack();
   await comingBack();
   await liveTabs();

@@ -18,7 +18,7 @@ function setInfo(d) {
   if (S.info.version && d && d.version && d.version !== S.info.version) location.reload();
   S.info = d || {};
   applyLang(S.picked || S.info.lang || detectLang());
-  document.title = 'KazeBridge32' + (S.info.bridge_id ? ' ' + S.info.bridge_id : '');
+  setTitle();
 }
 
 function boot() {
