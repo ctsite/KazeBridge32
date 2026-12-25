@@ -232,7 +232,7 @@ Two requests of the user (2026-12-23): a Dyson Hot+Cool was shown as an air cond
 
 Two fixes from 0.9.0's first beta, released to everyone at the user's word, on a branch from 0.8.1, since `main` already had the beta: Matter's outdoor temperature sensor has its reading, which it lacked from 0.7.0 on ([homekit-matter.md](homekit-matter.md#matter)), and the settings page shows the project's mark on its browser tab.
 
-## 0.9.0 (beta 1 and beta 2 on 2026-12-24, beta 3 on 2026-12-25)
+## 0.9.0 (2026-12-25, beta 1 and beta 2 on 2026-12-24, beta 3 on 2026-12-25)
 
 The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta first. ECHONET Lite on the local network comes before the cloud of the Eolia app.
 
