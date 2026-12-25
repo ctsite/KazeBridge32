@@ -255,7 +255,7 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Review before the release (user's request, 2026-12-25) | Every component was read again, and what was found was checked in the source before it was changed. No leak that grows without end was found. Applied, among smaller things: a request with deeply nested JSON no longer restarts the bridge, from any computer on the network and without a password; Change Network applies the new details (after setup the driver refused them, joined the old network and saved the new ones as joined); a lost network is tried again after a failed change too; a Dyson unit without power goes offline; MELCloud Home's energy is read; tokens aren't renewed at every poll; MQTT takes its unit table only while it is on; the bridge tells what a crash was | A stable version should have had its rare paths read, not only its common ones run |
 | Found and not applied (2026-12-25) | A lost datagram between tasks can stop live updates until the page reconnects; a Daikin DSIOT unit whose abilities change back and forth writes flash each time; a unit's task can write over a backup restored at that moment; Matter removes an endpoint outside its stack lock and doesn't retry a failed rebuild; the stacks of Improv and of the HomeKit loop have room to spare | None was seen to happen. Each needs a test this project can't run yet (a Matter controller, a classic ESP32 or C6 under load), or changes more than it cures |
 
-## 0.9.1
+## 0.9.1 (2026-12-25)
 
 | Question | Decision | Why |
 |---|---|---|
