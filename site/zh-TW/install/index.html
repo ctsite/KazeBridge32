@@ -64,7 +64,7 @@
     <details class="guide" id="boards">
       <summary>該買哪種開發板？</summary>
       <p>橋接器能做什麼，取決於開發板的記憶體。</p>
-      <dl class="reqs"><div><dt>ESP32-S3 N16R8 或 N8R8</dt><dd><strong>建議。</strong>全部功能：大金、Panasonic、日立、Exosite、三菱重工、Dyson、三菱電機，Apple「家庭」或 Matter，加密的 MQTT。</dd></div><div><dt>傳統 ESP32 WROVER，快閃記憶體 8 MB 以上</dt><dd>全部功能，同上。</dd></div><div><dt>沒有可用 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6，以及 R2（2 MB）的 ESP32-S3</dt><dd>精簡版：只支援使用 DSIOT 網路卡（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。</dd></div><div><dt>只有 4 MB 快閃記憶體的傳統 ESP32</dt><dd>精簡版，而且只能用 Apple「家庭」。</dd></div></dl>
+      <dl class="reqs"><div><dt>ESP32-S3 N16R8 或 N8R8</dt><dd><strong>建議。</strong>全部功能：大金、Panasonic、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機，Apple「家庭」或 Matter，加密的 MQTT。</dd></div><div><dt>傳統 ESP32 WROVER，快閃記憶體 8 MB 以上</dt><dd>全部功能，同上。</dd></div><div><dt>沒有可用 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6，以及 R2（2 MB）的 ESP32-S3</dt><dd>精簡版：只支援使用 DSIOT 網路卡（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。</dd></div><div><dt>只有 4 MB 快閃記憶體的傳統 ESP32</dt><dd>精簡版，而且只能用 Apple「家庭」。</dd></div></dl>
       <p>找開發板時，在購物網站搜尋「ESP32-S3 N16R8」（或 N8R8），下單前確認商品寫著 8 MB PSRAM。要買板子上有 USB 接頭的「開發板」，不是單顆模組。搜尋「NodeMCU-32S」或「ESP32 開發板」找到的，多半是 4 MB、沒有 PSRAM 的傳統 ESP32，跑精簡版。</p>
       <p class="fine">其他品牌需要的記憶體比沒有 PSRAM 的開發板多，大多是加密連線用的。模組型號裡的 R8 代表 8 MB PSRAM，N16 代表 16 MB 快閃記憶體。</p>
       <p class="shop">參考範例：ESP32-S3 N16R8 開發板（<a rel="sponsored nofollow noopener" href="https://s.shopee.tw/W95j993Iq">範例一</a>、<a rel="sponsored nofollow noopener" href="https://s.shopee.tw/5frBsjQgab">範例二</a>）可以跑完整版。<a rel="sponsored nofollow noopener" href="https://s.shopee.tw/6VQIsKPKpV">NodeMCU-32S 開發板</a>是傳統 ESP32、4 MB，只能跑精簡版：只接大金 DSIOT 網路卡，不支援其他品牌和 Matter。</p>
@@ -153,7 +153,7 @@
       </div>
       <ul class="langs"><li><a href="../../install/" hreflang="en" lang="en">English</a></li><li><a href="../../zh-TW/install/" hreflang="zh-TW" lang="zh-Hant-TW" aria-current="page">繁體中文</a></li><li><a href="../../ja/install/" hreflang="ja" lang="ja">日本語</a></li></ul>
     </div>
-    <p class="tm">KazeBridge32 是獨立專案，與大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機均無關聯，也未經其認可。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、Apple「家庭」、HomeKit、Matter 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。</p>
+    <p class="tm">KazeBridge32 是獨立專案，與大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、ECHONET Consortium 均無關聯，也未經其認可。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Apple「家庭」、HomeKit、Matter 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。</p>
   </div>
 </footer>
 <script src="../../assets/site.js?v=8473e4e5f0"></script>

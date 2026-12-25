@@ -14,6 +14,8 @@
   var code = m && cfg.langs[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : cfg.fallback;
   var L = cfg.langs[code];
   var ID = '0A1B', HOST = 'kazebridge32-0a1b.local', IP = '192.0.2.30', BROKER = '192.0.2.10';
+  // The page keeps its last search per bridge; a new demo starts without it.
+  try { localStorage.removeItem('kbDisc.' + ID); } catch (e) { /* storage blocked */ }
   var VERSION = cfg.version || '0.1.0';
   // The settings cards on Bridge Information: name and IP address, and the
   // time zone, automatic from this browser.

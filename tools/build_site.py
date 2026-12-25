@@ -232,6 +232,11 @@ def html_class(lang):
     return ' class="%s"' % " ".join(names) if names else ""
 
 
+# The site's name for search engines, on the landing pages.
+SITE_LD = ('<script type="application/ld+json">%s</script>\n'
+           % json.dumps({"@context": "https://schema.org", "@type": "WebSite", "name": "KazeBridge32", "url": BASE}))
+
+
 def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
     code, hl, native = lang["code"], lang["html"], lang["name"]
     ldir, og = lang["site"]["dir"], lang["site"]["og_locale"]
@@ -288,7 +293,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="{a}{v_icon}" type="image/svg+xml">
 <link rel="stylesheet" href="{a}{v_css}">
-{redirect}{extra_head}</head>
+{site_ld}{redirect}{extra_head}</head>
 <body>
 <a class="skip" href="#main">{skip}</a>
 <header class="wrap masthead">
@@ -347,7 +352,8 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
         hl=hl, cjk=html_class(lang), title=esc(title), desc=esc(desc), base=BASE, ldir=ldir, page=page, alts=alts, og=og, a=a,
         og_alts=og_alts, v_og=stamp(og_img), og_alt=esc(og_alt),
         v_icon=stamp("icon.svg"), v_css=stamp("site.css"), v_boba=stamp("boba.png"), v_js=stamp("site.js"),
-        redirect=redirect_script(reg, up, page) if code == reg["default"] else "", extra_head=extra_head,
+        site_ld=SITE_LD if not page else "", redirect=redirect_script(reg, up, page) if code == reg["default"] else "",
+        extra_head=extra_head,
         skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
         nav_install=esc(t["nav_install"]), nav_docs=esc(t["nav_docs"]), nav_source=esc(t["nav_source"]),
         repo=REPO, branch=BRANCH, repo_link=repo_link(t, version), lang_menu=esc(t["lang_menu"]), globe=GLOBE, native=esc(native), menu=menu,
