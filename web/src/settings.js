@@ -1106,7 +1106,7 @@ V.fw = function () {
     var label = te('ph.', ph, {f: S.up ? S.up.file : '', v: o.version || ''});
     h += '<div class="pc"><div class="hdr"><span>' + esc(label) + '</span><span>' + (done != null ? t('u.pct', {n: done}) : '') + '</span></div>' +
       '<div class="prog' + (dl && done == null ? ' ind' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (done != null ? ' aria-valuenow="' + done + '"' : '') + ' aria-label="' + esc(label) + '">' +
-      '<i' + (dl && done == null ? '' : ' style="width:' + (done != null ? done : 100) + '%"') + '></i></div><p class="note">' + T('fwKeepPower', {v: f.version}) + '</p></div>';
+      '<i' + (dl && done == null ? '' : ' style="width:' + (done != null ? done : 100) + '%"') + '></i></div><p class="note">' + T('fwKeepPower', {v: ph === 'confirm' && f.previous || f.version}) + '</p></div>';
   } else {
     // The bridge keeps reporting "done" until the next install; hide it once
     // the person moves on to another check or upload.

@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'S', 'A', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api'];
+const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -48,7 +48,7 @@ function load(routes) {
   vm.runInNewContext(js.replace(end, 'window.T_ = {' + NAMES.map((n) => n + ':' + n).join(',') + '};})();'), box);
   // What start() sets up before the first screen.
   Object.assign(box.T_.S, {v: {}, show: {}, sel: {}, wifi: {}});
-  return Object.assign({calls, document: box.document, sockets: box.sockets}, box.T_);
+  return Object.assign({calls, document: box.document, location: box.location, sockets: box.sockets}, box.T_);
 }
 
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
@@ -582,6 +582,43 @@ async function lateAnswers() {
   ok(p.S.scr === 'status' && p.S.toast && !p.calls.some((c) => /platform/.test(c[0])), 'leaving Add Devices early stays out of setup');
 }
 
+// The bridge's name keeps its capitals, and the address is the same without.
+async function names() {
+  const at = async (host, name) => {
+    const p = load({'PUT /api/network': (b) => ({hostname: b.hostname})});
+    p.S.info = Object.assign(info(), {hostname: 'Hall-Bridge.local'});
+    p.S.scr = 'info';
+    p.location.hostname = host;
+    const el = {id: 'hn', value: name, getAttribute: () => null};
+    p.I.v(name, el);
+    p.A.hnSave();
+    await settle();
+    ok(el.value === name && p.calls.some((c) => c[0] === 'PUT /api/network' && c[1].hostname === name), name + ' is saved as typed');
+    return p;
+  };
+  let p = await at('hall-bridge.local', 'Living-Room');
+  ok(p.S.wait && p.S.wait.url === 'http://Living-Room.local', 'a page at the old name moves to the new one');
+  p = await at('hall-bridge.local', 'HALL-Bridge');
+  ok(!p.S.wait && p.S.net.hostname === 'HALL-Bridge' && p.S.info.hostname === 'HALL-Bridge.local', 'only the capitals changed: the page stays');
+  p = await at('192.0.2.7', 'Living-Room');
+  ok(!p.S.wait && p.S.net.hostname === 'Living-Room', 'a page at the IP address stays');
+  for (const [name, good] of [['Living-Room', true], ['A', true], ['living_room', false], ['客廳', false]]) {
+    p.S.v.hn = name;
+    ok(p.V.name().includes(p.T('hostBad')) !== good, name + (good ? ' is a name' : ' is refused'));
+  }
+}
+
+// During the self-test the bridge already runs the new version: the one it
+// would go back to is the previous one.
+function goingBack() {
+  const p = load({});
+  p.S.info = info();
+  for (const [phase, want] of [['download', '1.0.0'], ['confirm', '0.9.0']]) {
+    p.S.fw = {version: '1.0.0', previous: '0.9.0', slot: 'ota_0', channel: 'stable', channels: ['stable'], ota: {phase, pct: 5, error: null, version: '1.1.0'}};
+    ok(p.V.fw().includes(p.T('fwKeepPower', {v: want})), phase + ' names the version it goes back to');
+  }
+}
+
 // A session that ended, and a bridge that came back as another version.
 async function comingBack() {
   for (const [mode, via, admin, want] of [['setup', 'home', true, 'login'], ['setup', 'home', false, 'protect'], ['setup', 'hotspot', true, 'discover'], ['normal', 'home', true, 'login']]) {
@@ -678,6 +715,8 @@ function tabIcon() {
   await costs();
   await taps();
   await lateAnswers();
+  await names();
+  goingBack();
   await comingBack();
   await liveTabs();
   callbacks();
