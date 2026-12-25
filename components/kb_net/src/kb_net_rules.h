@@ -16,8 +16,9 @@ extern "C" {
 
 #define NETR_HOST_MAX 32
 
-// A hostname of 1 to 32 characters of a-z, 0-9 and '-', not starting or
-// ending with '-'. Capitals are lowercased into `out` (NETR_HOST_MAX + 1).
+// A hostname of 1 to 32 letters, digits and '-', not starting or ending with
+// '-'. Capitals stay as typed in `out` (NETR_HOST_MAX + 1): names are the
+// same with and without them, so compare them with strcasecmp().
 bool netr_hostname(const char *in, char out[NETR_HOST_MAX + 1]);
 
 // A dotted IPv4 address, in host byte order.

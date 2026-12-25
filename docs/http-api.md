@@ -194,7 +194,7 @@ The bridge's name and IP address settings ([settings-page.md](settings-page.md#s
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/network` | Below |
-| `PUT` | `/api/network` | `{"hostname"}`, `{"ipv4"}` or both. `hostname`: 1 to 32 characters of `a`–`z`, `0`–`9` and `-`, not starting or ending with `-` (capitals are lowercased), or `null` for the default; `400 {"error": "bad_hostname"}` otherwise. It applies at once. `ipv4`: `{"mode": "dhcp"}` or `{"mode": "static", "ip", "netmask", "gateway", "dns"}` (`dns` may be `""`, meaning the gateway); `400 {"error": "bad_address"}` for addresses that don't make a subnet, a gateway off the subnet, or the hotspot's subnet. The reply (`200`, the `GET` body with the new settings) goes out first; the address changes about a second later |
+| `PUT` | `/api/network` | `{"hostname"}`, `{"ipv4"}` or both. `hostname`: 1 to 32 characters of `A`–`Z`, `a`–`z`, `0`–`9` and `-`, not starting or ending with `-`, or `null` for the default. Capitals are kept (lowercased before 0.9.1), so compare names without regard to case; `400 {"error": "bad_hostname"}` otherwise. It applies at once. `ipv4`: `{"mode": "dhcp"}` or `{"mode": "static", "ip", "netmask", "gateway", "dns"}` (`dns` may be `""`, meaning the gateway); `400 {"error": "bad_address"}` for addresses that don't make a subnet, a gateway off the subnet, or the hotspot's subnet. The reply (`200`, the `GET` body with the new settings) goes out first; the address changes about a second later |
 
 `GET /api/network`:
 

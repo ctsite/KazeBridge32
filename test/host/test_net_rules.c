@@ -16,8 +16,10 @@ static void test_hostname(void)
     CHECK(netr_hostname("kazebridge32-7f3a", out));
     CHECK_STR(out, "kazebridge32-7f3a");
     CHECK(netr_hostname("Living-Room2", out));
-    CHECK_STR(out, "living-room2");
+    CHECK_STR(out, "Living-Room2"); // capitals stay
     CHECK(netr_hostname("a", out));
+    CHECK(netr_hostname("Z", out));
+    CHECK(!netr_hostname("Living_Room", out));
     CHECK(netr_hostname("abcdefghijabcdefghijabcdefghij12", out)); // 32
     CHECK(!netr_hostname("abcdefghijabcdefghijabcdefghij123", out));
     CHECK(!netr_hostname("", out));

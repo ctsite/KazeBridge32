@@ -255,6 +255,13 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Review before the release (user's request, 2026-12-25) | Every component was read again, and what was found was checked in the source before it was changed. No leak that grows without end was found. Applied, among smaller things: a request with deeply nested JSON no longer restarts the bridge, from any computer on the network and without a password; Change Network applies the new details (after setup the driver refused them, joined the old network and saved the new ones as joined); a lost network is tried again after a failed change too; a Dyson unit without power goes offline; MELCloud Home's energy is read; tokens aren't renewed at every poll; MQTT takes its unit table only while it is on; the bridge tells what a crash was | A stable version should have had its rare paths read, not only its common ones run |
 | Found and not applied (2026-12-25) | A lost datagram between tasks can stop live updates until the page reconnects; a Daikin DSIOT unit whose abilities change back and forth writes flash each time; a unit's task can write over a backup restored at that moment; Matter removes an endpoint outside its stack lock and doesn't retry a failed rebuild; the stacks of Improv and of the HomeKit loop have room to spare | None was seen to happen. Each needs a test this project can't run yet (a Matter controller, a classic ESP32 or C6 under load), or changes more than it cures |
 
+## 0.9.1
+
+| Question | Decision | Why |
+|---|---|---|
+| Capitals in the bridge's name | Kept as typed, in every project of the family (user's decision, 2026-12-25); before, the page and the bridge lowercased them ([setup-flow.md](setup-flow.md#name)) | A name like `Living-Room` is easier to read. An address is the same with and without capitals, so nothing else changes, and an older version still reads the name, in lower case |
+| The version named during the self-test | The one the bridge would go back to. The Firmware tab named the new one | It told people that the bridge would switch back to the version they had just installed |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.

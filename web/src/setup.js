@@ -833,22 +833,24 @@ function probeSeen() {
 
 // ---- name ------------------------------------------------------------------
 
-// The bridge's name is its hostname: a-z, digits and hyphens, without one at
-// either end. Shared with the Name card on Bridge Information.
-function hostOk(v) { return /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(v || ''); }
+// The bridge's name is its hostname: letters, digits and hyphens, without one
+// at either end. Capitals stay as typed; the address works with and without.
+// Shared with the Name card on Bridge Information.
+function hostOk(v) { return /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/i.test(v || ''); }
 function hostField(lbl) {
-  var v = S.v.hn || '', bad = /[^a-z0-9-]/.test(v) || S.hnErr;
+  var v = S.v.hn || '', bad = /[^a-z0-9-]/i.test(v) || S.hnErr;
   return '<div class="pw"><label for="hn"' + (lbl ? '' : ' class="vh"') + '>' + T('nameLabel') + '</label>' +
-    inp('hn', {flt: 'host', max: 32, bad: bad, desc: 'hn-e'}) + '<span class="sfx">.local</span></div>' +
+    inp('hn', {max: 32, bad: bad, desc: 'hn-e'}) + '<span class="sfx">.local</span></div>' +
     (bad ? '<p class="fe" id="hn-e" role="alert">' + T('hostBad') + '</p>' : '');
 }
 // Saves the name. A page open at the old .local name follows it there,
-// where a bridge with a password asks to sign in again.
+// where a bridge with a password asks to sign in again. With only its
+// capitals changed the address is the same, and the page stays.
 function saveHost(v, then, done) {
-  var old = S.info.hostname;
+  var old = String(S.info.hostname || '').toLowerCase(), now = v + '.local';
   saveCard('hn', '/api/network', {hostname: v}, function (d) {
-    S.info.hostname = v + '.local';
-    if (!follow(old, 'http://' + v + '.local', then)) done(d);
+    S.info.hostname = now;
+    if (now.toLowerCase() === old || !follow(old, 'http://' + now, then)) done(d);
   });
 }
 

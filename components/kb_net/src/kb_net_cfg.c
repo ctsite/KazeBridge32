@@ -50,6 +50,7 @@ esp_err_t kb_net_set_hostname(const char *name)
         return ESP_ERR_NO_MEM;
     }
     // The default is stored as no name, so it follows the bridge ID.
+    // Versions before 0.9.1 lowercase a name with capitals as they read it.
     kb_json_set_str(doc, "host", strcmp(host, g_net.default_host) == 0 ? NULL : host);
     esp_err_t err = kb_settings_save("net", doc);
     cJSON_Delete(doc);

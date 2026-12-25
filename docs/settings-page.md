@@ -58,7 +58,7 @@ The bridge's own settings, then everything about it for troubleshooting and bug 
 
 Cards at the top, each with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password and time zone.
 
-**Name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 characters of `a`–`z`, digits and hyphens. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again.
+**Name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 letters, digits and hyphens, with capitals kept as typed. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again; when only capitals change, the address is the same and the page stays.
 
 **Wi-Fi.** The network the bridge is on, with its signal, and **Change Network…**, which opens the same screens as setup ([wifi](setup-flow.md#wifi), [pw](setup-flow.md#pw), [connecting](setup-flow.md#connecting)) without the step bar.
 

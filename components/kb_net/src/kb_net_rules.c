@@ -15,8 +15,8 @@ bool netr_hostname(const char *in, char out[NETR_HOST_MAX + 1])
         return false;
     }
     for (size_t i = 0; i < n; i++) {
-        char c = (char)tolower((unsigned char)in[i]);
-        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) {
+        char c = in[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-')) {
             return false;
         }
         out[i] = c;

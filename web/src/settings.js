@@ -637,7 +637,8 @@ function saveCard(k, path, body, then) {
     R();
   });
 }
-// A page open at the bridge's old address follows it to url.
+// A page open at the bridge's old address (in lower case, as browsers give
+// it) follows it to url.
 function follow(old, url, then) {
   if (old && location.hostname === old) return waitRestart(t('waitMove'), then, url) || 1;
 }

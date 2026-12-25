@@ -730,7 +730,7 @@ def ws_frame(data, opcode=0x1):
     return head + data
 
 
-HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
+HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]{0,30}[A-Za-z0-9])?$")
 RULE_RE = re.compile(r"^[A-Za-z0-9<>+\-,.:/]{1,63}$")
 
 
@@ -1688,15 +1688,15 @@ class Handler(BaseHTTPRequestHandler):
         host = d.get("hostname", b.hostname)
         if host is None:
             host = HOSTNAME
-        if not isinstance(host, str) or not HOST_RE.match(host.lower()):
+        if not isinstance(host, str) or not HOST_RE.match(host):
             return self.err(400, "bad_hostname")
         v = d.get("ipv4", b.ipv4)
         if not isinstance(v, dict) or v.get("mode") not in ("dhcp", "static"):
             return self.err(400, "bad_request")
         if v["mode"] == "static" and bad_ipv4(v):
             return self.err(400, "bad_address")
-        if host.lower() != b.hostname:
-            b.hostname = host.lower()
+        if host != b.hostname:
+            b.hostname = host
             b.wifi["hostname"] = b.hostname + ".local"
             b.log("I", "wifi", "hostname %s.local" % b.hostname)
         if "ipv4" in d:

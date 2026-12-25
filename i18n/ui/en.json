@@ -254,7 +254,7 @@
  "probeFound": "Found it. It’s in the list now.",
  "nameTitle": "Name This Bridge",
  "nameLead": "The name is the bridge’s address on your network, so you can open its settings at http://{name}.",
- "hostBad": "Use letters a–z, digits and hyphens.",
+ "hostBad": "Use letters, digits and hyphens.",
  "onePlat": "This bridge uses {p}. This firmware build doesn’t include {q}.",
  "chooseTitle": "Which App Will Control Your Air Conditioners?",
  "chooseLead": "The bridge supports both. You can switch later in settings and pair again.",
