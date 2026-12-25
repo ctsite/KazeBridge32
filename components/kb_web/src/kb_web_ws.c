@@ -412,7 +412,7 @@ void ws_init(void)
     esp_log_level_set("httpd_uri", ESP_LOG_ERROR);
     s_queue = xQueueCreate(24, sizeof(ev_t));
     s_log_sent = kb_log_last_seq();
-    xTaskCreate(ws_task, "kb_ws", 6144, NULL, 4, &s_task);
+    xTaskCreate(ws_task, "kb_ws", 4096, NULL, 4, &s_task);
     kb_core_subscribe(on_core, NULL);
     kb_net_add_listener(on_net, NULL);
     kb_mqtt_set_listener(on_mqtt, NULL);
