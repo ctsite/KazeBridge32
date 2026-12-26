@@ -34,9 +34,10 @@
         analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
       });
       window.gtag('js', new Date());
+      // Cookies for this host alone, not for every site on the domain, so that
+      // stop() can delete them. gtag.js ignores this one among config's values.
+      window.gtag('set', { cookie_domain: own.host });
       window.gtag('config', ID, {
-        // Cookies for this host alone, not for every site on the domain.
-        cookie_domain: own.host,
         site_lang: own.lang, page_type: own.page, allow_google_signals: false, allow_ad_personalization_signals: false,
       });
       const s = document.createElement('script');
