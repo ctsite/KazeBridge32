@@ -268,7 +268,7 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Topic | Decision | Why |
 |---|---|---|
 | The switch | Official Versions Only on the Firmware tab, on by default; off, unsigned images and images signed with another key are installed too (user's decision, 2026-12-26) | People who build their own version had to use USB for every update. What an image is made for, and whether it is whole, is checked either way |
-| Where it starts | On; off in a custom build whose `KB_OTA_URL` was changed when it was built (user's decision, 2026-12-26). Only a different choice is stored | A bridge that updates from somebody's own server would refuse every image there |
+| Where it starts | On; off in a custom build whose `KB_OTA_URL` was changed when it was built; a changed `KB_OTA_BETA_URL` alone leaves it on (user's decisions, 2026-12-26). Only a different choice is stored | A bridge that updates from somebody's own server would refuse every image there |
 | Which key counts while it is on | The project's only, on a build signed with somebody's own key too (user's decision, 2026-12-26) | One meaning of "official" on every bridge, and an own build takes official versions as they are |
 | Back to an official version | Offered over the network at any time while an own build runs, whatever the version number, and only with the project's signature (user's decision, 2026-12-26: as with Tasmota) | An own build often has the same number as the release it came from, or a higher one, and would never have been offered it |
 | Development keys | The build no longer makes any; without a key the images are unsigned | A key nobody chose, in a folder nobody backs up, decided which updates a bridge would ever take |
