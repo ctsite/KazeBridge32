@@ -62,7 +62,8 @@ SHEETS.usAsk = function (sh) {
     r.groups.forEach(function (g) { by[g.brand] = (by[g.brand] || 0) + g.units; });
     var names = Object.keys(by).map(function (id) { return (integration(id) || {brand: id}).brand + ' ' + by[id]; });
     rows = row(t('usDev'), r.units) + (names.length ? row(t('usBrands'), names.join(t('listSep'))) : '') +
-      row(t('usFw'), r.firmware + t('listSep') + S.info.chip) + link(t('usWhole'), 'usWhat');
+      row(t('usFw'), r.firmware + t('listSep') + S.info.chip) + row(t('bk.up'), t('usHours', {n: r.uptime_h})) +
+      row(t('usRst'), t('usRstNow')) + link(t('usWhole'), 'usWhat');
   }
   return sheetHead(t('usTitle'), t('usLead')) + hd(t('usSends')) + card((wait ? skel(t('loading'), 2) : rows) + usPrivacy(), 't0') +
     '<p class="note">' + T('usNote') + '</p>' + errLine(sh.err) +
@@ -127,7 +128,7 @@ SHEETS.usWhat = function (sh) {
   if (d) {
     h += '<textarea class="in" readonly id="us-rep" aria-labelledby="sh-t">' +
       esc(JSON.stringify(d.report, function (k, v) { return k === 'id' && v === null ? t('usIdNone') : v; }, 1)) + '</textarea>' +
-      '<div class="tips">' + ['usTipVia', 'usTipIp', 'usTipId'].map(function (k) { return '<div>' + T(k) + '</div>'; }).join('') + '</div>' +
+      '<div class="tips">' + ['usTipVia', 'usTipIp', 'usTipId'].concat(d.report.crash_at ? 'usTipAt' : []).map(function (k) { return '<div>' + T(k) + '</div>'; }).join('') + '</div>' +
       card(row(t('usLast'), d.last_sent ? when(d.last_sent) : t('usNotYet')) + usPrivacy(), 'mt');
   } else h += sh.err ? errLine(sh.err) : card(skel(t('loading'), 3), 't0');
   return h + '<div class="row2">' + (sh.back ? btn(t('back'), 'usBack', {cls: 'b2'}) : btn(t('closeBtn'), 'close', {cls: 'b2'})) + '</div>';

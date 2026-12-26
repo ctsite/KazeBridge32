@@ -279,7 +279,7 @@ Own builds over the network, and a bridge that says which one it is.
 
 ## 1.0.0 (2026-12-26, usage statistics, support links, site analytics)
 
-Decided by the user on 2026-12-26: the project needs to know how many bridges run, with how many devices of which brands, and on which versions.
+Decided by the user on 2026-12-26: the project needs to know how many bridges run, with how many devices of which brands, on which versions, and how stable they are.
 
 | Topic | Decision | Why |
 |---|---|---|
@@ -288,7 +288,9 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Which builds | Every build asks, and a report says whether the image is an official one | The project also wants to know how many people run builds of their own; the first plan let only images signed by the project ask |
 | How often it asks | Once per bridge. The answer survives updates, going back and a change between official and own builds | Nobody should be asked again because the firmware changed |
 | Builds that report elsewhere | A yes covers the address it was given for. A build with another one sends nothing and doesn't ask; the switch on Bridge Information turns it on | Whoever agreed did so for this project, not for whoever builds the next firmware |
-| What a report holds | Version, whether it is official, channel, build, edition, platform, MQTT, and device counts by brand and kind, with a random ID made for this only | Enough to decide what to test; nothing that names a home or a device |
+| What a report holds | Version, whether it is official, channel, build, edition, platform, MQTT, device counts by brand and kind, uptime, restarts by cause, and where the last crash was, with a random ID made for this only | Enough to see what is in use and where it crashes; nothing that names a home or a device |
+| Crashes | How often, how long the bridge had run, and where in the firmware, as addresses; not the text or the task, which can name a device. Every release keeps the debug file to look them up in | Asked for by the user. The counts show which version and board to look at, the addresses which line |
+| The words of the question | Neutral, with the purpose: making the project more stable | Replaces the same day's first text, which encouraged a yes |
 | When | Once a day, at once after agreeing, and once after an update | One report per bridge and day keeps the totals simple; updates show the same day |
 | Where the choice is kept | In system records, outside settings and backups | A restore must not copy an ID to another bridge or undo a choice |
 | Support links | Two links at the end of the Firmware tab, not shown over the hotspot | Asked for by the user; kept out of the way |

@@ -78,9 +78,10 @@ The phases shown on the Firmware tab map to: Downloading/Uploading (writing the 
   | `kazebridge32-<version>-<build>-ota-data-initial.bin` | The initial `otadata`, which boots `ota_0` |
   | `kazebridge32-<version>-<build>-flasher-args.json` | ESP-IDF's `flasher_args.json` for the build, with the file names replaced by the asset names above. The installer and the `esptool` instructions take the offsets from it |
   | `kazebridge32-<version>-<build>-factory.bin` | The four parts above merged into one image that starts at flash offset 0, the gaps filled with `0xFF`, as `esptool merge_bin` makes it. For a first install with `esptool` or another flashing tool: one file, written at `0x0`. It covers `nvs` and `fctry`, so it erases the settings and pairing. The Firmware page refuses it by its name and says which file to upload instead. Added after 0.1.0, whose release got it afterwards (user's request, 2026-12-17, following Tasmota's `.factory.bin`) |
-  | `SHA256SUMS` | Checksums of every asset |
+  | `SHA256SUMS` | Checksums of every asset above |
+  | `symbols-<version>-<build>.elf.gz` | From 1.0.0: the build's ELF file with its debug information, to turn the addresses of a crash into source lines ([usage-statistics.md](usage-statistics.md#where-it-crashed)). About 35 MB, so its name keeps it out of what the site copies |
 
-  `tools/make_manifest.py assets` stages these from a build directory.
+  `tools/make_manifest.py assets` stages these from a build directory, but the checksums and the symbols, which the workflow makes.
 - Versions use semantic versioning (`0.4.1`). A release is a tagged commit named after the version. The tag is annotated, and its message holds the release notes, one `- ` bullet per line. Pushing it runs `.github/workflows/release.yml`, which checks that the tag equals `version.txt`, builds and signs every build, and publishes the release with the tag's message as its body.
 
 

@@ -19,6 +19,10 @@ static usage_report_t sample(void)
         .platform = "matter",
         .psram = true,
         .paired = true,
+        .uptime_s = 17 * 3600 + 3599,
+        .restarts = {.n = {[KB_RESTART_PLANNED] = 1, [KB_RESTART_CRASH] = 2},
+                     .crash_after_h = 5,
+                     .crash_at = {0x4201848e, 0x42018a10, 0x4201b0c4}},
     };
     // In no order, as units are added over time.
     usage_add_unit(&r, "panasonic", kb_kind_name(KB_KIND_DEHUMIDIFIER), true);
@@ -68,7 +72,21 @@ static void test_report(void)
     char *s = printed(usage_report_json(&none, USAGE_DAILY));
     CHECK_STR(s, "{\"schema\":1,\"report\":\"daily\",\"id\":null,\"firmware\":\"1.0.0\",\"official\":false,\"build\":\"esp32\","
                  "\"channel\":\"beta\",\"edition\":\"reduced\",\"psram\":false,\"platform\":\"none\",\"paired\":false,"
-                 "\"mqtt\":false,\"units\":0,\"groups\":[]}");
+                 "\"mqtt\":false,\"uptime_h\":0,\"restarts\":{\"power\":0,\"planned\":0,\"rollback\":0,\"low_voltage\":0,"
+                 "\"crash\":0,\"watchdog\":0,\"other\":0},\"crash_after_h\":null,\"crash_at\":null,\"units\":0,\"groups\":[]}");
+    free(s);
+
+    // Nobody can look up the addresses of a build of one's own.
+    r = sample();
+    r.official = false;
+    s = printed(usage_report_json(&r, USAGE_DAILY));
+    CHECK(strstr(s, "\"crash_after_h\":5,\"crash_at\":null") != NULL);
+    free(s);
+    // A place without a crash would have the relay refuse the report.
+    r = sample();
+    r.restarts.n[KB_RESTART_CRASH] = 0;
+    s = printed(usage_report_json(&r, USAGE_DAILY));
+    CHECK(strstr(s, "\"crash_after_h\":null,\"crash_at\":null") != NULL);
     free(s);
 }
 
@@ -80,7 +98,16 @@ static void test_limits(void)
                         .build = "esp32-4mb",
                         .channel = "stable",
                         .edition = "reduced",
-                        .platform = "homekit"};
+                        .platform = "homekit",
+                        .official = true,
+                        .uptime_s = INT64_MAX,
+                        .restarts = {.crash_after_h = KB_CRASH_AFTER_UNKNOWN - 1}};
+    for (int i = 0; i < KB_RESTART_CAUSES; i++) {
+        r.restarts.n[i] = UINT16_MAX;
+    }
+    for (int i = 0; i < KB_CRASH_AT; i++) {
+        r.restarts.crash_at[i] = UINT32_MAX;
+    }
     for (int i = 0; i < USAGE_GROUPS_MAX + 6; i++) {
         char brand[16];
         snprintf(brand, sizeof(brand), "abcdefghijklm%02d", i);
@@ -90,9 +117,120 @@ static void test_limits(void)
     cJSON *o = usage_report_json(&r, USAGE_UPDATE);
     CHECK_INT(cJSON_GetArraySize(cJSON_GetObjectItem(o, "groups")), USAGE_GROUPS_MAX);
     CHECK_INT(cJSON_GetObjectItem(o, "units")->valueint, USAGE_GROUPS_MAX);
+    CHECK_INT(cJSON_GetObjectItem(o, "uptime_h")->valueint, USAGE_HOURS_MAX);
+    CHECK_INT(cJSON_GetObjectItem(cJSON_GetObjectItem(o, "restarts"), "crash")->valueint, USAGE_RESTARTS_MAX);
     char *s = printed(o);
     CHECK(strlen(s) < USAGE_BODY_MAX);
     free(s);
+}
+
+static const uint32_t WHERE[KB_CRASH_AT] = {0x42000100, 0x42000200};
+
+#define COUNT(want_cause, img, reason, ran)                                              \
+    do {                                                                                 \
+        const uint16_t was = r.image == (img) ? r.n[want_cause] : 0;                     \
+        kb_restarts_count(&r, img, reason, ran, WHERE);                                    \
+        CHECK_INT(r.n[want_cause], was + 1);                                             \
+    } while (0)
+
+static int restarts_in(const kb_restarts_t *r)
+{
+    int sum = 0;
+    for (int i = 0; i < KB_RESTART_CAUSES; i++) {
+        sum += r->n[i];
+    }
+    return sum;
+}
+
+static void test_restarts(void)
+{
+    kb_restarts_t r = {0};
+    // Every reason kb_sys_restart_reason() and the pages may give.
+    COUNT(KB_RESTART_POWER, 7, "power_on", -1);
+    COUNT(KB_RESTART_POWER, 7, "reset_button", -1);
+    COUNT(KB_RESTART_PLANNED, 7, "restart", -1);
+    COUNT(KB_RESTART_PLANNED, 7, "update", -1);
+    COUNT(KB_RESTART_PLANNED, 7, "platform_switch", -1);
+    COUNT(KB_RESTART_PLANNED, 7, "restore", -1);
+    COUNT(KB_RESTART_ROLLBACK, 7, "rollback", -1);
+    COUNT(KB_RESTART_LOW_VOLTAGE, 7, "brownout", -1);
+    COUNT(KB_RESTART_OTHER, 7, "unknown", -1);
+    CHECK_INT(r.crash_after_h, KB_CRASH_AFTER_UNKNOWN);
+    CHECK_INT(r.crash_at[0], 0);
+    COUNT(KB_RESTART_CRASH, 7, "crash", 3599);
+    CHECK_INT(r.crash_after_h, 0);
+    CHECK_INT(r.crash_at[1], 0x42000200);
+    // The last crash counts, and nothing is known about this one.
+    kb_restarts_count(&r, 7, "crash", -1, NULL);
+    CHECK_INT(r.crash_at[0], 0);
+    r.n[KB_RESTART_CRASH]--;
+    COUNT(KB_RESTART_WATCHDOG, 7, "watchdog", 50 * 3600);
+    CHECK_INT(r.crash_after_h, 50);
+    COUNT(KB_RESTART_CRASH, 7, "crash", -1);
+    CHECK_INT(r.crash_after_h, KB_CRASH_AFTER_UNKNOWN);
+    COUNT(KB_RESTART_CRASH, 7, "crash", INT64_MAX);
+    CHECK_INT(r.crash_after_h, KB_CRASH_AFTER_UNKNOWN - 1);
+    CHECK_INT(restarts_in(&r), 13);
+
+    // Another version doesn't answer for the crashes of the one before.
+    COUNT(KB_RESTART_PLANNED, 8, "update", -1);
+    CHECK_INT(restarts_in(&r), 1);
+    CHECK_INT(r.crash_after_h, KB_CRASH_AFTER_UNKNOWN);
+    CHECK_INT(r.crash_at[0], 0);
+    // It crashed during its self-test, and the bootloader went back.
+    COUNT(KB_RESTART_ROLLBACK, 7, "crash", 20);
+    CHECK_INT(restarts_in(&r), 1);
+    CHECK_INT(r.crash_after_h, KB_CRASH_AFTER_UNKNOWN);
+    CHECK_INT(r.crash_at[0], 0);
+    // Nothing was counted before the first start: its crash is its own.
+    kb_restarts_t first = {0};
+    kb_restarts_count(&first, 7, "crash", 4, WHERE);
+    CHECK_INT(first.n[KB_RESTART_CRASH], 1);
+
+    r.n[KB_RESTART_POWER] = UINT16_MAX;
+    kb_restarts_count(&r, 7, "power_on", -1, NULL);
+    CHECK_INT(r.n[KB_RESTART_POWER], UINT16_MAX);
+    // Told: the hours of a crash go with it, or the relay refuses the next report.
+    kb_restarts_count(&r, 7, "crash", 5 * 3600, WHERE);
+    CHECK_INT(r.crash_after_h, 5);
+    kb_restarts_clear(&r);
+    CHECK_INT(restarts_in(&r), 0);
+    CHECK_INT(r.crash_after_h, KB_CRASH_AFTER_UNKNOWN);
+    CHECK_INT(r.crash_at[0], 0);
+    CHECK_INT(r.image, 7);
+}
+
+static bool code(uint32_t a)
+{
+    return a >= 0x42000000 && a < 0x42200000;
+}
+
+static void check_where(const uint32_t *trace, int n, uint32_t pc, const char *why, uint32_t first, uint32_t second)
+{
+    uint32_t at[KB_CRASH_AT + 1];
+    memset(at, 0xff, sizeof(at));
+    kb_crash_where(at, trace, n, pc, why, code);
+    CHECK_INT(at[0], first);
+    CHECK_INT(at[1], second);
+    CHECK_INT(at[KB_CRASH_AT], UINT32_MAX);
+}
+
+static void test_where(void)
+{
+    static const uint32_t good[12] = {0x42000001, 0x42000002, 0x42000003, 0x42000004, 0x42000005, 0x42000006,
+                                      0x42000007, 0x42000008, 0x42000009, 0x4200000a, 0x4200000b, 0x4200000c};
+    check_where(good, 12, 0x42000001, "LoadProhibited", 0x42000001, 0x42000002);
+    // A damaged stack: text from it isn't taken, nor what lies behind it.
+    static const uint32_t text[4] = {0x42000001, 0x73736170, 0x42000003};
+    check_where(text, 4, 0x42000001, "LoadProhibited", 0x42000001, 0);
+    // A jump to nowhere: who jumped is what counts.
+    static const uint32_t nowhere[4] = {0xfffffffd, 0x42000002, 0x42000003};
+    check_where(nowhere, 4, 0, "InstrFetchProhibited", 0x42000002, 0x42000003);
+    // No trace, as on the ESP32-C6.
+    static const uint32_t none[12] = {0};
+    check_where(none, 12, 0x42000009, "Load access fault", 0x42000009, 0);
+    check_where(none, 12, 0x42000009, "abort() was called at PC 0x42000005 on core 0", 0x42000005, 0x42000009);
+    check_where(none, 12, 0x73736170, "abort() was called at PC 0x73736170 on core 0", 0, 0);
 }
 
 static void test_version(void)
@@ -250,6 +388,8 @@ int main(void)
 {
     test_report();
     test_limits();
+    test_restarts();
+    test_where();
     test_version();
     test_id();
     test_due();

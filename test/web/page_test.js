@@ -758,7 +758,8 @@ function tabIcon() {
 
 // Usage statistics: what the page asks, and that only an answer is an answer.
 const REPORT = {schema: 1, report: 'daily', id: null, firmware: '1.0.0', official: true, build: 'esp32s3', channel: 'stable', edition: 'full',
-  psram: true, platform: 'matter', paired: true, mqtt: false, units: 4, groups: [
+  psram: true, platform: 'matter', paired: true, mqtt: false, uptime_h: 52,
+  restarts: {power: 0, planned: 0, rollback: 0, low_voltage: 0, crash: 0, watchdog: 0, other: 0}, crash_after_h: null, crash_at: null, units: 4, groups: [
     {brand: 'daikin', kind: 'climate', units: 2, cloud_units: 0}, {brand: 'panasonic', kind: 'air_purifier', units: 1, cloud_units: 0},
     {brand: 'panasonic', kind: 'climate', units: 1, cloud_units: 1}]};
 async function usage() {
@@ -782,7 +783,8 @@ async function usage() {
   let h = p.view();
   ok(asks(p) && h.includes(p.T('usTitle')), 'the first visit asks');
   ok(JSON.stringify(puts(p)) === '[{"seen":true}]', 'and notes that it did, without an answer');
-  ok(h.includes('Daikin 2, Panasonic 2') && h.includes('1.0.0, ESP32-S3'), 'with what this bridge would send');
+  ok(h.includes('Daikin 2, Panasonic 2') && h.includes('1.0.0, ESP32-S3') && h.includes(p.T('usHours', {n: 52})) && h.includes(p.T('usRstNow')),
+    'with what this bridge would send');
   const row2 = h.slice(h.indexOf('row2 sbar'));
   ok(row2.indexOf('data-a="usNo"') > 0 && row2.indexOf('data-a="usYes"') > 0 && !/ disabled/.test(row2), 'both answers stand side by side');
   ok(/href="https:\/\/kazebridge32\.ctsite\.cc\/privacy\/#statistics" target="_blank" rel="noopener"/.test(h), 'the privacy page opens beside it');
@@ -879,6 +881,10 @@ async function usage() {
   p.A.usWhat();
   h = p.view();
   ok(shown(h).units === 4 && buttons(h).includes('usBack'), 'opened from the question, it goes back');
+  ok(!h.includes(p.T('usTipAt')), 'nothing is said about a crash there was none of');
+  p.S.sheet.d.report.crash_at = '4201848e 42018a10';
+  ok(p.view().includes(p.T('usTipAt')), 'the place of a crash is explained');
+  p.S.sheet.d.report.crash_at = null;
   p.A.usBack();
   ok(asks(p) && !answers(p).length, 'to the question');
 

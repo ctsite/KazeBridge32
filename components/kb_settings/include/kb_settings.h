@@ -26,6 +26,7 @@
 
 #include "cJSON.h"
 #include "esp_err.h"
+#include "kb_restarts.h"
 #include "kb_settings_doc.h"
 
 #ifdef __cplusplus
@@ -111,6 +112,12 @@ void kb_sys_crash_trace(char *out, size_t len);
 // *last_at gets the start time of the last one, 0 while the clock wasn't
 // known since it.
 uint32_t kb_sys_brownouts(int64_t *last_at);
+
+// Restarts of this image by cause since the counts were last cleared, this
+// start included.
+void kb_sys_restarts(kb_restarts_t *out);
+void kb_sys_restarts_clear(void);
+
 // The clock is set: keep the time of a low-voltage restart, if this start
 // was one. Cheap to call more than once.
 void kb_sys_clock_known(void);

@@ -125,6 +125,8 @@ static void forget(void)
     s.sent_uptime_s = -1;
     s.failures = 0;
     s.refused = false;
+    // Restarts count from the yes on: nothing from before it is ever told.
+    kb_sys_restarts_clear();
     kb_sys_set_str(K_HOST, NULL);
     kb_sys_set_str(K_ID, NULL);
     kb_sys_set_str(K_AT, NULL);
@@ -211,6 +213,10 @@ static cJSON *report(usage_kind_t kind, const char *id, const char *updated_from
         r->psram = kb_core_has_psram();
         r->paired = p && p->controllers && p->controllers() > 0;
         r->mqtt = kb_mqtt_state() != KB_MQTT_OFF;
+        r->uptime_s = uptime_s();
+        if (id[0]) { // without a yes there is nothing to tell yet
+            kb_sys_restarts(&r->restarts);
+        }
         const int n = kb_core_unit_count();
         for (int i = 0; i < n; i++) {
             if (kb_core_unit_get(i, u) && u->supported) {
@@ -330,6 +336,8 @@ static void send_report(void)
             s.sent_uptime_s = uptime_s();
             s.sent_at = clock_s();
             store_sent_at();
+            // Told. They change only at a start, so none got lost meanwhile.
+            kb_sys_restarts_clear();
         }
     } else if (result == USAGE_REFUSED) {
         s.refused = true;

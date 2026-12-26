@@ -42,7 +42,7 @@ async function send(body, {path = '/usage/v1', method = 'POST', headers = {}, co
   }
 }
 
-test('a daily report becomes one bridge event and one per brand and kind', async () => {
+test('a daily report becomes two bridge events and one per brand and kind', async () => {
   const r = await send(report());
   assert.equal(r.status, 204);
   assert.equal(r.headers.get('Cache-Control'), 'no-store');
@@ -75,6 +75,15 @@ test('a daily report becomes one bridge event and one per brand and kind', async
         brand_count: '3', brands: 'daikin+hitachi+panasonic',
         kinds: 'air_purifier+climate+dehumidifier',
         units: 9, cloud_units: 2,
+      }},
+      {name: 'bridge_health', params: {
+        ...always,
+        schema: '1', fw_version: '1.0.0', release: 'stable', fw_origin: 'official', channel: 'stable',
+        build: 'esp32s3', chip: 'esp32s3', edition: 'full', psram: 'yes', platform: 'matter',
+        brands: 'daikin+hitachi+panasonic',
+        uptime_range: 'under_1d', crashed: 'yes', crash_after: '1h_24h',
+        crash_at: '4201848e 42018a10 4201b0c4',
+        uptime_h: 17, restarts: 3, crashes: 2, hangs: 0, rollbacks: 0, low_voltage: 0, power_ons: 0,
       }},
       group('daikin', 'daikin', 'climate', 6, 0),
       group('hitachi', 'hitachi', 'climate', 1, 1),
@@ -119,9 +128,35 @@ test('the country only when it is known', async () => {
 
 test("a build of one's own says so in every event", async () => {
   for (const r of [report(), update()]) {
-    const {events} = (await send({...r, official: false})).sent[0].body;
+    const {events} = (await send({...r, official: false, crash_at: null})).sent[0].body;
     assert.ok(events.length && events.every((e) => e.params.fw_origin === 'own'));
   }
+});
+
+test('how a bridge runs', async () => {
+  const health = async (change) => {
+    const r = await send({...report(), ...change});
+    assert.equal(r.status, 204, JSON.stringify(change));
+    return r.sent[0].body.events.find((e) => e.name === 'bridge_health').params;
+  };
+  const restarts = (change) => ({power: 0, planned: 0, rollback: 0, low_voltage: 0, crash: 0, watchdog: 0, other: 0, ...change});
+  for (const [h, want] of [[0, 'under_1d'], [23, 'under_1d'], [24, '1d_7d'], [167, '1d_7d'], [168, '7d_30d'], [719, '7d_30d'], [720, 'over_30d']]) {
+    assert.equal((await health({uptime_h: h})).uptime_range, want, String(h));
+  }
+  for (const [h, want] of [[0, 'under_1h'], [1, '1h_24h'], [23, '1h_24h'], [24, '1d_7d'], [168, 'over_7d'], [null, 'unknown']]) {
+    assert.equal((await health({crash_after_h: h})).crash_after, want, String(h));
+  }
+  const quiet = await health({restarts: restarts(), crash_after_h: null, crash_at: null});
+  assert.deepEqual([quiet.crashed, quiet.crash_after, quiet.crash_at, quiet.restarts, quiet.crashes], ['no', 'none', 'none', 0, 0]);
+  assert.equal((await health({crash_at: null})).crash_at, 'unknown');
+  assert.equal((await health({official: false, crash_at: null})).crash_at, 'unknown');
+  const all = await health({restarts: {power: 1, planned: 2, rollback: 3, low_voltage: 4, crash: 5, watchdog: 6, other: 7}});
+  assert.deepEqual([all.restarts, all.crashes, all.hangs, all.rollbacks, all.low_voltage, all.power_ons], [28, 11, 6, 3, 4, 1]);
+  const hung = await health({restarts: restarts({watchdog: 1}), crash_after_h: 2});
+  assert.deepEqual([hung.crashed, hung.crash_after], ['yes', '1h_24h']);
+  // Nothing before an update counts for the version after it.
+  const updated = await send(update());
+  assert.deepEqual(updated.sent[0].body.events.map((e) => e.name), ['bridge_update']);
 });
 
 test('versions, builds and an empty bridge', async () => {
@@ -153,7 +188,7 @@ test('names the relay does not know become other', async () => {
   const groups = [{brand: 'constructor', kind: 'constructor', units: 1, cloud_units: 0}];
   const r = await send({...report(), build: 'esp32p4', units: 1, groups});
   assert.equal(r.status, 204);
-  const [bridge, unit] = r.sent[0].body.events;
+  const [bridge, , unit] = r.sent[0].body.events;
   assert.equal(bridge.params.build, 'other');
   assert.equal(bridge.params.chip, 'other');
   assert.equal(bridge.params.brands, 'other');
@@ -168,13 +203,16 @@ test('Analytics takes the largest report', async () => {
   assert.equal(seven.sent[0].body.events[0].params.brands, 'many');
 
   const kinds = ['air_purifier', 'climate', 'dehumidifier', 'fan', 'ventilator'];
-  const groups = ids.sort().flatMap((brand) => kinds.map((kind) => ({brand, kind, units: 1, cloud_units: 1}))).slice(0, 24);
-  const r = await send({...report(), units: 24, groups});
+  const groups = ids.sort().flatMap((brand) => kinds.map((kind) => ({brand, kind, units: 1, cloud_units: 1}))).slice(0, 23);
+  const r = await send({...report(), units: 23, groups});
   assert.equal(r.status, 204);
   const {events} = r.sent[0].body;
   assert.equal(events.length, 25);
-  const longest = await send({...report(), units: ids.length, groups: groupsOf(...ids)});
-  for (const e of [...events, ...longest.sent[0].body.events]) {
+  const longest = await send({...report(), units: ids.length, groups: groupsOf(...ids), crash_at: Array(8).fill('4201848e').join(' ')});
+  // The test path adds a parameter to every event.
+  const debug = await send(report(), {path: '/usage/test'});
+  assert.equal(debug.sent[0].body.events[1].params.debug_mode, 1);
+  for (const e of [...events, ...longest.sent[0].body.events, ...debug.sent[0].body.events]) {
     assert.ok(Object.keys(e.params).length <= 25, e.name);
     for (const [k, v] of Object.entries(e.params)) {
       assert.ok(k.length <= 40 && String(v).length <= 100, `${k}: ${v}`);
@@ -192,6 +230,22 @@ test('a report that is not exactly right is refused, and not passed on', async (
     ['no paired', without('paired'), 'paired'],
     ['no official', without('official'), 'official'],
     ['no groups', without('groups'), 'groups'],
+    ['no restarts', without('restarts'), 'restarts'],
+    ['a cause too few', {...report(), restarts: {crash: 1}}, 'restarts'],
+    ['a cause too many', {...report(), restarts: {...report().restarts, task: 1}}, 'restarts'],
+    ['a cause as text', {...report(), restarts: {...report().restarts, crash: 'abort()'}}, 'restarts'],
+    ['too many restarts', {...report(), restarts: {...report().restarts, crash: 1000}}, 'restarts'],
+    ['restarts as a list', {...report(), restarts: [1]}, 'restarts'],
+    ['an uptime below zero', {...report(), uptime_h: -1}, 'uptime_h'],
+    ['no word on the crash', without('crash_after_h'), 'crash_after_h'],
+    ['a time without a crash', {...report(), restarts: {...report().restarts, crash: 0}}, 'crash_after_h'],
+    ['no word on its place', without('crash_at'), 'crash_at'],
+    ['a place without a crash', {...report(), restarts: {...report().restarts, crash: 0}, crash_after_h: null}, 'crash_at'],
+    ['a place in a build of one\'s own', {...report(), official: false}, 'crash_at'],
+    ['a place in words', {...report(), crash_at: 'dyson:ABC'}, 'crash_at'],
+    ['a place as a number', {...report(), crash_at: 1107395726}, 'crash_at'],
+    ['nine places', {...report(), crash_at: Array(9).fill('4201848e').join(' ')}, 'crash_at'],
+    ['an empty place', {...report(), crash_at: ''}, 'crash_at'],
     ['an unknown report', {...report(), report: 'hourly'}, 'report'],
     ['a number as text', {...report(), units: '9'}, 'units'],
     ['a flag as a number', {...report(), psram: 1}, 'psram'],
@@ -281,15 +335,15 @@ test('every integration has a manufacturer, every kind and build a name', async 
   assert.ok(ids.length >= 13);
   for (const id of ids) {
     const {events} = (await send({...report(), units: 1, groups: groupsOf(id)})).sent[0].body;
-    assert.equal(events[1].params.brand, id);
-    assert.notEqual(events[1].params.maker, 'other', id);
+    assert.equal(events[2].params.brand, id);
+    assert.notEqual(events[2].params.maker, 'other', id);
   }
   const names = read('../../components/kb_core/src/kb_kinds.c').match(/KIND_NAMES\[\][^{]*\{([^}]*)\}/)[1];
   const kinds = [...names.matchAll(/"(\w+)"/g)].map((m) => m[1]).filter((k) => k !== 'unknown');
   assert.ok(kinds.length >= 5);
   for (const kind of kinds) {
     const groups = [{brand: 'daikin', kind, units: 1, cloud_units: 0}];
-    assert.equal((await send({...report(), units: 1, groups})).sent[0].body.events[1].params.kind, kind);
+    assert.equal((await send({...report(), units: 1, groups})).sent[0].body.events[2].params.kind, kind);
   }
   const builds = [...read('../../tools/build.sh').matchAll(/^\s*(esp32[a-z0-9-]*)\)/gm)].map((m) => m[1]);
   assert.ok(builds.length >= 4, 'builds in tools/build.sh');

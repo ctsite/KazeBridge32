@@ -202,3 +202,21 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: ${{ inputs.release && 7 || 14 }}
+
+      # What turns the addresses of a crash into source lines. No later build
+      # gives the same file, so each release keeps its own.
+      - name: Stage the debug symbols
+        if: inputs.release
+        run: |
+          version=$(tr -d ' \r\n' < version.txt)
+          mkdir -p symbols
+          gzip -9 -n -c "build/$VARIANT/kazebridge32.elf" > "symbols/symbols-$version-$VARIANT.elf.gz"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.release
+        with:
+          name: symbols-${{ matrix.variant }}
+          path: symbols/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

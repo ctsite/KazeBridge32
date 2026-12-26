@@ -10,6 +10,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -17,9 +18,11 @@
 #include "freertos/semphr.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "soc/soc.h"
 
 #define NS_SETTINGS "kb"
 #define NS_SYS "kb_sys"
+#define K_RESTARTS "restarts"
 #define MAX_DOC (32 * 1024)
 
 static const char *TAG = "boot";
@@ -31,6 +34,7 @@ static uint32_t s_brownouts;
 static int64_t s_brownout_at;
 static bool s_brownout_pending; // this start was one, its time not yet kept
 static char s_recorded_reason[24];
+static kb_restarts_t s_restarts;
 // Counts writes to the settings namespace, so readers can cache a
 // document's answer until any document changes.
 static volatile uint32_t s_generation;
@@ -83,6 +87,34 @@ uint32_t kb_settings_generation(void)
 
 void kb_crash_init(void); // kb_crash.c
 
+// The code of this image, and the chip's ROM.
+static bool in_code(uint32_t a)
+{
+    extern const char _text_start[], _text_end[], _iram_text_start[], _iram_text_end[];
+    return (a >= (uintptr_t)_text_start && a < (uintptr_t)_text_end) ||
+           (a >= (uintptr_t)_iram_text_start && a < (uintptr_t)_iram_text_end) ||
+           (a >= SOC_IROM_MASK_LOW && a < SOC_IROM_MASK_HIGH);
+}
+
+static void count_restart(nvs_handle_t h)
+{
+    size_t size = sizeof(s_restarts);
+    if (nvs_get_blob(h, K_RESTARTS, &s_restarts, &size) != ESP_OK || size != sizeof(s_restarts)) {
+        memset(&s_restarts, 0, sizeof(s_restarts));
+    }
+    // The build's own hash: two builds may have the same version.
+    uint32_t image;
+    memcpy(&image, esp_app_get_description()->app_elf_sha256, sizeof(image));
+    const kb_crash_t *crash = kb_sys_crash();
+    uint32_t at[KB_CRASH_AT];
+    if (crash) {
+        kb_crash_where(at, crash->trace, KB_CRASH_TRACE, crash->pc, crash->why, in_code);
+    }
+    kb_restarts_count(&s_restarts, image, kb_sys_restart_reason(), crash ? (int64_t)crash->uptime_s : -1,
+                      crash ? at : NULL);
+    nvs_set_blob(h, K_RESTARTS, &s_restarts, sizeof(s_restarts));
+}
+
 static void sys_init(void)
 {
     kb_crash_init();
@@ -117,6 +149,7 @@ static void sys_init(void)
         nvs_erase_key(h, "bo_at");
         s_brownout_pending = true;
     }
+    count_restart(h);
     nvs_commit(h);
     nvs_close(h);
     kb_sys_clock_known();
@@ -401,6 +434,22 @@ uint32_t kb_sys_brownouts(int64_t *last_at)
         *last_at = s_brownout_at;
     }
     return s_brownouts;
+}
+
+void kb_sys_restarts(kb_restarts_t *out)
+{
+    *out = s_restarts;
+}
+
+void kb_sys_restarts_clear(void)
+{
+    kb_restarts_clear(&s_restarts);
+    nvs_handle_t h;
+    if (nvs_open(NS_SYS, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_blob(h, K_RESTARTS, &s_restarts, sizeof(s_restarts));
+        nvs_commit(h);
+        nvs_close(h);
+    }
 }
 
 const char *kb_sys_restart_reason(void)

@@ -36,7 +36,7 @@
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
 <template id="consent-bar"><section class="consent" aria-label="網站分析" data-nosnippet>
-  <p>可以用 Google Analytics 記錄你的造訪嗎？它會使用 cookie，讓專案知道大家在找哪些廠牌和開發板。你同意之前，不會有任何資料送到 Google。 <a href="../../zh-TW/privacy/#website">隱私權</a></p>
+  <p>為了改善網站和安裝流程，可以用 Google Analytics 統計你的造訪嗎？它會使用 cookie。你同意之前，不會有任何資料送到 Google。 <a href="../../zh-TW/privacy/#website">隱私權</a></p>
   <div><button type="button" class="btn quiet" data-consent="denied">拒絕</button><button type="button" class="btn" data-consent="granted">同意</button></div>
 </section></template>
 <header class="wrap masthead">
@@ -62,9 +62,9 @@
   <p><strong>留在橋接器上的東西。</strong>Wi-Fi 密碼、網路卡金鑰、管理密碼和廠牌帳號的登入資料都存在橋接器上，只用在該用的地方：你自己的網路，或登入該廠牌自己的服務。設定備份檔裡有這些資料，請妥善保管。</p><p><strong>廠牌的服務。</strong>無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。</p><p><strong>更新和時間。</strong>打開「韌體」頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。</p>
   <section id="statistics" aria-labelledby="h-statistics">
     <h3 id="h-statistics">使用統計：你同意才送</h3>
-    <p>從 1.0.0 版起，設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。</p><p>一份報告的內容：</p>
-    <ul><li>韌體版本、是穩定版還是測試版、是官方版本還是自己編譯的版本，以及更新通道；</li><li>開發板的建置和晶片、橋接器是完整版還是精簡版、有沒有 PSRAM；</li><li>用 HomeKit 還是 Matter、有沒有配對控制器、MQTT 有沒有開；</li><li>橋接器控制幾台裝置，依廠牌和裝置種類計數，以及其中幾台透過雲端服務連線；</li><li>這是第一份、每天的，還是更新後的報告；更新後的報告會寫是從哪個版本更新來的；</li><li>一組隨機編號，在你同意時由橋接器產生，不用在別的地方。</li></ul>
-    <p>報告裡絕對沒有：橋接器的名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱、型號或序號、帳號名稱，或任何你輸入的內容。</p><p><strong>送到哪裡。</strong>選了「分享」後不久送第一次，之後大約每天一次，更新後另外一次。橋接器把報告送到 kazebridge32.ctsite.cc 上的一個小型轉送程式，它在 Cloudflare 上執行。Cloudflare 會看到請求來自哪個 IP 位址，和這個網站的任何請求一樣。轉送程式不留紀錄，也不儲存任何東西；它加上請求來自哪個國家，再把報告轉給 Google 的服務 Google Analytics。你的 IP 位址不會轉給 Google。沒有使用任何廣告功能。</p><p><strong>保留多久。</strong>帶有編號的報告，Google Analytics 保留 14 個月，之後只剩彙總的數字。</p><p><strong>怎麼關閉。</strong>在「橋接器資訊」關掉「分享使用統計」。橋接器會刪除它的編號，之後不再送出任何東西。「清除所有設定」也有同樣的效果。同一頁的「送出的內容」會顯示完整的報告。</p><p><strong>刪除已送出的報告。</strong>關閉分享之前，先從「送出的內容」複製編號，<a href="https://github.com/ctsite/KazeBridge32/issues">到 GitHub 開一個 issue</a> 並附上它，帶有那組編號的報告就會被刪除。issue 是公開的：編號會和你的 GitHub 名稱一起出現，但別人無法從它得知任何事。</p><p><a href="https://www.google.com/policies/privacy/partners/">Google 如何使用來自採用其服務的網站和應用程式的資訊</a></p>
+    <p>從 1.0.0 版起，設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。</p><p>這些數字用來讓專案更穩定：看得出大家使用哪些版本、開發板和裝置，以及橋接器在哪些組合上重新啟動或當機。一份報告的內容：</p>
+    <ul><li>韌體版本、是穩定版還是測試版、是官方版本還是自己編譯的版本，以及更新通道；</li><li>開發板的建置和晶片、橋接器是完整版還是精簡版、有沒有 PSRAM；</li><li>用 HomeKit 還是 Matter、有沒有配對控制器、MQTT 有沒有開；</li><li>橋接器控制幾台裝置，依廠牌和裝置種類計數，以及其中幾台透過雲端服務連線；</li><li>橋接器已經運作幾小時；上次報告之後（第一次則是你同意之後）重新啟動了幾次，以及原因：接上電源、有人要求的重新啟動、退回更新、電壓不足、當機或停止回應；最近一次當機之前運作了幾小時，以及當機發生在韌體的哪個位置（程式裡的位址，同一版韌體都一樣；自己編譯的版本不送這一項）；</li><li>這是第一份、每天的，還是更新後的報告；更新後的報告會寫是從哪個版本更新來的；</li><li>一組隨機編號，在你同意時由橋接器產生，不用在別的地方。</li></ul>
+    <p>報告裡絕對沒有：橋接器的紀錄、名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱、型號或序號、帳號名稱，或任何你輸入的內容。</p><p><strong>送到哪裡。</strong>選了「分享」後不久送第一次，之後大約每天一次，更新後另外一次。橋接器把報告送到 kazebridge32.ctsite.cc 上的一個小型轉送程式，它在 Cloudflare 上執行。Cloudflare 會看到請求來自哪個 IP 位址，和這個網站的任何請求一樣。轉送程式不留紀錄，也不儲存任何東西；它加上請求來自哪個國家，再把報告轉給 Google 的服務 Google Analytics。你的 IP 位址不會轉給 Google。沒有使用任何廣告功能。</p><p><strong>保留多久。</strong>帶有編號的報告，Google Analytics 保留 14 個月，之後只剩彙總的數字。</p><p><strong>怎麼關閉。</strong>在「橋接器資訊」關掉「分享使用統計」。橋接器會刪除它的編號，之後不再送出任何東西。「清除所有設定」也有同樣的效果。同一頁的「送出的內容」會顯示完整的報告。</p><p><strong>刪除已送出的報告。</strong>關閉分享之前，先從「送出的內容」複製編號，<a href="https://github.com/ctsite/KazeBridge32/issues">到 GitHub 開一個 issue</a> 並附上它，帶有那組編號的報告就會被刪除。issue 是公開的：編號會和你的 GitHub 名稱一起出現，但別人無法從它得知任何事。</p><p><a href="https://www.google.com/policies/privacy/partners/">Google 如何使用來自採用其服務的網站和應用程式的資訊</a></p>
   </section>
   <h2 id="website">這個網站</h2>
   <p><strong>除非你同意，</strong>這個網站不使用分析工具，也不從 Google 載入任何東西。網站不使用外部字型。</p>

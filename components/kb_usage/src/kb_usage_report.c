@@ -2,6 +2,7 @@
 
 #include "kb_usage_report.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,6 +76,33 @@ static int by_brand_then_kind(const void *a, const void *b)
     return c ? c : strcmp(x->kind, y->kind);
 }
 
+static double at_most(int64_t n, int64_t max)
+{
+    return (double)(n < max ? n : max);
+}
+
+// How long it runs, how often it restarted and why.
+static bool add_health(cJSON *o, const usage_report_t *r)
+{
+    const kb_restarts_t *n = &r->restarts;
+    bool ok = cJSON_AddNumberToObject(o, "uptime_h", at_most(r->uptime_s / 3600, USAGE_HOURS_MAX));
+    cJSON *list = ok ? cJSON_AddObjectToObject(o, "restarts") : NULL;
+    ok = list != NULL;
+    for (int i = 0; ok && i < KB_RESTART_CAUSES; i++) {
+        ok = cJSON_AddNumberToObject(list, kb_restart_cause_name(i), at_most(n->n[i], USAGE_RESTARTS_MAX));
+    }
+    const bool crashed = n->n[KB_RESTART_CRASH] || n->n[KB_RESTART_WATCHDOG];
+    ok = ok && (crashed && n->crash_after_h != KB_CRASH_AFTER_UNKNOWN
+                    ? cJSON_AddNumberToObject(o, "crash_after_h", n->crash_after_h)
+                    : cJSON_AddNullToObject(o, "crash_after_h"));
+    // Only the project's own builds can be looked up, so others don't tell.
+    char at[KB_CRASH_AT * 9 + 1] = "";
+    for (int i = 0, k = 0; crashed && r->official && i < KB_CRASH_AT && n->crash_at[i]; i++) {
+        k += snprintf(at + k, sizeof(at) - (size_t)k, "%s%08" PRIx32, i ? " " : "", n->crash_at[i]);
+    }
+    return ok && (at[0] ? cJSON_AddStringToObject(o, "crash_at", at) : cJSON_AddNullToObject(o, "crash_at"));
+}
+
 cJSON *usage_report_json(usage_report_t *r, usage_kind_t kind)
 {
     qsort(r->groups, (size_t)r->n_groups, sizeof(r->groups[0]), by_brand_then_kind);
@@ -96,7 +124,7 @@ cJSON *usage_report_json(usage_report_t *r, usage_kind_t kind)
          cJSON_AddBoolToObject(o, "psram", r->psram) &&
          cJSON_AddStringToObject(o, "platform", r->platform ? r->platform : "none") &&
          cJSON_AddBoolToObject(o, "paired", r->paired) && cJSON_AddBoolToObject(o, "mqtt", r->mqtt) &&
-         cJSON_AddNumberToObject(o, "units", units);
+         add_health(o, r) && cJSON_AddNumberToObject(o, "units", units);
     cJSON *list = ok ? cJSON_AddArrayToObject(o, "groups") : NULL;
     ok = list != NULL;
     for (int i = 0; ok && i < r->n_groups; i++) {

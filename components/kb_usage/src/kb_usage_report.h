@@ -10,9 +10,12 @@
 #include <stdint.h>
 
 #include "cJSON.h"
+#include "kb_restarts.h"
 
 #define USAGE_SCHEMA 1
-#define USAGE_GROUPS_MAX 24
+#define USAGE_GROUPS_MAX 23 // with the relay's two events for the bridge, all that Analytics takes at once
+#define USAGE_RESTARTS_MAX 999
+#define USAGE_HOURS_MAX 99999
 #define USAGE_BODY_MAX 4096  // what the relay takes
 #define USAGE_ID_LEN 24      // two numbers of up to 10 digits and a dot
 #define USAGE_VERSION_LEN 32
@@ -47,6 +50,8 @@ typedef struct {
     bool psram;
     bool paired;
     bool mqtt;
+    int64_t uptime_s;
+    kb_restarts_t restarts; // since the last report that told them
     int n_groups;
     usage_group_t groups[USAGE_GROUPS_MAX];
 } usage_report_t;

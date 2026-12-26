@@ -17,7 +17,7 @@ Title "Status", with **Add** at its right. It opens **Add Devices**, which runs 
 
 An account the bridge can no longer sign in to puts an alert above the list: "Sign in to <brand> again: its devices reached through the cloud aren't answering." Tapping it opens the sign-in sheet.
 
-While nobody has answered whether the bridge may share [usage statistics](#usage-statistics), a card above the list says "Help improve KazeBridge32" with a **Choose** button. It goes away with the answer.
+While nobody has answered whether the bridge may share [usage statistics](#usage-statistics), a card above the list says "Share usage statistics?" with a **Choose** button. It goes away with the answer.
 
 **Air conditioners** (**Devices** when the bridge has other kinds), one row per added unit, each opening its unit detail. The heading has a pulsing **Live** indicator at its right: the page receives updates without reloading. While they are lost it says **Reconnecting…**, and after 5 seconds the other settings pages say so too, at the top. A connection that brought nothing for 70 seconds counts as lost (the bridge sends something every 10).
 
@@ -86,15 +86,15 @@ Cards at the top, each with its own "Save" button right under it where it has on
 
 What a report holds, and when one is sent, is in [usage-statistics.md](usage-statistics.md). Images that have no such feature show none of this, and neither does the setup hotspot.
 
-**The question.** A sheet, "Help improve KazeBridge32", opens by itself once, on the first visit to the settings pages after setup or after an update to a version that has it (user's request, 2026-12-26). Later updates or another build don't bring it back. It never opens over another sheet or while an update runs.
+**The question.** A sheet, "Share usage statistics?", opens by itself once, on the first visit to the settings pages after setup or after an update to a version that has it (user's request, 2026-12-26). Later updates or another build don't bring it back. It never opens over another sheet or while an update runs.
 
-- It says what the statistics are for, then shows this bridge's own numbers under "This bridge would send": devices, brands with how many each, version and chip. **See the Whole Report** opens What Is Sent, **Privacy** the site's privacy page in a new tab.
+- It says what the statistics are for (making the project more stable) and what they are, in neutral words (user's decision, 2026-12-26). Then it shows this bridge's own numbers under "This bridge would send": devices, brands with how many each, version and chip, uptime, and that restarts and crashes are recorded from now on. **See the Whole Report** opens What Is Sent, **Privacy** the site's privacy page in a new tab.
 - A note says what is never in a report, that reports go to Google Analytics through the project's website with a random ID, and that this can be turned off on Bridge Information at any time.
 - **Don't Share** and **Share** stand side by side, equally large, and stay in view on a short screen. Closing the sheet any other way answers nothing: it doesn't open by itself again, and the card on Status stays until there is an answer.
 
 **On Bridge Information**, a card with the switch **Share Usage Statistics**, which works at once, and **What Is Sent**.
 
-**What Is Sent.** The whole report as the bridge would send it now, as text that can be selected; that the project's website passes it on and adds the country, but not the IP address; what the ID is; when the last report was sent; and the link to the privacy page.
+**What Is Sent.** The whole report as the bridge would send it now, as text that can be selected; that the project's website passes it on and adds the country, but not the IP address; what the ID is; after a crash, what `crash_at` is; when the last report was sent; and the link to the privacy page.
 
 ### Information
 

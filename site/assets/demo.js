@@ -338,6 +338,8 @@
       report: {schema: 1, report: 'daily', id: B.usageId, firmware: B.fw.version, official: true, build: 'esp32',
         channel: B.fw.channel,
         edition: 'full', psram: true, platform: B.platform || 'none', paired: ctl() > 0, mqtt: mqttState() !== 'off',
+        uptime_h: Math.floor(uptime() / 3600),
+        restarts: {power: 0, planned: 0, rollback: 0, low_voltage: 0, crash: 0, watchdog: 0, other: 0}, crash_after_h: null, crash_at: null,
         units: groups.reduce(function (n, g) { return n + g.units; }, 0), groups: groups}};
   }
   function bridgeSummary() {

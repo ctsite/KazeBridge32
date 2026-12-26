@@ -75,6 +75,12 @@ jobs:
           merge-multiple: true
           path: assets
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: symbols-*
+          merge-multiple: true
+          path: symbols
+
       # Every build's six assets, under the names fixed from the first
       # release (docs/firmware-update.md#release-source); the factory image
       # was added after 0.1.0.
@@ -86,6 +92,8 @@ jobs:
               f="assets/kazebridge32-$TAG-$build$suffix"
               [ -f "$f" ] || { echo "::error::missing $f"; missing=1; }
             done
+            f="symbols/symbols-$TAG-$build.elf.gz"
+            gzip -t "$f" || { echo "::error::missing or damaged $f"; missing=1; }
           done
           [ "$missing" = 0 ]
           (cd assets && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
@@ -105,5 +113,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --notes "$RUNNER_TEMP/notes.md" --out "$RUNNER_TEMP/last/release.json"
           pre=()
           [[ "$TAG" == *-* ]] && pre=(--prerelease --latest=false)
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-from-tag "${pre[@]}" assets/*
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-from-tag "${pre[@]}" assets/* symbols/*
           gh release upload "$TAG" "$RUNNER_TEMP/last/release.json"

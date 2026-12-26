@@ -579,6 +579,11 @@ class Bridge:
             "official": self.sc["build"] == "official", "build": "esp32",
             "channel": self.channel, "edition": "reduced" if self.reduced() else "full", "psram": not self.reduced(),
             "platform": self.platform or "none", "paired": self.controllers() > 0, "mqtt": self.mqtt["state"] != "off",
+            "uptime_h": int(now() - self.started) // 3600,
+            "restarts": {"power": 0, "planned": 1 if self.usage_id else 0, "rollback": 0, "low_voltage": 0,
+                         "crash": 1 if self.usage_id else 0, "watchdog": 0, "other": 0},
+            "crash_after_h": 30 if self.usage_id else None,
+            "crash_at": "4201848e 42018a10 4201b0c4" if self.usage_id and self.sc["build"] == "official" else None,
             "units": sum(g[0] for g in groups.values()),
             "groups": [{"brand": b, "kind": k, "units": n, "cloud_units": c} for (b, k), (n, c) in sorted(groups.items())],
         }

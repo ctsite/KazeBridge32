@@ -46,4 +46,4 @@ The bridge opens a Wi-Fi hotspot named `KazeBridge32-XXXX`, where `XXXX` is its 
 
 ## Usage statistics
 
-After setup, the settings page asks once whether the bridge may share anonymous usage statistics: its version and board, and how many devices of which brands it controls. Nothing is sent before you choose **Share**. **Share Usage Statistics** on Bridge Information turns it on or off at any time, and **What Is Sent** there shows the whole report. More on the [privacy page](https://kazebridge32.ctsite.cc/privacy/).
+After setup, the settings page asks once whether the bridge may share anonymous usage statistics: its version and board, how many devices of which brands it controls, how often it restarts or crashes, and where in the firmware. Nothing is sent before you choose **Share**. **Share Usage Statistics** on Bridge Information turns it on or off at any time, and **What Is Sent** there shows the whole report. More on the [privacy page](https://kazebridge32.ctsite.cc/privacy/).

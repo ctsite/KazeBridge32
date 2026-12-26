@@ -295,7 +295,7 @@
     ],
     "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project; before it opens, the page reads the board with Espressif’s [esptool-js](https://github.com/espressif/esptool-js) {esptool}. Both are served from this site under the Apache License 2.0 ([ESP Web Tools]({license}), [esptool-js]({esptool_license})).",
     "ga_label": "Analytics",
-    "ga_text": "May this site record your visit with Google Analytics? It uses cookies and shows which brands and boards people look for. Nothing is sent to Google unless you allow it.",
+    "ga_text": "To improve this site and the installer, may it count your visit with Google Analytics? It uses cookies. Nothing is sent to Google unless you allow it.",
     "ga_decline": "Decline",
     "ga_allow": "Allow",
     "foot_analytics": "Analytics choice",
@@ -314,18 +314,19 @@
     "pv_stats_h": "Usage statistics, only if you agree",
     "pv_stats": [
       "The settings page of version 1.0.0 and later asks once whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
-      "A report contains:"
+      "The numbers are for making the project more stable: they show which versions, boards and devices are in use, and where bridges restart or crash. A report contains:"
     ],
     "pv_stats_list": [
       "the firmware version, whether it is a stable or a beta version, whether it is an official one or one you built yourself, and the update channel;",
       "the build and chip of the board, whether the bridge is full or reduced, and whether it has PSRAM;",
       "HomeKit or Matter, whether a controller is paired, and whether MQTT is on;",
       "how many devices the bridge controls, counted by brand and by kind of device, and how many of them are reached through a cloud service;",
+      "how many hours the bridge has been running; how often it restarted since the last report (at first, since you agreed) and why: power, a restart somebody asked for, an update taken back, low voltage, a crash or a hang; how many hours it had run before the last crash, and where in the firmware that was (program addresses, the same on every bridge with that version; a version you built yourself leaves them out);",
       "whether it is the first report, a daily one or the one after an update, and then which version the bridge was updated from;",
       "a random ID, made on the bridge when you agree and used for nothing else."
     ],
     "pv_stats_more": [
-      "It never contains the bridge’s name or ID, MAC or IP addresses, your Wi-Fi name, the names, models or serial numbers of your devices, account names, or anything you typed.",
+      "It never contains the bridge’s log, its name or ID, MAC or IP addresses, your Wi-Fi name, the names, models or serial numbers of your devices, account names, or anything you typed.",
       "**Where it goes.** Shortly after you choose Share, then about once a day and once after an update, the bridge sends the report to a small relay on kazebridge32.ctsite.cc, run on Cloudflare. Cloudflare sees the IP address the request comes from, as for any request to this site. The relay keeps no log and stores nothing. It adds the country the request came from and passes the report to Google Analytics, a service of Google. Your IP address is not passed on. No advertising features are used.",
       "**How long.** Google Analytics keeps reports that carry an ID for 14 months. After that only totals remain.",
       "**Turning it off.** On Bridge Information, turn off Share Usage Statistics. The bridge deletes its ID and sends nothing more. Erase All Settings does the same. What Is Sent, on the same page, shows the whole report.",
@@ -640,7 +641,7 @@
     ],
     "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}；開啟前，本頁會先用 Espressif 的 [esptool-js](https://github.com/espressif/esptool-js) {esptool} 讀取開發板。兩者皆依 Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）由本網站提供。",
     "ga_label": "網站分析",
-    "ga_text": "可以用 Google Analytics 記錄你的造訪嗎？它會使用 cookie，讓專案知道大家在找哪些廠牌和開發板。你同意之前，不會有任何資料送到 Google。",
+    "ga_text": "為了改善網站和安裝流程，可以用 Google Analytics 統計你的造訪嗎？它會使用 cookie。你同意之前，不會有任何資料送到 Google。",
     "ga_decline": "拒絕",
     "ga_allow": "同意",
     "foot_analytics": "分析設定",
@@ -659,18 +660,19 @@
     "pv_stats_h": "使用統計：你同意才送",
     "pv_stats": [
       "從 1.0.0 版起，設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
-      "一份報告的內容："
+      "這些數字用來讓專案更穩定：看得出大家使用哪些版本、開發板和裝置，以及橋接器在哪些組合上重新啟動或當機。一份報告的內容："
     ],
     "pv_stats_list": [
       "韌體版本、是穩定版還是測試版、是官方版本還是自己編譯的版本，以及更新通道；",
       "開發板的建置和晶片、橋接器是完整版還是精簡版、有沒有 PSRAM；",
       "用 HomeKit 還是 Matter、有沒有配對控制器、MQTT 有沒有開；",
       "橋接器控制幾台裝置，依廠牌和裝置種類計數，以及其中幾台透過雲端服務連線；",
+      "橋接器已經運作幾小時；上次報告之後（第一次則是你同意之後）重新啟動了幾次，以及原因：接上電源、有人要求的重新啟動、退回更新、電壓不足、當機或停止回應；最近一次當機之前運作了幾小時，以及當機發生在韌體的哪個位置（程式裡的位址，同一版韌體都一樣；自己編譯的版本不送這一項）；",
       "這是第一份、每天的，還是更新後的報告；更新後的報告會寫是從哪個版本更新來的；",
       "一組隨機編號，在你同意時由橋接器產生，不用在別的地方。"
     ],
     "pv_stats_more": [
-      "報告裡絕對沒有：橋接器的名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱、型號或序號、帳號名稱，或任何你輸入的內容。",
+      "報告裡絕對沒有：橋接器的紀錄、名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱、型號或序號、帳號名稱，或任何你輸入的內容。",
       "**送到哪裡。**選了「分享」後不久送第一次，之後大約每天一次，更新後另外一次。橋接器把報告送到 kazebridge32.ctsite.cc 上的一個小型轉送程式，它在 Cloudflare 上執行。Cloudflare 會看到請求來自哪個 IP 位址，和這個網站的任何請求一樣。轉送程式不留紀錄，也不儲存任何東西；它加上請求來自哪個國家，再把報告轉給 Google 的服務 Google Analytics。你的 IP 位址不會轉給 Google。沒有使用任何廣告功能。",
       "**保留多久。**帶有編號的報告，Google Analytics 保留 14 個月，之後只剩彙總的數字。",
       "**怎麼關閉。**在「橋接器資訊」關掉「分享使用統計」。橋接器會刪除它的編號，之後不再送出任何東西。「清除所有設定」也有同樣的效果。同一頁的「送出的內容」會顯示完整的報告。",
@@ -985,7 +987,7 @@
     ],
     "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、開く前に Espressif の [esptool-js](https://github.com/espressif/esptool-js) {esptool} でボードを読み取ります。どちらも Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）に基づいてこのサイトから配信しています。",
     "ga_label": "アクセス解析",
-    "ga_text": "Google アナリティクスでこの訪問を記録してもよいですか？Cookie を使い、どのブランドやボードが求められているかが分かります。許可するまで、Google には何も送信されません。",
+    "ga_text": "サイトとインストール手順の改善のため、Google アナリティクスで訪問を集計してもよいですか？Cookie を使います。許可するまで、Google には何も送信されません。",
     "ga_decline": "拒否",
     "ga_allow": "許可",
     "foot_analytics": "アクセス解析の設定",
@@ -1004,18 +1006,19 @@
     "pv_stats_h": "利用統計：同意した場合だけ",
     "pv_stats": [
       "バージョン 1.0.0 以降の設定ページは、ブリッジが利用統計を共有してよいかを一度だけ尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
-      "レポートの内容："
+      "数字はプロジェクトの安定性を高めるために使います。どのバージョン、ボード、機器が使われているか、どの組み合わせで再起動やクラッシュが起きているかが分かります。レポートの内容："
     ],
     "pv_stats_list": [
       "ファームウェアのバージョン、安定版かベータ版か、公式バージョンか自分でビルドしたものか、アップデートのチャンネル",
       "ボードのビルドとチップ、ブリッジが全機能版か機能限定版か、PSRAM の有無",
       "HomeKit か Matter か、コントローラーとペアリング済みか、MQTT がオンか",
       "ブリッジが操作している機器の数（ブランド別・機器の種類別）と、そのうちクラウドサービス経由の台数",
+      "ブリッジの稼働時間、前回のレポート以降（初回は同意してから）の再起動の回数とその理由（電源投入、操作による再起動、アップデートの取り消し、電圧低下、クラッシュ、応答停止）、最後のクラッシュまでの稼働時間（稼働時間はいずれも時間単位）、そのクラッシュがファームウェアのどこで起きたか（プログラム内のアドレス。同じバージョンならどのブリッジでも同じで、自分でビルドしたバージョンでは送りません）",
       "最初のレポートか、毎日のものか、アップデート後のものか。アップデート後のものには、どのバージョンから更新したか",
       "ランダムな ID。同意したときにブリッジが作り、ほかの目的には使いません"
     ],
     "pv_stats_more": [
-      "次のものは決して含まれません：ブリッジの名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・型番・シリアル番号、アカウント名、入力した内容。",
+      "次のものは決して含まれません：ブリッジのログ、名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・型番・シリアル番号、アカウント名、入力した内容。",
       "**送信先。**「共有する」を選んだ直後に 1 回、その後は 1 日に 1 回ほど、およびアップデートの後に 1 回、ブリッジは kazebridge32.ctsite.cc 上の小さな中継プログラムにレポートを送ります。中継は Cloudflare 上で動いています。このサイトへのほかのリクエストと同じく、送信元の IP アドレスが Cloudflare に見えます。中継はログを残さず、何も保存しません。送信元の国を加えて、Google のサービスである Google アナリティクスにレポートを渡します。IP アドレスは渡しません。広告機能は使っていません。",
       "**保存期間。**ID の付いたレポートは、Google アナリティクスに 14 か月間保存されます。その後は合計の数字だけが残ります。",
       "**オフにするには。**「ブリッジ情報」で「利用統計を共有」をオフにします。ブリッジは ID を削除し、それ以降は何も送信しません。「すべての設定を消去」でも同じです。同じページの「送信される内容」で、レポートのすべてを確認できます。",

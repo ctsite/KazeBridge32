@@ -14,8 +14,11 @@
 
 const COLLECT = 'https://www.google-analytics.com/mp/collect';
 const MAX_BODY = 4096;
-const MAX_GROUPS = 24;
+// Analytics takes 25 events at once, and two are about the bridge.
+const MAX_GROUPS = 23;
 const MAX_UNITS = 64;
+const MAX_HOURS = 99999;
+const MAX_RESTARTS = 999;
 // Six ids of 15 characters still fit Analytics' 100 characters per value.
 const MAX_BRANDS_LISTED = 6;
 
@@ -38,6 +41,7 @@ const BRANDS = new Map([
 ]);
 const KINDS = new Set(['climate', 'dehumidifier', 'air_purifier', 'ventilator', 'fan']);
 const BUILDS = new Set(['esp32', 'esp32-4mb', 'esp32s3', 'esp32c6']);
+const CAUSES = ['power', 'planned', 'rollback', 'low_voltage', 'crash', 'watchdog', 'other'];
 
 const text = (pattern) => (v) => typeof v === 'string' && pattern.test(v);
 const oneOf = (...values) => (v) => values.includes(v);
@@ -61,9 +65,15 @@ const REPORT = {
   platform: oneOf('homekit', 'matter', 'none'),
   paired: flag,
   mqtt: flag,
+  uptime_h: count(0, MAX_HOURS),
+  restarts: (v) => isObject(v) && !badField(v, RESTARTS),
+  crash_after_h: (v) => v === null || count(0, MAX_HOURS)(v),
+  // Addresses in the firmware's code: the crash, then its callers.
+  crash_at: (v) => v === null || text(/^[0-9a-f]{8}( [0-9a-f]{8}){0,7}$/)(v),
   units: count(0, MAX_UNITS),
   groups: (v) => Array.isArray(v) && v.length <= MAX_GROUPS,
 };
+const RESTARTS = Object.fromEntries(CAUSES.map((cause) => [cause, count(0, MAX_RESTARTS)]));
 const GROUP = {
   brand: text(/^[a-z][a-z0-9_]{0,14}$/),
   kind: text(/^[a-z][a-z0-9_]{0,14}$/),
@@ -81,10 +91,16 @@ function badField(value, fields) {
   return Object.keys(value).find((name) => !Object.hasOwn(fields, name)) ?? null;
 }
 
+// A hang that the watchdog ended is a crash to whoever has the bridge.
+const crashes = (r) => r.restarts.crash + r.restarts.watchdog;
+
 function badReport(r) {
   const fields = r.report === 'update' ? {...REPORT, updated_from: text(VERSION)} : REPORT;
   const bad = badField(r, fields);
   if (bad) return bad;
+  if (r.crash_after_h !== null && !crashes(r)) return 'crash_after_h';
+  // Nobody here can look up the addresses of a build of somebody's own.
+  if (r.crash_at !== null && !(crashes(r) && r.official)) return 'crash_at';
   let units = 0;
   let before = '';
   for (const g of r.groups) {
@@ -102,9 +118,13 @@ function badReport(r) {
 const known = (names, v) => (names.has(v) ? v : 'other');
 const yes = (v) => (v ? 'yes' : 'no');
 const distinct = (values) => [...new Set(values)].sort();
+// Hours as text to group by.
+const uptimeRange = (h) => (h < 24 ? 'under_1d' : h < 7 * 24 ? '1d_7d' : h < 30 * 24 ? '7d_30d' : 'over_30d');
+const crashRange = (h) => (h < 1 ? 'under_1h' : h < 24 ? '1h_24h' : h < 7 * 24 ? '1d_7d' : 'over_7d');
 
-// The report as Analytics events: one for the bridge and one for each brand
-// and kind, or a single one that says which version it was updated from.
+// The report as Analytics events: one for what the bridge is, one for how
+// it runs and one for each brand and kind; or, after an update, a single one
+// that says which version it was updated from.
 function toEvents(r, session, debug) {
   const build = known(BUILDS, r.build);
   const release = r.firmware.includes('-beta.') ? 'beta' : 'stable';
@@ -139,6 +159,8 @@ function toEvents(r, session, debug) {
   const makers = distinct(groups.map((g) => g.maker));
   const kinds = distinct(groups.map((g) => g.kind));
   const list = (values) => values.join('+') || 'none';
+  const listed = brands.length > MAX_BRANDS_LISTED ? 'many' : list(brands);
+  const crashed = crashes(r);
   return [
     {name: 'bridge_report', params: {
       ...common,
@@ -152,10 +174,27 @@ function toEvents(r, session, debug) {
       maker_count: String(makers.length),
       makers: list(makers),
       brand_count: String(brands.length),
-      brands: brands.length > MAX_BRANDS_LISTED ? 'many' : list(brands),
+      brands: listed,
       kinds: list(kinds),
       units: r.units,
       cloud_units: r.groups.reduce((sum, g) => sum + g.cloud_units, 0),
+    }},
+    {name: 'bridge_health', params: {
+      ...common,
+      ...bridge,
+      psram: yes(r.psram),
+      brands: listed,
+      uptime_range: uptimeRange(r.uptime_h),
+      crashed: yes(crashed),
+      crash_after: !crashed ? 'none' : r.crash_after_h === null ? 'unknown' : crashRange(r.crash_after_h),
+      crash_at: !crashed ? 'none' : r.crash_at ?? 'unknown',
+      uptime_h: r.uptime_h,
+      restarts: CAUSES.reduce((sum, cause) => sum + r.restarts[cause], 0),
+      crashes: crashed,
+      hangs: r.restarts.watchdog,
+      rollbacks: r.restarts.rollback,
+      low_voltage: r.restarts.low_voltage,
+      power_ons: r.restarts.power,
     }},
     ...groups.map((g) => ({name: 'unit_group', params: {
       ...common, ...g, fw_version: r.firmware, release, fw_origin: origin, build, edition: r.edition, platform: r.platform,
