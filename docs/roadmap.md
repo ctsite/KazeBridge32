@@ -277,6 +277,23 @@ Own builds over the network, and a bridge that says which one it is.
 | Going back after a failed self-test | Through the bootloader when the version before isn't signed by the project | ESP-IDF's own function refuses to start such a version, so a failed update would have stayed |
 | Which bridge answers | `/api/reach`, which any website can read, also gives the product, the bridge's name and its version, and nothing else (user's request, 2026-12-26; [http-api.md](http-api.md#common)) | A page that looks for bridges at home could only tell that something answered |
 
+## 1.0.0 (2026-12-26, usage statistics, support links, site analytics)
+
+Decided by the user on 2026-12-26: the project needs to know how many bridges run, with how many devices of which brands, and on which versions.
+
+| Topic | Decision | Why |
+|---|---|---|
+| Usage statistics | Off until somebody agrees on the settings page; a sheet asks once, a switch on Bridge Information changes it, and a sheet there shows the whole report ([usage-statistics.md](usage-statistics.md)) | Nothing leaves a home without a yes |
+| Where reports go | To a relay on the project's own host (`KB_USAGE_URL`), which checks them and passes them to Google Analytics | Shipped bridges depend on the project's address only; the analytics secret is in no image and no repository file |
+| Which builds | Every build asks, and a report says whether the image is an official one | The project also wants to know how many people run builds of their own; the first plan let only images signed by the project ask |
+| How often it asks | Once per bridge. The answer survives updates, going back and a change between official and own builds | Nobody should be asked again because the firmware changed |
+| Builds that report elsewhere | A yes covers the address it was given for. A build with another one sends nothing and doesn't ask; the switch on Bridge Information turns it on | Whoever agreed did so for this project, not for whoever builds the next firmware |
+| What a report holds | Version, whether it is official, channel, build, edition, platform, MQTT, and device counts by brand and kind, with a random ID made for this only | Enough to decide what to test; nothing that names a home or a device |
+| When | Once a day, at once after agreeing, and once after an update | One report per bridge and day keeps the totals simple; updates show the same day |
+| Where the choice is kept | In system records, outside settings and backups | A restore must not copy an ID to another bridge or undo a choice |
+| Support links | Two links at the end of the Firmware tab, not shown over the hotspot | Asked for by the user; kept out of the way |
+| Website | Google Analytics after a visitor allows it; nothing from Google before | The same rule as on the bridge |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.

@@ -43,3 +43,7 @@ Replace `esp32-4mb` with the build for your board, and the port with your board'
 ## After flashing
 
 The bridge opens a Wi-Fi hotspot named `KazeBridge32-XXXX`, where `XXXX` is its bridge ID. Join it with a phone, and the setup page opens; if it doesn't, open `http://192.168.4.1/`.
+
+## Usage statistics
+
+After setup, the settings page asks once whether the bridge may share anonymous usage statistics: its version and board, and how many devices of which brands it controls. Nothing is sent before you choose **Share**. **Share Usage Statistics** on Bridge Information turns it on or off at any time, and **What Is Sent** there shows the whole report. More on the [privacy page](https://kazebridge32.ctsite.cc/privacy/).

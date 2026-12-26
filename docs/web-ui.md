@@ -7,7 +7,7 @@ One page serves both the [setup flow](setup-flow.md) and the [settings pages](se
 These are product requirements, not preferences. A change that breaks one needs a decision recorded in [roadmap.md](roadmap.md).
 
 1. **One HTML file, at most 128 KB after gzip** (user's decision, 2026-12-17, raised from 64 KB once the page reached it). CSS and JavaScript are inlined. The build fails when the budget is exceeded. The page is sent from flash, so its size costs no RAM, only flash, which every build has room for, and load time over the hotspot.
-2. **No external requests.** No CDN, no web fonts, no analytics. The setup page is served on a hotspot with no internet, and the settings page must work on a LAN without one.
+2. **No external requests.** No CDN, no web fonts, no analytics. Usage statistics are sent by the bridge itself, never by the page ([usage-statistics.md](usage-statistics.md)), and links that leave the page open only when tapped. The setup page is served on a hotspot with no internet, and the settings page must work on a LAN without one.
 3. **System fonts only.** Use the platform font stack per language (San Francisco/PingFang TC/Hiragino on Apple devices, Roboto/Noto on Android, Segoe UI/Microsoft JhengHei/Yu Gothic on Windows). No embedded fonts, because CJK fonts alone would blow the size budget.
 4. **UTF-8 end to end.** SSIDs, unit names from the Daikin app, and translated copy can all be Chinese or Japanese. The firmware must not truncate a string in the middle of a multi-byte character.
 5. **English by default**, switching to Traditional Chinese or Japanese from the phone's language (below).

@@ -46,7 +46,7 @@ DEFAULT_OUT = ROOT / "web" / "dist"
 # sent from flash, so its size costs no RAM, only flash and load time.
 LIMIT = 131072
 # Concatenated in this order inside one function scope.
-JS_FILES = ("core.js", "views.js", "setup.js", "settings.js", "main.js")
+JS_FILES = ("core.js", "views.js", "setup.js", "settings.js", "usage.js", "main.js")
 
 # String lookups: t('key'), T(), tl(); tn('key', n) / Tn(), which pick
 # key0 (when present) or the plural form's key (key1, keyN, keyFew...) by

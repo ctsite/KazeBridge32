@@ -20,6 +20,7 @@
 #include "kb_ota.h"
 #include "kb_platform.h"
 #include "kb_settings.h"
+#include "kb_usage.h"
 #include "kb_web_priv.h"
 
 static void add_num(cJSON *o, const char *name, float v)
@@ -419,6 +420,11 @@ cJSON *json_info(const web_ctx_t *ctx)
     cJSON_AddBoolToObject(o, "admin_set", auth_admin_set());
     cJSON_AddBoolToObject(o, "logged_in", ctx->session);
     cJSON_AddItemToObject(o, "integrations", integrations_json(true, ctx->session));
+    // The question about usage statistics is for the bridge's owner, at home.
+    cJSON *usage = ctx->session && !ctx->hotspot ? kb_usage_info_json() : NULL;
+    if (usage) {
+        cJSON_AddItemToObject(o, "usage", usage);
+    }
     return o;
 }
 

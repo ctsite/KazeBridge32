@@ -40,6 +40,7 @@ All of these are written. DSIOT adapters, Panasonic, Hitachi, Mitsubishi Heavy I
 | `config/` | sdkconfig defaults per build, and the build options in `user_config.h` |
 | `web/` | Source of the setup and settings UI, built into one gzipped HTML file |
 | `i18n/` | The languages and text of the UI and the website, as data ([i18n/README.md](i18n/README.md)) |
+| `relay/` | The Cloudflare Worker that passes usage statistics on ([what and when](docs/usage-statistics.md)) |
 | `tools/` | Build and release helpers |
 | `test/` | Host-side tests, device fixtures and settings fixtures |
 | `docs/` | Specifications, developer docs and the user guide ([index](docs/README.md)) |
@@ -71,6 +72,10 @@ python3 tools/mock_server.py        # the web UI against a mock API
 The host tests compile cJSON from `managed_components/` (a firmware build fetches it; `CJSON_DIR` names another copy) and ESP-IDF's AES from `$IDF_PATH` (default: the pinned ESP-IDF under `~/esp`); the rest of the SDK isn't needed, and CI checks out only ESP-IDF's `components/mbedtls`.
 
 Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT presets, your own update server) are configured in `config/user_config.h`, Tasmota style; see [custom builds](docs/guide/custom-builds.md).
+
+## Privacy
+
+The bridge shares anonymous usage statistics only after you agree on its settings page, and you can turn that off on Bridge Information at any time. A version you built yourself asks in the same way. What a report contains, and what the website records if you allow it, is on the [privacy page](https://kazebridge32.ctsite.cc/privacy/).
 
 ## Related projects
 

@@ -210,9 +210,10 @@ a.r.lnk { text-decoration: none; }
 button.alert { width: 100%; border: 0; text-align: left; }
 .alert .sub { color: var(--sub); }
 .alert .tx { flex: 1; }
-.alert.wr { flex-wrap: wrap; }
-.alert.wr .tx { flex: 1 1 180px; }
-.alert.wr .pill { margin-left: auto; }
+/* Its button goes below the text where it has no room beside it. */
+.wr { flex-wrap: wrap; }
+.wr .tx { flex: 1 1 180px; }
+.wr .pill { margin-left: auto; }
 .alert.g { background: var(--okbg); font-weight: 600; font-size: 15px; align-items: center; }
 .alert.g svg { color: var(--ok); }
 .alert b { display: block; font-size: 15px; color: var(--bad); margin-bottom: 4px; }

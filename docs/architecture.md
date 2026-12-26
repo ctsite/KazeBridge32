@@ -14,6 +14,7 @@ main/              app_main: boot sequence and wiring between components
 components/        one ESP-IDF component per responsibility (below)
 web/               web UI source, built into one gzipped HTML file
 i18n/              the languages and UI strings of the web UI and the site, as data
+relay/             the Cloudflare Worker for usage statistics
 tools/             SDK setup, build, build options, web bundle, site and release helpers
 test/              host-side tests, device fixtures and settings fixtures
 docs/              specifications, developer docs, and the user guide
@@ -58,12 +59,13 @@ Release images are signed by the release workflow in `.github/workflows/`, with 
 | `kb_matter` | Matter Aggregator: one bridged endpoint per unit (only in images with Matter) | `kb_core`, `kb_net`, `kb_settings` |
 | `kb_mqtt` | Tasmota-style topics, Home Assistant discovery | `kb_core`, `kb_net`, `kb_settings` |
 | `kb_ota` | Release check for its own build's asset, download and upload into the OTA slot, chip, flash-size, integrity and signature checks, Official Versions Only, post-update self-test, rollback | `kb_core`, `kb_net`, `kb_settings` |
-| `kb_web` | HTTP server on port 80, the embedded UI, REST API, WebSocket push, admin sessions | `kb_core`, `kb_settings`, `kb_log`, `kb_net`, `kb_mqtt`, `kb_ota` |
+| `kb_usage` | Usage statistics: the owner's choice, and one report a day to the project's relay once they agreed | `kb_core`, `kb_net`, `kb_settings`, `kb_ota`, `kb_mqtt` |
+| `kb_web` | HTTP server on port 80, the embedded UI, REST API, WebSocket push, admin sessions | `kb_core`, `kb_settings`, `kb_log`, `kb_net`, `kb_mqtt`, `kb_ota`, `kb_usage` |
 | `kb_button` | Button handling: 10-second hold clears the admin password and returns the IP address settings to automatic | `kb_settings` |
 
 The column lists project components only, from each component's `CMakeLists.txt`. `kb_web` reaches HomeKit and Matter through `kb_core`'s platform interface (`kb_platform.h`), never directly. `main/` wires the rest together: it registers the integrations and platforms, and hands `kb_button` the function that ends the web sessions.
 
-Each component directory has a README with its scope. Specs: [setup-flow.md](setup-flow.md), [settings-page.md](settings-page.md), [daikin-protocols.md](daikin-protocols.md), [panasonic-protocols.md](panasonic-protocols.md), [comfort-cloud-protocols.md](comfort-cloud-protocols.md), [hitachi-protocols.md](hitachi-protocols.md), [aircloud-protocols.md](aircloud-protocols.md), [exosite-protocols.md](exosite-protocols.md), [mhi-wfrac-protocols.md](mhi-wfrac-protocols.md), [echonet-protocols.md](echonet-protocols.md), [airmon-protocols.md](airmon-protocols.md), [dyson-protocols.md](dyson-protocols.md), [mitsubishi-electric-protocols.md](mitsubishi-electric-protocols.md), [mitsubishi-comfort-protocols.md](mitsubishi-comfort-protocols.md), [homekit-matter.md](homekit-matter.md), [mqtt.md](mqtt.md), [firmware-update.md](firmware-update.md), [http-api.md](http-api.md).
+Each component directory has a README with its scope. Specs: [setup-flow.md](setup-flow.md), [settings-page.md](settings-page.md), [daikin-protocols.md](daikin-protocols.md), [panasonic-protocols.md](panasonic-protocols.md), [comfort-cloud-protocols.md](comfort-cloud-protocols.md), [hitachi-protocols.md](hitachi-protocols.md), [aircloud-protocols.md](aircloud-protocols.md), [exosite-protocols.md](exosite-protocols.md), [mhi-wfrac-protocols.md](mhi-wfrac-protocols.md), [echonet-protocols.md](echonet-protocols.md), [airmon-protocols.md](airmon-protocols.md), [dyson-protocols.md](dyson-protocols.md), [mitsubishi-electric-protocols.md](mitsubishi-electric-protocols.md), [mitsubishi-comfort-protocols.md](mitsubishi-comfort-protocols.md), [homekit-matter.md](homekit-matter.md), [mqtt.md](mqtt.md), [firmware-update.md](firmware-update.md), [usage-statistics.md](usage-statistics.md), [http-api.md](http-api.md).
 
 ## Data flow
 
@@ -182,6 +184,7 @@ A bridge offers every feature when its RAM and flash are enough for them, and a 
 9. `kb_core` starts: a unit whose integration or kind this image lacks is marked unsupported, signed-in accounts start their sessions, and each supported unit gets its task.
 10. The chosen platform starts (`kb_homekit` or `kb_matter`, never both), if one has been chosen. `kb_mqtt` starts its task only when MQTT is enabled (or once it is enabled later). `kb_button` reads the button from a timer.
 11. On a trial image, the OTA self-test starts. It passes once Wi-Fi is up and the expected units answer (see [firmware-update.md](firmware-update.md)).
+12. `kb_usage` finds out in a task of its own whether the project signed this image, which [usage statistics](usage-statistics.md) tell, and sets its timer.
 
 ## Wi-Fi and setup (`kb_net`)
 
@@ -207,7 +210,7 @@ A bridge offers every feature when its RAM and flash are enough for them, and a 
 - One JSON document per area and per unit, stored in NVS: `net` (Wi-Fi network, hostname, static IPv4 address), `setup` (setup progress), `plat` (platform and ID counters), `ui` (UI language and time zone: the zone's name, its POSIX rule, and the UTC offset older versions read), `admin` (admin password hash, or `declined` when the person chose to go without one), `mqtt`, `ota` (the update channel), `u00`, `u01`… (one per unit), `a_<integration>` (an account sign-in) and `t_<integration>` (that account's tokens). Components load a document as a parsed tree, change their own keys, and save the tree; none of them touches NVS keys directly.
 - Secrets: the Wi-Fi password, adapter keys and passwords, account passwords and the MQTT password are stored, but the API never returns them. The admin password is stored only as a salted PBKDF2-SHA256 hash (mbedTLS). Account tokens are left out of settings backups, because signing in again gets new ones.
 - Pairing codes (HomeKit setup code and setup ID; Matter passcode, discriminator and salt) live in their own `fctry` partition. There is no factory provisioning: the firmware makes them the first time each platform starts (HomeKit's also when its pairing code is first asked for) and writes them there. Settings resets, backups and restores never touch them; only erasing the flash makes new ones. The roadmap lists this as a proposed default ([roadmap.md](roadmap.md)).
-- System records (start count, the reason for a deliberate restart, the units an update's self-test waits for) live in their own NVS namespace, outside the settings and the backups.
+- System records (start count, the reason for a deliberate restart, the units an update's self-test waits for, the choice about [usage statistics](usage-statistics.md#the-choice) with its random number) live in their own NVS namespace, outside the settings and the backups.
 
 ### Compatibility across versions
 
@@ -270,3 +273,4 @@ Some adapters speak TLS as it was a decade ago. mbedTLS 4 (ESP-IDF 6, from 0.7.0
 - **Without a password.** The person may decline the password, after a warning, and only from the home network. Every request from the home network then counts as signed in, and none from the hotspot, which anyone nearby can join. With no cookie to rely on, the bridge checks that each API request's `Host` header names the bridge, so a web page that rebinds its own domain name to the bridge's address can't use the API. 0.1.0 doesn't know the `declined` key, so going back to it asks for a password ([compatibility](#compatibility-across-versions)).
 - The admin password can be reset only with physical access (the 10-second button hold). The hold clears the password, or the choice to go without one, and returns the IP address settings to automatic, so a static address that doesn't fit the network can be undone; everything else is kept.
 - Network firmware updates are signature-checked unless the owner switches that off ([firmware-update.md](firmware-update.md#official-versions-only)). Serial flashing stays open (see the licence note in [firmware-update.md](firmware-update.md#licence-note-gpl-30)).
+- **Nothing leaves the home for statistics unless the owner agreed**, and the image holds no secret of the statistics service ([usage-statistics.md](usage-statistics.md)).

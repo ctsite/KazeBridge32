@@ -218,7 +218,7 @@ V.status = function () {
     (none ? '' : '<button type="button" class="pill pri" data-a="nav" data-v="#add" aria-label="' + T('addDevices') + '">' + ic('plus', 16) + T('addShort') + '</button>') + '</div>' +
     (adm() === 'set' ? '' : '<div class="alert w wr"><span class="warn">' + ic('lock', 22) + '</span><span class="tx">' + T('noPwAlert') +
       '</span><button type="button" class="pill" data-a="setPw">' + T('setPw') + '</button></div>') +
-    accountAlerts() + '<div class="hd hl"><span>' + T(allAc ? 'unitsHd' : 'unitsHdAny') + '</span><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
+    accountAlerts() + usCard() + '<div class="hd hl"><span>' + T(allAc ? 'unitsHd' : 'unitsHdAny') + '</span><span class="live"><span class="dot' + (S.wsUp ? ' on' : '') + '"></span>' +
     T(S.wsUp ? 'live' : 'notLive') + '</span></div>';
   if (!b) return h + card(skel(t('loading'), 3), 't0');
   h += (none ? card('<div class="hero">' + kindIcon(allAc ? 'climate' : 'fan', 40) + '</div><h2>' + T('noUnits') + '</h2><p class="lead">' + T('noUnitsLead') + '</p>' +
@@ -682,7 +682,7 @@ function settings() {
       T('tzHd') + '</label><select id="tzz" data-i="v">' + zones() + '</select></div>'), 't0'),
       btn(t('save'), 'tzSave', {cls: 'sm', off: S.busy.tz || (v.tza ? z.auto : !z.auto && v.tzz === z.name)}));
   }
-  return h;
+  return h + usSettings();
 }
 A.hnDef = function () { S.v.hn = S.net.default_hostname; };
 A.hnSave = function () { saveHost(S.v.hn, '#info', saved); };

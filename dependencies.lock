@@ -128,6 +128,6 @@ direct_dependencies:
 - espressif/mqtt
 - espressif/qrcode
 - idf
-manifest_hash: eefc7d4bb7f30c56ae5182c504ab14b8adf46660b14304d431e4b0384785de47
+manifest_hash: dcd2b98fa8ac21aa76f2a7a1fbb6671292ccf521799a43b9ac62807687dcca2c
 target: esp32s3
 version: 3.0.0

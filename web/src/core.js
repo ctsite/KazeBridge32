@@ -260,9 +260,10 @@ function draw() {
   // A sheet's step is told by its title.
   var title = document.getElementById('sh-t'), says = title ? title.textContent : '';
   if (S.scr !== lastScr) {
-    // Move focus to the new screen's title, except on the first screen.
-    var h = app.querySelector('.main h1');
-    if (h && lastScr && lastScr !== 'boot' && lastScr !== 'offline') h.focus();
+    // Move focus to the new screen's title, except on the first screen; to
+    // the sheet's, when one opened with it.
+    var h = title || app.querySelector('.main h1');
+    if (h && (title || lastScr && lastScr !== 'boot' && lastScr !== 'offline')) h.focus();
     lastScr = S.scr;
     window.scrollTo(0, 0);
   } else if (title && !S.focusId && (S.sheet !== lastSheet || says !== lastHead)) {

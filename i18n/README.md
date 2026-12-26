@@ -31,7 +31,7 @@ python3 tools/mock_server.py --i18n /path/outside/the/repo
 
 Then pick it in the language menu.
 
-**Size is the real limit.** The page carries every table built into it and must stay within 64 KB gzipped (see [web-ui.md](../docs/web-ui.md#size-budget-notes)). A language costs about 6–7 KB. `python3 tools/i18n.py stats` shows what each one adds.
+**Size is the real limit.** The page carries every table built into it and must stay within 128 KB gzipped (see [web-ui.md](../docs/web-ui.md#size-budget-notes)). A language costs about 6–7 KB. `python3 tools/i18n.py stats` shows what each one adds.
 
 A custom build can leave languages out to make the page smaller: `KB_UI_LANGUAGES` in `config/user_config.h` lists the codes to build in, and `KB_UI_DEFAULT_LANGUAGE` the one the page falls back to ([custom builds](../docs/guide/custom-builds.md)). The firmware build passes them to `tools/build_web.py --langs` and `--default-lang`. This folder still holds every language; only that build's page leaves the others out. Official images build in all of them.
 

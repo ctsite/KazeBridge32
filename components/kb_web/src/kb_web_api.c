@@ -20,6 +20,7 @@
 #include "kb_ota.h"
 #include "kb_platform.h"
 #include "kb_settings.h"
+#include "kb_usage.h"
 #include "kb_web_priv.h"
 #include "sdkconfig.h"
 
@@ -1159,6 +1160,39 @@ static esp_err_t post_firmware_check(web_ctx_t *ctx)
     return web_json(ctx->req, 200, result);
 }
 
+// ---- Usage statistics --------------------------------------------------------
+
+static esp_err_t get_usage(web_ctx_t *ctx)
+{
+    if (ctx->hotspot) {
+        return web_error(ctx->req, 403, "home_network_only");
+    }
+    cJSON *o = kb_usage_json();
+    return o ? web_json(ctx->req, 200, o) : web_error(ctx->req, 404, "not_found");
+}
+
+// {"share": true|false}, or {"seen": true} once the page has asked.
+static esp_err_t put_usage(web_ctx_t *ctx)
+{
+    if (ctx->hotspot) {
+        return web_error(ctx->req, 403, "home_network_only");
+    }
+    cJSON *b = web_read_json(ctx->req);
+    const cJSON *share = cJSON_GetObjectItemCaseSensitive(b, "share");
+    const bool seen = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(b, "seen"));
+    const int want = cJSON_IsBool(share) ? cJSON_IsTrue(share) : -1;
+    const bool good = share ? want >= 0 : seen;
+    cJSON_Delete(b);
+    if (!good) {
+        return bad(ctx);
+    }
+    const esp_err_t err = kb_usage_set(want, seen);
+    if (err == ESP_ERR_NOT_SUPPORTED) {
+        return web_error(ctx->req, 404, "not_found");
+    }
+    return err == ESP_OK ? get_usage(ctx) : web_error(ctx->req, 500, "storage");
+}
+
 // {"version"}, optional: the release whose notes the page showed.
 static esp_err_t post_firmware_install(web_ctx_t *ctx)
 {
@@ -1511,6 +1545,8 @@ static const route_t ROUTES[] = {
     {HTTP_POST, "firmware/check", ACC_SESSION, post_firmware_check},
     {HTTP_POST, "firmware/install", ACC_SESSION, post_firmware_install},
     {HTTP_POST, "firmware/upload", ACC_SESSION, post_firmware_upload},
+    {HTTP_GET, "usage", ACC_SESSION, get_usage},
+    {HTTP_PUT, "usage", ACC_SESSION, put_usage},
     {HTTP_POST, "backup", ACC_SESSION, post_backup},
     {HTTP_POST, "restore/check", ACC_SESSION, post_restore_check},
     {HTTP_POST, "restore", ACC_SESSION, post_restore},

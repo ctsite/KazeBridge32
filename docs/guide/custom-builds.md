@@ -36,6 +36,7 @@ The official images carry every brand, both smart home platforms and every UI la
 | `KB_OTA_BETA_URL` | the site's `beta.json` | A second address of the same shape. When set, the Firmware tab offers a Beta channel next to Stable (`KB_OTA_URL`); `""` offers Stable only |
 | `KB_OTA_CA_FILE` | `""` | The CA certificate of an update server with a self-signed certificate |
 | `KB_OTA_BUILD` | `""` | The `<build>` part of the asset name the bridge looks for; `""` means the chip, or `esp32-4mb` |
+| `KB_USAGE_URL` | this project's relay | Where a bridge sends usage statistics after its owner agreed. `""` leaves the feature out. Your own address makes your builds report there. See [Usage statistics](#usage-statistics) |
 | `KB_FIRMWARE_NAME` | `""` | The name reported to the web installer, which offers an update without erasing only when it matches its manifest |
 | `KB_SIGNING_KEY` | `""` | A private key to sign your images with. Most builds need none. See [Signing](#signing) |
 | `KB_MQTT_CA_FILE` | `""` | The CA certificate of an MQTT broker with a self-signed certificate. With it, only brokers that CA signed are accepted |
@@ -95,6 +96,15 @@ espsecure.py generate_signing_key --version 2 --scheme rsa3072 my_s3_c6_key.pem 
 - For a server with a self-signed certificate, set `KB_OTA_CA_FILE` to the CA certificate that signed it, or to the server's own certificate. It is trusted for the hosts in `KB_OTA_URL` and `KB_OTA_BETA_URL` only; a redirect to another host is checked against the public certificate authorities.
 - The Firmware tab names the source: `github.com/<owner>/<repo>` for GitHub, otherwise the server's host and folder, without the file name.
 - `KB_OTA_BETA_URL` adds a Beta channel, chosen on the Firmware tab. A beta must still be newer than the running version, so switching back to Stable offers nothing until a stable release passes the beta.
+
+## Usage statistics
+
+Like an official version, a build of your own asks once whether the bridge may share anonymous usage statistics ([what is sent](../usage-statistics.md)), and sends nothing without a yes. Its reports say that it isn't an official version. The answer stays on the bridge: if you gave it with an official version, your own build doesn't ask again.
+
+- For a build that never asks, set `KB_USAGE_URL` to `""`.
+- To collect statistics of your own, deploy the relay in [`relay/usage/`](../../relay/usage/) to a Cloudflare account of yours, give it your own Google Analytics secrets, and set `KB_USAGE_URL` to its address. A yes given to this project isn't a yes to you: on a bridge that already shares, your build sends nothing until somebody turns on **Share Usage Statistics** on Bridge Information.
+- If you publish builds for other people, change `KB_USAGE_URL` to your own relay or to `""`. Left as it is, their bridges report to this project.
+- The website's analytics are separate: `GA_ID` in `tools/build_site.py`, `""` for none.
 
 ## Checking a build
 

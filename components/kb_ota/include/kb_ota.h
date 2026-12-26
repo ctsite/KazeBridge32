@@ -32,11 +32,18 @@ void kb_ota_boot(void);
 // Once the network and the units are running: starts the self-test
 // when this image is on trial.
 void kb_ota_self_test_start(void);
+// This image is on trial and its self-test hasn't passed yet.
+bool kb_ota_on_trial(void);
 
 const char *kb_ota_chip_name(void);   // "ESP32", "ESP32-S3", "ESP32-C6"
 const char *kb_ota_chip_slug(void);   // "esp32", "esp32s3", "esp32c6"
 const char *kb_ota_build_name(void);  // "esp32-4mb", or the chip slug
 const char *kb_ota_version(void);
+const char *kb_ota_channel(void);     // "stable" or "beta", the chosen channel
+// Whether the project signed the running image: 1 yes, 0 no, -1 when there
+// was no memory to check it (ask again later). The first call reads the
+// whole image, about a second; keep it off the web server's task.
+int kb_ota_official(void);
 
 cJSON *kb_ota_firmware_json(void);    // GET /api/firmware
 cJSON *kb_ota_progress_json(void);    // "ota" in /api/firmware and the event

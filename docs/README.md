@@ -14,6 +14,7 @@ What the product does, screen by screen and behaviour by behaviour.
 - [HomeKit and Matter](homekit-matter.md)
 - [MQTT](mqtt.md)
 - [Firmware install and updates](firmware-update.md)
+- [Usage statistics](usage-statistics.md): what a bridge reports once its owner agreed, and where it goes
 
 ## Developer documentation
 

@@ -21,6 +21,7 @@
 #include "kb_platform.h"
 #include "kb_settings.h"
 #include "kb_settings_doc.h"
+#include "kb_usage.h"
 #include "kb_web.h"
 #include "sdkconfig.h"
 
@@ -320,6 +321,7 @@ void app_main(void)
     kb_mqtt_start();
     kb_button_start(on_button_reset);
     kb_ota_self_test_start();
+    kb_usage_start();
     ESP_LOGI(TAG, "Started; setup %s; %u bytes free, largest block %u", done ? "finished" : "not finished",
              (unsigned)heap_caps_get_free_size(MEM_CAPS), (unsigned)heap_caps_get_largest_free_block(MEM_CAPS));
     const esp_timer_create_args_t t = {.callback = report_failed_allocs, .name = "kb_mem"};

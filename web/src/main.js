@@ -103,6 +103,7 @@ function hashRoute() {
   var arg = p[1] ? decodeURIComponent(p[1]) : null;
   if (s === 'unit' && !arg) s = 'status';
   go(s, arg);
+  usAuto();
 }
 function nav(h) {
   if (location.hash === h) hashRoute(); else location.hash = h;

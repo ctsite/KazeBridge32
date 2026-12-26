@@ -114,6 +114,11 @@ static const char *channel(void)
     return otar_channel(v, BETA_OFFERED);
 }
 
+const char *kb_ota_channel(void)
+{
+    return channel();
+}
+
 static const char *release_url(void)
 {
     return strcmp(channel(), "beta") == 0 ? KB_CFG_OTA_BETA_URL : KB_CFG_OTA_URL;
@@ -143,20 +148,25 @@ static bool signed_only(void)
     return on;
 }
 
-// Whether the running image is somebody's own build: not signed by the
-// project. Looked up once, since it means reading the whole image.
-static bool own_build(void)
+// Looked up once, since it means reading the whole image.
+int kb_ota_official(void)
 {
-    static int8_t own = -1;
-    if (own < 0) {
+    static int8_t official = -1;
+    if (official < 0) {
         const esp_partition_t *run = esp_ota_get_running_partition();
         const slot_image_t is = slot_inspect(run, run->size);
         if (is == SLOT_UNCHECKED) {
-            return false; // asked again next time
+            return -1; // asked again next time
         }
-        own = is != SLOT_OFFICIAL;
+        official = is == SLOT_OFFICIAL;
     }
-    return own;
+    return official;
+}
+
+// Whether the running image is known to be somebody's own build.
+static bool own_build(void)
+{
+    return kb_ota_official() == 0;
 }
 
 static bool same_host(const char *a, const char *b)
@@ -438,6 +448,11 @@ void kb_ota_boot(void)
             strlcpy(s.previous, d.version, sizeof(s.previous));
         }
     }
+}
+
+bool kb_ota_on_trial(void)
+{
+    return s.trial;
 }
 
 static bool units_back(const char *ids)

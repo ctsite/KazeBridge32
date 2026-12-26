@@ -88,6 +88,8 @@ OPTIONS = {
     "KB_OTA_BUILD": ("str", "CONFIG_KB_OTA_BUILD", ""),
     "KB_FIRMWARE_NAME": ("str", "CONFIG_KB_FIRMWARE_NAME", ""),
     "KB_SIGNING_KEY": ("str", None, None),  # signing_lines()
+    # Usage statistics
+    "KB_USAGE_URL": ("str", None, None),
     # MQTT
     "KB_MQTT_CA_FILE": ("str", None, None),
     # First-boot presets
@@ -259,6 +261,9 @@ def check_values(v, langs_path=LANGUAGES):
     beta = v["KB_OTA_BETA_URL"]
     if beta and (not re.match(r"^https?://[^\s/]+(/\S*)?$", beta) or len(beta) > 200):
         raise ConfigError("KB_OTA_BETA_URL must be \"\" or an http:// or https:// address of at most 200 characters")
+    usage = v["KB_USAGE_URL"]
+    if usage and (not re.match(r"^https?://[^\s/]+(/\S*)?$", usage) or len(usage) > 200):
+        raise ConfigError("KB_USAGE_URL must be \"\" or an http:// or https:// address of at most 200 characters")
     if v["KB_OTA_CA_FILE"] and not url.startswith("https://"):
         raise ConfigError("KB_OTA_CA_FILE is for an https:// KB_OTA_URL")
     if v["KB_OTA_BUILD"] and not re.match(r"^[a-z0-9][a-z0-9-]{0,23}$", v["KB_OTA_BUILD"]):
@@ -522,8 +527,8 @@ def generate(out, sdkconfig=None, v=None, files=None, target=None, root=ROOT):
             h.append("#define %s %s" % (name, c_string(v[key])))
         else:
             h.append("#define %s %d" % (name, v[key]))
-    # Whether each channel is the project's own, from which a bridge running
-    # somebody's own build may go back to an official version.
+    # Whether each address is the project's own: a bridge running somebody's
+    # own build may go back to an official version from its channels.
     official = read_defines(DEFAULTS, defaults=True)
     for key, name in (("KB_OTA_URL", "OTA_OFFICIAL"), ("KB_OTA_BETA_URL", "OTA_BETA_OFFICIAL")):
         h.append("#define KB_CFG_%s %d" % (name, bool(v[key]) and v[key] == official[key]))
@@ -579,6 +584,8 @@ def selftest():
         expect('#undef KB_OTA_BETA_URL\n#define KB_OTA_BETA_URL "https://ota.example/kb/beta.json"\n', True,
                lambda g: g["KB_OTA_BETA_URL"] == "https://ota.example/kb/beta.json")
         expect('#undef KB_OTA_BETA_URL\n#define KB_OTA_BETA_URL "beta.json"\n', False)
+        expect('#undef KB_USAGE_URL\n#define KB_USAGE_URL ""\n', True, lambda g: g["KB_USAGE_URL"] == "")
+        expect('#undef KB_USAGE_URL\n#define KB_USAGE_URL "usage.example/v1"\n', False)
         expect('/* #undef KB_INT_DAIKIN\n#define KB_INT_DAIKIN 0 */\n', True, lambda g: g["KB_INT_DAIKIN"] == 1)
         expect("".join("#undef %s\n#define %s 0\n" % (k, k) for k in OPTIONS if k.startswith("KB_INT_")),
                False)  # no brand left

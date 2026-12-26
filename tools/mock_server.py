@@ -80,6 +80,10 @@ SCENARIOS = {
     "command": (["ok", "ignored"], "unit controls: applied after a moment, or accepted but never confirmed by the unit"),
     "power": (["steady", "brownouts"], "the bridge's power: steady, or three low-voltage restarts since it was connected"),
     "ws": (["on", "off"], "live updates over /api/ws, or refused so the page falls back to polling"),
+    "usage": (["ask", "unanswered", "on", "off", "checking", "none"],
+              "usage statistics: never asked, asked but not answered, on, off, the bridge still finding out who "
+              "signed its image (for 15 s), or a build without them"),
+    "usage_save": (["ok", "fail"], "saving the choice about usage statistics"),
     "tls_slots": (["4", "3"], "TLS slots of a full bridge; with 3, the connection limit (signed-in Hitachi and Exosite "
                   "accounts, MQTT over TLS) is reached with two of them"),
 }
@@ -210,6 +214,7 @@ class Bridge:
         self.channel = "stable"
         self.signed_only = True
         self.own = sc["build"] == "own"
+        self.usage_reset()
         self.scan = {"scanning": False, "networks": []}
         self.hostname = HOSTNAME
         self.ipv4 = {"mode": "dhcp", "ip": "", "netmask": "", "gateway": "", "dns": ""}
@@ -549,6 +554,36 @@ class Bridge:
                 return u
         return None
 
+    # Usage statistics (docs/usage-statistics.md): nothing leaves this mock.
+    def usage_reset(self):
+        pick = self.sc["usage"]
+        self.usage = {"share": {"on": True, "off": False}.get(pick), "seen": pick in ("unanswered", "on", "off")}
+        self.usage_id = "1804289383.846930886" if pick == "on" else None
+        self.usage_sent = int(now()) - 7200 if pick == "on" else None
+        self.usage_ready_at = now() + (15 if pick == "checking" else 0)
+
+    def usage_info(self):
+        if self.sc["usage"] == "none":
+            return None
+        return dict(self.usage) if now() >= self.usage_ready_at else {"ready": False}
+
+    def usage_view(self):
+        groups = {}
+        for u in self.units:
+            if u.get("supported", True):
+                g = groups.setdefault((u["integration"], u.get("kind", "climate")), [0, 0])
+                g[0] += 1
+                g[1] += bool(u.get("cloud"))
+        report = {
+            "schema": 1, "report": "daily", "id": self.usage_id, "firmware": self.version,
+            "official": self.sc["build"] == "official", "build": "esp32",
+            "channel": self.channel, "edition": "reduced" if self.reduced() else "full", "psram": not self.reduced(),
+            "platform": self.platform or "none", "paired": self.controllers() > 0, "mqtt": self.mqtt["state"] != "off",
+            "units": sum(g[0] for g in groups.values()),
+            "groups": [{"brand": b, "kind": k, "units": n, "cloud_units": c} for (b, k), (n, c) in sorted(groups.items())],
+        }
+        return dict(self.usage, host="kazebridge32.ctsite.cc", last_sent=self.usage_sent, report=report)
+
     def info(self, via, logged_in):
         ints = []
         for g in self.integrations:
@@ -567,7 +602,9 @@ class Bridge:
         # After setup the bridge stays on its saved network while it tries
         # another one, and when that fails.
         joined = self.wifi["phase"] == "joined" or (self.mode == "normal" and self.net_ssid)
+        usage = self.usage_info() if logged_in and via == "home" else None
         return {
+            **({"usage": usage} if usage else {}),
             "name": "KazeBridge32", "bridge_id": BRIDGE_ID, "hostname": self.hostname + ".local",
             "ip": self.home_ip() if joined else None,
             "hotspot": "KazeBridge32-%s" % BRIDGE_ID if self.mode == "setup" or via == "hotspot" else None,
@@ -1047,6 +1084,8 @@ class Handler(BaseHTTPRequestHandler):
             b.sc.update(changes)
             if {"mode", "admin", "integrations", "platforms"} & set(changes):
                 b.reset()
+            elif "usage" in changes:
+                b.usage_reset()
         print("mock: scenario %s" % fmt_scenario(b.sc))
         return self.send(200, {"scenario": b.sc, "choices": {k: v[0] for k, v in SCENARIOS.items()}})
 
@@ -1998,6 +2037,42 @@ class Handler(BaseHTTPRequestHandler):
             b.emit({"type": "mqtt", "state": m["state"], "error": m["error"]})
         later(1.6, done)
         self.send(202, {})
+
+    # ---- usage statistics ------------------------------------------------------------
+
+    def need_usage(self):
+        if not self.need("admin"):
+            return False
+        if self.via() != "home":
+            self.err(403, "home_network_only")
+            return False
+        u = self.b.usage_info()
+        if not u or "ready" in u:
+            self.err(404, "not_found")
+            return False
+        return True
+
+    def get_api_usage(self):
+        if self.need_usage():
+            self.send(200, self.b.usage_view())
+
+    def put_api_usage(self):
+        b = self.b
+        if not self.need_usage():
+            return
+        d = self.json_body() or {}
+        share = d.get("share")
+        if not (isinstance(share, bool) if "share" in d else d.get("seen") is True):
+            return self.err(400, "bad_request")
+        if b.sc["usage_save"] == "fail" and "share" in d:
+            return self.err(500, "storage")
+        b.usage["seen"] = True
+        if "share" in d and share is not b.usage["share"]:
+            b.usage["share"] = share
+            b.usage_id = "%d.%d" % (random.randint(1, 2**31 - 1), random.randint(1, 2**31 - 1)) if share else None
+            b.usage_sent = None
+            b.log("I", "cloud", "Usage statistics turned %s" % ("on" if share else "off"))
+        self.send(200, b.usage_view())
 
     # ---- firmware ------------------------------------------------------------------
 

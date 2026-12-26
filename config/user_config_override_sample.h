@@ -41,6 +41,12 @@
 // #undef  KB_SIGNING_KEY
 // #define KB_SIGNING_KEY "/path/to/my_signing_key.pem"
 
+// Usage statistics to a relay of your own (relay/usage/), or "" for none
+// at all: then the settings page never asks.
+//
+// #undef  KB_USAGE_URL
+// #define KB_USAGE_URL "https://usage.example.net/usage/v1"
+
 // Skip the setup hotspot: join this network on first boot.
 //
 // #undef  KB_WIFI_SSID

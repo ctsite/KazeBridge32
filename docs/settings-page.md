@@ -17,6 +17,8 @@ Title "Status", with **Add** at its right. It opens **Add Devices**, which runs 
 
 An account the bridge can no longer sign in to puts an alert above the list: "Sign in to <brand> again: its devices reached through the cloud aren't answering." Tapping it opens the sign-in sheet.
 
+While nobody has answered whether the bridge may share [usage statistics](#usage-statistics), a card above the list says "Help improve KazeBridge32" with a **Choose** button. It goes away with the answer.
+
 **Air conditioners** (**Devices** when the bridge has other kinds), one row per added unit, each opening its unit detail. The heading has a pulsing **Live** indicator at its right: the page receives updates without reloading. While they are lost it says **Reconnecting…**, and after 5 seconds the other settings pages say so too, at the top. A connection that brought nothing for 70 seconds counts as lost (the bridge sends something every 10).
 
 - The device's mark ([web-ui.md](web-ui.md#look-and-feel)), lit while the unit runs and in warm colours while it heats; grey while it is off, doesn't answer or isn't supported. It replaced a status dot (user's decision, 2026-12-24): what is wrong is said by the facts below.
@@ -56,7 +58,7 @@ The bridge's own settings, then everything about it for troubleshooting and bug 
 
 ### Settings
 
-Cards at the top, each with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password and time zone.
+Cards at the top, each with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password, time zone and usage statistics.
 
 **Name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 letters, digits and hyphens, with capitals kept as typed. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again; when only capitals change, the address is the same and the page stays.
 
@@ -79,6 +81,20 @@ Cards at the top, each with its own "Save" button right under it where it has on
 
 - "Automatic" (the default) follows the time zone of the browser that opens these pages, as during setup. Turning it off shows a list of time zones, each with its current UTC offset, starting with this browser's own.
 - The page turns the chosen zone into a rule with its daylight saving changes (a POSIX `TZ` string such as `<+01>-1<+02>,M3.5.0,M10.5.0/3`), from the browser's own time zone data, so the bridge needs no table of zones and switches to and from daylight saving by itself. A browser that can't list time zones offers only its own.
+
+### Usage statistics
+
+What a report holds, and when one is sent, is in [usage-statistics.md](usage-statistics.md). Images that have no such feature show none of this, and neither does the setup hotspot.
+
+**The question.** A sheet, "Help improve KazeBridge32", opens by itself once, on the first visit to the settings pages after setup or after an update to a version that has it (user's request, 2026-12-26). Later updates or another build don't bring it back. It never opens over another sheet or while an update runs.
+
+- It says what the statistics are for, then shows this bridge's own numbers under "This bridge would send": devices, brands with how many each, version and chip. **See the Whole Report** opens What Is Sent, **Privacy** the site's privacy page in a new tab.
+- A note says what is never in a report, that reports go to Google Analytics through the project's website with a random ID, and that this can be turned off on Bridge Information at any time.
+- **Don't Share** and **Share** stand side by side, equally large, and stay in view on a short screen. Closing the sheet any other way answers nothing: it doesn't open by itself again, and the card on Status stays until there is an answer.
+
+**On Bridge Information**, a card with the switch **Share Usage Statistics**, which works at once, and **What Is Sent**.
+
+**What Is Sent.** The whole report as the bridge would send it now, as text that can be selected; that the project's website passes it on and adds the country, but not the IP address; what the ID is; when the last report was sent; and the link to the privacy page.
 
 ### Information
 
@@ -143,7 +159,7 @@ Buttons:
 - Filters: All, Warnings (warnings and errors), Errors.
 - Pause View / Resume View freezes the list without losing lines. The bridge always keeps its log, and nothing on the page turns logging off, so a problem can always be looked into later (user's request, 2026-12-18); the button's name and the note under the list say that Pause only stops the view.
 - Log lines are always in English, whatever language the page uses, so they are easy to search and paste into an issue. The bridge keeps the latest lines in memory until it restarts: 64 KB with PSRAM, 16 KB without.
-- Tags in use: `boot`, `wifi`, `poll`, `cloud`, `http`, `mqtt`, `hap`, `matter`, `ota`. `cloud` covers account sign-in and cloud connections. Add new tags to this list.
+- Tags in use: `boot`, `wifi`, `poll`, `cloud`, `http`, `mqtt`, `hap`, `matter`, `ota`. `cloud` covers account sign-in, cloud connections and usage statistics. Add new tags to this list.
 
 ## MQTT
 

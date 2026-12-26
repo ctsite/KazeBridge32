@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api'];
+const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -22,9 +22,10 @@ if (!end.test(js)) throw new Error('the page no longer ends with start();');
 function load(routes) {
   const calls = [];
   const store = {};
+  const timers = []; // the long ones, which a test runs itself
   const box = {
     console, Promise, Date, JSON, Math, Intl, encodeURIComponent, calls,
-    setTimeout: (f, ms) => (ms > 3000 ? 0 : setTimeout(f, 0)), clearTimeout: () => {},
+    setTimeout: (f, ms) => (ms > 3000 ? timers.push(f) && 0 : setTimeout(f, 0)), clearTimeout: () => {},
     navigator: {languages: ['en-US'], language: 'en-US'},
     location: {hash: '', href: 'http://bridge/', host: 'bridge', protocol: 'http:', hostname: 'bridge', reload: () => calls.push(['reload'])},
     localStorage: {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; }},
@@ -47,8 +48,8 @@ function load(routes) {
   box.requestAnimationFrame = () => 1; // drawing is asked for by the tests
   vm.runInNewContext(js.replace(end, 'window.T_ = {' + NAMES.map((n) => n + ':' + n).join(',') + '};})();'), box);
   // What start() sets up before the first screen.
-  Object.assign(box.T_.S, {v: {}, show: {}, sel: {}, wifi: {}});
-  return Object.assign({calls, document: box.document, location: box.location, sockets: box.sockets}, box.T_);
+  Object.assign(box.T_.S, {v: {}, show: {}, sel: {}, wifi: {}, disc: {candidates: []}});
+  return Object.assign({calls, timers, document: box.document, location: box.location, sockets: box.sockets}, box.T_);
 }
 
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
@@ -755,6 +756,136 @@ function tabIcon() {
   ok(m && !/[#<>]/.test(m[1]), 'escaped as an address');
 }
 
+// Usage statistics: what the page asks, and that only an answer is an answer.
+const REPORT = {schema: 1, report: 'daily', id: null, firmware: '1.0.0', official: true, build: 'esp32s3', channel: 'stable', edition: 'full',
+  psram: true, platform: 'matter', paired: true, mqtt: false, units: 4, groups: [
+    {brand: 'daikin', kind: 'climate', units: 2, cloud_units: 0}, {brand: 'panasonic', kind: 'air_purifier', units: 1, cloud_units: 0},
+    {brand: 'panasonic', kind: 'climate', units: 1, cloud_units: 1}]};
+async function usage() {
+  const at = async (usage, o) => {
+    const p = load(Object.assign({
+      'GET /api/info': () => Object.assign(info(), {via: 'home', chip: 'ESP32-S3', usage: typeof usage === 'function' ? usage() : usage}, o && o.info),
+      'GET /api/status': {bridge: {}, units: []},
+      'GET /api/usage': {share: null, seen: false, host: 'kazebridge32.ctsite.cc', last_sent: null, report: REPORT},
+      'PUT /api/usage': {}
+    }, o && o.routes));
+    await p.boot();
+    await settle();
+    return p;
+  };
+  const puts = (p) => p.calls.filter((c) => c[0] === 'PUT /api/usage').map((c) => c[1]);
+  const answers = (p) => puts(p).filter((b) => 'share' in b);
+  const asks = (p) => !!p.S.sheet && p.S.sheet.k === 'usAsk';
+
+  // The first visit.
+  let p = await at({share: null, seen: false});
+  let h = p.view();
+  ok(asks(p) && h.includes(p.T('usTitle')), 'the first visit asks');
+  ok(JSON.stringify(puts(p)) === '[{"seen":true}]', 'and notes that it did, without an answer');
+  ok(h.includes('Daikin 2, Panasonic 2') && h.includes('1.0.0, ESP32-S3'), 'with what this bridge would send');
+  const row2 = h.slice(h.indexOf('row2 sbar'));
+  ok(row2.indexOf('data-a="usNo"') > 0 && row2.indexOf('data-a="usYes"') > 0 && !/ disabled/.test(row2), 'both answers stand side by side');
+  ok(/href="https:\/\/kazebridge32\.ctsite\.cc\/privacy\/#statistics" target="_blank" rel="noopener"/.test(h), 'the privacy page opens beside it');
+
+  // Closing it is no answer.
+  p.A.close();
+  p.go('status');
+  await settle();
+  p.usAuto();
+  await settle();
+  h = p.view();
+  ok(!p.S.sheet && !answers(p).length, 'closed: nothing is answered, and it does not ask again');
+  ok(buttons(h).includes('usAsk') && h.includes(p.T('usCardSub')), 'the card on Status keeps the question');
+  p.A.usAsk();
+  ok(asks(p) && / disabled/.test(p.view().slice(p.view().indexOf('row2 sbar'))), 'Choose asks again; the answers wait for the numbers');
+  await settle();
+  p.A.usYes();
+  ok(p.view().match(/<button[^>]*data-a="us(Yes|No)"[^>]* disabled/g).length === 2, 'both answers wait while one is saved');
+  await settle();
+  ok(JSON.stringify(answers(p)) === '[{"share":true}]' && !p.S.sheet && p.S.info.usage.share === true, 'Share is saved and closes it');
+  ok(p.S.toast === p.t('usOnToast') && !p.view().includes(p.T('usCardSub')), 'and the card goes');
+
+  p = await at({share: null, seen: false});
+  p.A.usNo();
+  await settle();
+  ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.sheet && p.S.info.usage.share === false, "so is Don't Share");
+
+  // Not saved: nothing counts as agreed.
+  p = await at({share: null, seen: true}, {routes: {'PUT /api/usage': [500, {error: 'storage'}]}});
+  ok(!p.S.sheet && !puts(p).length && p.view().includes(p.T('usCardSub')), 'asked before: only the card');
+  p.A.usAsk();
+  await settle();
+  p.A.usYes();
+  await settle();
+  ok(asks(p) && p.S.info.usage.share === null && p.view().includes(p.T('e.storage')), 'an answer that was not saved says so and stays open');
+
+  // Where there is nothing to ask.
+  for (const [what, u, o] of [['answered yes', {share: true, seen: true}], ['answered no', {share: false, seen: true}], ['an image without it', undefined],
+    ['over the hotspot', {share: null, seen: false}, {via: 'hotspot'}], ['during setup', {share: null, seen: false}, {mode: 'setup', setup_screen: 'discover'}]]) {
+    p = await at(u, {info: o});
+    h = p.view();
+    ok(!p.S.sheet && !p.calls.some((c) => /\/api\/usage/.test(c[0])) && !h.includes(p.T('usCardSub')), what + ': no question');
+    p.S.scr = 'info';
+    p.S.bi = {};
+    ok(p.V.info().includes('id="us-sw"') === what.startsWith('answered'), what + ': the switch on Bridge information ' + (what.startsWith('answered') ? 'is there' : 'is not'));
+  }
+
+  // Never over another sheet, nor on the page of an update.
+  p = await at({share: null, seen: true});
+  p.S.info.usage.seen = false;
+  p.S.sheet = {k: 'ask'};
+  p.usAuto();
+  await settle();
+  ok(p.S.sheet.k === 'ask' && !puts(p).length, 'not over what the person opened');
+  p.S.sheet = null;
+  p.S.fw = {version: '1.0.0', ota: {phase: 'confirm'}};
+  p.usAuto();
+  await settle();
+  ok(!p.S.sheet && !puts(p).length, 'nor while an update runs');
+
+  // Right after a start the bridge doesn't know yet.
+  let u = {ready: false};
+  p = await at(() => u);
+  ok(!p.S.sheet && !puts(p).length && p.timers.length > 0 && !p.view().includes('us-sw'), 'not known yet: nothing shows');
+  u = {share: null, seen: false};
+  p.timers.pop()();
+  await settle();
+  ok(asks(p), 'it asks once the bridge knows');
+
+  // The switch.
+  let stored = 200;
+  p = await at({share: false, seen: true}, {routes: {'PUT /api/usage': () => [stored, {error: 'storage'}]}});
+  p.S.bi = {};
+  const sw = () => (/<button[^>]*id="us-sw"[^>]*>/.exec(p.V.info()) || [''])[0];
+  ok(/aria-checked="false"/.test(sw()) && p.V.info().includes(p.T('usOff')), 'off, and it says that nothing is sent');
+  p.A.usSw();
+  ok(/aria-checked="true"/.test(sw()) && / disabled/.test(sw()), 'on at once, and it waits');
+  await settle();
+  ok(JSON.stringify(answers(p)) === '[{"share":true}]' && p.S.info.usage.share === true && !/ disabled/.test(sw()), 'saved');
+  stored = 500;
+  p.A.usSw();
+  await settle();
+  ok(p.S.info.usage.share === true && /aria-checked="true"/.test(sw()), 'a change that was not saved goes back');
+
+  // The whole report.
+  const shown = (h) => JSON.parse(/<textarea[^>]*>([^<]*)</.exec(h)[1].replace(/&#(\d+);/g, (m, c) => String.fromCharCode(c)));
+  p.A.usWhat();
+  ok(!/<textarea/.test(p.view()), 'the report is read first');
+  await settle();
+  h = p.view();
+  ok(JSON.stringify(shown(h)) === JSON.stringify(Object.assign({}, REPORT, {id: p.t('usIdNone')})), 'the report is shown as it is, and says when it has no number yet');
+  ok(h.includes(p.T('usNotYet')) && buttons(h).includes('close') && !buttons(h).includes('usBack'), 'opened from the switch, it closes');
+  p = await at({share: null, seen: false});
+  p.A.usWhat();
+  h = p.view();
+  ok(shown(h).units === 4 && buttons(h).includes('usBack'), 'opened from the question, it goes back');
+  p.A.usBack();
+  ok(asks(p) && !answers(p).length, 'to the question');
+
+  // Neither the reports nor Analytics are this page's own business.
+  ok(!/googletagmanager|google-analytics\.com|gtag\(|\/usage\/v1/.test(page), 'the page itself talks to nobody but the bridge');
+}
+
 // The two sponsor links, where there is an internet to follow them with.
 function support() {
   const p = load({});
@@ -790,6 +921,7 @@ function support() {
   await officialOnly();
   await comingBack();
   await liveTabs();
+  await usage();
   support();
   callbacks();
   console.log(`page_test: ${passed} passed, ${failed} failed`);
