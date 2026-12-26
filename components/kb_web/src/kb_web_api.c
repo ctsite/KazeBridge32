@@ -114,11 +114,19 @@ static esp_err_t get_info(web_ctx_t *ctx)
     return web_json(ctx->req, 200, json_info(ctx));
 }
 
+// Any website can read this answer, so it says which bridge this is and
+// nothing about the network, the devices or the accounts.
 static esp_err_t get_reach(web_ctx_t *ctx)
 {
     httpd_resp_set_hdr(ctx->req, "Access-Control-Allow-Origin", "*");
+    char name[48];
+    kb_net_hostname(name, sizeof(name));
+    name[strcspn(name, ".")] = '\0'; // without ".local"
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "via", ctx->hotspot ? "hotspot" : "home");
+    cJSON_AddStringToObject(o, "product", "KazeBridge32");
+    cJSON_AddStringToObject(o, "name", name);
+    cJSON_AddStringToObject(o, "version", kb_ota_version());
     return web_json(ctx->req, 200, o);
 }
 

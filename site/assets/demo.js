@@ -657,7 +657,7 @@
     if (!B.loggedIn && !OPEN.test(key)) return err(401, 'unauthorized');
     switch (key) {
       case 'GET /api/info': return ok(info());
-      case 'GET /api/reach': return ok({via: 'home'});
+      case 'GET /api/reach': return ok({via: 'home', product: 'KazeBridge32', name: NET.hostname, version: B.fw.version});
       case 'GET /api/lang': return ok({lang: B.lang});
       case 'PUT /api/lang': B.lang = body && body.lang || null; return ok();
       case 'PUT /api/time':

@@ -1061,7 +1061,8 @@ class Handler(BaseHTTPRequestHandler):
         # Pretend the phone needs a few seconds to switch networks.
         if via == "home" and b.mode == "setup" and now() - b.joined_at < 6:
             via = "hotspot"
-        self.send(200, {"via": via}, headers={"Access-Control-Allow-Origin": "*"})
+        self.send(200, {"via": via, "product": "KazeBridge32", "name": b.hostname, "version": b.version},
+                  headers={"Access-Control-Allow-Origin": "*"})
 
     def get_api_lang(self):
         self.send(200, {"lang": self.b.lang})
