@@ -298,6 +298,12 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Support links | Two links at the end of the Firmware tab, not shown over the hotspot | Asked for by the user; kept out of the way |
 | Website | Google Analytics after a visitor allows it; nothing from Google before. The bar's two answers look alike, and its cookies belong to this host only, so that a changed mind deletes them | The same rule as on the bridge |
 
+## 1.0.1
+
+| Topic | Decision | Why |
+|---|---|---|
+| Support buttons | The two support links on the Firmware tab are outlined buttons side by side, each with its picture, instead of two rows with the address under the text | Asked for by the user (2026-12-26): livelier, and arranged like buttons |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.

@@ -901,6 +901,9 @@ function support() {
     const h = p.V.fw(), n = ['https://tasict.bobaboba.me', 'https://paypal.me/tasict'].filter((u) => h.includes('href="' + u + '" target="_blank" rel="noopener"')).length;
     ok(n === (via === 'home' ? 2 : 0) && h.includes(p.T('supHd')) === (via === 'home'), `${via}: ${n} sponsor links`);
     ok(h.lastIndexOf('data-a="erAsk"') > h.lastIndexOf('paypal'), `${via}: Erase All Settings stays last`);
+    // Each with its picture, drawn in the page and not read out.
+    const pics = (h.match(/rel="noopener"><svg [^>]*aria-hidden="true">/g) || []).length;
+    ok(pics === n && !/<img|url\(/.test(h), `${via}: ${pics} pictures on them, none loaded from elsewhere`);
   }
 }
 

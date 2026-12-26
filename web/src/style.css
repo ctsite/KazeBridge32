@@ -178,6 +178,10 @@ a.r.lnk { text-decoration: none; }
 .ac { display: flex; flex-direction: column; margin-top: 16px; }
 .upl { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
 .upl .b { flex: 1; margin: 0; }
+/* The support buttons: outlined, side by side where both fit on a line */
+.sup { display: flex; flex-wrap: wrap; gap: 10px; }
+.sup .b { flex: 1 1 0; width: auto; min-width: max-content; margin: 0; padding: 0 10px; border: 1.5px solid var(--sep); background: var(--card); color: var(--ink); font-size: 15px; white-space: nowrap; }
+.sup svg { width: 28px; height: 28px; flex: none; border-radius: 6px; }
 
 .sw { position: relative; width: 51px; height: 31px; flex: none; border-radius: 16px; border: 0; padding: 2px; background: var(--fill); display: flex; transition: background .2s; }
 .sw i { width: 27px; height: 27px; border-radius: 14px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform .2s; }

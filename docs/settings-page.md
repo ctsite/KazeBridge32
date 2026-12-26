@@ -221,7 +221,7 @@ Rejected files produce an alert and change nothing:
 
 All end with "X is still running."
 
-**Support KazeBridge32.** Between the settings backup and Erase All Settings, two quiet links to the project's support pages, the same two as on the site (user's request, 2026-12-26). They open in a new tab and carry nothing about the bridge. Not shown over the hotspot, which has no internet.
+**Support KazeBridge32.** Between the settings backup and Erase All Settings, two outlined buttons to the project's support pages, the same two as on the site (user's request, 2026-12-26), each with its picture before the text (user's request the same day, for 1.0.1): the site's cup of boba, and PayPal's mark on a pale tile, so that it can be seen on a dark page. They are the one place where the page shows another company's logo. Side by side where both fit on a line, otherwise one above the other. The pictures are drawn in the page, which loads nothing from elsewhere. They open in a new tab and carry nothing about the bridge. Not shown over the hotspot, which has no internet.
 
 ## Settings backup
 

@@ -1149,9 +1149,7 @@ V.fw = function () {
   h += hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
   if (S.rsrBad) h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' + T('rsrBad') + '</span></div>';
   // The hotspot has no internet to follow a link with.
-  if (S.info.via === 'home') {
-    h += hd(t('supHd')) + card(SUPPORT.map(function (s) { return outLink(t(s[0]), s[1]); }).join(''), 't0') + '<p class="note">' + T('supNote') + '</p>';
-  }
+  if (S.info.via === 'home') h += support();
   return h + card(link(t('erBtn'), 'erAsk', null, 'bd'));
 };
 // Which file to upload: the one of this bridge's build, named as every
