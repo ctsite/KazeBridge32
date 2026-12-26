@@ -277,7 +277,9 @@ Own builds over the network, and a bridge that says which one it is.
 | Going back after a failed self-test | Through the bootloader when the version before isn't signed by the project | ESP-IDF's own function refuses to start such a version, so a failed update would have stayed |
 | Which bridge answers | `/api/reach`, which any website can read, also gives the product, the bridge's name and its version, and nothing else (user's request, 2026-12-26; [http-api.md](http-api.md#common)) | A page that looks for bridges at home could only tell that something answered |
 
-## 1.0.0 (2026-12-26, usage statistics, support links, site analytics)
+## 1.0.0 (2026-12-27, beta 1 on 2026-12-26)
+
+Usage statistics, support links and site analytics.
 
 Decided by the user on 2026-12-26: the project needs to know how many bridges run, with how many devices of which brands, on which versions, and how stable they are.
 
@@ -294,7 +296,7 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | When | Once a day, at once after agreeing, and once after an update | One report per bridge and day keeps the totals simple; updates show the same day |
 | Where the choice is kept | In system records, outside settings and backups | A restore must not copy an ID to another bridge or undo a choice |
 | Support links | Two links at the end of the Firmware tab, not shown over the hotspot | Asked for by the user; kept out of the way |
-| Website | Google Analytics after a visitor allows it; nothing from Google before | The same rule as on the bridge |
+| Website | Google Analytics after a visitor allows it; nothing from Google before. The bar's two answers look alike, and its cookies belong to this host only, so that a changed mind deletes them | The same rule as on the bridge |
 
 ## Open questions
 
