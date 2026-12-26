@@ -291,7 +291,7 @@
     "own_h2": "Own builds",
     "own": [
       "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in `config/user_config_override.h`, Tasmota style ([custom builds]({custom})).",
-      "A bridge that already runs KazeBridge32 can take your build over the network: turn off **Official Versions Only** on its Firmware tab, then upload `build/esp32/kazebridge32.bin`. While your build runs, the same tab offers the official version, so you can go back at any time. The switch comes with 0.10.0, now on the Beta channel: update an official 0.9.1 or earlier to it first, or use USB."
+      "A bridge that already runs KazeBridge32 can take your build over the network: turn off **Official Versions Only** on its Firmware tab, then upload `build/esp32/kazebridge32.bin`. While your build runs, the same tab offers the official version, so you can go back at any time. The switch comes with 0.10.0: update an official 0.9.1 or earlier first, or use USB."
     ],
     "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project; before it opens, the page reads the board with Espressif’s [esptool-js](https://github.com/espressif/esptool-js) {esptool}. Both are served from this site under the Apache License 2.0 ([ESP Web Tools]({license}), [esptool-js]({esptool_license}))."
   },
@@ -580,7 +580,7 @@
     "own_h2": "自行建置",
     "own": [
       "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 `config/user_config_override.h` 設定，和 Tasmota 一樣（[自訂韌體]({custom})）。",
-      "已經在執行 KazeBridge32 的橋接器，可以透過網路安裝自己編譯的版本：在「韌體」分頁關閉「**只安裝官方版本**」，再上傳 `build/esp32/kazebridge32.bin`。執行自己編譯的版本時，同一個分頁會提供官方版本，隨時可以換回來。這個開關從 0.10.0 開始才有，目前在測試版：官方的 0.9.1 和更早的版本請先更新到測試版，或改用 USB 安裝。"
+      "已經在執行 KazeBridge32 的橋接器，可以透過網路安裝自己編譯的版本：在「韌體」分頁關閉「**只安裝官方版本**」，再上傳 `build/esp32/kazebridge32.bin`。執行自己編譯的版本時，同一個分頁會提供官方版本，隨時可以換回來。這個開關從 0.10.0 開始才有：官方的 0.9.1 和更早的版本請先更新，或改用 USB 安裝。"
     ],
     "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}；開啟前，本頁會先用 Espressif 的 [esptool-js](https://github.com/espressif/esptool-js) {esptool} 讀取開發板。兩者皆依 Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）由本網站提供。"
   },
@@ -869,7 +869,7 @@
     "own_h2": "自分のビルド",
     "own": [
       "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく `config/user_config_override.h` で設定します（[カスタムビルド]({custom})）。",
-      "すでに KazeBridge32 が動いているブリッジには、自分のビルドをネットワーク経由でインストールできます。「ファームウェア」タブで「**公式バージョンのみ**」をオフにして、`build/esp32/kazebridge32.bin` をアップロードします。自分のビルドが動いている間は同じタブに公式バージョンが表示され、いつでも戻せます。このスイッチは 0.10.0 からで、今はベータ版にあります。公式の 0.9.1 までのバージョンは、先にベータ版へアップデートするか、USB を使ってください。"
+      "すでに KazeBridge32 が動いているブリッジには、自分のビルドをネットワーク経由でインストールできます。「ファームウェア」タブで「**公式バージョンのみ**」をオフにして、`build/esp32/kazebridge32.bin` をアップロードします。自分のビルドが動いている間は同じタブに公式バージョンが表示され、いつでも戻せます。このスイッチは 0.10.0 からです。公式の 0.9.1 までのバージョンは、先にアップデートするか、USB を使ってください。"
     ],
     "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、開く前に Espressif の [esptool-js](https://github.com/espressif/esptool-js) {esptool} でボードを読み取ります。どちらも Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）に基づいてこのサイトから配信しています。"
   }
