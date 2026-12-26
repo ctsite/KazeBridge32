@@ -28,6 +28,8 @@ struct kb_unit {
 
     kb_change_t pending;
     bool has_pending;
+    int64_t pending_since_ms;     // when the pending change began to wait
+    int64_t send_at_ms;           // when it goes out (kb_change_due)
     struct {
         kb_done_cb cb;
         void *ctx;

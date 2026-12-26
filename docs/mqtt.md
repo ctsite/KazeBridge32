@@ -40,7 +40,7 @@ Payloads follow Tasmota. Command names are case-insensitive. `ON`, `OFF` and `TO
 
 Every other command is answered on `stat/<topic>/<unit>/RESULT`:
 
-- **Accepted:** `{"<Command>": "<payload>"}`, with the command name and the payload as they were sent; the payload is always a string, for example `{"SetTemp": "25.5"}`. Accepted means queued for the unit, merged with other changes that arrive meanwhile. The next `STATE` shows what the unit did.
+- **Accepted:** `{"<Command>": "<payload>"}`, with the command name and the payload as they were sent; the payload is always a string, for example `{"SetTemp": "25.5"}`. Accepted means queued for the unit, merged with other changes that arrive meanwhile; a target temperature or humidity goes out once no newer one came for 1.2 s ([architecture.md](architecture.md#data-flow)). The next `STATE` shows what the unit did.
 - **Refused:** `{"Command": "Error", "Error": "<code>", "Input": "<Command>"}`, where the code is:
   - `bad_value`: the payload doesn't parse, or the unit lacks what the command sets (a setpoint on a unit that isn't a climate unit, a mode it doesn't offer, a fan speed without fan control, a swing axis or target humidity it doesn't have);
   - `unknown_command`: no such command, or a feature command (such as `Econo`) for a feature the unit doesn't have;

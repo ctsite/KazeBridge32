@@ -709,6 +709,7 @@ static void describe_change(const kb_change_t *c, char *out, size_t len)
 
 static void run_command(kb_unit_t *u)
 {
+    wait_gap(u); // first, so that what arrives meanwhile goes out with it
     core_lock();
     kb_change_t chg = u->pending;
     u->has_pending = false;
@@ -726,7 +727,6 @@ static void run_command(kb_unit_t *u)
 
     char what[96];
     describe_change(&chg, what, sizeof(what));
-    wait_gap(u);
     int64_t t0 = core_now_ms();
     esp_err_t err = u->integ->apply(u, u->drv, &cur, &chg);
     int64_t t1 = core_now_ms();
@@ -743,6 +743,7 @@ static void run_command(kb_unit_t *u)
         health_failure(u, err);
     }
     u->next_poll_ms = t1 + (err == ESP_OK ? REPOLL_AFTER_WRITE_MS : 1000);
+    bool quiet = u->has_pending; // a newer change waits: it reports when it is done (run_poll)
     char name[KB_NAME_LEN], error[KB_ERR_LEN], id[KB_ID_LEN];
     strlcpy(name, u->info.name, sizeof(name));
     strlcpy(error, u->info.health.last_error, sizeof(error));
@@ -754,8 +755,10 @@ static void run_command(kb_unit_t *u)
     } else {
         ESP_LOGW(TAG, "%s: command failed (%s): %s", name, what, error);
     }
-    core_emit(KB_EV_STATE, id);
-    core_emit(KB_EV_HEALTH, id);
+    if (!quiet) {
+        core_emit(KB_EV_STATE, id);
+        core_emit(KB_EV_HEALTH, id);
+    }
     for (int i = 0; i < nw; i++) {
         waiters[i].cb(id, err, waiters[i].ctx);
     }
@@ -826,6 +829,10 @@ static void run_poll(kb_unit_t *u)
     strlcpy(error, u->info.health.last_error, sizeof(error));
     strlcpy(id, u->info.id, sizeof(id));
     uint32_t resp = (uint32_t)(t1 - t0);
+    // A change is waiting: what the unit said is about to be out of date, and
+    // passing it on would turn a home app back to the old value. The command
+    // reports the state when it is done.
+    bool quiet = u->has_pending;
     bool log_offline = after == KB_HEALTH_OFFLINE && !u->logged_offline;
     if (after == KB_HEALTH_OFFLINE) {
         u->logged_offline = true;
@@ -846,6 +853,9 @@ static void run_poll(kb_unit_t *u)
         ESP_LOGI(TAG, "%s: polled in %lu ms", name, (unsigned long)resp);
     } else if (before == KB_HEALTH_UNKNOWN) {
         ESP_LOGI(TAG, "%s: first answer in %lu ms", name, (unsigned long)resp);
+    }
+    if (quiet) {
+        return;
     }
     if (state_changed) {
         core_emit(KB_EV_STATE, id);
@@ -984,12 +994,15 @@ static void unit_task(void *arg)
             continue;
         }
         core_lock();
-        bool do_cmd = u->opened && u->has_pending;
-        bool do_poll = u->opened && (u->poll_now || now >= u->next_poll_ms);
+        // No poll while a change waits for its last value: it would only
+        // read the old one.
+        bool waiting = u->opened && u->has_pending;
+        bool do_cmd = waiting && now >= u->send_at_ms;
+        bool do_poll = u->opened && !waiting && (u->poll_now || now >= u->next_poll_ms);
         // Only a unit whose last poll succeeded takes a slot: one that
         // stops answering holds it for one timeout at most.
         bool answering = u->failures == 0;
-        int64_t wake = u->opened ? u->next_poll_ms : u->open_at;
+        int64_t wake = waiting ? u->send_at_ms : u->opened ? u->next_poll_ms : u->open_at;
         core_unlock();
         if (do_cmd) {
             run_command(u);
@@ -1116,12 +1129,20 @@ static void shared_cmd_task(void *arg)
     for (;;) {
         kb_unit_t *pick = NULL;
         bool held = false;
+        int64_t now = core_now_ms();
+        int64_t wake = INT64_MAX; // when the next waiting change is due
         core_lock();
         int n = g_core.n_units;
         for (int k = 0; k < n; k++) {
             int i = (g_core.cmd_next + k) % n;
             kb_unit_t *u = g_core.units[i];
             if (!u->running || !u->opened || !u->has_pending || !u->info.supported) {
+                continue;
+            }
+            if (u->send_at_ms > now) {
+                if (u->send_at_ms < wake) {
+                    wake = u->send_at_ms;
+                }
                 continue;
             }
             if (u->busy) {
@@ -1138,7 +1159,11 @@ static void shared_cmd_task(void *arg)
         core_unlock();
         if (!pick) {
             // A finished poll wakes this task; the timeout is a safety net.
-            ulTaskNotifyTake(pdTRUE, held ? pdMS_TO_TICKS(POLL_SLOT_RETRY_MS) : portMAX_DELAY);
+            int64_t wait = held ? POLL_SLOT_RETRY_MS : INT64_MAX;
+            if (wake != INT64_MAX && wake - now < wait) {
+                wait = wake - now < 10 ? 10 : wake - now;
+            }
+            ulTaskNotifyTake(pdTRUE, wait == INT64_MAX ? portMAX_DELAY : pdMS_TO_TICKS(wait));
             continue;
         }
         run_command(pick);
@@ -1693,12 +1718,15 @@ esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb 
         }
     }
     change = &ch;
+    int64_t now = core_now_ms();
     if (u->has_pending) {
         kb_change_merge(&u->pending, change);
     } else {
         u->pending = *change;
         u->has_pending = true;
+        u->pending_since_ms = now;
     }
+    u->send_at_ms = kb_change_due(&u->pending, u->pending_since_ms, now);
     if (done) {
         if (u->n_waiters < KB_MAX_WAITERS) {
             u->waiters[u->n_waiters].cb = done;

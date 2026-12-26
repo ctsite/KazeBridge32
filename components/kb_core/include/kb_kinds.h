@@ -240,6 +240,18 @@ void kb_change_init(kb_change_t *chg);
 // Merge a later change into an earlier one: the later value wins per field.
 void kb_change_merge(kb_change_t *into, const kb_change_t *later);
 
+// A target temperature or humidity is usually turned through several values,
+// on a page or in a home app, and only the last one is meant. A change of
+// nothing else waits until no newer value came for KB_SETTLE_MS, but
+// KB_SETTLE_MAX_MS at most, so a sender that never stops still gets through.
+#define KB_SETTLE_MS 1200
+#define KB_SETTLE_MAX_MS 3000
+
+// When a change waiting for its unit goes out. first_ms: when it began to
+// wait; last_ms: when it last changed. Anything but those targets (power, a
+// mode, a fan speed) is due at once and takes a waiting target with it.
+int64_t kb_change_due(const kb_change_t *chg, int64_t first_ms, int64_t last_ms);
+
 // Apply a change to a state, as the unit should report it afterwards.
 void kb_state_apply(kb_state_t *st, const kb_change_t *chg);
 

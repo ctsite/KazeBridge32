@@ -302,6 +302,7 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 
 | Topic | Decision | Why |
 |---|---|---|
+| Turning a target | A target temperature or humidity goes to the unit once no newer value came for 1.2 s, and after 3 s at most; everything else goes at once and takes it along. In `kb_core`, so for Apple Home, Matter, MQTT and the page alike; the page's own wait is 0.3 s instead of 0.7 s | Asked for by the user (2026-12-26): turning the temperature sent several values one after another. On a test bridge two taps on the page a second apart were two commands. A first limit of 5 s was too long for the user. Fan speeds don't wait: on the page one is a single press |
 | Support buttons | The two support links on the Firmware tab are outlined buttons side by side, each with its picture, instead of two rows with the address under the text | Asked for by the user (2026-12-26): livelier, and arranged like buttons |
 
 ## Open questions

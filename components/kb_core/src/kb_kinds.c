@@ -270,6 +270,16 @@ void kb_change_merge(kb_change_t *into, const kb_change_t *later)
     into->mask |= later->mask;
 }
 
+int64_t kb_change_due(const kb_change_t *chg, int64_t first_ms, int64_t last_ms)
+{
+    if (chg->mask & ~(uint32_t)(KB_CHG_SETPOINT | KB_CHG_TARGET_HUMIDITY)) {
+        return first_ms;
+    }
+    int64_t quiet = last_ms + KB_SETTLE_MS;
+    int64_t latest = first_ms + KB_SETTLE_MAX_MS;
+    return quiet < latest ? quiet : latest;
+}
+
 void kb_state_apply(kb_state_t *st, const kb_change_t *chg)
 {
     if (chg->mask & KB_CHG_POWER) {

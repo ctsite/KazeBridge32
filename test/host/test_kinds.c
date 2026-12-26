@@ -22,6 +22,24 @@ static void test_merge(void)
     CHECK_INT(a.mode, KB_MODE_COOL);
     CHECK_FLOAT(a.setpoint, 25.5);
 
+    // A target waits for the last of a run of values, but not forever.
+    kb_change_t t;
+    kb_change_init(&t);
+    t.mask = KB_CHG_SETPOINT;
+    CHECK_INT(kb_change_due(&t, 1000, 1000), 1000 + KB_SETTLE_MS);
+    CHECK_INT(kb_change_due(&t, 1000, 2100), 2100 + KB_SETTLE_MS);
+    CHECK_INT(kb_change_due(&t, 1000, 3900), 1000 + KB_SETTLE_MAX_MS);
+    t.mask = KB_CHG_SETPOINT | KB_CHG_TARGET_HUMIDITY;
+    CHECK_INT(kb_change_due(&t, 1000, 1000), 1000 + KB_SETTLE_MS);
+    // Everything else is due at once, and takes a waiting target with it.
+    static const uint32_t now[] = {KB_CHG_POWER, KB_CHG_MODE, KB_CHG_FAN, KB_CHG_SWING_V, KB_CHG_SWING_H, KB_CHG_FEATURES};
+    for (size_t i = 0; i < sizeof(now) / sizeof(now[0]); i++) {
+        t.mask = now[i];
+        CHECK(kb_change_due(&t, 1000, 2000) <= 2000);
+        t.mask = now[i] | KB_CHG_SETPOINT;
+        CHECK(kb_change_due(&t, 1000, 2000) <= 2000);
+    }
+
     kb_change_t f1, f2;
     kb_change_init(&f1);
     kb_change_init(&f2);

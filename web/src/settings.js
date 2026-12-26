@@ -329,8 +329,11 @@ function expire(id) {
   if (p && S.scr === 'unit' && S.arg === id) toast(t('noAck'));
   R();
 }
-// Sends a change at once, or once the taps stop (later), so a run of taps
-// is one request. A request carries every change not sent yet.
+// Sends a change at once, or once the taps stop (later), so a fast run of
+// taps is one request. A request carries every change not sent yet. The
+// bridge itself waits for the last target before it tells the unit
+// (kb_change_due), so this wait is short: a page closed right after a tap
+// has sent it.
 function change(ch, later) {
   var id = S.ud.id, p = S.pend[id] || (S.pend[id] = {v: {}, b: {}, q: {}}), k;
   for (k in ch) {
@@ -342,7 +345,7 @@ function change(ch, later) {
   clearTimeout(p.tm);
   p.tm = setTimeout(function () { expire(id); }, CMD_WAIT);
   clearTimeout(p.db);
-  if (later) p.db = setTimeout(function () { flush(p, id); }, 700); else flush(p, id);
+  if (later) p.db = setTimeout(function () { flush(p, id); }, 300); else flush(p, id);
 }
 function flush(p, id) {
   var b = {}, n = 0, k;

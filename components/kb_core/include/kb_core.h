@@ -138,7 +138,8 @@ bool kb_core_unit_by_aid(uint16_t aid, kb_unit_info_t *out);
 bool kb_core_unit_by_endpoint(uint16_t endpoint, kb_unit_info_t *out);
 
 // Queue a change for a unit. Returns at once; the unit's task merges it
-// with others and writes it. `done` (may be NULL) runs in the unit task
+// with others and writes it, a target temperature or humidity once no newer
+// value follows (kb_change_due). `done` (may be NULL) runs in the unit task
 // with the outcome; it must not block.
 typedef void (*kb_done_cb)(const char *unit_id, esp_err_t result, void *ctx);
 esp_err_t kb_core_command(const char *id, const kb_change_t *change, kb_done_cb done, void *ctx);
