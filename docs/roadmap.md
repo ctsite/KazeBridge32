@@ -263,7 +263,9 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | The version named during the self-test | The one the bridge would go back to. The Firmware tab named the new one | It told people that the bridge would switch back to the version they had just installed |
 | The browser tab's title | The product and the bridge's name, `KazeBridge32 - Hall`, or its ID while it has the name it came with; the product alone when that is the name it was given (user's decisions, 2026-12-25; [web-ui.md](web-ui.md#look-and-feel)). Before, always the ID | With several bridges at home, the tab says which one it is |
 
-## Official Versions Only (2026-12-26)
+## 0.10.0 (2026-12-26, beta 1 and beta 2 the same day)
+
+Own builds over the network, and a bridge that says which one it is.
 
 | Topic | Decision | Why |
 |---|---|---|
@@ -273,6 +275,7 @@ The user's plan (2026-12-23): Panasonic's air conditioners in Japan, as a beta f
 | Back to an official version | Offered over the network at any time while an own build runs, whatever the version number, and only with the project's signature (user's decision, 2026-12-26: as with Tasmota) | An own build often has the same number as the release it came from, or a higher one, and would never have been offered it |
 | Development keys | The build no longer makes any; without a key the images are unsigned | A key nobody chose, in a folder nobody backs up, decided which updates a bridge would ever take |
 | Going back after a failed self-test | Through the bootloader when the version before isn't signed by the project | ESP-IDF's own function refuses to start such a version, so a failed update would have stayed |
+| Which bridge answers | `/api/reach`, which any website can read, also gives the product, the bridge's name and its version, and nothing else (user's request, 2026-12-26; [http-api.md](http-api.md#common)) | A page that looks for bridges at home could only tell that something answered |
 
 ## Open questions
 
