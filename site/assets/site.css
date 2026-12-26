@@ -437,6 +437,7 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
   position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   background: var(--sheet); border-top: 1px solid var(--rule); box-shadow: var(--shadow); font-size: 15px; line-height: 1.55;
 }
+.consent p a { margin-inline-start: .3em; }
 .consent div { display: flex; gap: 10px; margin-top: 12px; }
 .consent .btn { flex: 1; padding-inline: 12px; font-size: 16px; }
 .asks body { padding-bottom: var(--consent, 0); }

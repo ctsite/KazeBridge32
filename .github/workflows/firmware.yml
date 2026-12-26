@@ -206,7 +206,6 @@ jobs:
       # What turns the addresses of a crash into source lines. No later build
       # gives the same file, so each release keeps its own.
       - name: Stage the debug symbols
-        if: inputs.release
         run: |
           version=$(tr -d ' \r\n' < version.txt)
           mkdir -p symbols

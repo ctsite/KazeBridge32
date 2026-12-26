@@ -257,8 +257,8 @@ def consent_bar(t, privacy):
     if not GA_ID:
         return ""
     return """<template id="consent-bar"><section class="consent" aria-label="%s" data-nosnippet>
-  <p>%s <a href="%s#website">%s</a></p>
-  <div><button type="button" class="btn quiet" data-consent="denied">%s</button><button type="button" class="btn" data-consent="granted">%s</button></div>
+  <p>%s<a href="%s#website">%s</a></p>
+  <div><button type="button" class="btn quiet" data-consent="denied">%s</button><button type="button" class="btn quiet" data-consent="granted">%s</button></div>
 </section></template>
 """ % (esc(t["ga_label"]), esc(t["ga_text"]), privacy, esc(t["foot_privacy"]), esc(t["ga_decline"]), esc(t["ga_allow"]))
 

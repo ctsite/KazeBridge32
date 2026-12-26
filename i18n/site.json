@@ -298,22 +298,22 @@
     "ga_text": "To improve this site and the installer, may it count your visit with Google Analytics? It uses cookies. Nothing is sent to Google unless you allow it.",
     "ga_decline": "Decline",
     "ga_allow": "Allow",
-    "foot_analytics": "Analytics choice",
+    "foot_analytics": "Analytics settings",
     "foot_privacy": "Privacy",
     "pv_title": "Privacy: what the bridge and this site send | KazeBridge32",
     "pv_desc": "What a KazeBridge32 bridge and this website send, to whom, and how to stop it. Neither sends statistics unless you agree.",
     "pv_h1": "Privacy",
-    "pv_date": "Last changed on 26 December 2026, with version 1.0.0.",
+    "pv_date": "Last changed on 26 December 2026, for version 1.0.0.",
     "pv_lead": "KazeBridge32 is a small board in your home, and this website. This page says what each of them sends, to whom, and how to stop it. Neither sends anything for statistics unless you say yes.",
     "pv_bridge_h": "The bridge",
     "pv_bridge": [
       "**What stays on the bridge.** Your Wi-Fi password, your adapters’ keys, the admin password and the sign-in details of brand accounts are stored on the bridge. Each is used only where it belongs: on your own network, or to sign in to that brand’s own service. A settings backup contains them, so keep that file somewhere safe.",
       "**Brand services.** A device that can’t be reached on your network is controlled through its maker’s cloud service, with your account, as the maker’s app does. What those services keep is covered by their own privacy policies.",
-      "**Updates and time.** When you open the Firmware page or install an update, the bridge reads from kazebridge32.ctsite.cc. Cloudflare delivers this site and sees the IP address of every request, as with any website. The bridge sets its clock from public time servers (pool.ntp.org and time.google.com). None of these requests says anything about your devices."
+      "**Updates and time.** When you open the Firmware tab or install an update, the bridge reads from kazebridge32.ctsite.cc. Cloudflare delivers this site and sees the IP address of every request, as with any website. The bridge sets its clock from public time servers (pool.ntp.org and time.google.com). None of these requests says anything about your devices."
     ],
     "pv_stats_h": "Usage statistics, only if you agree",
     "pv_stats": [
-      "The settings page of version 1.0.0 and later asks once whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
+      "From version 1.0.0 on, its beta versions included, the settings page asks once whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
       "The numbers are for making the project more stable: they show which versions, boards and devices are in use, and where bridges restart or crash. A report contains:"
     ],
     "pv_stats_list": [
@@ -321,7 +321,7 @@
       "the build and chip of the board, whether the bridge is full or reduced, and whether it has PSRAM;",
       "HomeKit or Matter, whether a controller is paired, and whether MQTT is on;",
       "how many devices the bridge controls, counted by brand and by kind of device, and how many of them are reached through a cloud service;",
-      "how many hours the bridge has been running; how often it restarted since the last report (at first, since you agreed) and why: power, a restart somebody asked for, an update taken back, low voltage, a crash or a hang; how many hours it had run before the last crash, and where in the firmware that was (program addresses, the same on every bridge with that version; a version you built yourself leaves them out);",
+      "how many hours the bridge has been running; how often it restarted since the last report (at first, since you agreed) and why: power, a restart somebody asked for, an update that was rolled back, low voltage, a crash, a hang or something else; how many hours it had run before the last crash, and where in the firmware that was (program addresses, the same on every bridge with that version; a version you built yourself leaves them out);",
       "whether it is the first report, a daily one or the one after an update, and then which version the bridge was updated from;",
       "a random ID, made on the bridge when you agree and used for nothing else."
     ],
@@ -644,30 +644,30 @@
     "ga_text": "為了改善網站和安裝流程，可以用 Google Analytics 統計你的造訪嗎？它會使用 cookie。你同意之前，不會有任何資料送到 Google。",
     "ga_decline": "拒絕",
     "ga_allow": "同意",
-    "foot_analytics": "分析設定",
+    "foot_analytics": "網站分析設定",
     "foot_privacy": "隱私權",
     "pv_title": "隱私權：橋接器和網站送出什麼｜KazeBridge32",
     "pv_desc": "KazeBridge32 橋接器和這個網站各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會送出統計。",
     "pv_h1": "隱私權",
-    "pv_date": "最後修改：2026 年 12 月 26 日，隨 1.0.0 版。",
+    "pv_date": "最後修改：2026 年 12 月 26 日，配合 1.0.0 版。",
     "pv_lead": "KazeBridge32 是放在你家裡的一塊小板子，加上這個網站。這一頁說明兩者各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會為了統計送出任何東西。",
     "pv_bridge_h": "橋接器",
     "pv_bridge": [
       "**留在橋接器上的東西。**Wi-Fi 密碼、網路卡金鑰、管理密碼和廠牌帳號的登入資料都存在橋接器上，只用在該用的地方：你自己的網路，或登入該廠牌自己的服務。設定備份檔裡有這些資料，請妥善保管。",
       "**廠牌的服務。**無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。",
-      "**更新和時間。**打開「韌體」頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。"
+      "**更新和時間。**打開「韌體」分頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。"
     ],
     "pv_stats_h": "使用統計：你同意才送",
     "pv_stats": [
-      "從 1.0.0 版起，設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
+      "從 1.0.0 版起（包含它的測試版），設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
       "這些數字用來讓專案更穩定：看得出大家使用哪些版本、開發板和裝置，以及橋接器在哪些組合上重新啟動或當機。一份報告的內容："
     ],
     "pv_stats_list": [
       "韌體版本、是穩定版還是測試版、是官方版本還是自己編譯的版本，以及更新通道；",
-      "開發板的建置和晶片、橋接器是完整版還是精簡版、有沒有 PSRAM；",
+      "韌體是給哪種開發板和晶片的版本、橋接器是完整版還是精簡版、有沒有 PSRAM；",
       "用 HomeKit 還是 Matter、有沒有配對控制器、MQTT 有沒有開；",
       "橋接器控制幾台裝置，依廠牌和裝置種類計數，以及其中幾台透過雲端服務連線；",
-      "橋接器已經運作幾小時；上次報告之後（第一次則是你同意之後）重新啟動了幾次，以及原因：接上電源、有人要求的重新啟動、退回更新、電壓不足、當機或停止回應；最近一次當機之前運作了幾小時，以及當機發生在韌體的哪個位置（程式裡的位址，同一版韌體都一樣；自己編譯的版本不送這一項）；",
+      "橋接器已經運作幾小時；上次報告之後（第一次則是你同意之後）重新啟動了幾次，以及原因：接上電源、有人要求的重新啟動、退回更新、電壓不足、當機、停止回應或其他原因；最近一次當機之前運作了幾小時，以及當機發生在韌體的哪個位置（程式裡的位址，同一版韌體都一樣；自己編譯的版本不送這一項）；",
       "這是第一份、每天的，還是更新後的報告；更新後的報告會寫是從哪個版本更新來的；",
       "一組隨機編號，在你同意時由橋接器產生，不用在別的地方。"
     ],
@@ -684,10 +684,10 @@
     "pv_site_list": [
       "網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，也可能設定它自己的 cookie 來分辨真人和機器人。",
       "網頁會向 GitHub（api.github.com）詢問專案的星星數和 fork 數，GitHub 會看到這個請求。",
-      "你選的語言和你對分析的回答，記在瀏覽器的本機儲存空間裡。"
+      "你選的語言和你對網站分析的回答，記在瀏覽器的本機儲存空間裡。"
     ],
     "pv_site_ga": [
-      "**如果你在頁面底部選了「同意」，**網頁會從 Google 載入 Google Analytics；Google 會收到每個請求的 IP 位址，依它的說明不會儲存。Analytics 會設定 cookie（`_ga` 和 `_ga_…`，最長保留兩年），用來在你下次造訪時認出同一個瀏覽器，並記錄：你看了哪些頁面、頁面的語言、停留多久，以及你是從哪個網頁來的；你的國家和地區、語言設定、瀏覽器、作業系統和裝置類型；你切換了語言；你點了哪些前往 GitHub、贊助頁面、商店和 App 商店的連結；你點了哪個 App 圖示；你用過示範；以及在安裝程式裡，安裝已開始（Android 上是按了「連線」）、用的是哪個建置和晶片、成功或失敗和錯誤的種類。廣告功能是關閉的。資料保留 14 個月。",
+      "**如果你在頁面底部選了「同意」，**網頁會從 Google 載入 Google Analytics；Google 會收到每個請求的 IP 位址，依它的說明不會儲存。Analytics 會設定 cookie（`_ga` 和 `_ga_…`，最長保留兩年），用來在你下次造訪時認出同一個瀏覽器，並記錄：你看了哪些頁面、頁面的語言、停留多久，以及你是從哪個網頁來的；你的國家和地區、語言設定、瀏覽器、作業系統和裝置類型；你切換了語言；你點了哪些前往 GitHub、贊助頁面、商店和 App 商店的連結；你點了哪個 App 圖示；你用過示範；以及在安裝程式裡，安裝已開始（Android 上是按了「連線」）、裝的是給哪種開發板和晶片的版本、成功或失敗和錯誤的種類。廣告功能是關閉的。資料保留 14 個月。",
       "你隨時可以改變回答：{choice}。每一頁的頁尾都有同一個按鈕。"
     ],
     "pv_site_more": [
@@ -995,17 +995,17 @@
     "pv_title": "プライバシー：ブリッジとサイトが送るもの｜KazeBridge32",
     "pv_desc": "KazeBridge32 のブリッジとこのウェブサイトが、何をどこへ送るのか、どうすれば止められるのか。同意がない限り、統計は送信されません。",
     "pv_h1": "プライバシー",
-    "pv_date": "最終更新：2026 年 12 月 26 日（バージョン 1.0.0）。",
+    "pv_date": "最終更新：2026 年 12 月 26 日（バージョン 1.0.0 向け）。",
     "pv_lead": "KazeBridge32 は、自宅に置く小さなボードと、このウェブサイトです。このページでは、それぞれが何をどこへ送るのか、どうすれば止められるのかを説明します。どちらも、同意がない限り、統計のために何かを送ることはありません。",
     "pv_bridge_h": "ブリッジ",
     "pv_bridge": [
       "**ブリッジに残るもの。**Wi-Fi のパスワード、アダプターのキー、管理者パスワード、ブランドのアカウントのサインイン情報は、ブリッジに保存されます。使われるのは本来の場所だけです。自宅のネットワーク内か、そのブランド自身のサービスへのサインインです。設定のバックアップにはこれらが含まれるので、ファイルは安全な場所に保管してください。",
       "**ブランドのサービス。**自宅のネットワークから届かない機器は、メーカーのアプリと同じように、お使いのアカウントでメーカーのクラウドサービスを通じて操作します。それらのサービスが保持する内容は、各社のプライバシーポリシーに従います。",
-      "**アップデートと時刻。**「ファームウェア」ページを開いたときや、アップデートをインストールするとき、ブリッジは kazebridge32.ctsite.cc に接続します。このサイトは Cloudflare が配信しており、ほかのウェブサイトと同じく、リクエストごとの IP アドレスが Cloudflare に見えます。ブリッジは公開の時刻サーバー（pool.ntp.org と time.google.com）で時計を合わせます。これらのリクエストに、機器に関する情報は含まれません。"
+      "**アップデートと時刻。**「ファームウェア」タブを開いたときや、アップデートをインストールするとき、ブリッジは kazebridge32.ctsite.cc に接続します。このサイトは Cloudflare が配信しており、ほかのウェブサイトと同じく、リクエストごとの IP アドレスが Cloudflare に伝わります。ブリッジは公開の時刻サーバー（pool.ntp.org と time.google.com）で時計を合わせます。これらのリクエストに、機器に関する情報は含まれません。"
     ],
     "pv_stats_h": "利用統計：同意した場合だけ",
     "pv_stats": [
-      "バージョン 1.0.0 以降の設定ページは、ブリッジが利用統計を共有してよいかを一度だけ尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
+      "バージョン 1.0.0 以降（そのベータ版を含む）の設定ページは、ブリッジが利用統計を共有してよいかを一度だけ尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
       "数字はプロジェクトの安定性を高めるために使います。どのバージョン、ボード、機器が使われているか、どの組み合わせで再起動やクラッシュが起きているかが分かります。レポートの内容："
     ],
     "pv_stats_list": [
@@ -1013,13 +1013,13 @@
       "ボードのビルドとチップ、ブリッジが全機能版か機能限定版か、PSRAM の有無",
       "HomeKit か Matter か、コントローラーとペアリング済みか、MQTT がオンか",
       "ブリッジが操作している機器の数（ブランド別・機器の種類別）と、そのうちクラウドサービス経由の台数",
-      "ブリッジの稼働時間、前回のレポート以降（初回は同意してから）の再起動の回数とその理由（電源投入、操作による再起動、アップデートの取り消し、電圧低下、クラッシュ、応答停止）、最後のクラッシュまでの稼働時間（稼働時間はいずれも時間単位）、そのクラッシュがファームウェアのどこで起きたか（プログラム内のアドレス。同じバージョンならどのブリッジでも同じで、自分でビルドしたバージョンでは送りません）",
+      "ブリッジの稼働時間、前回のレポート以降（初回は同意してから）の再起動の回数とその理由（電源投入、操作による再起動、アップデートの取り消し、電圧低下、クラッシュ、応答停止、その他）、最後のクラッシュまでの稼働時間（稼働時間はいずれも時間単位）、そのクラッシュがファームウェアのどこで起きたか（プログラム内のアドレス。同じバージョンならどのブリッジでも同じで、自分でビルドしたバージョンでは送りません）",
       "最初のレポートか、毎日のものか、アップデート後のものか。アップデート後のものには、どのバージョンから更新したか",
       "ランダムな ID。同意したときにブリッジが作り、ほかの目的には使いません"
     ],
     "pv_stats_more": [
       "次のものは決して含まれません：ブリッジのログ、名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・型番・シリアル番号、アカウント名、入力した内容。",
-      "**送信先。**「共有する」を選んだ直後に 1 回、その後は 1 日に 1 回ほど、およびアップデートの後に 1 回、ブリッジは kazebridge32.ctsite.cc 上の小さな中継プログラムにレポートを送ります。中継は Cloudflare 上で動いています。このサイトへのほかのリクエストと同じく、送信元の IP アドレスが Cloudflare に見えます。中継はログを残さず、何も保存しません。送信元の国を加えて、Google のサービスである Google アナリティクスにレポートを渡します。IP アドレスは渡しません。広告機能は使っていません。",
+      "**送信先。**「共有する」を選んだ直後に 1 回、その後は 1 日に 1 回ほど、およびアップデートの後に 1 回、ブリッジは kazebridge32.ctsite.cc 上の小さな中継プログラムにレポートを送ります。中継は Cloudflare 上で動いています。このサイトへのほかのリクエストと同じく、送信元の IP アドレスが Cloudflare に伝わります。中継はログを残さず、何も保存しません。送信元の国を加えて、Google のサービスである Google アナリティクスにレポートを渡します。IP アドレスは渡しません。広告機能は使っていません。",
       "**保存期間。**ID の付いたレポートは、Google アナリティクスに 14 か月間保存されます。その後は合計の数字だけが残ります。",
       "**オフにするには。**「ブリッジ情報」で「利用統計を共有」をオフにします。ブリッジは ID を削除し、それ以降は何も送信しません。「すべての設定を消去」でも同じです。同じページの「送信される内容」で、レポートのすべてを確認できます。",
       "**送信済みのレポートを削除するには。**共有をオフにする前に「送信される内容」から ID をコピーし、[GitHub の issue]({issues}) で知らせてください。その ID の付いたレポートを削除します。issue は公開されます。ID は GitHub の名前と並んで表示されますが、ID からは何も分かりません。",
@@ -1028,8 +1028,8 @@
     "pv_site_h": "このウェブサイト",
     "pv_site": "**許可しない限り、**このサイトはアクセス解析を使わず、Google からは何も読み込みません。外部フォントも使いません。",
     "pv_site_list": [
-      "サイトは Cloudflare が配信しています。リクエストごとの IP アドレスが Cloudflare に見え、人とボットを見分けるために Cloudflare 独自の Cookie が設定されることがあります。",
-      "ページは GitHub（api.github.com）にプロジェクトのスター数とフォーク数を問い合わせます。このリクエストは GitHub に見えます。",
+      "サイトは Cloudflare が配信しています。リクエストごとの IP アドレスが Cloudflare に伝わり、人とボットを見分けるために Cloudflare 独自の Cookie が設定されることがあります。",
+      "ページは GitHub（api.github.com）にプロジェクトのスター数とフォーク数を問い合わせます。GitHub はこのリクエストを受け取ります。",
       "選んだ言語と、アクセス解析についての回答は、ブラウザーのローカルストレージに保存されます。"
     ],
     "pv_site_ga": [

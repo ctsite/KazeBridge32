@@ -65,7 +65,7 @@
   const size = new ResizeObserver(() => {
     if (bar) root.style.setProperty('--consent', (window.innerHeight - bar.getBoundingClientRect().top) + 'px');
   });
-  let opener = null; // the Analytics choice button that brought the bar back
+  let opener = null; // the Analytics settings button that brought the bar back
   function hide() {
     if (!bar) return;
     size.disconnect();
