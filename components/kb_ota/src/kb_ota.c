@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Firmware updates. An image is written to the slot that isn't running;
-// ESP-IDF checks its signature against the project key before the boot
-// slot changes (signed apps, checked on update). The new image boots on
+// Firmware updates. An image is written to the slot that isn't running and
+// inspected there (kb_ota_slot.h) before the boot slot changes: it has to be
+// whole and, unless somebody switched Official Versions Only off, signed by
+// the project. The new image boots on
 // trial and is kept only when its self-test passes: Wi-Fi up, and the
 // units that answered on the local network before the update answer again.
 
@@ -28,6 +29,7 @@
 #include "kb_core.h"
 #include "kb_net.h"
 #include "kb_ota_rules.h"
+#include "kb_ota_slot.h"
 #include "kb_settings.h"
 #include "sdkconfig.h"
 
@@ -53,6 +55,7 @@ static struct {
     kb_ota_phase_t phase;
     int pct;
     char error[20];
+    char detail[16]; // with wrong_chip the image's chip, with wrong_build its flash size
     char version[32];
     bool busy;
     bool trial;
@@ -60,8 +63,10 @@ static struct {
     kb_ota_listener_t listener;
     void *listener_ctx;
 
-    // An upload in progress.
+    // An upload or download in progress.
     const esp_partition_t *part;
+    bool any;   // Official Versions Only was off when it started
+    bool older; // going back from an own build: the version needn't be newer
     esp_ota_handle_t handle;
     bool begun;
     size_t total;
@@ -73,6 +78,7 @@ static struct {
     char latest[32];
     char asset_url[256];
     size_t asset_size; // from release.json; 0 when it doesn't say
+    bool back;         // the way back from an own build, newer or not
 } s;
 
 // ---- Names ---------------------------------------------------------------------
@@ -94,8 +100,8 @@ const char *kb_ota_build_name(void)
 // Beta KB_CFG_OTA_BETA_URL, offered only when a build sets it. A custom
 // server may use its own CA (KB_CFG_OTA_CA_PEM) for itself; anything on
 // another host, such as GitHub's download servers, is checked against the
-// public CAs. Images are verified against the signing key whatever the
-// server, so plain http is allowed too.
+// public CAs. Images are inspected the same way whatever the server, so
+// plain http is allowed too.
 
 #define BETA_OFFERED (KB_CFG_OTA_BETA_URL[0] != '\0')
 
@@ -111,6 +117,46 @@ static const char *channel(void)
 static const char *release_url(void)
 {
     return strcmp(channel(), "beta") == 0 ? KB_CFG_OTA_BETA_URL : KB_CFG_OTA_URL;
+}
+
+// Whether the chosen channel is the project's own, not a custom build's.
+static bool release_official(void)
+{
+    return strcmp(channel(), "beta") == 0 ? KB_CFG_OTA_BETA_OFFICIAL : KB_CFG_OTA_OFFICIAL;
+}
+
+// ---- Official Versions Only --------------------------------------------------------
+//
+// On from the start; off in a build that updates from a server of its own
+// (KB_OTA_URL). Only a choice that differs from the build's own start is
+// stored, so a bridge that comes from a version without the switch, or
+// can't read its settings, has the start of the build it runs.
+
+#define ANY_FIELD "any_image"
+
+static bool signed_only(void)
+{
+    cJSON *doc = kb_settings_load("ota");
+    const cJSON *any = cJSON_GetObjectItemCaseSensitive(doc, ANY_FIELD);
+    const bool on = otar_signed_only(cJSON_IsBool(any) ? cJSON_IsTrue(any) : -1, KB_CFG_OTA_OFFICIAL);
+    cJSON_Delete(doc);
+    return on;
+}
+
+// Whether the running image is somebody's own build: not signed by the
+// project. Looked up once, since it means reading the whole image.
+static bool own_build(void)
+{
+    static int8_t own = -1;
+    if (own < 0) {
+        const esp_partition_t *run = esp_ota_get_running_partition();
+        const slot_image_t is = slot_inspect(run, run->size);
+        if (is == SLOT_UNCHECKED) {
+            return false; // asked again next time
+        }
+        own = is != SLOT_OFFICIAL;
+    }
+    return own;
 }
 
 static bool same_host(const char *a, const char *b)
@@ -200,7 +246,10 @@ static void notify(void)
 static void set_phase(kb_ota_phase_t phase, const char *error)
 {
     s.phase = phase;
-    strlcpy(s.error, error ? error : "", sizeof(s.error));
+    // "wrong_chip ESP32-S3": the code, then what the image is for.
+    const char *space = error ? strchr(error, ' ') : NULL;
+    snprintf(s.error, sizeof(s.error), "%.*s", space ? (int)(space - error) : 19, error ? error : "");
+    strlcpy(s.detail, space ? space + 1 : "", sizeof(s.detail));
     notify();
 }
 
@@ -235,8 +284,34 @@ esp_err_t kb_ota_set_channel(const char *id)
     s.latest[0] = '\0';
     s.asset_url[0] = '\0';
     s.asset_size = 0;
+    s.back = false;
     // A storage failure must not read as "busy".
     return kb_settings_set_str("ota", "channel", id) == ESP_OK ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t kb_ota_set_signed_only(bool on)
+{
+    if (s.busy) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    cJSON *doc = kb_settings_load_obj("ota");
+    if (!doc) {
+        return ESP_FAIL;
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(doc, ANY_FIELD);
+    if (on != otar_signed_only(-1, KB_CFG_OTA_OFFICIAL)) {
+        cJSON_AddBoolToObject(doc, ANY_FIELD, !on);
+    }
+    esp_err_t err = kb_settings_save("ota", doc);
+    cJSON_Delete(doc);
+    if (err != ESP_OK) {
+        return ESP_FAIL;
+    }
+    ESP_LOGW(TAG, "Official Versions Only is %s", on ? "on" : "off: firmware the project didn't sign can be installed");
+    if (s.phase == KB_OTA_REJECTED) {
+        set_phase(KB_OTA_IDLE, NULL); // refused by the rule there was
+    }
+    return ESP_OK;
 }
 
 // ---- JSON ------------------------------------------------------------------------
@@ -255,6 +330,13 @@ cJSON *kb_ota_progress_json(void)
         cJSON_AddStringToObject(o, "error", s.error);
     } else {
         cJSON_AddNullToObject(o, "error");
+    }
+    if (strcmp(s.error, "wrong_chip") == 0) {
+        cJSON_AddStringToObject(o, "image_chip", s.detail);
+        cJSON_AddStringToObject(o, "chip", kb_ota_chip_name());
+    } else if (strcmp(s.error, "wrong_build") == 0) {
+        cJSON_AddStringToObject(o, "image_flash", s.detail);
+        cJSON_AddStringToObject(o, "flash", CONFIG_ESPTOOLPY_FLASHSIZE);
     }
     if (s.version[0]) {
         cJSON_AddStringToObject(o, "version", s.version);
@@ -288,6 +370,7 @@ cJSON *kb_ota_firmware_json(void)
     // The build's part of a release file's name, so the page can say which
     // file to upload.
     cJSON_AddStringToObject(o, "build", kb_ota_build_name());
+    cJSON_AddBoolToObject(o, "signed_only", signed_only());
     cJSON_AddItemToObject(o, "ota", kb_ota_progress_json());
     return o;
 }
@@ -405,7 +488,7 @@ static void self_test_task(void *arg)
              need_wifi && !kb_net_connected() ? "no Wi-Fi" : "units not answering");
     kb_sys_set_restart_reason("rollback");
     vTaskDelay(pdMS_TO_TICKS(500));
-    esp_ota_mark_app_invalid_rollback_and_reboot();
+    slot_go_back();
     vTaskDelete(NULL);
 }
 
@@ -441,16 +524,32 @@ static void restart_soon(void)
     }
 }
 
-// An image ESP-IDF refused after it was written: tell an unsigned one from
-// one whose signature doesn't match, by the length the signature adds.
-static const char *refusal(size_t total)
+// Inspects the image just written to the idle slot, `size` bytes of it, and
+// has it start next. NULL, or the error code of what is wrong with it.
+static const char *take_image(size_t size)
 {
-#if CONFIG_SECURE_SIGNED_APPS_ECDSA_SCHEME
-    bool unsigned_image = total % 16 == 0; // signed: + 68-byte block
-#else
-    bool unsigned_image = total % 4096 != 0; // signed: padded, + 4 KB signature sector
-#endif
-    return unsigned_image ? "unsigned" : "bad_signature";
+    const slot_image_t is = slot_inspect(s.part, size);
+    if (is == SLOT_DAMAGED) {
+        return "damaged";
+    }
+    if (is == SLOT_UNCHECKED) {
+        return "install_failed";
+    }
+    if (is != SLOT_OFFICIAL && !s.any) {
+        return is == SLOT_UNSIGNED ? "unsigned" : "bad_signature";
+    }
+    esp_err_t err = slot_select(s.part);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "The new version can't be started: %s", esp_err_to_name(err));
+        return "install_failed";
+    }
+    if (is == SLOT_OFFICIAL) {
+        ESP_LOGI(TAG, "Signature checked; restarting into %s", s.version);
+    } else {
+        ESP_LOGW(TAG, "Version %s isn't signed by the project; restarting into it, as Official Versions Only is off",
+                 s.version);
+    }
+    return NULL;
 }
 
 // ---- Upload ------------------------------------------------------------------------------
@@ -467,6 +566,7 @@ esp_err_t kb_ota_upload_begin(size_t size, char *err, size_t err_len)
         return ESP_ERR_INVALID_SIZE;
     }
     s.busy = true;
+    s.any = !signed_only();
     s.begun = false;
     s.total = size;
     s.written = 0;
@@ -486,7 +586,7 @@ static esp_err_t reject(char *err, size_t err_len, const char *code, const char 
         strlcpy(err, code, err_len);
     }
     ESP_LOGW(TAG, "Image rejected: %s", err);
-    set_phase(KB_OTA_REJECTED, code);
+    set_phase(KB_OTA_REJECTED, err);
     return ESP_FAIL;
 }
 
@@ -598,16 +698,15 @@ esp_err_t kb_ota_upload_end(char *err, size_t err_len)
         return ESP_FAIL;
     }
     set_phase(KB_OTA_VERIFY, NULL);
-    esp_err_t e = esp_ota_end(s.handle);
+    // All is written. This only closes the transfer, where esp_ota_end would
+    // apply ESP-IDF's rule on signatures instead of ours (kb_ota_slot.h).
+    esp_ota_abort(s.handle);
     s.begun = false;
-    if (e == ESP_OK) {
-        e = esp_ota_set_boot_partition(s.part);
-    }
-    if (e != ESP_OK) {
+    const char *why = take_image(s.total);
+    if (why) {
         s.busy = false;
-        return reject(err, err_len, e == ESP_ERR_OTA_VALIDATE_FAILED ? refusal(s.total) : "not_firmware", NULL);
+        return reject(err, err_len, why, NULL);
     }
-    ESP_LOGI(TAG, "Signature checked; restarting into %s", s.version);
     prepare_restart();
     restart_soon();
     return ESP_OK;
@@ -734,10 +833,13 @@ esp_err_t kb_ota_check(cJSON **result)
     }
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "latest", s.latest);
-    bool newer = kb_version_compare(s.latest, kb_ota_version()) > 0;
-    cJSON_AddBoolToObject(o, "available", newer && s.asset_url[0]);
+    bool newer = kb_version_compare(s.latest, kb_ota_version()) > 0, official = release_official();
+    const otar_offer_t offer = otar_offer(newer, !newer && official && own_build(), official);
+    s.back = offer == OTAR_BACK;
+    cJSON_AddBoolToObject(o, "available", offer != OTAR_NONE && s.asset_url[0]);
     // The page tells an older release from one with no file for this build.
     cJSON_AddBoolToObject(o, "newer", newer);
+    cJSON_AddBoolToObject(o, "back", s.back);
     cJSON *notes = cJSON_AddArrayToObject(o, "notes");
     const char *body = kb_json_str(rel, "body", "");
     // Bullets of the release body ("- " or "* ").
@@ -792,9 +894,10 @@ static void download_task(void *arg)
         if (esp_https_ota_get_img_desc(h, &d) != ESP_OK || strcmp(d.project_name, "kazebridge32") != 0) {
             err = ESP_FAIL;
             fail = "not_firmware";
-        } else if (kb_version_compare(d.version, kb_ota_version()) <= 0) {
+        } else if (!s.older && kb_version_compare(d.version, kb_ota_version()) <= 0) {
             // An older signed image offered as an update is refused, so a
-            // server can't push a bridge back. An uploaded file can.
+            // server can't push a bridge back. An uploaded file can, and so
+            // can the way back from an own build.
             ESP_LOGW(TAG, "Downloaded image %s is not newer than %s", d.version, kb_ota_version());
             err = ESP_FAIL;
             fail = "not_newer";
@@ -817,27 +920,40 @@ static void download_task(void *arg)
     if (err == ESP_OK && !esp_https_ota_is_complete_data_received(h)) {
         err = ESP_FAIL;
     }
-    size_t total = h ? (size_t)esp_https_ota_get_image_len_read(h) : 0;
+    const size_t total = h ? (size_t)esp_https_ota_get_image_len_read(h) : 0;
     if (err == ESP_OK) {
         set_phase(KB_OTA_VERIFY, NULL);
-        err = esp_https_ota_finish(h);
-        h = NULL;
-        if (err == ESP_ERR_OTA_VALIDATE_FAILED) {
-            fail = refusal(total);
-        }
-    } else if (h) {
+    }
+    // After a whole download too, this only closes it: esp_https_ota_finish
+    // would apply ESP-IDF's rule on signatures instead of ours.
+    if (h) {
         esp_https_ota_abort(h);
     }
     if (have_slot) {
         kb_core_tls_release();
     }
     if (err == ESP_OK) {
-        ESP_LOGI(TAG, "Version %s downloaded and its signature checked; restarting", s.version);
-        prepare_restart();
-        restart_soon();
+        // The same checks as an upload's, in the image as it was written.
+        char why[48];
+        const char *bad = NULL;
+        if (esp_partition_read(s.part, 0, s.head, sizeof(s.head)) != ESP_OK) {
+            bad = "install_failed";
+        } else if (check_head(why, sizeof(why)) == ESP_OK) {
+            bad = take_image(total);
+        } else {
+            err = ESP_FAIL; // check_head has said why
+        }
+        if (bad) {
+            err = reject(why, sizeof(why), bad, NULL);
+        }
     } else {
         ESP_LOGW(TAG, "Install failed: %s (%s)", fail, esp_err_to_name(err));
         set_phase(KB_OTA_REJECTED, fail);
+    }
+    if (err == ESP_OK) {
+        prepare_restart();
+        restart_soon();
+    } else {
         s.busy = false;
     }
     free(url);
@@ -861,7 +977,14 @@ esp_err_t kb_ota_install_latest(const char *version)
         ESP_LOGW(TAG, "Not installing: the latest release is %s, not %s", s.latest, version);
         return ESP_ERR_INVALID_VERSION;
     }
+    s.part = esp_ota_get_next_update_partition(NULL);
+    if (!s.part) {
+        return ESP_FAIL;
+    }
     s.busy = true;
+    // The way back leads to an official version, whatever the switch says.
+    s.older = s.back;
+    s.any = !s.back && !signed_only();
     s.pct = 0;
     strlcpy(s.version, s.latest, sizeof(s.version));
     set_phase(KB_OTA_DOWNLOAD, NULL);

@@ -35,8 +35,8 @@
 // #undef  KB_OTA_CA_FILE
 // #define KB_OTA_CA_FILE "my_ca.pem"
 
-// Your own signing key (keep it safe: a bridge accepts updates only signed
-// with the key of the image it runs):
+// Sign the images with a key of your own. Custom builds don't need one: it
+// is for forks that replace the public keys in config/certs/ too.
 //
 // #undef  KB_SIGNING_KEY
 // #define KB_SIGNING_KEY "/path/to/my_signing_key.pem"

@@ -29,7 +29,9 @@ site/              project website (GitHub Pages; English, 繁體中文, 日本�
 - `sdkconfig.defaults.psram` for the 8 MB ESP32 and ESP32-S3 builds, with `.psram.esp32s3` for the S3's octal PSRAM;
 - `user_config.h`, the build options, Tasmota style: which integrations, platforms and UI languages are built in, where updates come from, CA certificates for a self-signed update server or MQTT broker, first-boot presets for Wi-Fi and MQTT, a hotspot password, and limits. It holds the values of the official images. A custom build changes them in `config/user_config_override.h`, which git ignores (`user_config_override_sample.h` is the starting point). `tools/kb_config.py` reads both files when the build is configured and turns them into an sdkconfig fragment, a CMake file and the C header `kb_config_gen.h` (`KB_CFG_*`). See [custom-builds.md](guide/custom-builds.md).
 
-Release images are signed by the release workflow in `.github/workflows/`, with keys kept in repository secrets. There is no factory-data tool: the firmware makes its own pairing codes ([settings](#settings-kb_settings)).
+`config/certs/` holds the project's public signing keys, which every build carries, and extra root certificates.
+
+Release images are signed by the release workflow in `.github/workflows/`, with keys kept in repository secrets; any other build is unsigned unless its builder has a key ([firmware-update.md](firmware-update.md#signing-keys)). There is no factory-data tool: the firmware makes its own pairing codes ([settings](#settings-kb_settings)).
 
 ## Components
 
@@ -55,7 +57,7 @@ Release images are signed by the release workflow in `.github/workflows/`, with 
 | `kb_homekit` | HAP bridge: one bridged accessory per unit | `kb_core`, `kb_net`, `kb_ota`, `kb_settings` |
 | `kb_matter` | Matter Aggregator: one bridged endpoint per unit (only in images with Matter) | `kb_core`, `kb_net`, `kb_settings` |
 | `kb_mqtt` | Tasmota-style topics, Home Assistant discovery | `kb_core`, `kb_net`, `kb_settings` |
-| `kb_ota` | Release check for its own build's asset, download and upload into the OTA slot, chip, flash-size and signature checks, post-update self-test, rollback | `kb_core`, `kb_net`, `kb_settings` |
+| `kb_ota` | Release check for its own build's asset, download and upload into the OTA slot, chip, flash-size, integrity and signature checks, Official Versions Only, post-update self-test, rollback | `kb_core`, `kb_net`, `kb_settings` |
 | `kb_web` | HTTP server on port 80, the embedded UI, REST API, WebSocket push, admin sessions | `kb_core`, `kb_settings`, `kb_log`, `kb_net`, `kb_mqtt`, `kb_ota` |
 | `kb_button` | Button handling: 10-second hold clears the admin password and returns the IP address settings to automatic | `kb_settings` |
 
@@ -267,4 +269,4 @@ Some adapters speak TLS as it was a decade ago. mbedTLS 4 (ESP-IDF 6, from 0.7.0
 - **After setup**, everything that changes state needs an admin session. A visitor on the LAN without the password sees only the password prompt.
 - **Without a password.** The person may decline the password, after a warning, and only from the home network. Every request from the home network then counts as signed in, and none from the hotspot, which anyone nearby can join. With no cookie to rely on, the bridge checks that each API request's `Host` header names the bridge, so a web page that rebinds its own domain name to the bridge's address can't use the API. 0.1.0 doesn't know the `declined` key, so going back to it asks for a password ([compatibility](#compatibility-across-versions)).
 - The admin password can be reset only with physical access (the 10-second button hold). The hold clears the password, or the choice to go without one, and returns the IP address settings to automatic, so a static address that doesn't fit the network can be undone; everything else is kept.
-- Network firmware updates are signature-checked. Serial flashing stays open (see the licence note in [firmware-update.md](firmware-update.md#licence-note-gpl-30)).
+- Network firmware updates are signature-checked unless the owner switches that off ([firmware-update.md](firmware-update.md#official-versions-only)). Serial flashing stays open (see the licence note in [firmware-update.md](firmware-update.md#licence-note-gpl-30)).

@@ -61,6 +61,9 @@ bool kb_ota_busy(void);
 // Stores the update channel ("stable", or "beta" when the build offers it).
 // ESP_ERR_NOT_SUPPORTED for one it doesn't, ESP_ERR_INVALID_STATE while busy.
 esp_err_t kb_ota_set_channel(const char *id);
+// Official Versions Only: images that the project didn't sign are refused.
+// On from the start, off in a build with an update server of its own. ESP_ERR_INVALID_STATE while busy.
+esp_err_t kb_ota_set_signed_only(bool on);
 
 typedef void (*kb_ota_listener_t)(void *ctx);
 void kb_ota_set_listener(kb_ota_listener_t cb, void *ctx);

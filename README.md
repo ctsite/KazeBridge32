@@ -27,7 +27,7 @@ KazeBridge32 is free and open source. To help me test more devices and maintain 
 - **Mitsubishi Electric (United States and Canada).** Air conditioners with the Wi-Fi adapter of the Comfort app or of kumo cloud, with your account: over the local network when the account gives the bridge the adapter's password, otherwise through Mitsubishi's cloud ([protocols](docs/mitsubishi-comfort-protocols.md)). New in 0.8.0, built without a unit or an account: reports are welcome.
 - **Settings pages** at `kazebridge32-xxxx.local` (`xxxx` from the bridge's MAC address, so several bridges can share a network), or at a name you give the bridge: live status of every unit and of the bridge, per-unit connection details, a Tasmota-style information page (firmware and ESP-IDF versions, chip, memory, uptime, last restart reason), and a live log for troubleshooting. They are protected by an admin password, which the bridge's button can reset.
 - **MQTT** with Tasmota-style topics and Home Assistant discovery.
-- **Safe firmware updates** from the project website or an uploaded file. Only signed releases are installed, and a bad update rolls itself back. Settings survive updates and rollbacks in either direction.
+- **Safe firmware updates** from the project website or an uploaded file. Only releases signed by the project are installed unless you switch that off for a build of your own, and a bad update rolls itself back. Settings survive updates and rollbacks in either direction.
 - **English, 繁體中文 and 日本語**, picked from your phone's language.
 
 All of these are written. DSIOT adapters, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), an Exosite dehumidifier and Dyson run on real hardware; BRP069, BRP072C, AirBase and SkyFi adapters, Mitsubishi Electric, Panasonic Comfort Cloud, Hitachi airCloud Go and ECHONET Lite are still untested ([roadmap](docs/roadmap.md)). The device layer is brand-neutral, and one bridge serves every brand at once, so there is no brand to pick when installing. That takes a board with PSRAM; a board without it, and every 4 MB board, runs a reduced bridge for Daikin DSIOT adapters only ([boards](docs/guide/installation.md#boards)). The rule for every brand: the local network first, and a vendor's cloud only where a device offers no local way in or as a fallback when the local path fails, clearly marked as such.
@@ -66,11 +66,11 @@ python3 tools/mock_server.py        # the web UI against a mock API
 | `esp32s3` | ESP32-S3 | 8 MB | HomeKit and Matter |
 | `esp32c6` | ESP32-C6 | 8 MB | HomeKit and Matter |
 
-`tools/build.sh` builds into `build/<variant>` (or `$KB_BUILD_ROOT/<variant>`) and signs the app with a development key it creates in `keys/`, which is never committed. See [tools/README.md](tools/README.md) for the scripts.
+`tools/build.sh` builds into `build/<variant>` (or `$KB_BUILD_ROOT/<variant>`). The app is unsigned unless you have a signing key; to install it over the network, turn off Official Versions Only on the bridge's Firmware tab ([custom builds](docs/guide/custom-builds.md#signing)). See [tools/README.md](tools/README.md) for the scripts.
 
 The host tests compile cJSON from `managed_components/` (a firmware build fetches it; `CJSON_DIR` names another copy) and ESP-IDF's AES from `$IDF_PATH` (default: the pinned ESP-IDF under `~/esp`); the rest of the SDK isn't needed, and CI checks out only ESP-IDF's `components/mbedtls`.
 
-Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT presets, your own update server and signing key) are configured in `config/user_config.h`, Tasmota style; see [custom builds](docs/guide/custom-builds.md).
+Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT presets, your own update server) are configured in `config/user_config.h`, Tasmota style; see [custom builds](docs/guide/custom-builds.md).
 
 ## Related projects
 

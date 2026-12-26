@@ -1,6 +1,6 @@
 # Custom builds
 
-The official images carry every brand, both smart home platforms and every UI language, and update from this project's website. A build of your own can change that, Tasmota style: you change a few lines in one header file, build, and flash over USB.
+The official images carry every brand, both smart home platforms and every UI language, and update from this project's website. A build of your own can change that, Tasmota style: you change a few lines in one header file, build, and flash over USB or upload the file on the bridge's Firmware tab.
 
 ## How it works
 
@@ -37,7 +37,7 @@ The official images carry every brand, both smart home platforms and every UI la
 | `KB_OTA_CA_FILE` | `""` | The CA certificate of an update server with a self-signed certificate |
 | `KB_OTA_BUILD` | `""` | The `<build>` part of the asset name the bridge looks for; `""` means the chip, or `esp32-4mb` |
 | `KB_FIRMWARE_NAME` | `""` | The name reported to the web installer, which offers an update without erasing only when it matches its manifest |
-| `KB_SIGNING_KEY` | `""` | The private key that signs your images. See [Signing](#signing) |
+| `KB_SIGNING_KEY` | `""` | A private key to sign your images with. Most builds need none. See [Signing](#signing) |
 | `KB_MQTT_CA_FILE` | `""` | The CA certificate of an MQTT broker with a self-signed certificate. With it, only brokers that CA signed are accepted |
 | `KB_WIFI_SSID`, `KB_WIFI_PASSWORD` | `""` | First boot only: join this network at once |
 | `KB_MQTT_HOST`, `KB_MQTT_PORT`, `KB_MQTT_TLS`, `KB_MQTT_USER`, `KB_MQTT_PASSWORD`, `KB_MQTT_PREFIX` | empty | First boot only: start with MQTT on and these settings. Port `0` means 1883, or 8883 with TLS. The prefix makes each bridge's device topic `<prefix>_<bridge ID>`, so bridges sharing the build keep apart ([mqtt.md](../mqtt.md#topic-names)) |
@@ -56,10 +56,16 @@ Presets put their passwords into the firmware image and the build directory. Don
 
 ## Signing
 
-The bridge installs updates over the network only when they are signed with the same key as the image it runs. A custom build is signed with your key, so:
+Your build needs no signature. To install it over the network, turn off **Official Versions Only** on the bridge's Firmware tab, then upload `build/<variant>/kazebridge32.bin` with **Upload .bin File**. Make sure where a file comes from while the switch is off: the bridge then checks that an image is whole and made for its board, but not who made it.
 
-- it can't install the official releases, and official images can't install yours;
-- if you lose the key, bridges running your build can only be updated over USB. Back it up.
+- **The version must have the switch.** Up to 0.9.1 bridges take official versions only. Install a later official version first, or flash over USB.
+- **A version that doesn't work goes back by itself**, as with every update.
+- **Back to an official version at any time.** While your build runs, the Firmware tab offers the channel's latest official version, whatever its number. Every build knows the project's public key, so this works with the switch on, too.
+- A bridge that runs a build made before the switch, signed with your own key, goes back over USB.
+
+### A key of your own
+
+With `KB_SIGNING_KEY`, or a key file in `keys/` (`signing_key_ecdsa.pem` or `signing_key_rsa3072.pem`), the images are signed with it. The build never makes a key by itself. On a bridge this changes nothing: Official Versions Only means the project's signature, so an image with yours is still refused while the switch is on. It is of use to a fork that publishes its own releases and replaces the public keys in `config/certs/` ([firmware-update.md](../firmware-update.md#signing-keys)).
 
 Each chip needs its own kind of key: ECDSA P-256 for the classic ESP32, RSA-3072 for the ESP32-S3 and ESP32-C6. The build checks the key against the chip and stops with the command that makes the right kind:
 
@@ -67,8 +73,6 @@ Each chip needs its own kind of key: ECDSA P-256 for the classic ESP32, RSA-3072
 espsecure.py generate_signing_key --version 1 my_esp32_key.pem                    # classic ESP32
 espsecure.py generate_signing_key --version 2 --scheme rsa3072 my_s3_c6_key.pem   # ESP32-S3, ESP32-C6
 ```
-
-With `KB_SIGNING_KEY ""` the build uses `keys/` in the repository, which `tools/build.sh` fills with a development key on the first build.
 
 ## Your own update server
 
@@ -85,8 +89,9 @@ With `KB_SIGNING_KEY ""` the build uses `keys/` in the repository, which `tools/
 ```
 
 - GitHub, Gitea or Forgejo releases work as they are, and so does a static file on any web server. `tools/make_manifest.py release-json` writes such a file for a release.
+- With your own address in `KB_OTA_URL`, **Official Versions Only** starts off, so the bridges take your images, signed or not. Somebody who turns it on gets official versions only, and your images are refused. A bridge where the switch was used before keeps that choice.
 - The bridge installs the asset named `kazebridge32-<version>-<build>.bin`, and only when the version is newer than the one running. Uploading a file on the Firmware tab still installs an older version.
-- A URL starting with `http://` is allowed, and then its downloads may be `http://` too. Images are signature-checked either way, so plain http can at worst hold an update back. With an `https://` URL every download must be https.
+- A URL starting with `http://` is allowed, and then its downloads may be `http://` too. Then anyone who can change the traffic can put firmware of their own on the bridge, since the signature isn't checked while Official Versions Only is off; use it only on a network you trust. With an `https://` URL every download must be https.
 - For a server with a self-signed certificate, set `KB_OTA_CA_FILE` to the CA certificate that signed it, or to the server's own certificate. It is trusted for the hosts in `KB_OTA_URL` and `KB_OTA_BETA_URL` only; a redirect to another host is checked against the public certificate authorities.
 - The Firmware tab names the source: `github.com/<owner>/<repo>` for GitHub, otherwise the server's host and folder, without the file name.
 - `KB_OTA_BETA_URL` adds a Beta channel, chosen on the Firmware tab. A beta must still be newer than the running version, so switching back to Stable offers nothing until a stable release passes the beta.

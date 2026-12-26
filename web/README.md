@@ -44,7 +44,8 @@ Scenarios choose the outcome of each action. Start with `--scenario wifi=no_ip,u
 | `credential` | `ok`, `rejected`, `unreachable` |
 | `account` | `ok`, `rejected`, `unreachable` |
 | `probe` | `found`, `not_found` |
-| `upload` | `auto`, `ok`, `unsigned`, `bad_signature`, `wrong_chip`, `not_firmware`. `auto` decides by content: no `0xE9` first byte is `not_firmware`; the text `UNSIGNED`, `BADSIG` or `CHIP-S3` in the file picks the matching rejection |
+| `upload` | `auto`, `ok`, `unsigned`, `bad_signature`, `damaged`, `install_failed`, `wrong_chip`, `wrong_build`, `not_firmware`. `auto` decides by content: no `0xE9` first byte is `not_firmware`; the text `DAMAGED`, `UNSIGNED`, `BADSIG`, `CHIP-S3` or `FLASH-4MB` in the file picks the matching rejection. With Official Versions Only off, `UNSIGNED` and `BADSIG` install |
+| `build` | `official`, `own`: whether the running version is the project's, or somebody's own build, which may always go back |
 | `update` | `available`, `latest`, `check_failed` |
 | `platforms` | `both`, `homekit` (a 4 MB image without Matter) |
 | `integrations` | `all` (every integration, as official images: Panasonic, Hitachi and Exosite with accounts, and units of other kinds), `daikin` (a Daikin-only custom build) |

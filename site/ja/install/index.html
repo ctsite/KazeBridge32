@@ -115,7 +115,7 @@
     </details>
     <details class="build" id="own">
       <summary><h3>自分のビルド</h3></summary>
-      <p><a href="https://github.com/ctsite/KazeBridge32#building">README</a> のとおりにファームウェアをビルドし、結合イメージを作ります。<code>tools/build.sh esp32 merge-bin</code> で <code>build/esp32/merged-binary.bin</code> ができます。上で <strong>自分のビルド</strong> を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく <code>config/user_config_override.h</code> で設定します（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">カスタムビルド</a>）。</p><p>自分のビルドは自分の鍵で署名されます（鍵は <code>tools/build.sh</code> が作成します）。ブリッジがネットワーク経由でインストールするのは、動作中のファームウェアと同じ鍵で署名されたアップデートだけです。そのため、自分のビルドを動かしているブリッジは公式のアップデートをネットワーク経由でインストールできません（逆も同じです）。公式版に戻すには、ここで公式リリースをインストールしてください。</p>
+      <p><a href="https://github.com/ctsite/KazeBridge32#building">README</a> のとおりにファームウェアをビルドし、結合イメージを作ります。<code>tools/build.sh esp32 merge-bin</code> で <code>build/esp32/merged-binary.bin</code> ができます。上で <strong>自分のビルド</strong> を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく <code>config/user_config_override.h</code> で設定します（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">カスタムビルド</a>）。</p><p>すでに KazeBridge32 が動いているブリッジには、自分のビルドをネットワーク経由でインストールできます。「ファームウェア」タブで<strong>公式バージョンのみインストール</strong>をオフにして、<code>kazebridge32.bin</code> をアップロードします。自分のビルドが動いている間は同じタブに公式バージョンが表示され、いつでも戻せます。0.9.1 までのバージョンにはこのスイッチがないため、USB でインストールしてください。</p>
     </details>
   </section>
 

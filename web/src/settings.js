@@ -1070,7 +1070,8 @@ function urlRow(k, v) {
   return v ? '<div class="r"><span class="k">' + esc(k) + '</span><span class="v url">' + esc(v).replace(/\//g, '/<wbr>') + '</span></div>' : '';
 }
 // What the chosen channel offers: its latest version with that version's
-// notes, whether or not it is newer, and Update only when it is.
+// notes, whether or not it is newer, and Update only when it is. A bridge
+// that runs somebody's own build is offered it even then: the way back.
 function relCard(f, chk) {
   var run = S.busy.chk, h = '<div class="lh"><span>' + T('fwRelHd', {ch: te('ch.', f.channel)}) + '</span>' +
     '<button type="button" class="tl" data-a="fwCheck"' + dis(run) + '>' + (run ? spin(16) + ' ' : '') + T('fwCheckAgain') + '</button></div>';
@@ -1078,16 +1079,33 @@ function relCard(f, chk) {
     return h + card('<div role="status" aria-label="' + T('fwChecking') + '" class="rel"><i class="skl w40"></i><i class="skl"></i><i class="skl w70"></i></div>', 't0');
   }
   if (chk.err) return h + card('<div class="rel"><p class="bad" role="alert">' + esc(chk.err) + '</p></div>', 't0');
-  var same = chk.latest === f.version, tag = chk.available ? 'new' : same ? 'run' : chk.newer ? 'nofile' : 'old';
-  var b = '<div class="rel"><div class="rv"><span class="t1">' + esc(chk.latest) + '</span><span class="bdg ' + (tag === 'new' ? 'bo' : 'bn') + '">' +
+  var same = chk.latest === f.version, tag = chk.available ? (chk.back ? 'back' : 'new') : same ? 'run' : chk.newer ? 'nofile' : 'old';
+  var b = '<div class="rel"><div class="rv"><span class="t1">' + esc(chk.latest) + '</span><span class="bdg ' + (chk.available ? 'bo' : 'bn') + '">' +
     T('fwTag.' + tag) + '</span></div>';
   var notes = chk.notes || [];
   b += notes.length ? '<div class="tips">' + notes.map(function (n) { return '<div>' + esc(n) + '</div>'; }).join('') + '</div>' :
     '<p class="note">' + T('fwNoNotes') + '</p>';
-  if (tag === 'new') b += btn(t('fwUpdate', {v: chk.latest}), 'fwInstall', {cls: 'mt'});
-  else b += '<p class="note">' + T('fwNote.' + tag) + '</p>';
+  if (tag !== 'new') b += '<p class="note">' + T('fwNote.' + tag) + '</p>';
+  if (chk.available) b += btn(t(tag === 'back' ? 'fwBack' : 'fwUpdate', {v: chk.latest}), 'fwInstall', {cls: 'mt'});
   return h + card(b + '</div>', 't0');
 }
+// Whether only the project's own firmware is taken: at once, like every
+// switch outside a form.
+function fwOnly(f, busy) {
+  var on = f.signed_only !== false;
+  return card('<div class="r"><label class="tx" for="fw-only"><span class="t1">' + T('fwOnly') + '</span><span class="t2">' +
+    T(on ? 'fwOnlyOn' : 'fwOnlyOff') + '</span></label>' + sw(on, 'fwOnly', null, null, 'fw-only', busy) + '</div>', 'm16');
+}
+A.fwOnly = function () {
+  var on = S.fw.signed_only === false, was = S.fwRej;
+  S.fw.signed_only = on;
+  S.fwRej = null; // refused by the rule there was
+  api('PUT', '/api/firmware', {signed_only: on}).then(function (r) {
+    if (r.ok) S.fw = r.data;
+    else { S.fw.signed_only = !on; S.fwRej = was; fail(r); }
+    R();
+  });
+};
 V.fw = function () {
   var f = S.fw, h = head(t('fwTitle'));
   if (!f) return h + wait(t('loading'));
@@ -1110,6 +1128,9 @@ V.fw = function () {
   } else {
     // The bridge keeps reporting "done" until the next install; hide it once
     // the person moves on to another check or upload.
+    // Its place stays when it goes, so what follows is not drawn anew and
+    // the switch that clears a refusal keeps the focus.
+    h += '<div>';
     if (ph === 'done' && S.fwAck !== f.version) {
       h += '<div class="alert g">' + ic('tick', 20) + '<span>' + T('fwDone', {v: o.version || f.version}) + '</span></div>';
     }
@@ -1118,11 +1139,11 @@ V.fw = function () {
       h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span><b>' + T('fwRejTitle') + '</b>' + esc(rejText(rej)) +
         '<br><span class="sub">' + T('fwStill', {v: f.version}) + '</span></span></div>';
     }
-    h += relCard(f, chk);
+    h += '</div>' + relCard(f, chk);
     h += '<div class="ac"><div class="upl">' + btn(t('fwUpload'), 'fwPick', {cls: 'b2 sm'}) +
       '<button type="button" class="ib" data-a="fwHelp" aria-label="' + T('fwHelpTitle') + '">' + ic('info', 24) + '</button></div></div>';
   }
-  h += '<p class="note">' + T('fwSigned') + '</p>';
+  h += fwOnly(f, busy);
 
   // Settings backup
   h += hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
@@ -1179,7 +1200,7 @@ function fwAsk(hand) {
 A.fwInstall = function () {
   var c = S.fwChk;
   if (!c || !c.available) return;
-  ask(t('fwConfTitle', {v: c.latest}), t('fwConfLead'), t('fwGo'), 'fwGo');
+  ask(t(c.back ? 'fwBackTitle' : 'fwConfTitle', {v: c.latest}), t('fwConfLead'), t(c.back ? 'fwBackGo' : 'fwGo'), 'fwGo');
   S.sheet.v = c.latest;
 };
 A.fwGo = function () {

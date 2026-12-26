@@ -1121,6 +1121,26 @@ static esp_err_t put_firmware_channel(web_ctx_t *ctx)
     return web_json(ctx->req, 200, kb_ota_firmware_json());
 }
 
+// {"signed_only"}: Official Versions Only.
+static esp_err_t put_firmware(web_ctx_t *ctx)
+{
+    cJSON *b = web_read_json(ctx->req);
+    const cJSON *on = cJSON_GetObjectItemCaseSensitive(b, "signed_only");
+    const bool given = cJSON_IsBool(on), want = cJSON_IsTrue(on);
+    cJSON_Delete(b);
+    if (!given) {
+        return web_error(ctx->req, 400, "bad_request");
+    }
+    esp_err_t err = kb_ota_set_signed_only(want);
+    if (err == ESP_ERR_INVALID_STATE) {
+        return web_error(ctx->req, 409, "busy");
+    }
+    if (err != ESP_OK) {
+        return web_error(ctx->req, 500, "storage");
+    }
+    return web_json(ctx->req, 200, kb_ota_firmware_json());
+}
+
 static esp_err_t post_firmware_check(web_ctx_t *ctx)
 {
     cJSON *result = NULL;
@@ -1478,6 +1498,7 @@ static const route_t ROUTES[] = {
     {HTTP_GET, "mqtt", ACC_SESSION, get_mqtt},
     {HTTP_PUT, "mqtt", ACC_SESSION, put_mqtt},
     {HTTP_GET, "firmware", ACC_SESSION, get_firmware},
+    {HTTP_PUT, "firmware", ACC_SESSION, put_firmware},
     {HTTP_PUT, "firmware/channel", ACC_SESSION, put_firmware_channel},
     {HTTP_POST, "firmware/check", ACC_SESSION, post_firmware_check},
     {HTTP_POST, "firmware/install", ACC_SESSION, post_firmware_install},

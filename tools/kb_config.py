@@ -4,6 +4,7 @@
 
     python3 tools/kb_config.py show
     python3 tools/kb_config.py get NAME
+    python3 tools/kb_config.py signing CHIP
     python3 tools/kb_config.py generate --out DIR [--sdkconfig PATH] [--target CHIP]
     python3 tools/kb_config.py selftest
 
@@ -24,8 +25,11 @@ and, when PATH (the build's sdkconfig) already exists, rewrites the lines
 of the Kconfig-backed options in it, so a changed header always wins over
 an sdkconfig kept from an earlier build. An option set to its "automatic"
 value (0, -1 or "") is removed from that file instead, so the chip's
-default applies again. With --target, a signing key is checked against the
-scheme that chip uses.
+default applies again.
+
+Whether the images are signed is settled here too, at every configure: with
+a private key (KB_SIGNING_KEY, else the chip's file in keys/) they are,
+without one they are not. A key is never made up. `signing` says which.
 
 Standard library only, like the other build tools.
 """
@@ -83,7 +87,7 @@ OPTIONS = {
     "KB_OTA_CA_FILE": ("str", None, None),
     "KB_OTA_BUILD": ("str", "CONFIG_KB_OTA_BUILD", ""),
     "KB_FIRMWARE_NAME": ("str", "CONFIG_KB_FIRMWARE_NAME", ""),
-    "KB_SIGNING_KEY": ("str", "CONFIG_SECURE_BOOT_SIGNING_KEY", ""),
+    "KB_SIGNING_KEY": ("str", None, None),  # signing_lines()
     # MQTT
     "KB_MQTT_CA_FILE": ("str", None, None),
     # First-boot presets
@@ -310,6 +314,10 @@ def config_path(value):
 # The image signing scheme per chip (config/sdkconfig.defaults.<chip>):
 # ECDSA P-256 on the classic ESP32, RSA-3072 on the others.
 ECDSA_TARGETS = ("esp32",)
+KEY_FILES = {"ecdsa": "keys/signing_key_ecdsa.pem", "rsa": "keys/signing_key_rsa3072.pem"}
+# The project's public key. ESP-IDF wants one for the classic ESP32 when it
+# doesn't sign the image itself; every build carries it, see kb_ota_slot.c.
+ECDSA_PUBLIC = CONFIG_DIR / "certs" / "signing_key_ecdsa_public.bin"
 OID_EC = bytes.fromhex("2a8648ce3d0201")        # id-ecPublicKey
 OID_RSA = bytes.fromhex("2a864886f70d010101")   # rsaEncryption
 
@@ -336,10 +344,14 @@ def key_scheme(path):
     return "ecdsa" if OID_EC in der else "rsa" if OID_RSA in der else None
 
 
+def scheme_of(target):
+    return "ecdsa" if target in ECDSA_TARGETS else "rsa"
+
+
 def check_key(v, target):
     if not v["KB_SIGNING_KEY"] or not target:
         return
-    want = "ecdsa" if target in ECDSA_TARGETS else "rsa"
+    want = scheme_of(target)
     got = key_scheme(config_path(v["KB_SIGNING_KEY"]))
     if got != want:
         raise ConfigError("KB_SIGNING_KEY: %s signs with %s, but %s images need %s. Make one with: espsecure.py "
@@ -347,6 +359,38 @@ def check_key(v, target):
                           % (v["KB_SIGNING_KEY"], got or "an unknown scheme", target,
                              "ECDSA P-256" if want == "ecdsa" else "RSA-3072",
                              "--version 1" if want == "ecdsa" else "--version 2 --scheme rsa3072"))
+
+
+def signing_key(v, target, root=ROOT):
+    """The private key that signs the build's images, or None."""
+    if v["KB_SIGNING_KEY"]:
+        return config_path(v["KB_SIGNING_KEY"])
+    p = root / KEY_FILES[scheme_of(target)]
+    return p if p.exists() else None
+
+
+def quoted(sym, val):
+    return '%s="%s"' % (sym, str(val).replace("\\", "\\\\").replace('"', '\\"'))
+
+
+def signing_lines(v, target, root=ROOT):
+    """Sign with the key there is, or build unsigned images without one."""
+    build, key_sym, pub_sym = ("CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES", "CONFIG_SECURE_BOOT_SIGNING_KEY",
+                               "CONFIG_SECURE_BOOT_VERIFICATION_KEY")
+    key = signing_key(v, target, root)
+    if key:
+        return {build: build + "=y", key_sym: quoted(key_sym, key), pub_sym: None}
+    return {build: "# %s is not set" % build, key_sym: None,
+            pub_sym: quoted(pub_sym, ECDSA_PUBLIC) if target in ECDSA_TARGETS else None}
+
+
+def target_of(sdkconfig):
+    """The chip of an existing sdkconfig, else ESP-IDF's own default."""
+    if sdkconfig and Path(sdkconfig).exists():
+        m = re.search(r'^CONFIG_IDF_TARGET="(\w+)"', Path(sdkconfig).read_text(encoding="utf-8"), re.M)
+        if m:
+            return m.group(1)
+    return "esp32"
 
 
 def read_pem(key, value):
@@ -397,9 +441,7 @@ def kconfig_lines(v):
         elif kind == "int":
             lines[sym] = "%s=%d" % (sym, val)
         else:
-            if key == "KB_SIGNING_KEY":
-                val = str(config_path(val))
-            lines[sym] = '%s="%s"' % (sym, val.replace("\\", "\\\\").replace('"', '\\"'))
+            lines[sym] = quoted(sym, val)
     return lines
 
 
@@ -451,12 +493,13 @@ def changed_options(v, defaults=DEFAULTS):
     return [k for k in OPTIONS if v[k] != official.get(k)]
 
 
-def generate(out, sdkconfig=None, v=None, files=None, target=None):
+def generate(out, sdkconfig=None, v=None, files=None, target=None, root=ROOT):
     if v is None:
         v, files = load()
+    target = target or target_of(sdkconfig)
     check_key(v, target)
     out = Path(out)
-    lines = kconfig_lines(v)
+    lines = dict(kconfig_lines(v), **signing_lines(v, target, root))
 
     frag = ["# " + HEAD] + [line for line in lines.values() if line is not None]
     write_if_changed(out / "kb_config.sdkconfig", "\n".join(frag) + "\n")
@@ -479,6 +522,11 @@ def generate(out, sdkconfig=None, v=None, files=None, target=None):
             h.append("#define %s %s" % (name, c_string(v[key])))
         else:
             h.append("#define %s %d" % (name, v[key]))
+    # Whether each channel is the project's own, from which a bridge running
+    # somebody's own build may go back to an official version.
+    official = read_defines(DEFAULTS, defaults=True)
+    for key, name in (("KB_OTA_URL", "OTA_OFFICIAL"), ("KB_OTA_BETA_URL", "OTA_BETA_OFFICIAL")):
+        h.append("#define KB_CFG_%s %d" % (name, bool(v[key]) and v[key] == official[key]))
     # For the boot log: which options a custom build changed (names only).
     h.append("#define KB_CFG_CHANGED %s" % c_string(" ".join(changed_options(v))))
     write_if_changed(out / "kb_config_gen.h", "\n".join(h) + "\n")
@@ -578,6 +626,36 @@ def selftest():
             pass
         else:
             raise AssertionError("an ECDSA key passed for esp32s3")
+
+        # Signed with the key there is, unsigned without one, decided again
+        # each time for an sdkconfig that exists already.
+        def signing(target, value=""):
+            generate(d / "out5", sc, dict(v, KB_SIGNING_KEY=value), files, target, root=d)
+            return sc.read_text(encoding="utf-8")
+
+        text = signing("esp32")
+        assert "# CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES is not set" in text, text
+        assert 'CONFIG_SECURE_BOOT_VERIFICATION_KEY="%s"' % ECDSA_PUBLIC in text and "SIGNING_KEY=" not in text, text
+        text = signing("esp32s3")
+        assert "CONFIG_SECURE_BOOT_VERIFICATION_KEY" not in text and "SIGNED_BINARIES is not set" in text, text
+        (d / "keys").mkdir()
+        (d / KEY_FILES["ecdsa"]).write_text(ec.read_text(encoding="ascii"), encoding="ascii")
+        text = signing("esp32")
+        assert "CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y" in text and "VERIFICATION_KEY" not in text, text
+        assert 'CONFIG_SECURE_BOOT_SIGNING_KEY="%s"' % (d / KEY_FILES["ecdsa"]) in text, text
+        assert "SIGNED_BINARIES is not set" in signing("esp32s3")  # the other scheme's key is still missing
+        assert 'CONFIG_SECURE_BOOT_SIGNING_KEY="%s"' % ec in signing("esp32", str(ec))
+        (d / KEY_FILES["ecdsa"]).unlink()
+        assert "SIGNED_BINARIES is not set" in signing("esp32")
+
+        # The way back to official versions is for the project's own channels.
+        gen = (d / "out5" / "kb_config_gen.h").read_text(encoding="utf-8")
+        assert "#define KB_CFG_OTA_OFFICIAL 1" in gen and "#define KB_CFG_OTA_BETA_OFFICIAL 1" in gen, gen
+        generate(d / "out6", None, dict(v, KB_OTA_URL="https://ota.example/r.json", KB_OTA_BETA_URL=""), files)
+        gen = (d / "out6" / "kb_config_gen.h").read_text(encoding="utf-8")
+        assert "#define KB_CFG_OTA_OFFICIAL 0" in gen and "#define KB_CFG_OTA_BETA_OFFICIAL 0" in gen, gen
+    for name, size in (("signing_key_ecdsa_public.bin", 64), ("signing_key_rsa3072_digest.bin", 32)):
+        assert (CONFIG_DIR / "certs" / name).stat().st_size == size, name
     print("kb_config: selftest passed")
 
 
@@ -590,7 +668,9 @@ def main(argv=None):
     g = sub.add_parser("generate", help="write the build's files (run by CMake)")
     g.add_argument("--out", required=True)
     g.add_argument("--sdkconfig", help="the build's sdkconfig, rewritten when it exists")
-    g.add_argument("--target", help="the chip, to check the signing key's scheme")
+    g.add_argument("--target", help="the chip, which decides the signing scheme")
+    k = sub.add_parser("signing", help="say which key signs the images for a chip")
+    k.add_argument("target")
     sub.add_parser("selftest", help="check the parser and the tracked defaults")
     a = ap.parse_args(argv)
     try:
@@ -601,6 +681,15 @@ def main(argv=None):
             if a.name not in v:
                 raise ConfigError("no option %s" % a.name)
             print(v[a.name])
+        elif a.cmd == "signing":
+            v, _ = load()
+            check_key(v, a.target)
+            key = signing_key(v, a.target)
+            if key:
+                print("Images are signed with %s." % (key.relative_to(ROOT) if key.is_relative_to(ROOT) else key))
+            else:
+                print("No signing key: the images are unsigned. A bridge installs them over the network while\n"
+                      "Official Versions Only is off on its Firmware tab (docs/guide/custom-builds.md#signing).")
         elif a.cmd == "generate":
             generate(a.out, a.sdkconfig, target=a.target)
         else:

@@ -63,8 +63,10 @@ SCENARIOS = {
     "room": (["many", "one"], "how many more devices fit on the bridge, so a larger choice is added in part"),
     "netsearch": (["ok", "failed"], "Daikin's search on the network"),
     "probe": (["found", "not_found", "tls_failed", "not_ready"], "Add by IP Address (a SkyFi adapter, which asks for its password)"),
-    "upload": (["auto", "ok", "unsigned", "bad_signature", "wrong_chip", "wrong_build", "not_firmware"],
+    "upload": (["auto", "ok", "unsigned", "bad_signature", "damaged", "install_failed", "wrong_chip", "wrong_build",
+                "not_firmware"],
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
+    "build": (["official", "own"], "the running version is the project's, or somebody's own build, which may always go back"),
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
     "channels": (["stable", "both"], "update channels offered: Stable only, as official builds now, or Stable and Beta (KB_OTA_BETA_URL)"),
     "size": (["known", "unknown"], "Install: download size known, or not (pct null, as from a server sending chunks)"),
@@ -206,6 +208,8 @@ class Bridge:
         self.slot = "ota_0"
         self.ota = {"phase": "idle", "pct": None, "error": None, "version": None}
         self.channel = "stable"
+        self.signed_only = True
+        self.own = sc["build"] == "own"
         self.scan = {"scanning": False, "networks": []}
         self.hostname = HOSTNAME
         self.ipv4 = {"mode": "dhcp", "ip": "", "netmask": "", "gateway": "", "dns": ""}
@@ -2001,7 +2005,8 @@ class Handler(BaseHTTPRequestHandler):
         chs = self.channels()
         return {"version": b.version, "slot": b.slot, "previous": b.previous,
                 "source": "kazebridge32.ctsite.cc/firmware", "channel": b.channel if b.channel in chs else "stable",
-                "channels": chs, "chip": "ESP32", "build": "esp32", "ota": b.ota}
+                "channels": chs, "chip": "ESP32", "build": "esp32",
+                "signed_only": b.signed_only, "ota": b.ota}
 
     def channels(self):
         return ["stable", "beta"] if self.b.sc["channels"] == "both" else ["stable"]
@@ -2016,6 +2021,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(409, "busy")
         # Kept even when a later scenario offers fewer channels, as the bridge does.
         self.b.channel = d["channel"]
+        self.send(200, self.firmware_view())
+
+    def put_api_firmware(self):
+        if not self.need("admin"):
+            return
+        on = (self.json_body() or {}).get("signed_only")
+        if not isinstance(on, bool):
+            return self.err(400, "bad_request")
+        if self.b.ota["phase"] in ("download", "upload", "verify", "restart", "confirm"):
+            return self.err(409, "busy")
+        self.b.signed_only = on
+        self.b.log("W", "ota", "Official Versions Only is %s" % ("on" if on else "off: firmware the project didn't sign can be installed"))
+        if self.b.ota["phase"] == "rejected":
+            self.b.ota.update(phase="idle", error=None)
         self.send(200, self.firmware_view())
 
     def get_api_firmware(self):
@@ -2034,13 +2053,14 @@ class Handler(BaseHTTPRequestHandler):
         if u == "latest" and ch == "stable":
             latest, notes = self.b.version, []
         newer = version_key(latest) > version_key(self.b.version)
-        self.send(200, {"latest": latest, "available": newer, "newer": newer, "notes": notes})
+        back = self.b.own and not newer
+        self.send(200, {"latest": latest, "available": newer or back, "newer": newer, "back": back, "notes": notes})
 
     def ota_event(self):
         o = self.b.ota
         self.b.emit(dict(o, type="ota"))
 
-    def install(self, version, phase, start_pct=0):
+    def install(self, version, phase, start_pct=0, own=False):
         """Download (or upload) progress, signature check, restart, self-test."""
         b = self.b
 
@@ -2059,7 +2079,7 @@ class Handler(BaseHTTPRequestHandler):
             b.log("I", "ota", "image %s verified, restarting" % version)
 
             def swap():
-                b.previous, b.version = b.version, version
+                b.previous, b.version, b.own = b.version, version, own
                 b.slot = "ota_1" if b.slot == "ota_0" else "ota_0"
                 b.ota.update(phase="confirm")
 
@@ -2081,7 +2101,7 @@ class Handler(BaseHTTPRequestHandler):
         v = (self.json_body() or {}).get("version")
         if v is not None and v != latest:
             return self.err(409, "changed")
-        if version_key(latest) <= version_key(self.b.version):
+        if version_key(latest) <= version_key(self.b.version) and not self.b.own:
             return self.err(502, "check_failed")
         self.b.log("I", "ota", "downloading %s" % latest)
         self.install(latest, "download")
@@ -2093,12 +2113,15 @@ class Handler(BaseHTTPRequestHandler):
         b = self.b
         data = self.body()
         outcome = b.sc["upload"]
+        own = outcome == "auto" and (b"UNSIGNED" in data or b"BADSIG" in data)
         if outcome == "auto":
             if not data or data[0] != 0xE9:
                 outcome = "not_firmware"
-            elif b"UNSIGNED" in data:
+            elif b"DAMAGED" in data:
+                outcome = "damaged"
+            elif b"UNSIGNED" in data and b.signed_only:
                 outcome = "unsigned"
-            elif b"BADSIG" in data:
+            elif b"BADSIG" in data and b.signed_only:
                 outcome = "bad_signature"
             elif b"CHIP-S3" in data:
                 outcome = "wrong_chip"
@@ -2118,7 +2141,7 @@ class Handler(BaseHTTPRequestHandler):
         b.ota.update(phase="restart", version="0.1.1-upload", pct=None, error=None)
 
         def swap():
-            b.previous, b.version = b.version, "0.1.1-upload"
+            b.previous, b.version, b.own = b.version, "0.1.1-upload", own
             b.slot = "ota_1" if b.slot == "ota_0" else "ota_0"
             b.ota.update(phase="confirm")
 

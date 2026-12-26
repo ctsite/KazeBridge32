@@ -50,15 +50,9 @@ all_defaults="$defaults"
 [ "$psram" = 0 ] || all_defaults="$all_defaults;$root/config/sdkconfig.defaults.psram"
 [ -z "$extra" ] || all_defaults="$all_defaults;$root/$extra"
 
-# Development signing keys: generated once, never committed (/keys/ is
-# git-ignored). Release builds are signed in CI with the project key.
-mkdir -p "$root/keys"
-if [ "$target" = esp32 ] && [ ! -f "$root/keys/signing_key_ecdsa.pem" ]; then
-    espsecure.py generate_signing_key --version 1 "$root/keys/signing_key_ecdsa.pem"
-fi
-if [ "$target" != esp32 ] && [ ! -f "$root/keys/signing_key_rsa3072.pem" ]; then
-    espsecure.py generate_signing_key --version 2 --scheme rsa3072 "$root/keys/signing_key_rsa3072.pem"
-fi
+# Signed with the key in keys/ (git-ignored) or KB_SIGNING_KEY, unsigned
+# without one; none is ever generated. Releases are signed in CI.
+python3 "$here/kb_config.py" signing "$target"
 
 build_dir="${KB_BUILD_ROOT:-$root/build}/$variant"
 export KB_WITH_MATTER=$matter

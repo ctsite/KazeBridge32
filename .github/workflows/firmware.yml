@@ -2,9 +2,9 @@
 name: Firmware
 
 # Builds every firmware variant and stages its release assets
-# (tools/make_manifest.py assets). Called by ci.yml, which signs with
-# throwaway development keys, and by release.yml, which signs with the
-# project keys from the repository secrets.
+# (tools/make_manifest.py assets). Called by ci.yml, whose images are
+# unsigned, and by release.yml, which signs with the project keys from the
+# repository secrets.
 on:
   workflow_call:
     inputs:
@@ -126,19 +126,21 @@ jobs:
           cfg="config/sdkconfig.defaults.${VARIANT%-4mb}"
           file=$(sed -n 's/^CONFIG_SECURE_BOOT_SIGNING_KEY="\(.*\)"$/\1/p' "$cfg")
           if grep -q '^CONFIG_SECURE_SIGNED_APPS_ECDSA_SCHEME=y' "$cfg"; then
-            secret=KB_SIGNING_KEY_ECDSA
+            secret=KB_SIGNING_KEY_ECDSA; public=config/certs/signing_key_ecdsa_public.bin
             [ "${VARIANT%-4mb}" = esp32 ] && version=1 || version=2
           elif grep -q '^CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y' "$cfg"; then
-            secret=KB_SIGNING_KEY_RSA3072; version=2
+            secret=KB_SIGNING_KEY_RSA3072; version=2; public=config/certs/signing_key_rsa3072_digest.bin
           else
             echo "::error::$cfg sets no signing scheme"; exit 1
           fi
           [ -n "$file" ] || { echo "::error::$cfg sets no CONFIG_SECURE_BOOT_SIGNING_KEY"; exit 1; }
           echo "Signing: $secret -> $file (signature version $version)"
-          { echo "KB_KEY_FILE=$file"; echo "KB_KEY_SECRET=$secret"; echo "KB_SIGN_VERSION=$version"; } >> "$GITHUB_ENV"
+          { echo "KB_KEY_FILE=$file"; echo "KB_KEY_SECRET=$secret"; echo "KB_SIGN_VERSION=$version"
+            echo "KB_PUBLIC_FILE=$public"; } >> "$GITHUB_ENV"
 
-      # Written before tools/build.sh runs, so it never generates a
-      # development key for a release.
+      # Bridges accept the key whose public half is in config/certs/ and no
+      # other, so a release signed with a different one would leave them all
+      # without updates.
       - name: Project signing key
         if: inputs.release
         env:
@@ -150,12 +152,22 @@ jobs:
             KB_SIGNING_KEY_RSA3072) key="$KEY_RSA3072" ;;
           esac
           if [ -z "${key:-}" ]; then
-            echo "::error::The repository secret $KB_KEY_SECRET is not set. A release is never signed with a development key."
+            echo "::error::The repository secret $KB_KEY_SECRET is not set. A release is never published unsigned."
             exit 1
           fi
           if [ -e "$KB_KEY_FILE" ]; then echo "::error::$KB_KEY_FILE exists before the key was written"; exit 1; fi
           mkdir -p "$(dirname "$KB_KEY_FILE")"
           (umask 077 && printf '%s\n' "$key" > "$KB_KEY_FILE")
+          . tools/env.sh > /dev/null || true
+          if [ "$KB_SIGN_VERSION" = 1 ]; then
+            espsecure.py extract_public_key --version 1 --keyfile "$KB_KEY_FILE" "$RUNNER_TEMP/public.bin"
+          else
+            espsecure.py digest_sbv2_public_key --keyfile "$KB_KEY_FILE" --output "$RUNNER_TEMP/public.bin"
+          fi
+          cmp "$RUNNER_TEMP/public.bin" "$KB_PUBLIC_FILE" || {
+            echo "::error::$KB_KEY_SECRET doesn't belong to $KB_PUBLIC_FILE, the key every bridge checks releases with"
+            exit 1
+          }
 
       - name: Build
         run: |
@@ -164,7 +176,17 @@ jobs:
           export IDF_CCACHE_ENABLE=0
           tools/build.sh "$VARIANT" build
 
+      # Signed or not, every build carries the project's public key.
+      - name: Check the public key
+        run: |
+          python3 - "build/$VARIANT/kazebridge32.bin" "$KB_PUBLIC_FILE" <<'EOF'
+          import sys
+          image, key = (open(p, "rb").read() for p in sys.argv[1:])
+          sys.exit(0 if key in image else "::error::the image doesn't carry the project's public key")
+          EOF
+
       - name: Check the signature
+        if: inputs.release
         run: |
           . tools/env.sh > /dev/null || true
           espsecure.py verify_signature --version "$KB_SIGN_VERSION" --keyfile "$KB_KEY_FILE" "build/$VARIANT/kazebridge32.bin"

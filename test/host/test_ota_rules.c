@@ -50,9 +50,50 @@ static void test_source_name(void)
     CHECK_STR(small, "kazebri");
 }
 
+static void test_next_record(void)
+{
+    uint32_t seq = 0;
+    // Nothing recorded yet, as after a first install: ota_0 runs.
+    CHECK_INT(otar_next_record(-1, 0, 1, 2, &seq), 0);
+    CHECK_INT(seq, 2);
+    // The other slot goes into the other record, one further on.
+    CHECK_INT(otar_next_record(0, 5, 1, 2, &seq), 1);
+    CHECK_INT(seq, 6);
+    CHECK_INT(otar_next_record(1, 6, 0, 2, &seq), 0);
+    CHECK_INT(seq, 7);
+    // Chosen already: the same record again, never the running version's.
+    CHECK_INT(otar_next_record(1, 6, 1, 2, &seq), 1);
+    CHECK_INT(seq, 6);
+}
+
+static void test_offer(void)
+{
+    CHECK_INT(otar_offer(true, false, true), OTAR_UPDATE);
+    CHECK_INT(otar_offer(false, false, true), OTAR_NONE);
+    // An own build, on the project's channel: back to it at any time.
+    CHECK_INT(otar_offer(false, true, true), OTAR_BACK);
+    CHECK_INT(otar_offer(true, true, true), OTAR_UPDATE);
+    // On somebody's own server the usual rule holds.
+    CHECK_INT(otar_offer(false, true, false), OTAR_NONE);
+}
+
+static void test_signed_only(void)
+{
+    CHECK(otar_signed_only(-1, true));   // nobody chose: on
+    CHECK(!otar_signed_only(-1, false)); // a build with a server of its own: off
+    // A choice holds, whatever build comes next.
+    CHECK(!otar_signed_only(1, true));
+    CHECK(!otar_signed_only(1, false));
+    CHECK(otar_signed_only(0, true));
+    CHECK(otar_signed_only(0, false));
+}
+
 int main(void)
 {
     test_channel();
     test_source_name();
+    test_next_record();
+    test_offer();
+    test_signed_only();
     return check_done();
 }

@@ -15,6 +15,34 @@ bool otar_channel_offered(const char *id, bool beta_offered)
     return id && (strcmp(id, "stable") == 0 || (beta_offered && strcmp(id, "beta") == 0));
 }
 
+int otar_next_record(int active, uint32_t active_seq, int slot, int slots, uint32_t *seq)
+{
+    if (active < 0) {
+        *seq = (uint32_t)slot + 1;
+        return 0;
+    }
+    if ((active_seq - 1) % (uint32_t)slots == (uint32_t)slot) {
+        *seq = active_seq;
+        return active;
+    }
+    uint32_t n = active_seq + 1;
+    while ((n - 1) % (uint32_t)slots != (uint32_t)slot) {
+        n++;
+    }
+    *seq = n;
+    return active == 0 ? 1 : 0;
+}
+
+otar_offer_t otar_offer(bool newer, bool own, bool official)
+{
+    return newer ? OTAR_UPDATE : own && official ? OTAR_BACK : OTAR_NONE;
+}
+
+bool otar_signed_only(int any, bool official)
+{
+    return any < 0 ? official : !any;
+}
+
 void otar_source_name(const char *url, char *out, size_t len)
 {
     if (!len) {

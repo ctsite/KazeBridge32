@@ -72,11 +72,12 @@
 // kazebridge32-<version>-<build>.bin, only when it is newer than the
 // running version.
 //
-// Images are always checked against the signing key of the running image,
-// whatever the server, so a URL starting with http:// is allowed (and then
-// http:// images too); with https:// every download must be https. A
-// custom build is signed with your own key, so it can't install official
-// releases, and official images can't install yours.
+// In a build with an address of your own, Official Versions Only on the
+// bridge's Firmware tab starts off, so the bridge installs your images
+// whether they are signed or not. Then only https:// vouches for them: a
+// URL starting with http:// is allowed (and then http:// images too), but
+// nothing checks where those come from. With https:// every download must
+// be https.
 
 #define KB_OTA_URL "https://kazebridge32.ctsite.cc/firmware/release.json"
 
@@ -104,13 +105,13 @@
 // erase only when it matches its manifest. "" keeps the build's own.
 #define KB_FIRMWARE_NAME ""
 
-// The private key that signs this build's images, as a file in config/ or
-// an absolute path: ECDSA P-256 for the classic ESP32, RSA-3072 for the
-// ESP32-S3 and ESP32-C6 (the build checks it). "" uses keys/ in the
-// repository, which tools/build.sh fills with a development key on the
-// first build. A bridge accepts updates only signed with the key of the
-// image it runs: back the key up, or bridges running your build can only
-// be updated over USB.
+// A private key to sign this build's images with, as an absolute path or a
+// file in config/: ECDSA P-256 for the classic ESP32, RSA-3072 for the
+// ESP32-S3 and ESP32-C6 (the build checks it). "" uses the chip's key in
+// keys/ when there is one; without a key the images are unsigned, which is
+// all a custom build needs. Bridges take the project's signature and no
+// other for an official version (the public keys in config/certs/), so your
+// own images need Official Versions Only off whether they are signed or not.
 #define KB_SIGNING_KEY ""
 
 // ---- MQTT -------------------------------------------------------------------

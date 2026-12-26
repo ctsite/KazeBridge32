@@ -107,9 +107,9 @@ function link(label, act, v, cls, icon) {
   return '<button' + attrs({type: 'button', 'class': 'r lnk' + (cls ? ' ' + cls : ''), 'data-a': act, 'data-v': v}) + '>' +
     (icon || '') + '<span class="tx">' + esc(label) + '</span></button>';
 }
-function sw(on, act, v, label, id) {
+function sw(on, act, v, label, id, off) {
   return '<button' + attrs({type: 'button', 'class': 'sw', role: 'switch', 'aria-checked': on ? 'true' : 'false',
-    'data-a': act, 'data-v': v, 'aria-label': label, id: id}) + '><i></i></button>';
+    'data-a': act, 'data-v': v, 'aria-label': label, id: id}) + dis(off) + '><i></i></button>';
 }
 function wait(text) { return '<div class="wait">' + spin(26) + '<span>' + esc(text) + '</span></div>'; }
 function steps(list) {

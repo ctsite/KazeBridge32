@@ -175,19 +175,21 @@ The card ends with a link to the project site, "News and guides on the website" 
 
 - The page asks the channel when the tab opens, unless it asked the same channel in the last 10 minutes, whenever another channel is chosen, and once the bridge is idle again after an install or upload. Each ask costs the bridge a TLS connection, so it doesn't ask on every visit. "Check Again" at the right of the heading asks again; it shows a spinner while the bridge asks, and the card shows skeleton lines.
 - The card shows the version in large type with a badge: **Newer**, **Running** (the version installed), **Older**, or **Not for this bridge** (newer, but the release has no file for this build). Below it the release notes as bullets, or "This version came without release notes."
-- Only a newer version has a button, **Update to X**, at the bottom of the card. The others end with a line instead: "You're on the latest version.", "Older than the version running, so it isn't offered.", or "This release has no file for this bridge's build."
+- A bridge that runs a version the project didn't build has another badge, **Official**, when the channel's version isn't newer, with the line "This bridge runs a version the project didn't build. You can go back to the official one at any time." and the button **Install Official X** ([firmware-update.md](firmware-update.md#going-back-to-an-official-version)). It asks once more like an update: "Install the official X?", with **Install**.
+- Otherwise only a newer version has a button, **Update to X**, at the bottom of the card. The others end with a line instead: "You're on the latest version.", "Older than the version running, so it isn't offered.", or "This release has no file for this bridge's build."
 - **Update to X** asks once more, with nothing else on the sheet: "Update to X?", "The bridge downloads it and restarts. Settings, devices and pairings are kept.", Cancel and **Update**. Only Update starts the download. It names the version shown, and the bridge installs only that one: if the channel's latest release is another by then (the channel was changed, from another page too, or a release came out since), nothing starts, a toast says "Another version is now the latest. Read its notes first.", and the page asks the channel again, so the card shows the notes of what would be installed.
 - When the bridge can't reach the update source, the card says so in red.
 
 Actions while idle:
 
-- **Upload .bin File** installs a file from the computer. An (i) beside it opens "Which File to Upload?" (user's request, 2026-12-18): the name of this bridge's file for the running version, `kazebridge32-<version>-<build>.bin` from `build` in `GET /api/firmware`, and that another version takes its own number; that the installer's parts (`-factory.bin`, bootloader, partition table, `otadata`) are not for uploading; that a wrong file is refused and changes nothing; and that an older version can be installed but isn't recommended. It ends with Close and "Open GitHub", the project's releases page.
+- **Upload .bin File** installs a file from the computer. An (i) beside it opens "Which File to Upload?" (user's request, 2026-12-18): the name of this bridge's file for the running version, `kazebridge32-<version>-<build>.bin` from `build` in `GET /api/firmware`, and that another version takes its own number; that the installer's parts (`-factory.bin`, bootloader, partition table, `otadata`) are not for uploading; that a damaged file or one for another chip or flash size is refused and changes nothing; and that an older version can be installed but isn't recommended. It ends with Close and "Open GitHub", the project's releases page.
+- **Official Versions Only** (user's decision, 2026-12-26) is a switch on its own card below the upload button, on from the start, or off in a custom build with its own update server. It takes effect at once and is dimmed while an update runs. The line under its name says what holds now: "Firmware without the project's signature is refused" while on, "Versions you built yourself can be installed, too. Make sure where a file comes from" while off. Changing it clears a refusal shown above. What each position installs is in [firmware-update.md](firmware-update.md#official-versions-only).
 - There is no Roll Back button (user's decision, 2026-12-18): going back to an older version is not recommended, since it can bring back the faults the newer one fixed. An update that fails its self-test still returns to the previous version by itself ([firmware-update.md](firmware-update.md#mechanism-esp-idf)).
 
 While installing, a card shows the phase, a percentage during transfer, and a progress bar:
 
 1. Downloading, or Uploading `<file>`
-2. Checking signature
+2. Checking the firmware
 3. Restarting
 4. Checking the new version works
 
@@ -195,11 +197,13 @@ followed by "Updated to X" (or "Rolled back to X"). During the install the card 
 
 Rejected files produce an alert and change nothing:
 
-- Unsigned: "This firmware isn't signed. KazeBridge32 only installs signed releases. Nothing was changed."
-- Bad signature: "Signature check failed. The file may have been modified or damaged. Nothing was changed."
+- Unsigned: "This firmware isn't signed by the project. To install a version you built yourself, first turn off "Official Versions Only" below. Nothing was changed."
+- Bad signature: "The signature doesn't match: the file may have been modified or damaged, or somebody else built it. Nothing was changed."
+- Damaged: "The file is damaged or not complete. Download it again. Nothing was changed."
+- Not checked, when the bridge ran out of memory: "The bridge couldn't finish checking the file. Restart it, then try again. Nothing was changed."
 - Wrong chip: "This firmware is for the <chip>, but this bridge is an <chip>. Nothing was changed."
 
-All end with "X is still running." A permanent footnote says that only firmware signed by the KazeBridge32 project can be installed, with no override. How that is enforced is in [firmware-update.md](firmware-update.md).
+All end with "X is still running."
 
 ## Settings backup
 

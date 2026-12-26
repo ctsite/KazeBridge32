@@ -638,6 +638,44 @@ function goingBack() {
   }
 }
 
+// Official Versions Only, and the way back from an own build.
+async function officialOnly() {
+  const fw = (o) => Object.assign({version: '1.0.0', previous: null, slot: 'ota_0', channel: 'stable', channels: ['stable'], signed_only: true,
+    ota: {phase: 'idle', pct: null, error: null, version: null}}, o);
+  const sw = (h) => (/<button[^>]*id="fw-only"[^>]*>/.exec(h) || [''])[0];
+  let stored = 200;
+  const p = load({'PUT /api/firmware': (b) => (stored === 200 ? fw(b) : [stored, {error: 'storage'}])});
+  p.S.info = info();
+  p.S.fw = fw();
+  p.S.fwRej = {error: 'unsigned'};
+  let h = p.V.fw();
+  ok(/aria-checked="true"/.test(sw(h)) && h.includes(p.T('fwOnlyOn')), 'the switch is on and says what is refused');
+  ok(h.indexOf('id="fw-only"') > h.indexOf('data-a="fwPick"') && p.T('rej.unsigned').includes(p.T('fwOnly')), 'an unsigned file points to the switch below');
+  p.A.fwOnly();
+  h = p.V.fw();
+  ok(/aria-checked="false"/.test(sw(h)) && h.includes(p.T('fwOnlyOff')) && !h.includes(p.T('rej.unsigned')), 'off at once, and the refusal goes');
+  await settle();
+  ok(p.calls.some((c) => c[0] === 'PUT /api/firmware' && c[1].signed_only === false) && p.S.fw.signed_only === false, 'and saved');
+  stored = 500;
+  p.A.fwOnly();
+  await settle();
+  ok(p.S.fw.signed_only === false, 'a change that was not saved goes back');
+  p.S.fw = fw({ota: {phase: 'download', pct: 5, error: null, version: '1.1.0'}});
+  ok(/ disabled/.test(sw(p.V.fw())), 'not while an update runs');
+
+  // An own build of the same or a later number is offered the official one.
+  p.S.fw = fw();
+  for (const latest of ['1.0.0', '0.9.0']) {
+    p.S.fwChk = {latest, available: true, newer: false, back: true, notes: []};
+    h = p.V.fw();
+    ok(h.includes(p.T('fwBack', {v: latest})) && !h.includes(p.T('fwNote.run')) && !h.includes(p.T('fwNote.old')), latest + ' can be gone back to');
+    p.A.fwInstall();
+    ok(p.S.sheet.v === latest && p.S.sheet.title === p.t('fwBackTitle', {v: latest}), 'asked about as going back');
+  }
+  p.S.fwChk = {latest: '1.0.0', available: false, newer: false, back: false, notes: []};
+  ok(!buttons(p.V.fw()).includes('fwInstall'), 'an official version is not offered its own number');
+}
+
 // A session that ended, and a bridge that came back as another version.
 async function comingBack() {
   for (const [mode, via, admin, want] of [['setup', 'home', true, 'login'], ['setup', 'home', false, 'protect'], ['setup', 'hotspot', true, 'discover'], ['normal', 'home', true, 'login']]) {
@@ -737,6 +775,7 @@ function tabIcon() {
   await names();
   await titles();
   goingBack();
+  await officialOnly();
   await comingBack();
   await liveTabs();
   callbacks();

@@ -403,7 +403,8 @@
   function firmware() {
     var f = B.fw;
     return {version: f.version, slot: f.slot, previous: f.previous, source: 'kazebridge32.ctsite.cc/firmware',
-      channel: f.channel, channels: ['stable', 'beta'], chip: 'ESP32', build: 'esp32', ota: clone(f.ota)};
+      channel: f.channel, channels: ['stable', 'beta'], chip: 'ESP32', build: 'esp32',
+      signed_only: !f.any, ota: clone(f.ota)};
   }
   // What a channel offers: the site's own release files, read from the
   // site this demo is part of, so the notes are the real ones. The bullets
@@ -435,27 +436,34 @@
     return false;
   }
   // An update in the demo: the download, the checks and a restart, as on a
-  // bridge, ending on the version the channel offered.
+  // bridge, ending on the version the channel offered or the file holds.
+  function otaStep(v, o) {
+    var f = B.fw;
+    for (var k in o) f.ota[k] = o[k];
+    f.ota.version = v;
+    emit(clone({type: 'ota', phase: f.ota.phase, pct: f.ota.pct, error: null, version: v}));
+  }
   function demoInstall(v) {
-    var f = B.fw, pct = 0;
-    function ota(o) { for (var k in o) f.ota[k] = o[k]; emit(clone({type: 'ota', phase: f.ota.phase, pct: f.ota.pct, error: null, version: v})); }
+    var pct = 0;
     log('I', 'ota', 'downloading ' + v);
-    ota({phase: 'download', pct: 0, version: v});
+    otaStep(v, {phase: 'download', pct: 0});
     var step = setInterval(function () {
       pct += 20;
-      if (pct <= 100) return ota({pct: pct});
+      if (pct <= 100) return otaStep(v, {pct: pct});
       clearInterval(step);
-      ota({phase: 'verify', pct: null});
-      later(900, function () {
-        ota({phase: 'restart'});
-        log('I', 'ota', 'image ' + v + ' verified, restarting');
-        restart('update', function () {
-          f.previous = f.version; f.version = v; f.slot = f.slot === 'ota_0' ? 'ota_1' : 'ota_0';
-          f.ota.phase = 'confirm';
-          later(2500, function () { f.ota.phase = 'done'; log('I', 'ota', 'running ' + v + ', marked valid'); emit({type: 'ota', phase: 'done', pct: null, error: null, version: v}); });
-        });
-      });
+      otaStep(v, {phase: 'verify', pct: null});
+      later(900, function () { demoStart(v, false); });
     }, 500);
+  }
+  function demoStart(v, own) {
+    var f = B.fw;
+    otaStep(v, {phase: 'restart', pct: null});
+    log('I', 'ota', 'image ' + v + ' verified, restarting');
+    restart('update', function () {
+      f.previous = f.version; f.version = v; f.own = own; f.slot = f.slot === 'ota_0' ? 'ota_1' : 'ota_0';
+      f.ota.phase = 'confirm';
+      later(2500, function () { log('I', 'ota', 'running ' + v + ', marked valid'); otaStep(v, {phase: 'done'}); });
+    });
   }
   function err(status, e) { return {status: status, data: {error: e}}; }
 
@@ -700,6 +708,11 @@
       case 'PUT /api/mqtt': return body ? mqttPut(body) : err(400, 'bad_request');
       case 'GET /api/firmware':
         return ok(firmware());
+      case 'PUT /api/firmware':
+        if (!body || typeof body.signed_only !== 'boolean') return err(400, 'bad_request');
+        if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');
+        B.fw.any = !body.signed_only;
+        return ok(firmware());
       case 'PUT /api/firmware/channel':
         if (!body || ['stable', 'beta'].indexOf(body.channel) < 0) return err(400, 'bad_channel');
         if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');
@@ -707,14 +720,14 @@
         return ok(firmware());
       case 'POST /api/firmware/check':
         return channelRelease(B.fw.channel).then(function (r) {
-          var n = newer(r.latest, B.fw.version);
-          return new Promise(function (done) { later(600, function () { done(ok({latest: r.latest, available: n, newer: n, notes: r.notes})); }); });
+          var n = newer(r.latest, B.fw.version), back = !!B.fw.own && !n;
+          return new Promise(function (done) { later(600, function () { done(ok({latest: r.latest, available: n || back, newer: n, back: back, notes: r.notes})); }); });
         });
       case 'POST /api/firmware/install':
         if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');
         return channelRelease(B.fw.channel).then(function (r) {
           if (body && body.version && body.version !== r.latest) return err(409, 'changed');
-          if (!newer(r.latest, B.fw.version)) return err(502, 'check_failed');
+          if (!newer(r.latest, B.fw.version) && !B.fw.own) return err(502, 'check_failed');
           demoInstall(r.latest);
           return ok({}, 202);
         });
@@ -915,8 +928,10 @@
   };
   window.WebSocket.CONNECTING = 0; window.WebSocket.OPEN = 1; window.WebSocket.CLOSING = 2; window.WebSocket.CLOSED = 3;
 
-  // Firmware uploads: the file goes nowhere. An app image (0xE9 first) is
-  // refused as signed with another key, anything else as not firmware.
+  // Firmware uploads: the file goes nowhere. Anything but an app image (0xE9
+  // first) is refused as not firmware. The signature isn't looked at, so an
+  // image counts as somebody's own build: taken, by the version it names,
+  // while Official Versions Only is off.
   var RealXHR = window.XMLHttpRequest;
   function FakeXHR() {
     this.upload = {};
@@ -946,13 +961,17 @@
       if (x.upload.onprogress) x.upload.onprogress({lengthComputable: true, loaded: Math.min(total, total * step / 8), total: total});
       if (step < 8) { later(150, tick); return; }
       if (x.upload.onload) x.upload.onload({});
-      var head = file && file.slice ? file.slice(0, 1).arrayBuffer() : Promise.resolve(new ArrayBuffer(0));
+      var head = file && file.slice ? file.slice(0, 80).arrayBuffer() : Promise.resolve(new ArrayBuffer(0));
       head.then(function (b) {
-        var first = new Uint8Array(b)[0];
+        b = new Uint8Array(b);
+        // esp_app_desc_t follows two headers of 32 bytes; its version, the
+        // first 16 bytes on.
+        var v = String.fromCharCode.apply(null, b.subarray(48, 80)).split('\0')[0], good = b[0] === 0xE9 && B.fw.any && /^\d+\.\d+\.\d+[\w.-]*$/.test(v);
         later(700, function () {
           x.readyState = 4;
-          x.status = 400;
-          x.responseText = JSON.stringify({error: first === 0xE9 ? 'bad_signature' : 'not_firmware'});
+          x.status = good ? 200 : 400;
+          x.responseText = JSON.stringify(good ? {} : {error: b[0] !== 0xE9 || B.fw.any ? 'not_firmware' : 'bad_signature'});
+          if (good) demoStart(v, true);
           if (x.onload) x.onload({});
         });
       });

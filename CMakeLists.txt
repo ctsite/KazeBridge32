@@ -31,9 +31,14 @@ if(kb_config_rc)
     message(FATAL_ERROR "The build options in config/ are not valid; see the message above.")
 endif()
 include("${KB_CONFIG_DIR}/kb_config.cmake")
-# Configure again when either header changes or the override appears.
+# Configure again when either header changes, the override appears, or a
+# signing key comes or goes: with one the images are signed, without one not.
+set(kb_keys_dir "${CMAKE_SOURCE_DIR}/keys")
+if(NOT EXISTS "${kb_keys_dir}")
+    set(kb_keys_dir "${CMAKE_SOURCE_DIR}")
+endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${CMAKE_SOURCE_DIR}/config" ${KB_CFG_FILES})
+    "${CMAKE_SOURCE_DIR}/config" "${kb_keys_dir}" ${KB_CFG_FILES})
 if(NOT SDKCONFIG_DEFAULTS)
     if(DEFINED ENV{SDKCONFIG_DEFAULTS})
         set(SDKCONFIG_DEFAULTS "$ENV{SDKCONFIG_DEFAULTS}")

@@ -99,7 +99,9 @@ h2 { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; over
 .r .tx { flex: 1; min-width: 0; }
 .r .tx.mono { overflow-wrap: anywhere; }
 .r.net { min-height: 54px; font-size: 17px; }
-.r .v.url { overflow-wrap: normal; }
+/* An address too wide beside its name goes below it. */
+.r:has(> .url) { flex-wrap: wrap; }
+.r .v.url { overflow-wrap: normal; min-width: min-content; }
 .r select.v { height: 26px; padding: 0; border: 0; background: transparent; font-size: 16px; color: var(--accent); text-align-last: right; cursor: pointer; }
 .r select.v:disabled { color: var(--sub); cursor: default; }
 .r .t1 { font-size: 17px; font-weight: 600; }
