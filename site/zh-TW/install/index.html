@@ -117,7 +117,7 @@
     </details>
     <details class="build" id="own">
       <summary><h3>自行建置</h3></summary>
-      <p>依照 <a href="https://github.com/ctsite/KazeBridge32#building">README</a> 建置韌體，再產生合併映像檔：<code>tools/build.sh esp32 merge-bin</code> 會寫出 <code>build/esp32/merged-binary.bin</code>。在上方選擇 <strong>自行建置</strong>，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 <code>config/user_config_override.h</code> 設定，和 Tasmota 一樣（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">自訂韌體</a>）。</p><p>已經在執行 KazeBridge32 的橋接器，可以透過網路安裝你編譯的版本：在「韌體」分頁關閉<strong>只安裝官方版本</strong>，再上傳 <code>kazebridge32.bin</code>。執行自己編譯的版本時，同一頁會提供官方版本，隨時可以換回來。0.9.1 以前的版本沒有這個開關，請用 USB 安裝。</p>
+      <p>依照 <a href="https://github.com/ctsite/KazeBridge32#building">README</a> 建置韌體，再產生合併映像檔：<code>tools/build.sh esp32 merge-bin</code> 會寫出 <code>build/esp32/merged-binary.bin</code>。在上方選擇 <strong>自行建置</strong>，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 <code>config/user_config_override.h</code> 設定，和 Tasmota 一樣（<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">自訂韌體</a>）。</p><p>已經在執行 KazeBridge32 的橋接器，可以透過網路安裝自己編譯的版本：在「韌體」分頁關閉「<strong>只安裝官方版本</strong>」，再上傳 <code>build/esp32/kazebridge32.bin</code>。執行自己編譯的版本時，同一個分頁會提供官方版本，隨時可以換回來。這個開關從 0.10.0 開始才有，目前在測試版：官方的 0.9.1 和更早的版本請先更新到測試版，或改用 USB 安裝。</p>
     </details>
   </section>
 

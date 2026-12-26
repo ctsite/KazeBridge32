@@ -715,7 +715,7 @@
  "fwDone": "Updated to {v}",
  "fwOnly": "Official Versions Only",
  "fwOnlyOn": "Firmware without the project’s signature is refused",
- "fwOnlyOff": "Versions you built yourself can be installed, too. Make sure where a file comes from",
+ "fwOnlyOff": "Versions you built yourself can be installed too, so check where each file comes from",
  "fwRejTitle": "Firmware rejected",
  "rej.unsigned": "This firmware isn’t signed by the project. To install a version you built yourself, first turn off “Official Versions Only” below. Nothing was changed.",
  "rej.bad_signature": "The signature doesn’t match: the file may have been modified or damaged, or somebody else built it. Nothing was changed.",

@@ -56,7 +56,7 @@ Presets put their passwords into the firmware image and the build directory. Don
 
 ## Signing
 
-Your build needs no signature. To install it over the network, turn off **Official Versions Only** on the bridge's Firmware tab, then upload `build/<variant>/kazebridge32.bin` with **Upload .bin File**. Make sure where a file comes from while the switch is off: the bridge then checks that an image is whole and made for its board, but not who made it.
+Your build needs no signature. To install it over the network, turn off **Official Versions Only** on the bridge's Firmware tab, then upload `build/<variant>/kazebridge32.bin` with **Upload .bin File**. Check where each file comes from while the switch is off: the bridge then checks that an image is whole and made for its board, but not who made it.
 
 - **The version must have the switch.** Up to 0.9.1 bridges take official versions only. Install a later official version first, or flash over USB.
 - **A version that doesn't work goes back by itself**, as with every update.
