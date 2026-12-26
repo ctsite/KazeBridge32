@@ -30,7 +30,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/site.css?v=fea482af2f">
+<link rel="stylesheet" href="../assets/site.css?v=321b77b40b">
 <script>
 try {
   if (!localStorage.getItem('lang')) {
@@ -41,11 +41,16 @@ try {
   }
 } catch (e) { /* storage blocked: stay on this page */ }
 </script>
+<script src="../assets/analytics.js?v=421fac4a64" data-id="G-ZV7Y46J80M" data-host="kazebridge32.ctsite.cc" data-lang="en" data-page="install" defer></script>
 <script type="module" src="../assets/esp-web-tools/install-button.js"></script>
-<script src="../assets/install.js?v=9719d03269" defer></script>
+<script src="../assets/install.js?v=021d77e864" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<template id="consent-bar"><section class="consent" aria-label="Analytics" data-nosnippet>
+  <p>May this site record your visit with Google Analytics? It uses cookies and shows which brands and boards people look for. Nothing is sent to Google unless you allow it. <a href="../privacy/#website">Privacy</a></p>
+  <div><button type="button" class="btn quiet" data-consent="denied">Decline</button><button type="button" class="btn" data-consent="granted">Allow</button></div>
+</section></template>
 <header class="wrap masthead">
   <a class="wordmark" href="../"><img src="../assets/icon.svg?v=39cc8e0d3a" alt="" width="28" height="28">KazeBridge32</a>
   <a class="nav" href="../install/" aria-current="page">Install</a>
@@ -157,6 +162,8 @@ try {
           <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/roadmap.md">Roadmap</a></li>
           <li><a href="https://github.com/ctsite/KazeBridge32/issues">Report a problem</a></li>
           <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/LICENSE">Licence</a></li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><button type="button" class="link-btn" data-consent-reset hidden>Analytics choice</button></li>
         </ul>
       </div>
       <ul class="langs"><li><a href="../install/" hreflang="en" lang="en" aria-current="page">English</a></li><li><a href="../zh-TW/install/" hreflang="zh-TW" lang="zh-Hant-TW">繁體中文</a></li><li><a href="../ja/install/" hreflang="ja" lang="ja">日本語</a></li></ul>
@@ -164,6 +171,6 @@ try {
     <p class="tm">KazeBridge32 is an independent project, not affiliated with or endorsed by Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric or the ECHONET Consortium. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite, Apple Home, HomeKit, Matter and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.</p>
   </div>
 </footer>
-<script src="../assets/site.js?v=8473e4e5f0"></script>
+<script src="../assets/site.js?v=f0c68d20a1"></script>
 </body>
 </html>

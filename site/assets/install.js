@@ -61,6 +61,8 @@
   const mb = (n) => (n >= 1 ? n + ' MB' : n * 1024 + ' KB');
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const abs = (path) => new URL(path, document.baseURI).href;
+  // Only once a visitor allowed analytics (analytics.js); on the privacy page.
+  const track = (name, params) => { if (window.kbTrack) window.kbTrack(name, params); };
 
   // A merged image starts at flash offset 0, so the bootloader's image header
   // is at the chip's bootloader offset, and it is not an app image. Byte 3's
@@ -310,10 +312,35 @@
     }
     const warning = reducedWarning(found, r.use);
     const confirm = warning ? msg(warning, vars) : null;
-    if (r.unknown) return { improv, confirm, text: msg('det_unknown', vars), kind: 'bad' };
-    if (r.use === chosen) return { improv, confirm, text: msg('det_found', vars), kind: 'ok' };
+    if (r.unknown) return { improv, confirm, chip: found.chip, text: msg('det_unknown', vars), kind: 'bad' };
+    if (r.use === chosen) return { improv, confirm, chip: found.chip, text: msg('det_found', vars), kind: 'ok' };
     const heading = option(r.use).closest('label').querySelector('strong').textContent;
-    return { improv, confirm, text: msg('det_moved', { ...vars, option: heading }), kind: 'ok' };
+    return { improv, confirm, chip: found.chip, text: msg('det_moved', { ...vars, option: heading }), kind: 'ok' };
+  }
+
+  // What is installed, by the names of the release's builds.
+  function installing(chip) {
+    const name = chip.toLowerCase().replace('-', '');
+    const use = choice();
+    return { build: use === 'own' ? 'own' : use === '4mb' ? name + '-4mb' : name, chip: name };
+  }
+
+  // Whether an installation starts, and how it ends: the dialog also opens for
+  // the logs and the Wi-Fi settings. It only says when it closes, so its state
+  // is read while it is open (tools/build_site.py checks that this version of
+  // ESP Web Tools has it).
+  function follow(el, what) {
+    let last;
+    const timer = setInterval(() => {
+      const s = el._installState;
+      const state = s && s.state;
+      if (state === last) return;
+      if (state && !last) track('install_start', what);
+      if (state === 'finished') track('install_done', what);
+      if (state === 'error') track('install_fail', { ...what, fail_reason: String((s.details && s.details.error) || 'unknown') });
+      last = state;
+    }, 500);
+    el.addEventListener('closed', () => clearInterval(timer), { once: true });
   }
 
   // Open ESP Web Tools' dialog on the port, as its own button does. Returns
@@ -349,6 +376,8 @@
     el.overrides = button.overrides;
     el.addEventListener('closed', () => closePort(port), { once: true });
     document.body.appendChild(el);
+    const what = plan.chip ? installing(plan.chip) : { build: choice() === 'own' ? 'own' : 'unknown', chip: 'unknown' };
+    follow(el, what);
     return true;
   }
 
@@ -399,6 +428,7 @@
   activate.addEventListener('click', (e) => {
     if (!('serial' in navigator) || /Android/.test(navigator.userAgent)) {
       say(msg('det_manual'));
+      track('install_start', { build: choice() === 'own' ? 'own' : 'unknown', chip: 'unknown' });
       return;
     }
     if (bypass) {

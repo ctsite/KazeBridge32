@@ -119,6 +119,7 @@ pre code { padding: 0; background: none; font-size: 14px; overflow-wrap: normal;
 }
 .btn:hover { opacity: .9; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.quiet { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--muted); }
 
 /* ---------- Hero: copy on the left, an indoor unit and its tile on the right ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; align-items: center; padding-top: 40px; }
@@ -423,10 +424,40 @@ ewt-install-dialog { --md-sys-color-primary: #0b7f93; --md-sys-color-on-primary:
 footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(--rule); font-size: 15px; color: var(--muted); }
 .foot { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; }
 .foot ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; padding: 0; list-style: none; }
+.foot .link-btn, .doc .link-btn { min-height: 0; margin: 0; padding: 0; font: inherit; vertical-align: baseline; }
 .foot .langs { justify-content: flex-end; }
 .foot .langs a { color: var(--muted); text-decoration: none; }
 .foot .langs a:hover, .foot .langs a[aria-current] { color: var(--ink); }
 .tm { margin-top: 28px; font-size: 13.5px; }
+
+/* ---------- The question about analytics ---------- */
+/* Fixed, so nothing on the page moves when it comes or goes; analytics.js
+   sets --consent to its height, and the page's end scrolls clear of it. */
+.consent {
+  position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--sheet); border-top: 1px solid var(--rule); box-shadow: var(--shadow); font-size: 15px; line-height: 1.55;
+}
+.consent div { display: flex; gap: 10px; margin-top: 12px; }
+.consent .btn { flex: 1; padding-inline: 12px; font-size: 16px; }
+.asks body { padding-bottom: var(--consent, 0); }
+.asks { scroll-padding-bottom: var(--consent, 0); }
+@media (min-width: 720px) {
+  .consent { left: 20px; right: auto; bottom: 20px; width: 440px; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 16px; }
+}
+@media print { .consent { display: none; } }
+
+/* ---------- Privacy page ---------- */
+.doc { max-width: 46em; padding-top: 36px; overflow-wrap: break-word; }
+.doc h1 { font-size: clamp(34px, 4.6vw, 52px); font-weight: 760; }
+.doc > .fine { margin-top: 12px; }
+.doc .lede { margin-top: 16px; font-size: 19px; }
+.doc h2 { margin-top: 52px; font-size: clamp(24px, 3vw, 32px); scroll-margin-top: 20px; }
+.doc section { scroll-margin-top: 4px; }
+.doc h3 { margin-top: 36px; font-size: 20px; }
+.doc p + p, .doc h2 + p, .doc h3 + p, .doc ul + p { margin-top: 14px; }
+.doc ul { margin: 12px 0 0; padding-left: 1.3em; }
+.doc li { margin-top: 6px; }
+.doc li::marker { color: var(--brand); }
 
 /* ---------- Small screens ---------- */
 @media (max-width: 960px) {

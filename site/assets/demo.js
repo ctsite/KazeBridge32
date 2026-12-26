@@ -184,6 +184,7 @@
   function reset() {
     B = {
       started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
+      usage: {share: null, seen: true}, usageId: null,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null, kumoIp: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
         exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null},
@@ -320,7 +321,24 @@
       // another page, which the page loads. Here that would start over.
       version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
       platform: B.platform, platforms: ['homekit', 'matter'], platform_kinds: PLATFORM_KINDS, platform_parts_max: {homekit: null, matter: 8}, admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
-      edition: 'full', edition_reason: null};
+      edition: 'full', edition_reason: null, usage: B.loggedIn ? B.usage : undefined};
+  }
+  // Usage statistics, asked only through the card on Status, so that the
+  // demo doesn't open with a question. The report is shown, never sent.
+  function usage() {
+    var by = {};
+    B.units.forEach(function (u) {
+      if (u.supported === false) return;
+      var k = u.integration + ' ' + u.kind, g = by[k] = by[k] || {brand: u.integration, kind: u.kind, units: 0, cloud_units: 0};
+      g.units++;
+      if (u.cloud) g.cloud_units++;
+    });
+    var groups = Object.keys(by).sort().map(function (k) { return by[k]; });
+    return {share: B.usage.share, seen: B.usage.seen, host: 'kazebridge32.ctsite.cc', last_sent: null,
+      report: {schema: 1, report: 'daily', id: B.usageId, firmware: B.fw.version, official: true, build: 'esp32',
+        channel: B.fw.channel,
+        edition: 'full', psram: true, platform: B.platform || 'none', paired: ctl() > 0, mqtt: mqttState() !== 'off',
+        units: groups.reduce(function (n, g) { return n + g.units; }, 0), groups: groups}};
   }
   function bridgeSummary() {
     return {version: B.fw.version, uptime_s: uptime(), rssi: rssi(), rssi_level: 'good', heap_free: heap(), heap_min: 144384, heap_total: 307200,
@@ -713,6 +731,15 @@
         if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');
         B.fw.any = !body.signed_only;
         return ok(firmware());
+      case 'GET /api/usage': return ok(usage());
+      case 'PUT /api/usage':
+        if (!body || (typeof body.share !== 'boolean' && body.seen !== true)) return err(400, 'bad_request');
+        if (typeof body.share === 'boolean' && body.share !== !!B.usage.share) {
+          B.usageId = body.share ? Math.ceil(Math.random() * 2147483647) + '.' + Math.ceil(Math.random() * 2147483647) : null;
+          log('I', 'cloud', 'Usage statistics turned ' + (body.share ? 'on' : 'off'));
+        }
+        B.usage = {share: typeof body.share === 'boolean' ? body.share : B.usage.share, seen: true};
+        return ok(usage());
       case 'PUT /api/firmware/channel':
         if (!body || ['stable', 'beta'].indexOf(body.channel) < 0) return err(400, 'bad_channel');
         if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');

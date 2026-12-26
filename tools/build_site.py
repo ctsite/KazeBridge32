@@ -74,6 +74,12 @@ REPO_NAME = REPO.split("github.com/", 1)[1]
 BRANCH = "main"
 BASE = "https://kazebridge32.ctsite.cc/"
 
+# The website's Google Analytics stream (assets/analytics.js), used after a
+# visitor allows it and on BASE's host only. Measurement IDs are public, since
+# every page shows them; this one has nothing to do with the bridges' reports
+# (docs/usage-statistics.md). "" builds a site without analytics, for a fork.
+GA_ID = "G-ZV7Y46J80M"
+
 # ESP Web Tools, pinned by version and by the npm tarball's integrity hash.
 # To bump: npm view esp-web-tools@<version> dist.integrity
 EWT_VERSION = "10.5.2"
@@ -98,8 +104,6 @@ IMAGE_FLASH_MB = {n: 1 << n for n in range(8)}
 
 # Same wait as the official manifests (tools/make_manifest.py).
 IMPROV_WAIT_S = 30
-
-PAGES = ("", "install/")
 
 # The demo page, built into deployable copies only.
 DEMO_PAGE = "demo/app.html"
@@ -237,6 +241,32 @@ SITE_LD = ('<script type="application/ld+json">%s</script>\n'
            % json.dumps({"@context": "https://schema.org", "@type": "WebSite", "name": "KazeBridge32", "url": BASE}))
 
 
+def analytics_script(lang, a, page):
+    """The question about analytics, on every page; it asks and loads
+    nothing on another host."""
+    if not GA_ID:
+        return ""
+    return ('<script src="%s%s" data-id="%s" data-host="%s" data-lang="%s" data-page="%s" defer></script>\n'
+            % (a, stamp("analytics.js"), GA_ID, BASE.split("/")[2], lang["html"], page.strip("/") or "home"))
+
+
+def consent_bar(t, privacy):
+    """The question itself, in a template: analytics.js puts it on the page,
+    so crawlers and link previews that run no scripts never see it, and
+    data-nosnippet keeps it out of the search results of those that do."""
+    if not GA_ID:
+        return ""
+    return """<template id="consent-bar"><section class="consent" aria-label="%s" data-nosnippet>
+  <p>%s <a href="%s#website">%s</a></p>
+  <div><button type="button" class="btn quiet" data-consent="denied">%s</button><button type="button" class="btn" data-consent="granted">%s</button></div>
+</section></template>
+""" % (esc(t["ga_label"]), esc(t["ga_text"]), privacy, esc(t["foot_privacy"]), esc(t["ga_decline"]), esc(t["ga_allow"]))
+
+
+def consent_button(t, hidden=" hidden"):
+    return '<button type="button" class="link-btn" data-consent-reset%s>%s</button>' % (hidden, esc(t["foot_analytics"]))
+
+
 def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
     code, hl, native = lang["code"], lang["html"], lang["name"]
     ldir, og = lang["site"]["dir"], lang["site"]["og_locale"]
@@ -246,6 +276,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
     a = up + "assets/"
     home = page_href(up, ldir, "")
     install = page_href(up, ldir, "install/")
+    privacy = page_href(up, ldir, "privacy/")
 
     alts = "\n".join('<link rel="alternate" hreflang="%s" href="%s%s%s">'
                      % (x["site"]["hreflang"], BASE, x["site"]["dir"], page) for x in langs)
@@ -293,10 +324,10 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="{a}{v_icon}" type="image/svg+xml">
 <link rel="stylesheet" href="{a}{v_css}">
-{site_ld}{redirect}{extra_head}</head>
+{site_ld}{redirect}{analytics}{extra_head}</head>
 <body>
 <a class="skip" href="#main">{skip}</a>
-<header class="wrap masthead">
+{consent}<header class="wrap masthead">
   <a class="wordmark" href="{home}"><img src="{a}{v_icon}" alt="" width="28" height="28">KazeBridge32</a>
   <a class="nav" href="{install}"{cur_install}>{nav_install}</a>
   <a class="nav hide-s" href="{repo}/tree/{branch}/docs">{nav_docs}</a>
@@ -338,7 +369,8 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
           <li><a href="{repo}/blob/{branch}/docs/roadmap.md">{foot_roadmap}</a></li>
           <li><a href="{repo}/issues">{foot_issues}</a></li>
           <li><a href="{repo}/blob/{branch}/LICENSE">{foot_license}</a></li>
-        </ul>
+          <li><a href="{privacy}"{cur_privacy}>{foot_privacy}</a></li>
+{foot_analytics}        </ul>
       </div>
       <ul class="langs">{menu}</ul>
     </div>
@@ -353,7 +385,9 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
         og_alts=og_alts, v_og=stamp(og_img), og_alt=esc(og_alt),
         v_icon=stamp("icon.svg"), v_css=stamp("site.css"), v_boba=stamp("boba.png"), v_js=stamp("site.js"),
         site_ld=SITE_LD if not page else "", redirect=redirect_script(reg, up, page) if code == reg["default"] else "",
-        extra_head=extra_head,
+        extra_head=extra_head, analytics=analytics_script(lang, a, page), consent=consent_bar(t, privacy),
+        privacy=privacy, cur_privacy=cur if page == "privacy/" else "", foot_privacy=esc(t["foot_privacy"]),
+        foot_analytics="          <li>%s</li>\n" % consent_button(t) if GA_ID else "",
         skip=esc(t["skip"]), home=home, install=install, cur_install=cur if page == "install/" else "",
         nav_install=esc(t["nav_install"]), nav_docs=esc(t["nav_docs"]), nav_source=esc(t["nav_source"]),
         repo=REPO, branch=BRANCH, repo_link=repo_link(t, version), lang_menu=esc(t["lang_menu"]), globe=GLOBE, native=esc(native), menu=menu,
@@ -844,6 +878,45 @@ def install_page(t, lang, release):
     return body, head
 
 
+def privacy_page(t):
+    """What the bridge and this site send. The settings page links to
+    #statistics, the question about analytics to #website."""
+    links = {"issues": REPO + "/issues", "google": "https://www.google.com/policies/privacy/partners/"}
+
+    def ps(items):
+        # The button isn't copy: a mark holds its place through the markup.
+        return "".join("<p>%s</p>" % rich(s, choice="\0", **links).replace("\0", consent_button(t, "")) for s in items)
+
+    def ul(items):
+        return "<ul>%s</ul>" % "".join("<li>%s</li>" % rich(s) for s in items)
+    return """
+<div class="wrap doc">
+  <h1>{h1}</h1>
+  <p class="fine">{date}</p>
+  <p class="lede">{lead}</p>
+  <h2 id="bridge">{bridge_h}</h2>
+  {bridge}
+  <section id="statistics" aria-labelledby="h-statistics">
+    <h3 id="h-statistics">{stats_h}</h3>
+    {stats}
+    {stats_list}
+    {stats_more}
+  </section>
+  <h2 id="website">{site_h}</h2>
+  {site}
+  {site_list}
+  {ga}
+  {site_more}
+  <h2 id="questions">{end_h}</h2>
+  {end}
+</div>
+""".format(
+        h1=esc(t["pv_h1"]), date=esc(t["pv_date"]), lead=rich(t["pv_lead"]), bridge_h=esc(t["pv_bridge_h"]), bridge=ps(t["pv_bridge"]),
+        stats_h=esc(t["pv_stats_h"]), stats=ps(t["pv_stats"]), stats_list=ul(t["pv_stats_list"]), stats_more=ps(t["pv_stats_more"]),
+        site_h=esc(t["pv_site_h"]), site=ps([t["pv_site"]]), site_list=ul(t["pv_site_list"]),
+        ga=ps(t["pv_site_ga"]) if GA_ID else "", site_more=ps(t["pv_site_more"]), end_h=esc(t["pv_end_h"]), end=ps([t["pv_end"]]))
+
+
 def render(reg, text, release):
     """Return {relative path: html} for every page."""
     out = {}
@@ -855,6 +928,14 @@ def render(reg, text, release):
         body, head = install_page(t, lang, release)
         out[ldir + "install/index.html"] = frame(reg, t, lang, "install/", body,
                                                  t["inst_title"], t["inst_desc"], head, version=v)
+        out[ldir + "privacy/index.html"] = frame(reg, t, lang, "privacy/", privacy_page(t),
+                                                 t["pv_title"], t["pv_desc"], version=v)
+    if not GA_ID:
+        # Without analytics nothing of it may be left behind.
+        for name, page in out.items():
+            left = re.search(r"analytics\.js|gtag|googletagmanager|consent", page)
+            if left:
+                raise Error("%s: %s without a GA_ID" % (name, left.group(0)))
     urls = ["  <url><loc>%s</loc></url>" % esc(BASE + path[:-len("index.html")]) for path in out]
     out["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -999,6 +1080,9 @@ def fetch_esp_web_tools(dest, dialog, tgz=None):
     if len(chunks) != 1:
         raise Error("esp-web-tools %s: expected one install-dialog-*.js that defines ewt-install-dialog, found %d"
                     % (EWT_VERSION, len(chunks)))
+    # Where install.js reads how an installation ended.
+    if "_installState" not in chunks[0].read_text("utf-8"):
+        raise Error("esp-web-tools %s: the install dialog has no _installState" % EWT_VERSION)
     path = os.path.relpath(chunks[0], dialog.parent).replace(os.sep, "/")
     dialog.write_text("// Written by tools/build_site.py: ESP Web Tools %s's install dialog,\n"
                       "// whose chunk name changes with each release, under a stable name.\n"

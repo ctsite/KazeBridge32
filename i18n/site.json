@@ -69,7 +69,7 @@
       ["Cloud only when needed", "A vendor’s cloud is used only for devices the bridge can’t reach on your network, or as a fallback when the local path fails, and the bridge marks those units clearly."],
       ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account password is sent only to that service’s own cloud, to sign in."],
       ["Signed updates", "The bridge installs only releases signed by the project, unless you allow builds of your own, and a bad update rolls itself back."],
-      ["No tracking", "Neither the bridge nor this site uses analytics or external fonts."]
+      ["Statistics only if you agree", "The bridge shares anonymous usage statistics, and this site records visits, only after you say yes. No external fonts."]
     ],
 
     "feat_h2": "What it does",
@@ -293,7 +293,63 @@
       "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in `config/user_config_override.h`, Tasmota style ([custom builds]({custom})).",
       "A bridge that already runs KazeBridge32 can take your build over the network: turn off **Official Versions Only** on its Firmware tab, then upload `build/esp32/kazebridge32.bin`. While your build runs, the same tab offers the official version, so you can go back at any time. The switch comes with 0.10.0: update an official 0.9.1 or earlier first, or use USB."
     ],
-    "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project; before it opens, the page reads the board with Espressif’s [esptool-js](https://github.com/espressif/esptool-js) {esptool}. Both are served from this site under the Apache License 2.0 ([ESP Web Tools]({license}), [esptool-js]({esptool_license}))."
+    "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project; before it opens, the page reads the board with Espressif’s [esptool-js](https://github.com/espressif/esptool-js) {esptool}. Both are served from this site under the Apache License 2.0 ([ESP Web Tools]({license}), [esptool-js]({esptool_license})).",
+    "ga_label": "Analytics",
+    "ga_text": "May this site record your visit with Google Analytics? It uses cookies and shows which brands and boards people look for. Nothing is sent to Google unless you allow it.",
+    "ga_decline": "Decline",
+    "ga_allow": "Allow",
+    "foot_analytics": "Analytics choice",
+    "foot_privacy": "Privacy",
+    "pv_title": "Privacy: what the bridge and this site send | KazeBridge32",
+    "pv_desc": "What a KazeBridge32 bridge and this website send, to whom, and how to stop it. Neither sends statistics unless you agree.",
+    "pv_h1": "Privacy",
+    "pv_date": "Last changed on 26 December 2026, with version 1.0.0.",
+    "pv_lead": "KazeBridge32 is a small board in your home, and this website. This page says what each of them sends, to whom, and how to stop it. Neither sends anything for statistics unless you say yes.",
+    "pv_bridge_h": "The bridge",
+    "pv_bridge": [
+      "**What stays on the bridge.** Your Wi-Fi password, your adapters’ keys, the admin password and the sign-in details of brand accounts are stored on the bridge. Each is used only where it belongs: on your own network, or to sign in to that brand’s own service. A settings backup contains them, so keep that file somewhere safe.",
+      "**Brand services.** A device that can’t be reached on your network is controlled through its maker’s cloud service, with your account, as the maker’s app does. What those services keep is covered by their own privacy policies.",
+      "**Updates and time.** When you open the Firmware page or install an update, the bridge reads from kazebridge32.ctsite.cc. Cloudflare delivers this site and sees the IP address of every request, as with any website. The bridge sets its clock from public time servers (pool.ntp.org and time.google.com). None of these requests says anything about your devices."
+    ],
+    "pv_stats_h": "Usage statistics, only if you agree",
+    "pv_stats": [
+      "The settings page of version 1.0.0 and later asks once whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
+      "A report contains:"
+    ],
+    "pv_stats_list": [
+      "the firmware version, whether it is a stable or a beta version, whether it is an official one or one you built yourself, and the update channel;",
+      "the build and chip of the board, whether the bridge is full or reduced, and whether it has PSRAM;",
+      "HomeKit or Matter, whether a controller is paired, and whether MQTT is on;",
+      "how many devices the bridge controls, counted by brand and by kind of device, and how many of them are reached through a cloud service;",
+      "whether it is the first report, a daily one or the one after an update, and then which version the bridge was updated from;",
+      "a random ID, made on the bridge when you agree and used for nothing else."
+    ],
+    "pv_stats_more": [
+      "It never contains the bridge’s name or ID, MAC or IP addresses, your Wi-Fi name, the names, models or serial numbers of your devices, account names, or anything you typed.",
+      "**Where it goes.** Shortly after you choose Share, then about once a day and once after an update, the bridge sends the report to a small relay on kazebridge32.ctsite.cc, run on Cloudflare. Cloudflare sees the IP address the request comes from, as for any request to this site. The relay keeps no log and stores nothing. It adds the country the request came from and passes the report to Google Analytics, a service of Google. Your IP address is not passed on. No advertising features are used.",
+      "**How long.** Google Analytics keeps reports that carry an ID for 14 months. After that only totals remain.",
+      "**Turning it off.** On Bridge Information, turn off Share Usage Statistics. The bridge deletes its ID and sends nothing more. Erase All Settings does the same. What Is Sent, on the same page, shows the whole report.",
+      "**Removing earlier reports.** Before you turn sharing off, copy the ID from What Is Sent and send it in [an issue on GitHub]({issues}). The reports with that ID will be deleted. Issues are public: the ID will stand beside your GitHub name, and it tells readers nothing.",
+      "[How Google uses information from sites and apps that use its services]({google})"
+    ],
+    "pv_site_h": "This website",
+    "pv_site": "**Unless you allow it,** this site uses no analytics and loads nothing from Google. It uses no external fonts.",
+    "pv_site_list": [
+      "Cloudflare delivers the site, sees the IP address of each request, and may set a cookie of its own to tell people from bots.",
+      "The pages ask GitHub (api.github.com) for the project’s star and fork counts. GitHub sees that request.",
+      "Your language and your answer about analytics are remembered in your browser’s local storage."
+    ],
+    "pv_site_ga": [
+      "**If you choose Allow** on the bar at the bottom of a page, the page loads Google Analytics from Google, which receives your IP address with each request and, by its own account, does not store it. Analytics sets cookies (`_ga` and `_ga_…`, kept for up to two years) to recognise your browser on a later visit, and records: the pages you view, their language, how long you stay and the page that led you here; your country and region, language setting, browser, operating system and kind of device; a change of language; clicks on links to GitHub, the support pages, shops and app stores; an app icon you pick; that you used the demo; and from the installer, that an installation started (on Android: that Connect was pressed), for which build and chip, and whether it finished or failed and with which error. Advertising features are off. The data is kept for 14 months.",
+      "You can change your answer at any time: {choice}. The same button is at the foot of every page."
+    ],
+    "pv_site_more": [
+      "**The installer** runs in your browser. The firmware comes from this site, and the Wi-Fi details you enter go to the board over USB only.",
+      "**The demo** of the settings page is simulated in your browser and sends nothing.",
+      "**Other sites.** Links to GitHub, the support pages, shops and app stores lead to sites with their own privacy policies."
+    ],
+    "pv_end_h": "Changes and questions",
+    "pv_end": "This page changes with the firmware; the date at the top says when. For questions, [open an issue on GitHub]({issues})."
   },
 
   "zh-Hant": {
@@ -358,7 +414,7 @@
       ["必要時才用雲端", "只有在橋接器無法從區網連到裝置，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
       ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
       ["簽章更新", "橋接器只安裝本專案簽章的版本，除非你允許安裝自己編譯的版本；更新出問題時會自動退回上一版。"],
-      ["不追蹤", "橋接器和這個網站都不使用分析工具或外部字型。"]
+      ["統計要你同意才送", "橋接器分享匿名的使用統計、這個網站記錄造訪，都要你先同意。網站不使用外部字型。"]
     ],
 
     "feat_h2": "它能做什麼",
@@ -582,7 +638,63 @@
       "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 `config/user_config_override.h` 設定，和 Tasmota 一樣（[自訂韌體]({custom})）。",
       "已經在執行 KazeBridge32 的橋接器，可以透過網路安裝自己編譯的版本：在「韌體」分頁關閉「**只安裝官方版本**」，再上傳 `build/esp32/kazebridge32.bin`。執行自己編譯的版本時，同一個分頁會提供官方版本，隨時可以換回來。這個開關從 0.10.0 開始才有：官方的 0.9.1 和更早的版本請先更新，或改用 USB 安裝。"
     ],
-    "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}；開啟前，本頁會先用 Espressif 的 [esptool-js](https://github.com/espressif/esptool-js) {esptool} 讀取開發板。兩者皆依 Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）由本網站提供。"
+    "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}；開啟前，本頁會先用 Espressif 的 [esptool-js](https://github.com/espressif/esptool-js) {esptool} 讀取開發板。兩者皆依 Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）由本網站提供。",
+    "ga_label": "網站分析",
+    "ga_text": "可以用 Google Analytics 記錄你的造訪嗎？它會使用 cookie，讓專案知道大家在找哪些廠牌和開發板。你同意之前，不會有任何資料送到 Google。",
+    "ga_decline": "拒絕",
+    "ga_allow": "同意",
+    "foot_analytics": "分析設定",
+    "foot_privacy": "隱私權",
+    "pv_title": "隱私權：橋接器和網站送出什麼｜KazeBridge32",
+    "pv_desc": "KazeBridge32 橋接器和這個網站各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會送出統計。",
+    "pv_h1": "隱私權",
+    "pv_date": "最後修改：2026 年 12 月 26 日，隨 1.0.0 版。",
+    "pv_lead": "KazeBridge32 是放在你家裡的一塊小板子，加上這個網站。這一頁說明兩者各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會為了統計送出任何東西。",
+    "pv_bridge_h": "橋接器",
+    "pv_bridge": [
+      "**留在橋接器上的東西。**Wi-Fi 密碼、網路卡金鑰、管理密碼和廠牌帳號的登入資料都存在橋接器上，只用在該用的地方：你自己的網路，或登入該廠牌自己的服務。設定備份檔裡有這些資料，請妥善保管。",
+      "**廠牌的服務。**無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。",
+      "**更新和時間。**打開「韌體」頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。"
+    ],
+    "pv_stats_h": "使用統計：你同意才送",
+    "pv_stats": [
+      "從 1.0.0 版起，設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
+      "一份報告的內容："
+    ],
+    "pv_stats_list": [
+      "韌體版本、是穩定版還是測試版、是官方版本還是自己編譯的版本，以及更新通道；",
+      "開發板的建置和晶片、橋接器是完整版還是精簡版、有沒有 PSRAM；",
+      "用 HomeKit 還是 Matter、有沒有配對控制器、MQTT 有沒有開；",
+      "橋接器控制幾台裝置，依廠牌和裝置種類計數，以及其中幾台透過雲端服務連線；",
+      "這是第一份、每天的，還是更新後的報告；更新後的報告會寫是從哪個版本更新來的；",
+      "一組隨機編號，在你同意時由橋接器產生，不用在別的地方。"
+    ],
+    "pv_stats_more": [
+      "報告裡絕對沒有：橋接器的名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱、型號或序號、帳號名稱，或任何你輸入的內容。",
+      "**送到哪裡。**選了「分享」後不久送第一次，之後大約每天一次，更新後另外一次。橋接器把報告送到 kazebridge32.ctsite.cc 上的一個小型轉送程式，它在 Cloudflare 上執行。Cloudflare 會看到請求來自哪個 IP 位址，和這個網站的任何請求一樣。轉送程式不留紀錄，也不儲存任何東西；它加上請求來自哪個國家，再把報告轉給 Google 的服務 Google Analytics。你的 IP 位址不會轉給 Google。沒有使用任何廣告功能。",
+      "**保留多久。**帶有編號的報告，Google Analytics 保留 14 個月，之後只剩彙總的數字。",
+      "**怎麼關閉。**在「橋接器資訊」關掉「分享使用統計」。橋接器會刪除它的編號，之後不再送出任何東西。「清除所有設定」也有同樣的效果。同一頁的「送出的內容」會顯示完整的報告。",
+      "**刪除已送出的報告。**關閉分享之前，先從「送出的內容」複製編號，[到 GitHub 開一個 issue]({issues}) 並附上它，帶有那組編號的報告就會被刪除。issue 是公開的：編號會和你的 GitHub 名稱一起出現，但別人無法從它得知任何事。",
+      "[Google 如何使用來自採用其服務的網站和應用程式的資訊]({google})"
+    ],
+    "pv_site_h": "這個網站",
+    "pv_site": "**除非你同意，**這個網站不使用分析工具，也不從 Google 載入任何東西。網站不使用外部字型。",
+    "pv_site_list": [
+      "網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，也可能設定它自己的 cookie 來分辨真人和機器人。",
+      "網頁會向 GitHub（api.github.com）詢問專案的星星數和 fork 數，GitHub 會看到這個請求。",
+      "你選的語言和你對分析的回答，記在瀏覽器的本機儲存空間裡。"
+    ],
+    "pv_site_ga": [
+      "**如果你在頁面底部選了「同意」，**網頁會從 Google 載入 Google Analytics；Google 會收到每個請求的 IP 位址，依它的說明不會儲存。Analytics 會設定 cookie（`_ga` 和 `_ga_…`，最長保留兩年），用來在你下次造訪時認出同一個瀏覽器，並記錄：你看了哪些頁面、頁面的語言、停留多久，以及你是從哪個網頁來的；你的國家和地區、語言設定、瀏覽器、作業系統和裝置類型；你切換了語言；你點了哪些前往 GitHub、贊助頁面、商店和 App 商店的連結；你點了哪個 App 圖示；你用過示範；以及在安裝程式裡，安裝已開始（Android 上是按了「連線」）、用的是哪個建置和晶片、成功或失敗和錯誤的種類。廣告功能是關閉的。資料保留 14 個月。",
+      "你隨時可以改變回答：{choice}。每一頁的頁尾都有同一個按鈕。"
+    ],
+    "pv_site_more": [
+      "**安裝程式**在你的瀏覽器裡執行。韌體來自這個網站；你輸入的 Wi-Fi 資料只會經由 USB 送到開發板上。",
+      "**示範**的設定頁是在你的瀏覽器裡模擬的，不會送出任何東西。",
+      "**其他網站。**前往 GitHub、贊助頁面、商店和 App 商店的連結會離開這個網站，那些網站各有自己的隱私權政策。"
+    ],
+    "pv_end_h": "修改和問題",
+    "pv_end": "這一頁會隨著韌體修改，最上面的日期是最後修改的時間。有問題請[到 GitHub 開 issue]({issues})。"
   },
 
   "ja": {
@@ -647,7 +759,7 @@
       ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ブリッジがローカルで操作できない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
       ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。"],
       ["署名付きアップデート", "ブリッジは、自分でビルドしたバージョンを許可しないかぎり、プロジェクトが署名したリリースだけをインストールします。問題のあるアップデートは自動で元に戻ります。"],
-      ["トラッキングなし", "ブリッジもこのサイトも、アクセス解析や外部フォントを使いません。"]
+      ["統計は同意したときだけ", "ブリッジが匿名の利用統計を共有するのも、このサイトが訪問を記録するのも、同意した場合だけです。外部フォントは使いません。"]
     ],
 
     "feat_h2": "できること",
@@ -871,6 +983,62 @@
       "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく `config/user_config_override.h` で設定します（[カスタムビルド]({custom})）。",
       "すでに KazeBridge32 が動いているブリッジには、自分のビルドをネットワーク経由でインストールできます。「ファームウェア」タブで「**公式バージョンのみ**」をオフにして、`build/esp32/kazebridge32.bin` をアップロードします。自分のビルドが動いている間は同じタブに公式バージョンが表示され、いつでも戻せます。このスイッチは 0.10.0 からです。公式の 0.9.1 までのバージョンは、先にアップデートするか、USB を使ってください。"
     ],
-    "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、開く前に Espressif の [esptool-js](https://github.com/espressif/esptool-js) {esptool} でボードを読み取ります。どちらも Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）に基づいてこのサイトから配信しています。"
+    "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、開く前に Espressif の [esptool-js](https://github.com/espressif/esptool-js) {esptool} でボードを読み取ります。どちらも Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）に基づいてこのサイトから配信しています。",
+    "ga_label": "アクセス解析",
+    "ga_text": "Google アナリティクスでこの訪問を記録してもよいですか？Cookie を使い、どのブランドやボードが求められているかが分かります。許可するまで、Google には何も送信されません。",
+    "ga_decline": "拒否",
+    "ga_allow": "許可",
+    "foot_analytics": "アクセス解析の設定",
+    "foot_privacy": "プライバシー",
+    "pv_title": "プライバシー：ブリッジとサイトが送るもの｜KazeBridge32",
+    "pv_desc": "KazeBridge32 のブリッジとこのウェブサイトが、何をどこへ送るのか、どうすれば止められるのか。同意がない限り、統計は送信されません。",
+    "pv_h1": "プライバシー",
+    "pv_date": "最終更新：2026 年 12 月 26 日（バージョン 1.0.0）。",
+    "pv_lead": "KazeBridge32 は、自宅に置く小さなボードと、このウェブサイトです。このページでは、それぞれが何をどこへ送るのか、どうすれば止められるのかを説明します。どちらも、同意がない限り、統計のために何かを送ることはありません。",
+    "pv_bridge_h": "ブリッジ",
+    "pv_bridge": [
+      "**ブリッジに残るもの。**Wi-Fi のパスワード、アダプターのキー、管理者パスワード、ブランドのアカウントのサインイン情報は、ブリッジに保存されます。使われるのは本来の場所だけです。自宅のネットワーク内か、そのブランド自身のサービスへのサインインです。設定のバックアップにはこれらが含まれるので、ファイルは安全な場所に保管してください。",
+      "**ブランドのサービス。**自宅のネットワークから届かない機器は、メーカーのアプリと同じように、お使いのアカウントでメーカーのクラウドサービスを通じて操作します。それらのサービスが保持する内容は、各社のプライバシーポリシーに従います。",
+      "**アップデートと時刻。**「ファームウェア」ページを開いたときや、アップデートをインストールするとき、ブリッジは kazebridge32.ctsite.cc に接続します。このサイトは Cloudflare が配信しており、ほかのウェブサイトと同じく、リクエストごとの IP アドレスが Cloudflare に見えます。ブリッジは公開の時刻サーバー（pool.ntp.org と time.google.com）で時計を合わせます。これらのリクエストに、機器に関する情報は含まれません。"
+    ],
+    "pv_stats_h": "利用統計：同意した場合だけ",
+    "pv_stats": [
+      "バージョン 1.0.0 以降の設定ページは、ブリッジが利用統計を共有してよいかを一度だけ尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
+      "レポートの内容："
+    ],
+    "pv_stats_list": [
+      "ファームウェアのバージョン、安定版かベータ版か、公式バージョンか自分でビルドしたものか、アップデートのチャンネル",
+      "ボードのビルドとチップ、ブリッジが全機能版か機能限定版か、PSRAM の有無",
+      "HomeKit か Matter か、コントローラーとペアリング済みか、MQTT がオンか",
+      "ブリッジが操作している機器の数（ブランド別・機器の種類別）と、そのうちクラウドサービス経由の台数",
+      "最初のレポートか、毎日のものか、アップデート後のものか。アップデート後のものには、どのバージョンから更新したか",
+      "ランダムな ID。同意したときにブリッジが作り、ほかの目的には使いません"
+    ],
+    "pv_stats_more": [
+      "次のものは決して含まれません：ブリッジの名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・型番・シリアル番号、アカウント名、入力した内容。",
+      "**送信先。**「共有する」を選んだ直後に 1 回、その後は 1 日に 1 回ほど、およびアップデートの後に 1 回、ブリッジは kazebridge32.ctsite.cc 上の小さな中継プログラムにレポートを送ります。中継は Cloudflare 上で動いています。このサイトへのほかのリクエストと同じく、送信元の IP アドレスが Cloudflare に見えます。中継はログを残さず、何も保存しません。送信元の国を加えて、Google のサービスである Google アナリティクスにレポートを渡します。IP アドレスは渡しません。広告機能は使っていません。",
+      "**保存期間。**ID の付いたレポートは、Google アナリティクスに 14 か月間保存されます。その後は合計の数字だけが残ります。",
+      "**オフにするには。**「ブリッジ情報」で「利用統計を共有」をオフにします。ブリッジは ID を削除し、それ以降は何も送信しません。「すべての設定を消去」でも同じです。同じページの「送信される内容」で、レポートのすべてを確認できます。",
+      "**送信済みのレポートを削除するには。**共有をオフにする前に「送信される内容」から ID をコピーし、[GitHub の issue]({issues}) で知らせてください。その ID の付いたレポートを削除します。issue は公開されます。ID は GitHub の名前と並んで表示されますが、ID からは何も分かりません。",
+      "[Google のサービスを使用するサイトやアプリから収集した情報の Google による使用]({google})"
+    ],
+    "pv_site_h": "このウェブサイト",
+    "pv_site": "**許可しない限り、**このサイトはアクセス解析を使わず、Google からは何も読み込みません。外部フォントも使いません。",
+    "pv_site_list": [
+      "サイトは Cloudflare が配信しています。リクエストごとの IP アドレスが Cloudflare に見え、人とボットを見分けるために Cloudflare 独自の Cookie が設定されることがあります。",
+      "ページは GitHub（api.github.com）にプロジェクトのスター数とフォーク数を問い合わせます。このリクエストは GitHub に見えます。",
+      "選んだ言語と、アクセス解析についての回答は、ブラウザーのローカルストレージに保存されます。"
+    ],
+    "pv_site_ga": [
+      "**ページ下部で「許可」を選んだ場合、**ページは Google から Google アナリティクスを読み込みます。リクエストごとの IP アドレスは Google に届きますが、Google の説明では保存されません。次回の訪問で同じブラウザーだと分かるように Cookie（`_ga` と `_ga_…`、最長 2 年）が設定され、次の内容が記録されます：表示したページとその言語、滞在時間、どのページから来たか、国と地域・言語設定・ブラウザー・OS・デバイスの種類、言語の切り替え、GitHub・支援ページ・ショップ・アプリストアへのリンクのクリック、選んだアプリのアイコン、デモを使ったこと、インストーラーではインストールの開始（Android では「接続」を押したこと）、ビルドとチップ、完了または失敗とエラーの種類。広告機能はオフです。データは 14 か月間保存されます。",
+      "回答はいつでも変更できます：{choice}。同じボタンがすべてのページのフッターにあります。"
+    ],
+    "pv_site_more": [
+      "**インストーラー**はブラウザーの中で動きます。ファームウェアはこのサイトから取得し、入力した Wi-Fi の情報は USB でボードにだけ送られます。",
+      "**デモ**の設定ページはブラウザーの中でシミュレートされ、何も送信しません。",
+      "**ほかのサイト。**GitHub、支援ページ、ショップ、アプリストアへのリンクの先は、それぞれのプライバシーポリシーを持つサイトです。"
+    ],
+    "pv_end_h": "変更と問い合わせ",
+    "pv_end": "このページはファームウェアとともに変わります。最終更新日は冒頭のとおりです。ご質問は [GitHub の issue]({issues}) でお寄せください。"
   }
 }

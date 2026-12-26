@@ -30,11 +30,16 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/site.css?v=fea482af2f">
+<link rel="stylesheet" href="../assets/site.css?v=321b77b40b">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "KazeBridge32", "url": "https://kazebridge32.ctsite.cc/"}</script>
+<script src="../assets/analytics.js?v=421fac4a64" data-id="G-ZV7Y46J80M" data-host="kazebridge32.ctsite.cc" data-lang="ja" data-page="home" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">本文へスキップ</a>
+<template id="consent-bar"><section class="consent" aria-label="アクセス解析" data-nosnippet>
+  <p>Google アナリティクスでこの訪問を記録してもよいですか？Cookie を使い、どのブランドやボードが求められているかが分かります。許可するまで、Google には何も送信されません。 <a href="../ja/privacy/#website">プライバシー</a></p>
+  <div><button type="button" class="btn quiet" data-consent="denied">拒否</button><button type="button" class="btn" data-consent="granted">許可</button></div>
+</section></template>
 <header class="wrap masthead">
   <a class="wordmark" href="../ja/"><img src="../assets/icon.svg?v=39cc8e0d3a" alt="" width="28" height="28">KazeBridge32</a>
   <a class="nav" href="../ja/install/">インストール</a>
@@ -157,7 +162,7 @@
       <li class="link" aria-hidden="true"><span>ローカルネットワーク</span></li>
       <li class="node"><span class="node-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="8" rx="2.5"/><path d="M6 10.5h12M8 16.5l-1 3M12 16.5v3M16 16.5l1 3"/></svg></span><strong>エアコン</strong><small>その Wi-Fi アダプター</small></li>
     </ol>
-    <ul class="privacy"><li><h3>クラウドは必要なときだけ</h3><p>メーカーのクラウドを使うのは、ブリッジがローカルで操作できない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。</p></li><li><h3>パスワードは家の中に</h3><p>Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。</p></li><li><h3>署名付きアップデート</h3><p>ブリッジは、自分でビルドしたバージョンを許可しないかぎり、プロジェクトが署名したリリースだけをインストールします。問題のあるアップデートは自動で元に戻ります。</p></li><li><h3>トラッキングなし</h3><p>ブリッジもこのサイトも、アクセス解析や外部フォントを使いません。</p></li></ul>
+    <ul class="privacy"><li><h3>クラウドは必要なときだけ</h3><p>メーカーのクラウドを使うのは、ブリッジがローカルで操作できない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。</p></li><li><h3>パスワードは家の中に</h3><p>Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。</p></li><li><h3>署名付きアップデート</h3><p>ブリッジは、自分でビルドしたバージョンを許可しないかぎり、プロジェクトが署名したリリースだけをインストールします。問題のあるアップデートは自動で元に戻ります。</p></li><li><h3>統計は同意したときだけ</h3><p>ブリッジが匿名の利用統計を共有するのも、このサイトが訪問を記録するのも、同意した場合だけです。外部フォントは使いません。</p></li></ul>
   </section>
 
   <section class="band" aria-labelledby="h-feat">
@@ -203,6 +208,8 @@
           <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/roadmap.md">ロードマップ</a></li>
           <li><a href="https://github.com/ctsite/KazeBridge32/issues">問題を報告</a></li>
           <li><a href="https://github.com/ctsite/KazeBridge32/blob/main/LICENSE">ライセンス</a></li>
+          <li><a href="../ja/privacy/">プライバシー</a></li>
+          <li><button type="button" class="link-btn" data-consent-reset hidden>アクセス解析の設定</button></li>
         </ul>
       </div>
       <ul class="langs"><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../zh-TW/" hreflang="zh-TW" lang="zh-Hant-TW">繁體中文</a></li><li><a href="../ja/" hreflang="ja" lang="ja" aria-current="page">日本語</a></li></ul>
@@ -210,6 +217,6 @@
     <p class="tm">KazeBridge32 は独立したプロジェクトで、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Apple「ホーム」、HomeKit、Matter など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。</p>
   </div>
 </footer>
-<script src="../assets/site.js?v=8473e4e5f0"></script>
+<script src="../assets/site.js?v=f0c68d20a1"></script>
 </body>
 </html>
