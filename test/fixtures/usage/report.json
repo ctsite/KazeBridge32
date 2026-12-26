@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "report": "daily",
+  "id": "1804289383.846930886",
+  "firmware": "1.0.0",
+  "official": true,
+  "build": "esp32s3",
+  "channel": "stable",
+  "edition": "full",
+  "psram": true,
+  "platform": "matter",
+  "paired": true,
+  "mqtt": false,
+  "units": 9,
+  "groups": [
+    {"brand": "daikin", "kind": "climate", "units": 6, "cloud_units": 0},
+    {"brand": "hitachi", "kind": "climate", "units": 1, "cloud_units": 1},
+    {"brand": "panasonic", "kind": "air_purifier", "units": 1, "cloud_units": 0},
+    {"brand": "panasonic", "kind": "dehumidifier", "units": 1, "cloud_units": 1}
+  ]
+}

@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The usage statistics relay: a Cloudflare Worker between the bridges whose
+// owners share statistics and Google Analytics (docs/usage-statistics.md).
+//
+// A bridge posts its own small report. The relay checks every field, adds
+// the country the request came from, and passes the numbers on as Analytics
+// events. The bridge's address, headers and anything else stay here, and
+// nothing is logged or stored. The two values that let anyone write to the
+// Analytics property are secrets of the Worker (GA_MEASUREMENT_ID and
+// GA_API_SECRET), so they are in neither the firmware nor this repository.
+//
+// A new report format is deployed here before a firmware that sends it.
+
+const COLLECT = 'https://www.google-analytics.com/mp/collect';
+const MAX_BODY = 4096;
+const MAX_GROUPS = 24;
+const MAX_UNITS = 64;
+// Six ids of 15 characters still fit Analytics' 100 characters per value.
+const MAX_BRANDS_LISTED = 6;
+
+// Integration id to manufacturer. "Mixed" is about manufacturers: a home
+// that reaches Panasonic both locally and through Comfort Cloud isn't.
+const BRANDS = new Map([
+  ['daikin', 'daikin'],
+  ['panasonic', 'panasonic'],
+  ['comfortcloud', 'panasonic'],
+  ['hitachi', 'hitachi'],
+  ['aircloud', 'hitachi'],
+  ['exosite', 'exosite'],
+  ['mhi', 'mhi'],
+  ['airmon', 'mhi'],
+  ['echonet', 'echonet'],
+  ['dyson', 'dyson'],
+  ['melectw', 'melec'],
+  ['melec', 'melec'],
+  ['kumo', 'melec'],
+]);
+const KINDS = new Set(['climate', 'dehumidifier', 'air_purifier', 'ventilator', 'fan']);
+const BUILDS = new Set(['esp32', 'esp32-4mb', 'esp32s3', 'esp32c6']);
+
+const text = (pattern) => (v) => typeof v === 'string' && pattern.test(v);
+const oneOf = (...values) => (v) => values.includes(v);
+const flag = (v) => typeof v === 'boolean';
+const count = (min, max) => (v) => Number.isInteger(v) && v >= min && v <= max;
+
+const VERSION = /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-beta\.[0-9]{1,3})?$/;
+
+// Every field a report may have. Anything else in it is refused, so what
+// the privacy page lists is all that can ever pass through here.
+const REPORT = {
+  schema: oneOf(1),
+  report: oneOf('first', 'daily', 'update'),
+  id: text(/^[1-9][0-9]{0,9}\.[1-9][0-9]{0,9}$/),
+  firmware: text(VERSION),
+  official: flag,
+  build: text(/^[a-z0-9][a-z0-9-]{1,15}$/),
+  channel: oneOf('stable', 'beta'),
+  edition: oneOf('full', 'reduced'),
+  psram: flag,
+  platform: oneOf('homekit', 'matter', 'none'),
+  paired: flag,
+  mqtt: flag,
+  units: count(0, MAX_UNITS),
+  groups: (v) => Array.isArray(v) && v.length <= MAX_GROUPS,
+};
+const GROUP = {
+  brand: text(/^[a-z][a-z0-9_]{0,14}$/),
+  kind: text(/^[a-z][a-z0-9_]{0,14}$/),
+  units: count(1, MAX_UNITS),
+  cloud_units: count(0, MAX_UNITS),
+};
+
+const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+// The name of the first field that is missing, wrong or not known, or null.
+function badField(value, fields) {
+  for (const name of Object.keys(fields)) {
+    if (!Object.hasOwn(value, name) || !fields[name](value[name])) return name;
+  }
+  return Object.keys(value).find((name) => !Object.hasOwn(fields, name)) ?? null;
+}
+
+function badReport(r) {
+  const fields = r.report === 'update' ? {...REPORT, updated_from: text(VERSION)} : REPORT;
+  const bad = badField(r, fields);
+  if (bad) return bad;
+  let units = 0;
+  let before = '';
+  for (const g of r.groups) {
+    if (!isObject(g) || badField(g, GROUP) || g.cloud_units > g.units) return 'groups';
+    // Sorted by brand, then kind, each pair once. A space sorts before
+    // every character an id may have.
+    const key = `${g.brand} ${g.kind}`;
+    if (key <= before) return 'groups';
+    before = key;
+    units += g.units;
+  }
+  return units === r.units ? null : 'units';
+}
+
+const known = (names, v) => (names.has(v) ? v : 'other');
+const yes = (v) => (v ? 'yes' : 'no');
+const distinct = (values) => [...new Set(values)].sort();
+
+// The report as Analytics events: one for the bridge and one for each brand
+// and kind, or a single one that says which version it was updated from.
+function toEvents(r, session, debug) {
+  const build = known(BUILDS, r.build);
+  const release = r.firmware.includes('-beta.') ? 'beta' : 'stable';
+  // What the bridge says about its own signature: nothing here can check it.
+  const origin = r.official ? 'official' : 'own';
+  // engagement_time_msec makes the bridge count as an active user.
+  const common = {session_id: session, engagement_time_msec: 1};
+  if (debug) common.debug_mode = 1;
+  const bridge = {
+    schema: String(r.schema),
+    fw_version: r.firmware,
+    release,
+    fw_origin: origin,
+    channel: r.channel,
+    build,
+    chip: build.split('-')[0],
+    edition: r.edition,
+    platform: r.platform,
+  };
+  if (r.report === 'update') {
+    return [{name: 'bridge_update', params: {...common, ...bridge, prev_version: r.updated_from}}];
+  }
+
+  const groups = r.groups.map((g) => ({
+    brand: known(BRANDS, g.brand),
+    maker: BRANDS.get(g.brand) ?? 'other',
+    kind: known(KINDS, g.kind),
+    group_units: g.units,
+    group_cloud: g.cloud_units,
+  }));
+  const brands = distinct(groups.map((g) => g.brand));
+  const makers = distinct(groups.map((g) => g.maker));
+  const kinds = distinct(groups.map((g) => g.kind));
+  const list = (values) => values.join('+') || 'none';
+  return [
+    {name: 'bridge_report', params: {
+      ...common,
+      ...bridge,
+      report_type: r.report,
+      psram: yes(r.psram),
+      paired: yes(r.paired),
+      mqtt: r.mqtt ? 'on' : 'off',
+      // The counts once as text, to group by, and once as numbers, to add up.
+      unit_count: String(r.units),
+      maker_count: String(makers.length),
+      makers: list(makers),
+      brand_count: String(brands.length),
+      brands: brands.length > MAX_BRANDS_LISTED ? 'many' : list(brands),
+      kinds: list(kinds),
+      units: r.units,
+      cloud_units: r.groups.reduce((sum, g) => sum + g.cloud_units, 0),
+    }},
+    ...groups.map((g) => ({name: 'unit_group', params: {
+      ...common, ...g, fw_version: r.firmware, release, fw_origin: origin, build, edition: r.edition, platform: r.platform,
+    }})),
+  ];
+}
+
+function answer(status, body, headers = {}) {
+  const all = {'Cache-Control': 'no-store', ...headers};
+  if (body === undefined) return new Response(null, {status, headers: all});
+  return new Response(JSON.stringify(body), {status, headers: {...all, 'Content-Type': 'application/json'}});
+}
+
+export default {
+  async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    // The test path does the same, but its events reach only Analytics'
+    // DebugView and no report.
+    const debug = path === '/usage/test';
+    if (!debug && path !== '/usage/v1') return answer(404, {error: 'not_found'});
+    if (request.method === 'GET' && !debug) return answer(200, {schemas: [1]});
+    if (request.method !== 'POST') return answer(405, {error: 'method'}, {Allow: debug ? 'POST' : 'GET, POST'});
+
+    // A web page can't send this type to another site without asking first,
+    // and the relay never agrees, so no page can report on a visitor's behalf.
+    if (!/^application\/json\s*(;|$)/i.test(request.headers.get('Content-Type') ?? '')) {
+      return answer(415, {error: 'type'});
+    }
+    const length = request.headers.get('Content-Length');
+    if (length === null) return answer(411, {error: 'length'});
+    if (!(Number(length) <= MAX_BODY)) return answer(413, {error: 'size'});
+
+    let report;
+    try {
+      const body = await request.arrayBuffer();
+      if (body.byteLength > MAX_BODY) return answer(413, {error: 'size'});
+      report = JSON.parse(new TextDecoder().decode(body));
+    } catch {
+      return answer(400, {error: 'bad_report', field: ''});
+    }
+    if (!isObject(report)) return answer(400, {error: 'bad_report', field: ''});
+    if (report.schema !== 1) return answer(400, {error: 'schema'});
+    const field = badReport(report);
+    if (field) return answer(400, {error: 'bad_report', field});
+    if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET) return answer(503, {error: 'not_set_up'});
+
+    const payload = {
+      client_id: report.id,
+      consent: {ad_user_data: 'DENIED', ad_personalization: 'DENIED'},
+      events: toEvents(report, String(Math.floor(Date.now() / 1000)), debug),
+    };
+    // XX is unknown and T1 is Tor: no country then.
+    const country = request.cf?.country;
+    if (/^[A-Z]{2}$/.test(country ?? '') && country !== 'XX') payload.user_location = {country_id: country};
+
+    // A new request, so none of the bridge's headers go along.
+    const url = `${COLLECT}?${new URLSearchParams({measurement_id: env.GA_MEASUREMENT_ID, api_secret: env.GA_API_SECRET})}`;
+    try {
+      const sent = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(8000),   // the bridge waits 10 seconds
+      });
+      return sent.ok ? answer(204) : answer(502, {error: 'upstream'});
+    } catch {
+      return answer(502, {error: 'upstream'});
+    }
+  },
+};

@@ -2,6 +2,7 @@
 
 - `host/`: unit tests for the code that needs no hardware: each integration's parsing and encoding (every `kb_int_*` component), `kb_core`'s device kinds (write merging, capabilities) and device details, and settings documents across versions. That code includes no ESP-IDF header, so it builds and runs on the development machine. Run every test with `make -C test/host`, or one with `make -C test/host <test>`, for example `test_kinds`. Each `<area>.mk` lists its tests. The tests compile cJSON from `managed_components/`, which a firmware build fetches (`CJSON_DIR` names another copy), and ESP-IDF's AES from `$IDF_PATH` (by default the version pinned in `tools/sdk_versions.sh`, under `~/esp`); nothing else of the SDK is needed.
 - `web/`: `page_test.js` runs the built settings page's own functions in Node with made-up answers from the bridge: each kind of device row at every position in the list keeps its button (the key button was once missing from all but the first), and each error answer gets its own words. Run it with `python3 tools/build_web.py && node test/web/page_test.js web/dist/index.html`.
+- `relay/`: `worker_test.mjs` runs the usage statistics relay (`relay/usage/worker.mjs`) in Node with Google Analytics played by the test: what each report becomes, every report that must be refused, and that the relay knows every integration, device kind and build the firmware has. Run it with `node --test test/relay/worker_test.mjs`.
 - `fixtures/`: device replies and stored documents the tests read:
   - `daikin/`: replies per protocol (UDP discovery, dsiot, BRP069, AirBase, SkyFi);
   - `panasonic/`: cloud replies, a `/device.xml` and SSDP answers. They are synthesized, following the reference plugin's examples ([panasonic-protocols.md](../docs/panasonic-protocols.md));
@@ -11,6 +12,7 @@
   - `aircloud/`: sign-in, home list and unit replies of Hitachi airCloud Go, written from the clients' descriptions with made-up values ([aircloud-protocols.md](../docs/aircloud-protocols.md));
   - `comfortcloud/`: pages of the Panasonic ID sign-in, the device list, status and error replies, written the same way ([comfort-cloud-protocols.md](../docs/comfort-cloud-protocols.md));
   - `kumo/`: replies of the Comfort and KUMO Cloud services and of the adapter, written the same way, with invented secrets ([mitsubishi-comfort-protocols.md](../docs/mitsubishi-comfort-protocols.md));
+  - `usage/`: the usage reports of a made-up bridge, read by the firmware's tests and the relay's, so both sides agree on the format;
   - `settings/<version>/`: the settings documents each release writes (`0.1.0` for the first one), which every later version must still read ([compatibility](../docs/architecture.md#compatibility-across-versions)).
 
 Fixtures must be anonymized before they are committed. Replace MAC addresses, IP addresses, SSIDs, unit names, adapter keys, account names, tokens and device IDs with neutral values.

@@ -73,6 +73,8 @@ jobs:
         run: for f in tools/*.sh; do bash -n "$f"; done
       - name: Python tools compile
         run: python3 -m py_compile tools/*.py
+      - name: Usage statistics relay
+        run: node --test test/relay/worker_test.mjs
       - name: Committed site pages are up to date
         run: python3 tools/build_site.py --check
       - name: Build options (config/user_config.h) parse and check

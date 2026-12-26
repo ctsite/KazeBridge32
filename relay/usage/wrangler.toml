@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# For deploying the usage statistics relay with wrangler, for example for a
+# fork's own statistics (docs/usage-statistics.md). The two secrets are never
+# written here:
+#
+#   npx wrangler secret put GA_MEASUREMENT_ID
+#   npx wrangler secret put GA_API_SECRET
+
+name = "kazebridge32-usage"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+# Only the route below, not a public workers.dev address.
+workers_dev = false
+preview_urls = false
+
+# routes = [{ pattern = "bridge.example.com/usage/*", zone_name = "example.com" }]
+
+# A log of requests would keep the bridges' addresses.
+[observability]
+enabled = false
