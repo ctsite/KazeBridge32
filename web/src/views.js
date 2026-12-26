@@ -94,15 +94,19 @@ function macRow(k, mac, text) {
     '<button type="button" class="ib cp" data-a="copyMac" data-v="' + esc(mac) + '" aria-label="' + T('copyMac') + '">' + ic('copy', 22) + '</button></div>';
 }
 A.copyMac = function (v) { if (copyText(v, 'mac')) toast(t('copied')); };
-// A tappable row that opens something.
+// A row that opens another site in a new tab, with its address (or what
+// stands for it) under the label.
+function outLink(label, url, shown) {
+  return '<a class="r lnk" href="' + esc(url) + '" target="_blank" rel="noopener"><span class="tx">' + esc(label) +
+    '<span class="t2">' + esc((shown || url).replace(/^https:\/\/|\/$/g, '')) + '</span></span></a>';
+}
 // The project site, for news and guides; its folder follows the page's
 // language (i18n/languages.json "site").
 var SITE = 'https://kazebridge32.ctsite.cc/';
-function siteLink() {
-  var u = SITE + ((LANGS[S.lang] || {}).site || '');
-  return '<a class="r lnk" href="' + esc(u) + '" target="_blank" rel="noopener"><span class="tx">' + T('siteLink') +
-    '<span class="t2">' + esc(SITE.replace(/^https:\/\/|\/$/g, '')) + '</span></span></a>';
-}
+function siteLink() { return outLink(t('siteLink'), SITE + ((LANGS[S.lang] || {}).site || ''), SITE); }
+// The same two ways to support the project as on the site.
+var SUPPORT = [['supBoba', 'https://tasict.bobaboba.me'], ['supPaypal', 'https://paypal.me/tasict']];
+// A tappable row that opens something.
 function link(label, act, v, cls, icon) {
   return '<button' + attrs({type: 'button', 'class': 'r lnk' + (cls ? ' ' + cls : ''), 'data-a': act, 'data-v': v}) + '>' +
     (icon || '') + '<span class="tx">' + esc(label) + '</span></button>';

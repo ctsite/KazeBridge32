@@ -809,5 +809,9 @@
  "mqErr.dns": "host name not found",
  "mqErr.tls": "TLS failed; check the port and the broker’s certificate",
  "mqErr.no_memory": "not enough memory",
- "mqErr.needs_full": "TLS needs a bridge with more memory; turn TLS off"
+ "mqErr.needs_full": "TLS needs a bridge with more memory; turn TLS off",
+ "supHd": "Support KazeBridge32",
+ "supBoba": "Buy Me a Boba",
+ "supPaypal": "Tip with PayPal",
+ "supNote": "KazeBridge32 is free and open source. Your support helps test more devices. A boba can be paid by card, without a PayPal account."
 }

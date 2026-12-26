@@ -205,6 +205,8 @@ Rejected files produce an alert and change nothing:
 
 All end with "X is still running."
 
+**Support KazeBridge32.** Between the settings backup and Erase All Settings, two quiet links to the project's support pages, the same two as on the site (user's request, 2026-12-26). They open in a new tab and carry nothing about the bridge. Not shown over the hotspot, which has no internet.
+
 ## Settings backup
 
 Tasmota-style backup and restore, on the Firmware tab below the firmware actions.

@@ -755,6 +755,18 @@ function tabIcon() {
   ok(m && !/[#<>]/.test(m[1]), 'escaped as an address');
 }
 
+// The two sponsor links, where there is an internet to follow them with.
+function support() {
+  const p = load({});
+  p.S.fw = {version: '1.0.0', slot: 'ota_0', channel: 'stable', channels: ['stable'], ota: {phase: 'idle'}};
+  for (const via of ['home', 'hotspot']) {
+    p.S.info = Object.assign(info(), {via});
+    const h = p.V.fw(), n = ['https://tasict.bobaboba.me', 'https://paypal.me/tasict'].filter((u) => h.includes('href="' + u + '" target="_blank" rel="noopener"')).length;
+    ok(n === (via === 'home' ? 2 : 0) && h.includes(p.T('supHd')) === (via === 'home'), `${via}: ${n} sponsor links`);
+    ok(h.lastIndexOf('data-a="erAsk"') > h.lastIndexOf('paypal'), `${via}: Erase All Settings stays last`);
+  }
+}
+
 (async () => {
   tabIcon();
   rows();
@@ -778,6 +790,7 @@ function tabIcon() {
   await officialOnly();
   await comingBack();
   await liveTabs();
+  support();
   callbacks();
   console.log(`page_test: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

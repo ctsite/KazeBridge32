@@ -788,5 +788,9 @@
  "mqErr.dns": "ホスト名が見つかりません",
  "mqErr.tls": "TLS 接続に失敗しました。ポートとブローカーの証明書を確認してください",
  "mqErr.no_memory": "メモリが不足しています",
- "mqErr.needs_full": "TLS にはメモリの多いブリッジが必要です。TLS をオフにしてください"
+ "mqErr.needs_full": "TLS にはメモリの多いブリッジが必要です。TLS をオフにしてください",
+ "supHd": "KazeBridge32 を応援する",
+ "supBoba": "タピオカをおごる",
+ "supPaypal": "PayPal で支援",
+ "supNote": "KazeBridge32 は無料のオープンソースです。ご支援は、より多くの機種での動作確認に役立ちます。タピオカはクレジットカードで支払えます。PayPal アカウントは不要です。"
 }

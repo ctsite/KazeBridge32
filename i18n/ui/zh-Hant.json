@@ -788,5 +788,9 @@
  "mqErr.dns": "找不到主機名稱",
  "mqErr.tls": "TLS 連線失敗，請檢查連接埠和伺服器的憑證",
  "mqErr.no_memory": "記憶體不足",
- "mqErr.needs_full": "加密連線需要記憶體更大的橋接器，請關閉 TLS"
+ "mqErr.needs_full": "加密連線需要記憶體更大的橋接器，請關閉 TLS",
+ "supHd": "支持 KazeBridge32",
+ "supBoba": "請我喝珍奶",
+ "supPaypal": "用 PayPal 贊助",
+ "supNote": "KazeBridge32 是免費的開源專案，你的支持能幫助測試更多機種。珍奶贊助可直接刷卡，不需要 PayPal 帳號。"
 }
