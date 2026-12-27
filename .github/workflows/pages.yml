@@ -2,7 +2,7 @@
 name: Pages
 
 # Builds the website (tools/build_site.py) with the web installer for the
-# latest release and the demo of the bridge's page (built from web/), and
+# latest release and the demo of the bridge's page as of that release, and
 # deploys it to GitHub Pages (Pages source: GitHub Actions).
 # A release published by release.yml can't trigger other workflows, so this
 # one follows the Release workflow's completion instead. Runs on the default
@@ -115,6 +115,18 @@ jobs:
 
       - name: Website, with the pinned ESP Web Tools and esptool-js
         run: python3 tools/build_site.py --out _site --esp-web-tools ${DEMO_FROM:+--demo-version "$DEMO_FROM"}
+
+      # The demo shows the page of the latest release, the one the installer
+      # puts on a board: on main the page may be a beta's, or not out yet.
+      - name: Demo of the latest release
+        if: env.STABLE_TAG != ''
+        run: |
+          src="$RUNNER_TEMP/stable" out="$RUNNER_TEMP/demo"
+          git fetch --quiet --depth 1 origin "refs/tags/$STABLE_TAG:refs/tags/$STABLE_TAG"
+          git worktree add --quiet --detach "$src" "$STABLE_TAG"
+          python3 "$src/tools/build_site.py" --out "$out" --demo-version "${DEMO_FROM:-$STABLE_TAG}"
+          cp "$out/demo/app.html" _site/demo/app.html
+          cp "$out/assets/demo.js" _site/assets/demo.js
 
       - uses: actions/upload-pages-artifact@v4
         with:
