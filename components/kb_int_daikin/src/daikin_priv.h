@@ -62,13 +62,13 @@ esp_err_t dk_dsiot_apply(dk_unit_t *u, const kb_state_t *cur, const kb_change_t 
 void dk_dsiot_free(dk_unit_t *u);
 // Identify a dsiot adapter at `h` (adp_i, adp_d). ESP_ERR_NOT_FOUND when
 // what answers is not one; *rate_limited when it answered 429 (which only
-// dsiot does).
+// dsiot does). *status: the HTTP status, 0 without an answer.
 typedef struct {
     char mac[13];
     char name[KB_NAME_LEN];
     char firmware[KB_FW_LEN];
 } dk_ident_t;
-esp_err_t dk_dsiot_ident(dk_http_t *h, dk_ident_t *out, bool *rate_limited);
+esp_err_t dk_dsiot_ident(dk_http_t *h, dk_ident_t *out, bool *rate_limited, int *status);
 
 // BRP069, AirBase, BRP072C (daikin_brp069.c)
 esp_err_t dk_brp_poll(dk_unit_t *u, kb_state_t *st, kb_caps_t *caps);
@@ -76,9 +76,10 @@ esp_err_t dk_brp_apply(dk_unit_t *u, const kb_state_t *cur, const kb_change_t *c
 void dk_brp_free(dk_unit_t *u);
 // Whether a BRP069 (or, with `airbase`, an AirBase) adapter answers its
 // control info at `h`; fills `out` from its basic_info when it does. The
-// second request is not started after `deadline_us` (0: none).
+// second request is not started after `deadline_us` (0: none). *status: the
+// HTTP status of the last answer, 0 without one (dk_seen_t).
 esp_err_t dk_brp_ident(dk_http_t *h, bool airbase, int64_t deadline_us, dk_ident_t *out, bool *secure,
-                       bool *cloud_only);
+                       bool *cloud_only, int *status);
 // Register this bridge's uuid with a BRP072C adapter. ESP_ERR_INVALID_ARG
 // when the adapter rejects the key.
 esp_err_t dk_brp_register(dk_http_t *h, const char *key, char *err, size_t err_len);

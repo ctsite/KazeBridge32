@@ -152,7 +152,7 @@ static uint32_t left_ms(int64_t deadline_us, uint32_t cap_ms)
 typedef struct {
     dk_ident_t id;
     bool secure;              // a BRP072C: needs its key
-    bool cloud_only;
+    bool cloud_only;          // it says so, or answers and has none of the three
 } detect_t;
 
 // Which protocol answers at host:port: dsiot, then BRP069, then AirBase,
@@ -170,7 +170,9 @@ static dk_proto_t detect(const char *host, uint16_t port, int64_t deadline_us, u
         return DK_PROTO_NONE;
     }
     bool rate_limited = false;
-    esp_err_t e = dk_dsiot_ident(h, &out->id, &rate_limited);
+    dk_seen_t seen = {0};
+    dk_ident_t named = {0};   // what the BRP069 pass read; the AirBase pass starts empty
+    esp_err_t e = dk_dsiot_ident(h, &out->id, &rate_limited, &seen.dsiot);
     dk_http_free(h);
     if (e == ESP_OK) {
         // Only dsiot controllers answer with HTTP 429.
@@ -189,7 +191,8 @@ static dk_proto_t detect(const char *host, uint16_t port, int64_t deadline_us, u
         if (!h) {
             return DK_PROTO_NONE;
         }
-        e = dk_brp_ident(h, airbase, deadline_us, &out->id, &out->secure, &out->cloud_only);
+        e = dk_brp_ident(h, airbase, deadline_us, &out->id, &out->secure, &out->cloud_only,
+                         airbase ? &seen.airbase : &seen.brp);
         dk_http_free(h);
         if (e == ESP_OK) {
             if (out->secure || out->cloud_only) {
@@ -200,6 +203,14 @@ static dk_proto_t detect(const char *host, uint16_t port, int64_t deadline_us, u
         if (e == ESP_FAIL || e == ESP_ERR_NO_MEM) {
             return DK_PROTO_NONE;
         }
+        if (!airbase) {
+            named = out->id;
+        }
+    }
+    if (dk_no_local_api(&seen)) {
+        out->cloud_only = true;
+        out->id = named;
+        ESP_LOGI(DK_TAG, "%s answers, but has no local interface (HTTP 404)", host);
     }
     return DK_PROTO_NONE;
 }

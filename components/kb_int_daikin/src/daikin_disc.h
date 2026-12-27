@@ -62,6 +62,20 @@ bool dk_basic_parse(const char *text, size_t len, dk_basic_t *out);
 // en_secure=1.
 bool dk_cloud_only(const char *protocol, const char *ver, const char *en_secure);
 
+// The HTTP statuses an adapter answered with where the three protocols
+// read and take commands, 0 for one that wasn't asked or didn't answer.
+typedef struct {
+    int dsiot;                     // POST /dsiot/multireq
+    int brp;                       // aircon/get_control_info, or basic_info when that is missing already
+    int airbase;                   // the same under skyfi/
+} dk_seen_t;
+
+// Cloud-only by what it does rather than by what it says: it answers, and
+// none of the three is there (HTTP 404). Not every adapter without a local
+// API says protocol=DGC (BRP069C8x), and its firmware number decides
+// nothing.
+bool dk_no_local_api(const dk_seen_t *seen);
+
 // "00:11:22:AA:BB:CC" or "001122aabbcc" -> "001122aabbcc". False when it is
 // not 12 hex digits.
 bool dk_mac_norm(const char *in, char out[13]);

@@ -117,16 +117,18 @@ static esp_err_t post(dk_http_t *h, const char *body, const char *what, dk_reply
     return e;
 }
 
-esp_err_t dk_dsiot_ident(dk_http_t *h, dk_ident_t *out, bool *rate_limited)
+esp_err_t dk_dsiot_ident(dk_http_t *h, dk_ident_t *out, bool *rate_limited, int *status)
 {
     memset(out, 0, sizeof(*out));
     *rate_limited = false;
+    *status = 0;
     dk_reply_t r;
     char err[KB_ERR_LEN];
     esp_err_t e = dk_http_request(h, DSIOT_PATH, DSIOT_REQ_IDENT, NULL, &r, err, sizeof(err));
     if (e != ESP_OK) {
         return e;
     }
+    *status = r.status;
     if (r.status == 429) {
         *rate_limited = true;
         return ESP_OK;

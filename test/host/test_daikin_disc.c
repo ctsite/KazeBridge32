@@ -64,6 +64,15 @@ static void test_cloud_rule(void)
     CHECK(!dk_cloud_only(NULL, "2_7_9", NULL));
     CHECK(!dk_cloud_only("DGC", NULL, NULL));
     CHECK(!dk_cloud_only("DGC", "x", NULL));
+
+    // By what the adapter does: only when all three answered that they
+    // aren't there.
+    CHECK(dk_no_local_api(&(dk_seen_t){.dsiot = 404, .brp = 404, .airbase = 404}));
+    CHECK(!dk_no_local_api(&(dk_seen_t){0}));
+    CHECK(!dk_no_local_api(&(dk_seen_t){.dsiot = 404, .brp = 404}));                  // time ran out
+    CHECK(!dk_no_local_api(&(dk_seen_t){.dsiot = 404, .brp = 500, .airbase = 404}));  // busy, perhaps
+    CHECK(!dk_no_local_api(&(dk_seen_t){.dsiot = 403, .brp = 404, .airbase = 404}));  // it may want a key
+    CHECK(!dk_no_local_api(&(dk_seen_t){.dsiot = 404, .brp = 200, .airbase = 404}));
 }
 
 static void test_ids(void)

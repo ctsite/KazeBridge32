@@ -68,6 +68,11 @@ bool dk_cloud_only(const char *protocol, const char *ver, const char *en_secure)
     return major < LOCAL_API_MAJOR || (major == LOCAL_API_MAJOR && minor < LOCAL_API_MINOR);
 }
 
+bool dk_no_local_api(const dk_seen_t *seen)
+{
+    return seen->dsiot == 404 && seen->brp == 404 && seen->airbase == 404;
+}
+
 bool dk_mac_norm(const char *in, char out[13])
 {
     out[0] = '\0';

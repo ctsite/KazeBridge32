@@ -20,6 +20,7 @@
 typedef struct {
     char *text;
     dk_kv_t kv;
+    int status;               // of the last answer, 0 when none came
 } kvdoc_t;
 
 typedef struct {
@@ -94,10 +95,12 @@ static esp_err_t get_doc(dk_http_t *h, bool airbase, const char *res, const char
         return ESP_ERR_INVALID_SIZE;
     }
     dk_reply_t r;
+    doc->status = 0;
     esp_err_t e = dk_http_request(h, path, NULL, shown, &r, err, n);
     if (e != ESP_OK) {
         return e;
     }
+    doc->status = r.status;
     if (r.status != 200) {
         snprintf(err, n, "HTTP %d", r.status);
         return ESP_ERR_INVALID_RESPONSE;
@@ -143,11 +146,12 @@ esp_err_t dk_brp_register(dk_http_t *h, const char *key, char *err, size_t err_l
 }
 
 esp_err_t dk_brp_ident(dk_http_t *h, bool airbase, int64_t deadline_us, dk_ident_t *out, bool *secure,
-                       bool *cloud_only)
+                       bool *cloud_only, int *status)
 {
     memset(out, 0, sizeof(*out));
     *secure = false;
     *cloud_only = false;
+    *status = 0;
     scratch_t *s = calloc(1, sizeof(*s));
     if (!s) {
         return ESP_ERR_NO_MEM;
@@ -174,8 +178,11 @@ esp_err_t dk_brp_ident(dk_http_t *h, bool airbase, int64_t deadline_us, dk_ident
                 }
                 e = get_doc(h, airbase, BRP_CONTROL_INFO, NULL, s->path, sizeof(s->path), &s->ctrl, true, err,
                             sizeof(err));
+                *status = s->ctrl.status;
             }
         }
+    } else {
+        *status = s->basic.status;
     }
     scratch_free(s);
     if (e == ESP_ERR_INVALID_RESPONSE) {
