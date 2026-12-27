@@ -661,7 +661,7 @@ def home_page(t, lang, film):
     docs_lang = '<p class="fine">%s</p>' % esc(t["docs_lang"]) if t["docs_lang"] else ""
 
     # The demo's tips name the page's own tabs and the first unit.
-    ui = dict(zip(("status", "logs", "mqtt", "fw", "info", "acct"), t["demo_ui"]), room=t["demo_names"][0])
+    ui = dict(zip(("status", "mqtt", "settings", "logs", "fw", "info", "acct"), t["demo_ui"]), room=t["demo_names"][0])
     demo_tips = "".join('<li><strong>%s</strong><span>%s</span></li>' % (esc(h), rich(p, **ui))
                         for h, p in t["demo_tips"])
 

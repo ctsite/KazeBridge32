@@ -107,7 +107,7 @@ try {
       <div class="own" data-own hidden>
         <label class="file"><span>Merged image (.bin)</span><input type="file" accept=".bin,application/octet-stream"></label>
         <p class="own-status" data-own-status aria-live="polite"></p>
-        <p class="warn">A merged image overwrites the settings, like an erase. If the board already runs KazeBridge32, back up its settings first, on the Firmware tab of its settings pages.</p>
+        <p class="warn">A merged image overwrites the settings, like an erase. If the board already runs KazeBridge32, back up its settings first: Back Up Settings is on the Settings tab of its settings pages, or on the Firmware tab before version 1.0.2.</p>
       </div>
     </details>
   </div>
@@ -130,7 +130,7 @@ try {
     </details>
     <details class="build" id="own">
       <summary><h3>Own builds</h3></summary>
-      <p>Build the firmware as the <a href="https://github.com/ctsite/KazeBridge32#building">README</a> describes, then make a merged image: <code>tools/build.sh esp32 merge-bin</code> writes <code>build/esp32/merged-binary.bin</code>. Choose <strong>Own build</strong> above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in <code>config/user_config_override.h</code>, Tasmota style (<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">custom builds</a>).</p><p>A bridge that already runs KazeBridge32 can take your build over the network: turn off <strong>Official Versions Only</strong> on its Firmware tab, then upload <code>build/esp32/kazebridge32.bin</code>. While your build runs, the same tab offers the official version, so you can go back at any time. The switch comes with 0.10.0: update an official 0.9.1 or earlier first, or use USB.</p>
+      <p>Build the firmware as the <a href="https://github.com/ctsite/KazeBridge32#building">README</a> describes, then make a merged image: <code>tools/build.sh esp32 merge-bin</code> writes <code>build/esp32/merged-binary.bin</code>. Choose <strong>Own build</strong> above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in <code>config/user_config_override.h</code>, Tasmota style (<a href="https://github.com/ctsite/KazeBridge32/blob/main/docs/guide/custom-builds.md">custom builds</a>).</p><p>A bridge that already runs KazeBridge32 can take your build over the network: open <strong>Firmware</strong> on its settings pages (under <strong>Settings</strong>, or a tab at the bottom before version 1.0.2), turn off <strong>Official Versions Only</strong>, then upload <code>build/esp32/kazebridge32.bin</code>. While your build runs, the same page offers the official version, so you can go back at any time. The switch comes with 0.10.0: update an official 0.9.1 or earlier first, or use USB.</p>
     </details>
   </section>
 

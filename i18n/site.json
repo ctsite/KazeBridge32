@@ -4,7 +4,7 @@
     "tile_status": {"key": "to.cool", "args": {"t": 26}},
     "tile_now": {"key": "roomV", "args": {"t": 28}},
     "plats": ["optHome", "optMatter"],
-    "demo_ui": ["tab.status", "tab.logs", "tab.mqtt", "fwTitle", "infoLink", "acctMore"],
+    "demo_ui": ["tab.status", "tab.mqtt", "tab.settings", "tab.logs", "fwTitle", "infoLink", "acctMore"],
     "beta": "ch.beta"
   },
   "en": {
@@ -114,7 +114,7 @@
       ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again."],
       ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password. Each unit’s page also chooses which of its sensors and switches Apple Home (HomeKit) shows beside it."],
       ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter."],
-      ["Safe updates", "Update from the project’s releases, on the Stable or Beta channel, or from an uploaded file. The Firmware tab shows what’s new and asks before it installs. Only signed releases are installed unless you allow builds of your own, a bad update undoes itself, and settings survive updates and rollbacks."]
+      ["Safe updates", "Update from the project’s releases, on the Stable or Beta channel, or from an uploaded file. The Firmware page shows what’s new and asks before it installs. Only signed releases are installed unless you allow builds of your own, a bad update undoes itself, and settings survive updates and rollbacks."]
     ],
 
     "dev_h2": "Will it work with your AC?",
@@ -143,7 +143,7 @@
     "makers_h3": "Or look by brand",
     "list_sep": ", ",
     "apps_store": "View in the App Store",
-    "beta_note": "Marked Beta: needs the bridge’s current beta firmware. On the bridge’s Firmware tab, set Channel to Beta and install the update. On a new bridge, install the stable release with this site’s installer first, then switch the same way.",
+    "beta_note": "Marked Beta: needs the bridge’s current beta firmware. On the bridge’s Firmware page, set Channel to Beta and install the update. On a new bridge, install the stable release with this site’s installer first, then switch the same way.",
     "apps": [
       ["Daikin", [
         ["Daikin Mobile Controller", "Taiwan and many other regions", "On your network", "Units with built-in Wi-Fi and Daikin’s Wi-Fi adapters answer on your network. Secure BRP072C adapters need the 13-digit key from their label.", ""],
@@ -204,10 +204,10 @@
       ["Open a room", "On **{status}**, tap {room} to open its page."],
       ["Turn it on and off", "Tap the power button. The device’s icon starts or stops moving once the device confirms the change."],
       ["Set the temperature and fan", "Tap − or +, pick a mode, or slide across the fan bars."],
-      ["Look around", "**{logs}**, **{mqtt}** and **{fw}** are in the tabs at the bottom, and **{info}** is at the end of **{status}**."],
-      ["Add a Dyson", "On **{status}**, tap **{acct}** and pick Dyson. Any email, password and six-digit code sign you in, and the sheet then lists two devices to add. Open one to choose what Apple Home shows beside it."]
+      ["Look around", "**{mqtt}**, **{settings}** and **{logs}** are in the tabs at the bottom. **{fw}** and **{info}** are under **{settings}**."],
+      ["Add a Dyson", "On **{settings}**, tap **{acct}** and pick Dyson. Any email, password and six-digit code sign you in, and the sheet then lists two devices to add. Add them, then open one on **{status}** to choose what Apple Home shows beside it."]
     ],
-    "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in. A brand account takes any email and password, and any six digits as Dyson’s code. The page is the newest one, so it may show features that are still on the Beta channel.",
+    "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in. A brand account takes any email and password, and any six digits as Dyson’s code.",
     "demo_reset": "Start over",
     "demo_frame": "Demo of the KazeBridge32 settings page",
     "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway", "Family Room", "Sunroom", "Loft", "Den", "Playroom", "Basement"],
@@ -276,7 +276,7 @@
     "opt_own_h": "Own build",
     "opt_own_p": "A merged image from your computer, for custom builds.",
     "own_label": "Merged image (.bin)",
-    "own_warn": "A merged image overwrites the settings, like an erase. If the board already runs KazeBridge32, back up its settings first, on the Firmware tab of its settings pages.",
+    "own_warn": "A merged image overwrites the settings, like an erase. If the board already runs KazeBridge32, back up its settings first: Back Up Settings is on the Settings tab of its settings pages, or on the Firmware tab before version 1.0.2.",
     "own_ok": "Image for {chip}, {size}.",
     "own_not_merged": "This doesn’t look like a merged image. Make one with `idf.py merge-bin`.",
     "own_app": "This is an app image, not a merged image. Make a merged one with `idf.py merge-bin`.",
@@ -334,7 +334,7 @@
     "own_h2": "Own builds",
     "own": [
       "Build the firmware as the [README]({readme}) describes, then make a merged image: `tools/build.sh esp32 merge-bin` writes `build/esp32/merged-binary.bin`. Choose **Own build** above and pick that file. Brands, UI languages, your own update server, self-signed certificates and first-boot presets are set in `config/user_config_override.h`, Tasmota style ([custom builds]({custom})).",
-      "A bridge that already runs KazeBridge32 can take your build over the network: turn off **Official Versions Only** on its Firmware tab, then upload `build/esp32/kazebridge32.bin`. While your build runs, the same tab offers the official version, so you can go back at any time. The switch comes with 0.10.0: update an official 0.9.1 or earlier first, or use USB."
+      "A bridge that already runs KazeBridge32 can take your build over the network: open **Firmware** on its settings pages (under **Settings**, or a tab at the bottom before version 1.0.2), turn off **Official Versions Only**, then upload `build/esp32/kazebridge32.bin`. While your build runs, the same page offers the official version, so you can go back at any time. The switch comes with 0.10.0: update an official 0.9.1 or earlier first, or use USB."
     ],
     "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project; before it opens, the page reads the board with Espressif’s [esptool-js](https://github.com/espressif/esptool-js) {esptool}. Both are served from this site under the Apache License 2.0 ([ESP Web Tools]({license}), [esptool-js]({esptool_license})).",
     "ga_label": "Analytics",
@@ -346,13 +346,13 @@
     "pv_title": "Privacy: what the bridge and this site send | KazeBridge32",
     "pv_desc": "What a KazeBridge32 bridge and this website send, to whom, and how to stop it. Neither sends statistics unless you agree.",
     "pv_h1": "Privacy",
-    "pv_date": "Last changed on 27 December 2026, for version 1.0.2-beta.4.",
+    "pv_date": "Last changed on 27 December 2026, for version 1.0.2.",
     "pv_lead": "KazeBridge32 is a small board in your home, and this website. This page says what each of them sends, to whom, and how to stop it. Neither sends anything for statistics unless you say yes.",
     "pv_bridge_h": "The bridge",
     "pv_bridge": [
       "**What stays on the bridge.** Your Wi-Fi password, your adapters’ keys, the admin password and the sign-in details of brand accounts are stored on the bridge. Each is used only where it belongs: on your own network, or to sign in to that brand’s own service. A settings backup contains them, so keep that file somewhere safe.",
-      "**Brand services.** A device that can’t be reached on your network is controlled through its maker’s cloud service, with your account, as the maker’s app does. What those services keep is covered by their own privacy policies. If you use Daikin Onecta and Daikin’s cloud stops accepting the bridge, the bridge (from version 1.0.2-beta.4 on) reads a small file with new identifiers of Daikin’s app from kazebridge32.ctsite.cc, at most once an hour, or once a minute while you are signing in, until it works again. That request shows only that a bridge at your IP address uses Daikin Onecta.",
-      "**Updates and time.** When you open the Firmware tab or install an update, the bridge reads from kazebridge32.ctsite.cc. From version 1.0.2-beta.3 on, it also looks there for a new version by itself: shortly after each start, then about once a day. Cloudflare delivers this site and sees the IP address of every request, as with any website. The bridge sets its clock from public time servers (pool.ntp.org and time.google.com). None of these requests says anything about your devices."
+      "**Brand services.** A device that can’t be reached on your network is controlled through its maker’s cloud service, with your account, as the maker’s app does. What those services keep is covered by their own privacy policies. If you use Daikin Onecta and Daikin’s cloud stops accepting the bridge, the bridge (from version 1.0.2 on) reads a small file with new identifiers of Daikin’s app from kazebridge32.ctsite.cc, at most once an hour, or once a minute while you are signing in, until it works again. That request shows only that a bridge at your IP address uses Daikin Onecta.",
+      "**Updates and time.** When you open the Firmware page or install an update, the bridge reads from kazebridge32.ctsite.cc. From version 1.0.2 on, it also looks there for a new version by itself: shortly after each start, then about once a day. Cloudflare delivers this site and sees the IP address of every request, as with any website. The bridge sets its clock from public time servers (pool.ntp.org and time.google.com). None of these requests says anything about your devices."
     ],
     "pv_stats_h": "Usage statistics, only if you agree",
     "pv_stats": [
@@ -503,7 +503,7 @@
       ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。"],
       ["設定頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時紀錄，並以管理密碼保護。每台裝置的頁面還能選擇要在 Apple「家庭」（HomeKit）裡一併顯示哪些感測器和開關。"],
       ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。"],
-      ["安全更新", "從專案發布的版本（穩定版或測試版）或上傳的檔案更新。「韌體」分頁會先列出更新內容，確認後才安裝。除非你允許安裝自己編譯的版本，否則只安裝經過簽章的版本；更新失敗會自己退回，設定在升級和退回時都會保留。"]
+      ["安全更新", "從專案發布的版本（穩定版或測試版）或上傳的檔案更新。「韌體」頁會先列出更新內容，確認後才安裝。除非你允許安裝自己編譯的版本，否則只安裝經過簽章的版本；更新失敗會自己退回，設定在升級和退回時都會保留。"]
     ],
 
     "dev_h2": "你的冷氣能不能用？",
@@ -532,7 +532,7 @@
     "makers_h3": "或依品牌查看",
     "list_sep": "、",
     "apps_store": "在 App Store 查看",
-    "beta_note": "標示「測試版」的項目要用橋接器目前的測試版韌體。在橋接器的「韌體」分頁把「更新通道」改成「測試版」，再安裝更新；新的橋接器先用本站的安裝頁裝好穩定版，再照這樣切換。",
+    "beta_note": "標示「測試版」的項目要用橋接器目前的測試版韌體。在橋接器的「韌體」頁把「更新通道」改成「測試版」，再安裝更新；新的橋接器先用本站的安裝頁裝好穩定版，再照這樣切換。",
     "apps": [
       ["大金", [
         ["Daikin Mobile Controller", "台灣與許多其他地區", "區網直連", "內建 Wi-Fi 的機種和大金 Wi-Fi 網路卡都能在區網內直接連線。加密的 BRP072C 網路卡需要輸入貼紙上的 13 位數金鑰。", ""],
@@ -593,10 +593,10 @@
       ["打開一個房間", "在「{status}」點「{room}」，打開它的頁面。"],
       ["開機、關機", "點電源按鈕。裝置確認後，裝置圖示就會開始或停止動作。"],
       ["調溫度和風速", "點 − 或 +、選擇模式，或在風速長條上滑動。"],
-      ["到處看看", "下方的分頁還有「{logs}」「{mqtt}」「{fw}」；「{info}」在「{status}」的最下面。"],
-      ["加一台 Dyson", "在「{status}」點「{acct}」，選 Dyson。電子郵件、密碼和六位數驗證碼都可以隨意填，登入後會列出兩台裝置讓你加入。打開其中一台，就能選擇要在 Apple「家庭」裡一併顯示哪些項目。"]
+      ["到處看看", "下方的分頁還有「{mqtt}」「{settings}」「{logs}」；「{fw}」和「{info}」都在「{settings}」裡。"],
+      ["加一台 Dyson", "在「{settings}」點「{acct}」，選 Dyson。電子郵件、密碼和六位數驗證碼都可以隨意填，登入後會列出兩台裝置讓你加入。加入後回到「{status}」打開其中一台，就能選擇要在 Apple「家庭」裡一併顯示哪些項目。"]
     ],
-    "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。登入廠牌帳號時，電子郵件和密碼可以隨意填，Dyson 的驗證碼輸入任意六位數字即可。這裡的設定頁是最新的，可能會出現還在測試版的功能。",
+    "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。登入廠牌帳號時，電子郵件和密碼可以隨意填，Dyson 的驗證碼輸入任意六位數字即可。",
     "demo_reset": "重新開始",
     "demo_frame": "KazeBridge32 設定頁示範",
     "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊", "起居室", "日光室", "閣樓", "起居間", "遊戲室", "地下室"],
@@ -665,7 +665,7 @@
     "opt_own_h": "自行建置",
     "opt_own_p": "從電腦選擇合併後的映像檔，給自訂版本使用。",
     "own_label": "合併映像檔（.bin）",
-    "own_warn": "合併映像檔會覆蓋設定，效果和抹除一樣。如果開發板已經在執行 KazeBridge32，請先到設定頁的「韌體」分頁，按「備份設定」。",
+    "own_warn": "合併映像檔會覆蓋設定，效果和抹除一樣。如果開發板已經在執行 KazeBridge32，請先備份設定：打開它的設定頁，在「設定」分頁按「備份設定」（1.0.2 之前的版本在「韌體」分頁）。",
     "own_ok": "{chip} 用的映像檔，{size}。",
     "own_not_merged": "這看起來不是合併映像檔。請用 `idf.py merge-bin` 產生。",
     "own_app": "這是應用程式映像檔，不是合併映像檔。請用 `idf.py merge-bin` 產生合併映像檔。",
@@ -723,7 +723,7 @@
     "own_h2": "自行建置",
     "own": [
       "依照 [README]({readme}) 建置韌體，再產生合併映像檔：`tools/build.sh esp32 merge-bin` 會寫出 `build/esp32/merged-binary.bin`。在上方選擇 **自行建置**，再選取這個檔案。要支援哪些品牌、介面語言、自己的更新伺服器、自簽憑證和首次開機的預設值，都在 `config/user_config_override.h` 設定，和 Tasmota 一樣（[自訂韌體]({custom})）。",
-      "已經在執行 KazeBridge32 的橋接器，可以透過網路安裝自己編譯的版本：在「韌體」分頁關閉「**只安裝官方版本**」，再上傳 `build/esp32/kazebridge32.bin`。執行自己編譯的版本時，同一個分頁會提供官方版本，隨時可以換回來。這個開關從 0.10.0 開始才有：官方的 0.9.1 和更早的版本請先更新，或改用 USB 安裝。"
+      "已經在執行 KazeBridge32 的橋接器，可以透過網路安裝自己編譯的版本：打開設定頁的「韌體」（在「設定」分頁裡；1.0.2 之前是下方的分頁），關閉「**只安裝官方版本**」，再上傳 `build/esp32/kazebridge32.bin`。執行自己編譯的版本時，同一頁會提供官方版本，隨時可以換回來。這個開關從 0.10.0 開始才有：官方的 0.9.1 和更早的版本請先更新，或改用 USB 安裝。"
     ],
     "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}；開啟前，本頁會先用 Espressif 的 [esptool-js](https://github.com/espressif/esptool-js) {esptool} 讀取開發板。兩者皆依 Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）由本網站提供。",
     "ga_label": "網站分析",
@@ -735,13 +735,13 @@
     "pv_title": "隱私權：橋接器和網站送出什麼｜KazeBridge32",
     "pv_desc": "KazeBridge32 橋接器和這個網站各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會送出統計。",
     "pv_h1": "隱私權",
-    "pv_date": "最後修改：2026 年 12 月 27 日，配合 1.0.2-beta.4 版。",
+    "pv_date": "最後修改：2026 年 12 月 27 日，配合 1.0.2 版。",
     "pv_lead": "KazeBridge32 是放在你家裡的一塊小板子，加上這個網站。這一頁說明兩者各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會為了統計送出任何東西。",
     "pv_bridge_h": "橋接器",
     "pv_bridge": [
       "**留在橋接器上的東西。**Wi-Fi 密碼、網路卡金鑰、管理密碼和廠牌帳號的登入資料都存在橋接器上，只用在該用的地方：你自己的網路，或登入該廠牌自己的服務。設定備份檔裡有這些資料，請妥善保管。",
-      "**廠牌的服務。**無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。如果你使用 Daikin Onecta，而大金的雲端不再接受橋接器，橋接器（從 1.0.2-beta.4 版開始）會到 kazebridge32.ctsite.cc 讀取一個小檔案，裡面是大金 App 的新識別碼，每小時最多一次（正在登入時每分鐘最多一次），直到恢復正常。這個請求只會透露你的 IP 位址有橋接器在使用 Daikin Onecta。",
-      "**更新和時間。**打開「韌體」分頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。從 1.0.2-beta.3 版開始，橋接器也會自己到那裡查有沒有新版：每次啟動後不久一次，之後大約每天一次。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。"
+      "**廠牌的服務。**無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。如果你使用 Daikin Onecta，而大金的雲端不再接受橋接器，橋接器（從 1.0.2 版開始）會到 kazebridge32.ctsite.cc 讀取一個小檔案，裡面是大金 App 的新識別碼，每小時最多一次（正在登入時每分鐘最多一次），直到恢復正常。這個請求只會透露你的 IP 位址有橋接器在使用 Daikin Onecta。",
+      "**更新和時間。**打開「韌體」頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。從 1.0.2 版開始，橋接器也會自己到那裡查有沒有新版：每次啟動後不久一次，之後大約每天一次。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。"
     ],
     "pv_stats_h": "使用統計：你同意才送",
     "pv_stats": [
@@ -892,7 +892,7 @@
       ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。"],
       ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。各機器のページでは、Apple「ホーム」（HomeKit）に一緒に表示するセンサーやスイッチも選べます。"],
       ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。"],
-      ["安全なアップデート", "プロジェクトのリリース（安定版またはベータ版）か、アップロードしたファイルから更新できます。「ファームウェア」タブで更新内容を確認してからインストールします。自分でビルドしたバージョンを許可しないかぎり、署名付きのリリースだけをインストールします。失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。"]
+      ["安全なアップデート", "プロジェクトのリリース（安定版またはベータ版）か、アップロードしたファイルから更新できます。「ファームウェア」ページで更新内容を確認してからインストールします。自分でビルドしたバージョンを許可しないかぎり、署名付きのリリースだけをインストールします。失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。"]
     ],
 
     "dev_h2": "お使いのエアコンで使えますか？",
@@ -921,7 +921,7 @@
     "makers_h3": "メーカーから探す",
     "list_sep": "、",
     "apps_store": "App Store で見る",
-    "beta_note": "「ベータ版」と表示した項目には、ブリッジの現在のベータ版ファームウェアが必要です。ブリッジの「ファームウェア」タブで「チャンネル」を「ベータ版」にして、アップデートをインストールしてください。新しいブリッジは、先にこのサイトのインストールページで安定版を入れてから切り替えます。",
+    "beta_note": "「ベータ版」と表示した項目には、ブリッジの現在のベータ版ファームウェアが必要です。ブリッジの「ファームウェア」ページで「チャンネル」を「ベータ版」にして、アップデートをインストールしてください。新しいブリッジは、先にこのサイトのインストールページで安定版を入れてから切り替えます。",
     "apps": [
       ["ダイキン", [
         ["Daikin Mobile Controller", "台湾ほか多くの地域", "ネットワーク内で直接", "Wi-Fi 内蔵機とダイキンの Wi-Fi アダプターは、ネットワーク内で直接応答します。セキュアな BRP072C アダプターには、ラベルにある 13 桁のキーが必要です。", ""],
@@ -982,10 +982,10 @@
       ["部屋を開く", "「{status}」で「{room}」をタップすると、その機器のページが開きます。"],
       ["運転・停止", "電源ボタンをタップします。機器が変更を受け付けると、機器のアイコンが動き出したり止まったりします。"],
       ["温度と風量", "− や + をタップしたり、モードを選んだり、風量のバーをなぞったりできます。"],
-      ["見て回る", "下のタブには「{logs}」「{mqtt}」「{fw}」もあります。「{info}」は「{status}」のいちばん下です。"],
-      ["Dyson を追加", "「{status}」で「{acct}」をタップして Dyson を選びます。メールアドレス、パスワード、6 桁のコードは何でもかまいません。サインインすると追加できる機器が 2 台表示されます。追加した機器を開くと、Apple「ホーム」に一緒に表示する項目を選べます。"]
+      ["見て回る", "下のタブには「{mqtt}」「{settings}」「{logs}」もあります。「{fw}」と「{info}」は「{settings}」の中です。"],
+      ["Dyson を追加", "「{settings}」で「{acct}」をタップして Dyson を選びます。メールアドレス、パスワード、6 桁のコードは何でもかまいません。サインインすると追加できる機器が 2 台表示されます。追加してから「{status}」でその機器を開くと、Apple「ホーム」に一緒に表示する項目を選べます。"]
     ],
-    "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。ブランドのアカウントは任意のメールアドレスとパスワードで、Dyson のコードは任意の 6 桁の数字でサインインできます。設定ページは最新のもので、まだベータ版にしかない機能が表示されることがあります。",
+    "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。ブランドのアカウントは任意のメールアドレスとパスワードで、Dyson のコードは任意の 6 桁の数字でサインインできます。",
     "demo_reset": "最初からやり直す",
     "demo_frame": "KazeBridge32 設定ページのデモ",
     "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下", "ファミリールーム", "サンルーム", "ロフト", "書庫", "プレイルーム", "地下室"],
@@ -1054,7 +1054,7 @@
     "opt_own_h": "自分のビルド",
     "opt_own_p": "パソコン上の結合イメージ。カスタムビルド向けです。",
     "own_label": "結合イメージ（.bin）",
-    "own_warn": "結合イメージは消去と同じように設定を上書きします。ボードですでに KazeBridge32 が動いている場合は、先に設定ページの「ファームウェア」タブで設定をバックアップしてください。",
+    "own_warn": "結合イメージは消去と同じように設定を上書きします。ボードですでに KazeBridge32 が動いている場合は、先に設定ページの「設定」タブ（1.0.2 より前は「ファームウェア」タブ）で設定をバックアップしてください。",
     "own_ok": "{chip} 用のイメージ、{size}。",
     "own_not_merged": "結合イメージではないようです。`idf.py merge-bin` で作成してください。",
     "own_app": "これはアプリのイメージで、結合イメージではありません。`idf.py merge-bin` で結合イメージを作成してください。",
@@ -1112,7 +1112,7 @@
     "own_h2": "自分のビルド",
     "own": [
       "[README]({readme}) のとおりにファームウェアをビルドし、結合イメージを作ります。`tools/build.sh esp32 merge-bin` で `build/esp32/merged-binary.bin` ができます。上で **自分のビルド** を選び、そのファイルを選択してください。対応メーカー、UI の言語、独自のアップデートサーバー、自己署名証明書、初回起動時のプリセットは、Tasmota と同じく `config/user_config_override.h` で設定します（[カスタムビルド]({custom})）。",
-      "すでに KazeBridge32 が動いているブリッジには、自分のビルドをネットワーク経由でインストールできます。「ファームウェア」タブで「**公式バージョンのみ**」をオフにして、`build/esp32/kazebridge32.bin` をアップロードします。自分のビルドが動いている間は同じタブに公式バージョンが表示され、いつでも戻せます。このスイッチは 0.10.0 からです。公式の 0.9.1 までのバージョンは、先にアップデートするか、USB を使ってください。"
+      "すでに KazeBridge32 が動いているブリッジには、自分のビルドをネットワーク経由でインストールできます。設定ページで「ファームウェア」（「設定」タブの中。1.0.2 より前は下のタブ）を開き、「**公式バージョンのみ**」をオフにして、`build/esp32/kazebridge32.bin` をアップロードします。自分のビルドが動いている間は同じページに公式バージョンが表示され、いつでも戻せます。このスイッチは 0.10.0 からです。公式の 0.9.1 までのバージョンは、先にアップデートするか、USB を使ってください。"
     ],
     "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、開く前に Espressif の [esptool-js](https://github.com/espressif/esptool-js) {esptool} でボードを読み取ります。どちらも Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）に基づいてこのサイトから配信しています。",
     "ga_label": "アクセス解析",
@@ -1124,13 +1124,13 @@
     "pv_title": "プライバシー：ブリッジとサイトが送るもの｜KazeBridge32",
     "pv_desc": "KazeBridge32 のブリッジとこのウェブサイトが、何をどこへ送るのか、どうすれば止められるのか。同意がない限り、統計は送信されません。",
     "pv_h1": "プライバシー",
-    "pv_date": "最終更新：2026 年 12 月 27 日（バージョン 1.0.2-beta.4 向け）。",
+    "pv_date": "最終更新：2026 年 12 月 27 日（バージョン 1.0.2 向け）。",
     "pv_lead": "KazeBridge32 は、自宅に置く小さなボードと、このウェブサイトです。このページでは、それぞれが何をどこへ送るのか、どうすれば止められるのかを説明します。どちらも、同意がない限り、統計のために何かを送ることはありません。",
     "pv_bridge_h": "ブリッジ",
     "pv_bridge": [
       "**ブリッジに残るもの。**Wi-Fi のパスワード、アダプターのキー、管理者パスワード、ブランドのアカウントのサインイン情報は、ブリッジに保存されます。使われるのは本来の場所だけです。自宅のネットワーク内か、そのブランド自身のサービスへのサインインです。設定のバックアップにはこれらが含まれるので、ファイルは安全な場所に保管してください。",
-      "**ブランドのサービス。**自宅のネットワークから届かない機器は、メーカーのアプリと同じように、お使いのアカウントでメーカーのクラウドサービスを通じて操作します。それらのサービスが保持する内容は、各社のプライバシーポリシーに従います。Daikin Onecta を使っていて、ダイキンのクラウドがブリッジを受け付けなくなった場合、ブリッジ（バージョン 1.0.2-beta.4 以降）は、ダイキンのアプリの新しい識別情報が入った小さなファイルを kazebridge32.ctsite.cc から読み込みます。元に戻るまで、多くても 1 時間に 1 回（サインインの操作中は 1 分に 1 回）です。このリクエストから分かるのは、お使いの IP アドレスにあるブリッジが Daikin Onecta を使っていることだけです。",
-      "**アップデートと時刻。**「ファームウェア」タブを開いたときや、アップデートをインストールするとき、ブリッジは kazebridge32.ctsite.cc に接続します。バージョン 1.0.2-beta.3 以降は、これに加えて、起動の少し後と、その後 1 日に 1 回ほど、新しいバージョンがないかをここで確認します。このサイトは Cloudflare が配信しており、ほかのウェブサイトと同じく、リクエストごとの IP アドレスが Cloudflare に伝わります。ブリッジは公開の時刻サーバー（pool.ntp.org と time.google.com）で時計を合わせます。これらのリクエストに、機器に関する情報は含まれません。"
+      "**ブランドのサービス。**自宅のネットワークから届かない機器は、メーカーのアプリと同じように、お使いのアカウントでメーカーのクラウドサービスを通じて操作します。それらのサービスが保持する内容は、各社のプライバシーポリシーに従います。Daikin Onecta を使っていて、ダイキンのクラウドがブリッジを受け付けなくなった場合、ブリッジ（バージョン 1.0.2 以降）は、ダイキンのアプリの新しい識別情報が入った小さなファイルを kazebridge32.ctsite.cc から読み込みます。元に戻るまで、多くても 1 時間に 1 回（サインインの操作中は 1 分に 1 回）です。このリクエストから分かるのは、お使いの IP アドレスにあるブリッジが Daikin Onecta を使っていることだけです。",
+      "**アップデートと時刻。**「ファームウェア」ページを開いたときや、アップデートをインストールするとき、ブリッジは kazebridge32.ctsite.cc に接続します。バージョン 1.0.2 以降は、これに加えて、起動の少し後と、その後 1 日に 1 回ほど、新しいバージョンがないかをここで確認します。このサイトは Cloudflare が配信しており、ほかのウェブサイトと同じく、リクエストごとの IP アドレスが Cloudflare に伝わります。ブリッジは公開の時刻サーバー（pool.ntp.org と time.google.com）で時計を合わせます。これらのリクエストに、機器に関する情報は含まれません。"
     ],
     "pv_stats_h": "利用統計：同意した場合だけ",
     "pv_stats": [
