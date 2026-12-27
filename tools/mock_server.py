@@ -1674,7 +1674,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {})
 
     def delete_api_admin_password(self):
-        """Remove the password from Bridge information: the bridge then goes
+        """Remove the password from Name & Network: the bridge then goes
         without one, as if it had been declined."""
         if not self.need("admin"):
             return

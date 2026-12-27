@@ -1,13 +1,13 @@
 # Settings pages
 
-After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Bridge information](#bridge-information)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details and Bridge information open from Status.
+After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Name & Network](#name--network)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details, Name & Network and Bridge information open from Status.
 
 ## Admin password
 
 - The password is created during setup, on the home network, before devices are added ([setup-flow.md](setup-flow.md#protect)): "Protect This Bridge", with why it matters (others on the network could change the settings or read the Wi-Fi and account passwords stored on the bridge). The minimum length is 8 characters. Button: "Save and Continue", right under the field.
 - Later visits ask for the same password. A visit after the password was cleared (see Reset) asks for a new one with the same screen.
 - **No password.** Setup lets the person go without one, after a warning ([setup-flow.md](setup-flow.md#protect)). The bridge then treats every device on the home network as signed in. A device on the setup hotspot never is: when the hotspot comes back because the network was lost, its visitor creates a password first, as after a Reset. Status shows an alert at the top, "No admin password: anyone on your network can change these settings.", with "Set Password", which opens the create screen; once set, the bridge asks for it as usual. Sign Out is hidden while there is no password.
-- **Set or remove it later**, on [Bridge information](#settings) (user's request, 2026-12-18). Its Admin Password card says whether there is one. Without one, "Set Password" opens the create screen, and Back returns to the page it was opened from. With one, "Remove Password" opens a sheet with the same warning as going without one, and asks for the password again; wrong attempts count toward the sign-in limit. The bridge then goes without a password, as if it had been skipped in setup, and every session ends. Removing is refused over the hotspot. To change a password, remove it and set a new one.
+- **Set or remove it later**, on [Name & Network](#name--network) (user's request, 2026-12-18). Its Admin Password card says whether there is one. Without one, "Set Password" opens the create screen, and Back returns to the page it was opened from. With one, "Remove Password" opens a sheet with the same warning as going without one, and asks for the password again; wrong attempts count toward the sign-in limit. The bridge then goes without a password, as if it had been skipped in setup, and every session ends. Removing is refused over the hotspot. To change a password, remove it and set a new one.
 - **Reset**: holding the button on the bridge for 10 seconds clears the admin password, or the choice to go without one, and returns the IP address settings to automatic (DHCP). The Wi-Fi network, the bridge's name, the added units and the HomeKit/Matter pairing are kept. The page says so under the password field.
 - The password is stored as a salted hash, never in plain text (see [architecture.md](architecture.md#settings-kb_settings)).
 
@@ -49,16 +49,13 @@ The section ends with links:
   - With Matter, an **Added To** group follows the QR code: one row per fabric, named after the ecosystem that added it (Apple Home; "Apple Devices (Matter Accessories)" for the iPhone's own; Google Home, Alexa, SmartThings, Home Assistant; otherwise "Matter App (Vendor XXXX)"), with the label it gave as a second line when that says something more, and a red **Remove** on each (user's request, 2026-12-18). Remove asks first: the bridge and its devices leave that app; remove "KazeBridge32 xxxx" there too; to add it again, use the code on this page. It then calls `DELETE /api/pairing/{id}` and shows "Pairing Removed". When the iPhone's own fabric is listed, a note says Apple Home adds the bridge twice, the two count as one ecosystem, and removing the bridge in the Home app leaves the second, to be removed here. The list follows the bridge: the page asks again every 5 seconds, so a pairing a home app removes disappears by itself. The vendor names are in the string tables (`vid.<vendor ID>`).
   - Once a controller has paired, a red **Remove All Pairings…** row comes last (user's request, 2026-12-18, as Homebridge offers). It is for a home app that lost the bridge but left its pairing behind, such as the iPhone's own Matter pairing after the bridge was removed from Apple Home, which only an erase cleared before. It asks first: the bridge and its devices leave the home app ("every app it was added to" for Matter); remove "KazeBridge32 xxxx" there too, then add it again with the code on this page; with HomeKit the bridge also restarts. It then calls `DELETE /api/pairing`. Matter shows "Pairings Removed" and the code, with pairing open; HomeKit waits for the restart and comes back to the code. Devices, settings and the pairing code stay.
 - **Switch to Matter…** (or **Switch to Apple Home…**), see [Switching platform](#switching-platform).
-- **Bridge Information**, which opens the page below: the bridge's name, its Wi-Fi network, IP address, admin password and time zone, and everything about the bridge for troubleshooting.
+- **Name & Network**, the bridge's own settings: its name, IP address, Wi-Fi network, admin password and time zone.
+- **Bridge Information**, everything about the bridge for troubleshooting.
 - **Sign Out**, while the bridge has a password.
 
-## Bridge information
+## Name & Network
 
-The bridge's own settings, then everything about it for troubleshooting and bug reports, modelled on Tasmota's Information page (user's decision, 2026-12-17: settings on top, information below). It updates live like Status.
-
-### Settings
-
-Cards at the top, each with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password, time zone and usage statistics.
+The bridge's own settings, on a page of their own (user's decision, 2026-12-27; before that they stood on top of Bridge Information). One card each, with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password and time zone. They are read once, when the page opens; only the Wi-Fi signal is live. Changing the network, or an address the page has to follow, comes back here.
 
 **Name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 letters, digits and hyphens, with capitals kept as typed. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again; when only capitals change, the address is the same and the page stays.
 
@@ -81,6 +78,10 @@ Cards at the top, each with its own "Save" button right under it where it has on
 
 - "Automatic" (the default) follows the time zone of the browser that opens these pages, as during setup. Turning it off shows a list of time zones, each with its current UTC offset, starting with this browser's own.
 - The page turns the chosen zone into a rule with its daylight saving changes (a POSIX `TZ` string such as `<+01>-1<+02>,M3.5.0,M10.5.0/3`), from the browser's own time zone data, so the bridge needs no table of zones and switches to and from daylight saving by itself. A browser that can't list time zones offers only its own.
+
+## Bridge information
+
+Everything about the bridge for troubleshooting and bug reports, modelled on Tasmota's Information page. It updates live like Status. Nothing is set here but the switch for the usage statistics, after everything there is to read.
 
 ### Usage statistics
 

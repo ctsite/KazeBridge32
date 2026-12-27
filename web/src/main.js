@@ -4,7 +4,7 @@
 // the DOM event wiring.
 
 // Settings screens reachable through the hash (#status, #unit/<id>, ...).
-var SET = {status: 1, unit: 1, info: 1, logs: 1, mqtt: 1, fw: 1, add: 1, pairing: 1};
+var SET = {status: 1, unit: 1, net: 1, info: 1, logs: 1, mqtt: 1, fw: 1, add: 1, pairing: 1};
 
 V.boot = function () { return wait(t('loading')); };
 V.offline = function () {
@@ -115,9 +115,9 @@ window.addEventListener('hashchange', function () {
 // ---- Actions shared by every screen ----------------------------------------
 
 A.back = function () {
-  // Set Password opens from Status or Bridge information, and the hash
+  // Set Password opens from Status or Name & Network, and the hash
   // still names the page it came from.
-  var b = S.chg && S.scr === 'wifi' ? '#info' : S.scr === 'setpw' && location.hash ? location.hash : BACK[S.scr];
+  var b = S.chg && S.scr === 'wifi' ? '#net' : S.scr === 'setpw' && location.hash ? location.hash : BACK[S.scr];
   if (b === 'choose' && onePlat()) b = 'name';
   if (!b) return;
   if (b.charAt(0) === '#') nav(b);

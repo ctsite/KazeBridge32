@@ -99,7 +99,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
 
 These endpoints serve the setup flow. Discovery, credentials, accounts, adding units, `GET /api/pairing` and `PUT /api/platform` serve the settings pages too, for adding units, showing the pairing code and switching platform. Who may call each is in [Access rules](#access-rules).
 
-**On the hotspot** during setup (`403 hotspot_only` from the home network). After setup, with a session from either side, for Change Network ([settings-page.md](settings-page.md#settings)):
+**On the hotspot** during setup (`403 hotspot_only` from the home network). After setup, with a session from either side, for Change Network ([settings-page.md](settings-page.md#name--network)):
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -181,7 +181,7 @@ A device that two integrations found is listed once ([architecture.md](architect
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/admin/password` | `{"password"}`, at least 8 characters. Only while no password is set (`409 {"error": "password_set"}` otherwise), also after it was declined, which it ends; logs in as well. During setup only from the home network (`403 {"error": "home_network_only"}` on the hotspot) |
-| `DELETE` | `/api/admin/password` | `{"password"}`: remove the password, from Bridge information ([settings-page.md](settings-page.md#admin-password)). The bridge then goes without one, as after `decline`, and every session ends. Needs a session; `409 {"error": "no_password"}` while none is set; only from the home network (`403 {"error": "home_network_only"}`); `403 {"error": "wrong_password"}`, counted toward the sign-in limit (`429` while locked out) |
+| `DELETE` | `/api/admin/password` | `{"password"}`: remove the password, from Name & Network ([settings-page.md](settings-page.md#admin-password)). The bridge then goes without one, as after `decline`, and every session ends. Needs a session; `409 {"error": "no_password"}` while none is set; only from the home network (`403 {"error": "home_network_only"}`); `403 {"error": "wrong_password"}`, counted toward the sign-in limit (`429` while locked out) |
 | `POST` | `/api/admin/decline` | Go without a password ([setup-flow.md](setup-flow.md#protect)). Only while no password is set (`409 {"error": "password_set"}`), and only from the home network, in every mode (`403 {"error": "home_network_only"}`) |
 | `POST` | `/api/login` | `{"password"}` → session cookie `kb_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`). `403 {"error": "wrong_password"}`. After 5 wrong attempts, `429 {"error": "too_many_attempts", "retry_s": n}` |
 | `POST` | `/api/logout` | Ends the session |
@@ -190,7 +190,7 @@ Sessions end after 7 days, or 30 minutes without a request. The bridge keeps at 
 
 ## Network
 
-The bridge's name and IP address settings ([settings-page.md](settings-page.md#settings)). With a session.
+The bridge's name and IP address settings ([settings-page.md](settings-page.md#name--network)). With a session.
 
 | Method | Path | Purpose |
 |---|---|---|

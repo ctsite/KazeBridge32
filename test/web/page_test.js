@@ -583,12 +583,64 @@ async function lateAnswers() {
   ok(p.S.scr === 'status' && p.S.toast && !p.calls.some((c) => /platform/.test(c[0])), 'leaving Add Devices early stays out of setup');
 }
 
+// The bridge's settings have a page of their own: Bridge Information only
+// says how the bridge is, but for the usage statistics' switch.
+async function ownPage() {
+  const net = {hostname: 'Hall', default_hostname: 'kazebridge32-test', ipv4: {mode: 'static', ip: '192.0.2.30', netmask: '255.255.255.0', gateway: '192.0.2.1', dns: ''},
+    current: {ip: '192.0.2.30', netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1'}};
+  let up = false;
+  const p = load({'GET /api/network': () => (up ? net : [503, {error: 'busy'}]), 'GET /api/timezone': {auto: true, name: 'Asia/Taipei', offset_min: 480},
+    'GET /api/bridge': {network: {ssid: 'Home', rssi: -50}, hardware: {}, memory: {}, running: {}, firmware: {}, services: {}}, 'GET /api/bridge/debug': [500, {}],
+    'PUT /api/network': net, 'POST /api/restart': {}});
+  p.S.info = Object.assign(info(), {admin: 'set', hostname: 'Hall.local', via: 'home', usage: {share: true, seen: true}});
+  p.S.bridge = {platform: 'homekit', heap_free: 1, heap_min: 1, heap_total: 2, uptime_s: 1};
+  const st = p.V.status(), to = (h) => st.indexOf('data-v="' + h + '"');
+  ok(to('#net') > 0 && to('#info') > to('#net'), 'Status leads to the settings, then to the information');
+  p.S.scr = 'net';
+  p.ENTER.net();
+  ok(p.V.net().includes('class="r sk"'), 'a page still loading shows its shape');
+  await settle();
+  ok(!p.V.net().includes('id="hn"') && p.V.net().includes('data-a="chgNet"'), 'without the settings\' answer the rest is there');
+  up = true;
+  p.POLL.net[2]();
+  await settle();
+  const set = ['id="hn"', 'data-a="ipm"', 'id="ip"', 'data-a="chgNet"', p.T('pwHd'), 'data-a="tzSave"'];
+  let h = p.V.net();
+  ok(set.every((x) => h.includes(x)), 'they are asked for again: ' + set.filter((x) => !h.includes(x)));
+  ok(!h.includes('id="us-sw"') && !h.includes('data-a="restartAsk"'), 'and nothing else is on it');
+  p.S.v.hn = 'Attic';
+  p.POLL.net[2]();
+  await settle();
+  ok(p.S.v.hn === 'Attic', 'the live signal leaves a name being typed alone');
+  h = p.V.info();
+  ok(!set.some((x) => h.includes(x)) && h.includes('id="us-sw"') && h.includes('data-a="restartAsk"'), 'Bridge Information sets none of them');
+  ok(h.indexOf(p.T('ig.svc')) < h.indexOf('id="us-sw"'), 'and what there is to read comes first');
+  ok(p.view().includes('data-a="back"') && /data-v="#status" aria-current="page"/.test(p.view()), 'the page is under Status');
+  p.location.hash = '#net';
+  p.A.chgNet();
+  ok(p.S.scr === 'wifi' && p.view().includes('data-a="back"'), 'Change Network opens the networks');
+  p.location.hash = '#x';
+  p.A.back();
+  ok(p.location.hash === '#net', 'and goes back to its page, not ' + p.location.hash);
+  p.S.scr = 'net';
+  p.location.hostname = '192.0.2.30';
+  p.S.v.ip = '192.0.2.31';
+  p.A.ipGo();
+  await settle();
+  ok(p.S.wait && p.S.wait.then === '#net' && p.S.wait.url === 'http://192.0.2.31', 'a new address opens it there');
+  p.S.wait = null;
+  p.S.scr = 'info';
+  p.A.restartGo();
+  await settle();
+  ok(p.S.wait && p.S.wait.then === '#info', 'a restart comes back to Bridge Information');
+}
+
 // The bridge's name keeps its capitals, and the address is the same without.
 async function names() {
   const at = async (host, name) => {
     const p = load({'PUT /api/network': (b) => ({hostname: b.hostname})});
     p.S.info = Object.assign(info(), {hostname: 'Hall-Bridge.local'});
-    p.S.scr = 'info';
+    p.S.scr = 'net';
     p.location.hostname = host;
     const el = {id: 'hn', value: name, getAttribute: () => null};
     p.I.v(name, el);
@@ -619,7 +671,7 @@ async function titles() {
   }
   const p = load({'PUT /api/network': (b) => ({hostname: b.hostname})});
   p.S.info = Object.assign(info(), {bridge_id: '7F3A', hostname: 'Hall.local'});
-  p.S.scr = 'info';
+  p.S.scr = 'net';
   for (const [name, want] of [['Living-Room', 'KazeBridge32 - Living-Room'], ['KAZEBRIDGE32', 'KazeBridge32'], ['kazebridge32-7f3a', 'KazeBridge32 - 7F3A']]) {
     p.S.v.hn = name;
     p.A.hnSave();
@@ -924,6 +976,7 @@ function support() {
   await costs();
   await taps();
   await lateAnswers();
+  await ownPage();
   await names();
   await titles();
   goingBack();

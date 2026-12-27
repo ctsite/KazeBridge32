@@ -231,7 +231,7 @@ Reaching `done` finishes setup (`POST /api/setup/finish`): the settings pages ta
 
 - Title "You're All Set", and "N devices can now be controlled in <app>.", counting only the devices the platform shows. Added devices it doesn't show are named in a warning: "Matter doesn't support <names>, so they won't appear in <app>. You can use them on the settings pages and over MQTT." After "Pair Later" with nothing paired, the lead says instead that the devices are on the bridge, and that its code is under Pairing Code in the settings.
 - Summary rows: Wi-Fi network, the names of the added devices, platform, settings page address (the bridge's `.local` name and the IP address), and "Setup hotspot: turns off in 5 minutes".
-- Note: to add units or update firmware later, open the `.local` name or the IP address in a browser on the same network. To keep the IP address the same, reserve it in the router's DHCP settings, or give the bridge a static address in its settings ([Bridge information](settings-page.md#bridge-information)).
+- Note: to add units or update firmware later, open the `.local` name or the IP address in a browser on the same network. To keep the IP address the same, reserve it in the router's DHCP settings, or give the bridge a static address in its settings ([Name & Network](settings-page.md#name--network)).
 - Note for Home Assistant: turn on MQTT in the settings to add the devices there.
 - One button, "Open Settings Page", goes to Status. There is no back.
 

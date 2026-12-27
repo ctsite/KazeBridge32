@@ -835,7 +835,7 @@ function probeSeen() {
 
 // The bridge's name is its hostname: letters, digits and hyphens, without one
 // at either end. Capitals stay as typed; the address works with and without.
-// Shared with the Name card on Bridge Information.
+// Shared with the Name card on Name & Network.
 function hostOk(v) { return /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/i.test(v || ''); }
 function hostField(lbl) {
   var v = S.v.hn || '', bad = /[^a-z0-9-]/i.test(v) || S.hnErr;

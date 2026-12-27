@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Settings pages (docs/settings-page.md): admin password, Status, unit
-// detail, Bridge information, Logs, MQTT and Firmware with the settings
+// detail, Name & Network, Bridge information, Logs, MQTT and Firmware with the settings
 // backup.
 
 // ---- admin password ------------------------------------------------------------
 
 // The admin password: created first on the home network during setup
 // (protect), after a button hold cleared it (create), or later from Status
-// or Bridge information on a bridge that went without one (setpw). Going
+// or Name & Network on a bridge that went without one (setpw). Going
 // without one is offered only from the home network, before anything was
-// decided; Bridge information can remove a password later.
+// decided; Name & Network can remove a password later.
 V.create = V.protect = V.setpw = function () {
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('createTitle') + '</h1><p class="lead">' + T('createLead') + '</p>' +
     '<form class="col" data-f="create">' + userField() + pwField('apw', t('adminPw'), 'new-password') + errLine(S.err) +
@@ -229,7 +229,7 @@ V.status = function () {
     row(t('bk.plat'), platText(b.platform, b.controllers)) + row(t('bk.mqtt'), te('mq.', b.mqtt || 'off')) +
     (b.platform ? link(t('pairCode'), 'nav', '#pairing') : '') +
     (plats && b.platform ? link(t('switchTo', {to: t('pn.' + other)}), 'platAsk') : '') +
-    link(t('infoLink'), 'nav', '#info'), 't0');
+    link(t('netTitle'), 'nav', '#net') + link(t('infoLink'), 'nav', '#info'), 't0');
   return h + (adm() === 'set' ? btn(t('signOut'), 'logout', {cls: 'b3 mt'}) : '');
 };
 
@@ -589,21 +589,20 @@ A.removeGo = function () {
   });
 };
 
-// ---- Bridge information ----------------------------------------------------------
+// ---- Name & Network --------------------------------------------------------------
 
-function loadInfo() {
-  if (S.bi && !S.net) return loadNet(); // it failed when the page opened
+function loadBi() {
   return api('GET', '/api/bridge').then(function (r) {
     if (!r.ok) return;
     S.bi = r.data;
     S.bi.rx = Date.now();
     R();
-    return api('GET', '/api/bridge/debug').then(function (d) { if (d.ok) S.bdbg = String(d.data); });
+    return 1;
   });
 }
-// The settings on top, read once when the page opens, so the live updates
-// below never touch what is being typed. The address fields are named as
-// in the API.
+// The settings, read once when the page opens, so the live updates of the
+// Wi-Fi signal never touch what is being typed. The address fields are
+// named as in the API.
 var IPF = [['ip', 'ck.ip'], ['netmask', 'bi.mask'], ['gateway', 'bi.gw'], ['dns', 'bi.dns']];
 function loadNet() {
   return api('GET', '/api/network').then(function (r) {
@@ -619,13 +618,13 @@ function loadNet() {
     if ((S.tz = r.ok && r.data)) { S.v.tza = S.tz.auto; S.v.tzz = S.tz.name || tzHere(); }
   });
 }
-ENTER.info = function () {
+ENTER.net = function () {
   S.bi = null;
-  S.bdbg = '';
   S.hnErr = S.ipErr = null;
-  loadNet().then(loadInfo).then(R);
+  loadNet().then(loadBi).then(R);
 };
-POLL.info = [30000, 5000, loadInfo];
+// The settings again only if they failed when the page opened.
+POLL.net = [30000, 5000, function () { return S.bi && !S.net ? loadNet() : loadBi(); }];
 
 // Saves a settings card (k: hn, ip or tz), then(data) on success.
 function saveCard(k, path, body, then) {
@@ -664,8 +663,11 @@ function zones() {
 }
 // A card's heading, its rows and the buttons right under it.
 function setCard(title, rows, btns) { return hd(title) + rows + '<div class="row2">' + btns + '</div>'; }
-function settings() {
-  var n = S.net, z = S.tz, v = S.v, st = v.ipm === 'static', bad = S.ipErr, h = '', w = S.bi.network || {};
+// What is set about the bridge itself.
+V.net = function () {
+  var h = head(t('netTitle'));
+  if (!S.bi) return h + card(skel(t('loading'), 4), 't0');
+  var n = S.net, z = S.tz, v = S.v, st = v.ipm === 'static', bad = S.ipErr, w = S.bi.network || {};
   if (n) {
     h += setCard(t('nameLabel'), hostField(), btn(t('hostDef'), 'hnDef', {cls: 'b2 sm', off: v.hn === n.default_hostname}) +
       btn(t('save'), 'hnSave', {cls: 'sm', off: !hostOk(v.hn) || v.hn === n.hostname || S.busy.hn}));
@@ -685,10 +687,10 @@ function settings() {
       T('tzHd') + '</label><select id="tzz" data-i="v">' + zones() + '</select></div>'), 't0'),
       btn(t('save'), 'tzSave', {cls: 'sm', off: S.busy.tz || (v.tza ? z.auto : !z.auto && v.tzz === z.name)}));
   }
-  return h + usSettings();
-}
+  return h;
+};
 A.hnDef = function () { S.v.hn = S.net.default_hostname; };
-A.hnSave = function () { saveHost(S.v.hn, '#info', saved); };
+A.hnSave = function () { saveHost(S.v.hn, '#net', saved); };
 A.ipm = function (m) { S.v.ipm = m; S.ipErr = null; };
 // The static address field that is wrong, if any: dotted IPv4 addresses, a
 // contiguous mask, an address that is neither the subnet's network nor its
@@ -714,7 +716,7 @@ A.ipGo = function () {
   var v = S.v, b = {mode: v.ipm}, old = (S.net.current || {}).ip;
   if (b.mode === 'static') IPF.forEach(function (f) { b[f[0]] = v[f[0]] || ''; });
   saveCard('ip', '/api/network', {ipv4: b}, function (d) {
-    if (!follow(old, 'http://' + (b.ip || S.info.hostname), '#info')) saved(d);
+    if (!follow(old, 'http://' + (b.ip || S.info.hostname), '#net')) saved(d);
   });
 };
 A.chgNet = function () { S.chg = true; go('wifi'); };
@@ -748,10 +750,25 @@ A.tzSave = function () {
   });
 };
 
+// ---- Bridge information ----------------------------------------------------------
+
+function loadInfo() {
+  return loadBi().then(function (ok) {
+    return ok && api('GET', '/api/bridge/debug').then(function (d) { if (d.ok) S.bdbg = String(d.data); });
+  });
+}
+ENTER.info = function () {
+  S.bi = null;
+  S.bdbg = '';
+  loadInfo().then(R);
+};
+POLL.info = [30000, 5000, loadInfo];
+
+// What the bridge is and how it does. Of the settings only the usage
+// statistics' switch is here, after everything there is to read.
 V.info = function () {
   var b = S.bi, h = head(t('infoTitle'));
-  if (!b) return h + wait(t('loading'));
-  h += settings();
+  if (!b) return h + card(skel(t('loading'), 4), 't0');
   var f = b.firmware || {}, ru = b.running || {}, hw = b.hardware || {}, me = b.memory || {}, n = b.network || {}, sv = b.services || {}, mq = sv.mqtt || {};
   var grp = function (title, rows) { return hd(title) + card(rows, 't0'); };
   h += grp(t('ig.fw'), row(t('bi.ver'), t('fwRun', {v: f.version, s: f.slot})) + row(t('bi.built'), f.built) + row('ESP-IDF', f.idf) +
@@ -774,7 +791,7 @@ V.info = function () {
   var ints = (sv.integrations || []).map(function (g) { return row(g.brand, tn('nUnits', g.units || 0)); }).join('');
   h += grp(t('ig.svc'), row(t('bk.plat'), platText(sv.platform, sv.controllers)) + row(t('tab.mqtt'), te('mq.', mq.state || 'off')) +
     (mq.broker ? row(t('bi.broker'), mq.broker) + row('TLS', t(mq.tls ? 'onV' : 'offV')) + row(t('bi.client'), mq.client_id) : '') + ints);
-  return h + '<div class="ac">' + btn(copyLabel('info', T('copyInfo')), 'copyInfo', {cls: 'b2 sm', html: 1}) +
+  return h + usSettings() + '<div class="ac">' + btn(copyLabel('info', T('copyInfo')), 'copyInfo', {cls: 'b2 sm', html: 1}) +
     btn(t('restart'), 'restartAsk', {cls: 'b3'}) + '</div>';
 };
 A.copyInfo = function () {

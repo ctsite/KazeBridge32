@@ -184,9 +184,9 @@ function errLine(msg) { return msg ? '<p class="fe" role="alert">' + esc(msg) + 
 // a bar captioned with the step's name. Only in setup mode.
 var STEP = {wifi: 1, pw: 1, connecting: 1, error: 1, joined: 1, protect: 2, login: 2, name: 3, choose: 3, discover: 4, pair: 5};
 var BACK = {wifi: 'welcome', pw: 'wifi', error: 'pw', choose: 'name', discover: 'choose', pair: 'discover',
-  unit: '#status', info: '#status', add: '#status', pairing: '#status', setpw: '#status'};
+  unit: '#status', net: '#status', info: '#status', add: '#status', pairing: '#status', setpw: '#status'};
 var TABS = [['status', 'st'], ['logs', 'logs'], ['mqtt', 'mqtt'], ['fw', 'fw']];
-var TAB_OF = {status: 'status', unit: 'status', info: 'status', add: 'status', pairing: 'status', logs: 'logs', mqtt: 'mqtt', fw: 'fw'};
+var TAB_OF = {status: 'status', unit: 'status', net: 'status', info: 'status', add: 'status', pairing: 'status', logs: 'logs', mqtt: 'mqtt', fw: 'fw'};
 var SHEETS = {};
 
 function view() {

@@ -867,7 +867,7 @@ static esp_err_t too_many(web_ctx_t *ctx, int secs)
     return web_json(ctx->req, 429, o);
 }
 
-// Removing the password, from Bridge information: the bridge then goes
+// Removing the password, from Name & Network: the bridge then goes
 // without one, as if it had been declined in setup. It asks for the
 // password again, as Erase All Settings does.
 static esp_err_t delete_admin_password(web_ctx_t *ctx)

@@ -17,7 +17,7 @@
   // The page keeps its last search per bridge; a new demo starts without it.
   try { localStorage.removeItem('kbDisc.' + ID); } catch (e) { /* storage blocked */ }
   var VERSION = cfg.version || '0.1.0';
-  // The settings cards on Bridge Information: name and IP address, and the
+  // The settings cards on Name & Network: name and IP address, and the
   // time zone, automatic from this browser.
   var NET = {hostname: 'kazebridge32-0a1b', default_hostname: 'kazebridge32-0a1b',
     ipv4: {mode: 'dhcp', ip: '', netmask: '', gateway: '', dns: ''},
