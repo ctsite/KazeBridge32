@@ -114,7 +114,7 @@
       ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again."],
       ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password. Each unit’s page also chooses which of its sensors and switches Apple Home (HomeKit) shows beside it."],
       ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter."],
-      ["Safe updates", "Update from the project’s releases, on the Stable or Beta channel, or from an uploaded file. The Firmware page shows what’s new and asks before it installs. Only signed releases are installed unless you allow builds of your own, a bad update undoes itself, and settings survive updates and rollbacks."]
+      ["Safe updates", "Update from the project’s releases, on the Stable or Beta channel, or from an uploaded file. The bridge looks for a new version once a day and marks it on every page; the Firmware page shows what’s new and asks before it installs. Only signed releases are installed unless you allow builds of your own, a bad update undoes itself, and settings survive updates and rollbacks."]
     ],
 
     "dev_h2": "Will it work with your AC?",
@@ -510,7 +510,7 @@
       ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。"],
       ["設定頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時紀錄，並以管理密碼保護。每台裝置的頁面還能選擇要在 Apple「家庭」（HomeKit）裡一併顯示哪些感測器和開關。"],
       ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。"],
-      ["安全更新", "從專案發布的版本（穩定版或測試版）或上傳的檔案更新。「韌體」頁會先列出更新內容，確認後才安裝。除非你允許安裝自己編譯的版本，否則只安裝經過簽章的版本；更新失敗會自己退回，設定在升級和退回時都會保留。"]
+      ["安全更新", "從專案發布的版本（穩定版或測試版）或上傳的檔案更新。橋接器每天查一次新版，有新版時每一頁都看得到標示；「韌體」頁會先列出更新內容，確認後才安裝。除非你允許安裝自己編譯的版本，否則只安裝經過簽章的版本；更新失敗會自己退回，設定在升級和退回時都會保留。"]
     ],
 
     "dev_h2": "你的冷氣能不能用？",
@@ -906,7 +906,7 @@
       ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。"],
       ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。各機器のページでは、Apple「ホーム」（HomeKit）に一緒に表示するセンサーやスイッチも選べます。"],
       ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。"],
-      ["安全なアップデート", "プロジェクトのリリース（安定版またはベータ版）か、アップロードしたファイルから更新できます。「ファームウェア」ページで更新内容を確認してからインストールします。自分でビルドしたバージョンを許可しないかぎり、署名付きのリリースだけをインストールします。失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。"]
+      ["安全なアップデート", "プロジェクトのリリース（安定版またはベータ版）か、アップロードしたファイルから更新できます。ブリッジは 1 日 1 回新しいバージョンを確認し、見つかるとどのページにも印が付きます。「ファームウェア」ページで更新内容を確認してからインストールします。自分でビルドしたバージョンを許可しないかぎり、署名付きのリリースだけをインストールします。失敗したアップデートは自動で元に戻ります。設定はアップデートでもロールバックでも保持されます。"]
     ],
 
     "dev_h2": "お使いのエアコンで使えますか？",
