@@ -10,7 +10,7 @@ The quickest way to tell whether a device can work is the app it was set up with
 |---|---|---|---|
 | Daikin Mobile Controller | Taiwan and many other regions | On your network | Units with built-in Wi-Fi and Daikin's Wi-Fi adapters answer on the network. Secure BRP072C adapters need the 13-digit key from their label |
 | Daikin Online Controller, or Onecta with a BRP069A/B adapter | Europe | On your network | These earlier adapters keep their local interface, whichever app set them up |
-| Onecta with a BRP069C adapter | Europe | Firmware 2.8.0 or later | Before 2.8.0 these adapters work only through Daikin's cloud; 2.8.0 added a local interface. Setup tells the two apart |
+| Onecta with a BRP069C adapter | Europe | Not supported | These adapters have no interface on your network that reads or controls the unit, up to firmware 2.6.2, the latest reported. The app reaches them only through Daikin's cloud, which the bridge doesn't use. Setup recognises them and says so |
 | Daikin Comfort Control | United States | Some models | BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin's cloud, which the bridge doesn't use |
 | Daikin Airbase, Daikin SkyFi | Australia | On your network | Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by IP address, with their password. [Reserve that address](#when-your-router-restarts) in your router: if it changes, the unit has to be added again |
 
