@@ -30,7 +30,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../../assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/site.css?v=96a0f6ec31">
+<link rel="stylesheet" href="../../assets/site.css?v=ebf57c9110">
 <script src="../../assets/analytics.js?v=bb2173333e" data-id="G-ZV7Y46J80M" data-host="kazebridge32.ctsite.cc" data-lang="zh-Hant-TW" data-page="privacy" defer></script>
 </head>
 <body>
@@ -59,7 +59,7 @@
   <p class="fine">最後修改：2026 年 12 月 27 日，配合 1.0.2-beta.4 版。</p>
   <p class="lede">KazeBridge32 是放在你家裡的一塊小板子，加上這個網站。這一頁說明兩者各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會為了統計送出任何東西。</p>
   <h2 id="bridge">橋接器</h2>
-  <p><strong>留在橋接器上的東西。</strong><span class="nb">Wi-Fi</span> 密碼、網路卡金鑰、管理密碼和廠牌帳號的登入資料都存在橋接器上，只用在該用的地方：你自己的網路，或登入該廠牌自己的服務。設定備份檔裡有這些資料，請妥善保管。</p><p><strong>廠牌的服務。</strong>無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。如果你使用 Daikin Onecta，而大金的雲端不再接受橋接器，橋接器（從 1.0.2-beta.4 版開始）會到 kazebridge32.ctsite.cc 讀取一個小檔案，裡面是大金 App 的新識別碼，每小時最多一次，直到恢復正常。這個請求只會透露你的 IP 位址有橋接器在使用 Daikin Onecta。</p><p><strong>更新和時間。</strong>打開「韌體」分頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。從 1.0.2-beta.3 版開始，橋接器也會自己到那裡查有沒有新版：每次啟動後不久一次，之後大約每天一次。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。</p>
+  <p><strong>留在橋接器上的東西。</strong><span class="nb">Wi-Fi</span> 密碼、網路卡金鑰、管理密碼和廠牌帳號的登入資料都存在橋接器上，只用在該用的地方：你自己的網路，或登入該廠牌自己的服務。設定備份檔裡有這些資料，請妥善保管。</p><p><strong>廠牌的服務。</strong>無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。如果你使用 Daikin Onecta，而大金的雲端不再接受橋接器，橋接器（從 1.0.2-beta.4 版開始）會到 kazebridge32.ctsite.cc 讀取一個小檔案，裡面是大金 App 的新識別碼，每小時最多一次（正在登入時每分鐘最多一次），直到恢復正常。這個請求只會透露你的 IP 位址有橋接器在使用 Daikin Onecta。</p><p><strong>更新和時間。</strong>打開「韌體」分頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。從 1.0.2-beta.3 版開始，橋接器也會自己到那裡查有沒有新版：每次啟動後不久一次，之後大約每天一次。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。</p>
   <section id="statistics" aria-labelledby="h-statistics">
     <h3 id="h-statistics">使用統計：你同意才送</h3>
     <p>從 1.0.0 版起（包含它的測試版），設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。</p><p>這些數字用來讓專案更穩定：看得出大家使用哪些版本、開發板和裝置，以及橋接器在哪些組合上重新啟動或當機。一份報告的內容：</p>
@@ -106,7 +106,7 @@
       </div>
       <ul class="langs"><li><a href="../../privacy/" hreflang="en" lang="en">English</a></li><li><a href="../../zh-TW/privacy/" hreflang="zh-TW" lang="zh-Hant-TW" aria-current="page">繁體中文</a></li><li><a href="../../ja/privacy/" hreflang="ja" lang="ja">日本語</a></li></ul>
     </div>
-    <p class="tm">KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。</p>
+    <p class="tm">KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。</p>
   </div>
 </footer>
 <script src="../../assets/site.js?v=af4a6a2f32"></script>

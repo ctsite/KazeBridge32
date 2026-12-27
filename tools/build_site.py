@@ -516,7 +516,7 @@ def chip(label, kind):
 # channel ("beta") and explained under its rows ("beta_note"); the row of
 # icons above leaves its apps out until then.
 APP_KINDS = (
-    ("yes", "yes", "partial", "partial", "yes"),
+    ("yes", "yes", "cloud", "cloud", "partial", "yes"),
     ("account", "cloud", "yes", "no"),
     ("cloud", "cloud", "cloud", "no"),
     ("cloud",),
@@ -529,7 +529,7 @@ APP_KINDS = (
 # assets/apps/, named in site.json's "app_alt". Rows the bridge doesn't
 # support show none. The icons above the brands show each once, in this order.
 APP_ICONS = (
-    (("daikin-mobile-controller",), ("onecta",), ("onecta",), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
+    (("daikin-mobile-controller",), ("onecta",), ("onecta",), (), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
     (("panasonic-smart-app",), ("panasonic-comfort-cloud",), ("eolia",), ()),
     (("aircloud-home",), ("aircloud-go",), ("shirokuma-kun",), ()),
     (("hotai-smart-home",),),

@@ -25,7 +25,7 @@
     "foot_issues": "Report a problem",
     "foot_roadmap": "Roadmap",
     "foot_license": "Licence",
-    "tm": "KazeBridge32 is an independent project. It is only an implementation of the Matter protocol, and neither its HomeKit nor its Matter support has been certified. It is not affiliated with or endorsed by Apple, Google, Amazon, the Connectivity Standards Alliance, Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric or the ECHONET Consortium. Matter is developed by the Connectivity Standards Alliance™. This brand, related logos, and marks are trademarks of the Alliance, all rights reserved. Apple Home, HomeKit and Siri are trademarks of Apple Inc. Google Home is a trademark of Google LLC. Alexa is a trademark of Amazon.com, Inc. or its affiliates. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
+    "tm": "KazeBridge32 is an independent project. It is only an implementation of the Matter protocol, and neither its HomeKit nor its Matter support has been certified. It is not affiliated with or endorsed by Apple, Google, Amazon, the Connectivity Standards Alliance, Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric or the ECHONET Consortium. Matter is developed by the Connectivity Standards Alliance™. This brand, related logos, and marks are trademarks of the Alliance, all rights reserved. Apple Home, HomeKit and Siri are trademarks of Apple Inc. Google Home is a trademark of Google LLC. Alexa is a trademark of Amazon.com, Inc. or its affiliates. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Onecta, SkyportHome, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
 
     "home_title": "KazeBridge32 | ESP32 AC bridge for HomeKit or Matter",
     "home_desc": "Add HomeKit or Matter to compatible Daikin, Mitsubishi, Panasonic and Hitachi ACs and Dyson fans with one low-cost ESP32. Keep the official app.",
@@ -86,13 +86,13 @@
       ["Did the command work?", "It can’t tell whether the AC received it", "The AC reports its state, so you can see"],
       ["Room temperature", "The AC never sends it; the hub needs its own sensor", "Read from the AC itself"]
     ],
-    "state_note": "Compared with hubs that only send infrared; some also have a sensor or listen for the remote. Units on your network usually update within 30 seconds. Through a maker’s cloud it’s often about a minute; with Panasonic Comfort Cloud, 5 to 15 minutes or more. Some units, Mitsubishi Electric Taiwan’s among them, don’t report the room temperature.",
+    "state_note": "Compared with hubs that only send infrared; some also have a sensor or listen for the remote. Units on your network usually update within 30 seconds. Through a maker’s cloud it’s often about a minute; with Daikin Onecta, up to about 5 minutes; with Panasonic Comfort Cloud, 5 to 15 minutes or more. Some units, Mitsubishi Electric Taiwan’s among them, don’t report the room temperature.",
     "state_alt": "Animation: with an infrared hub, someone changes the air conditioner to 27° with the remote, but the app stays at 24°. With KazeBridge32, the app follows to 27°, then to 25°.",
     "loop_pause": "Pause the animation",
     "loop_play": "Play the animation",
 
     "local_h2": "Local network first",
-    "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Daikin, for example, needs no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Some brands have no known local interface: their devices go through the brand’s cloud, and the [list of devices](#devices) says which.",
+    "local_p": "The bridge talks to each device on your home network directly wherever it can, the way the device’s own app does at home. Many of Daikin’s adapters, for example, need no account and no internet connection, so those air conditioners keep working when Daikin’s servers don’t. Some brands have no known local interface: their devices go through the brand’s cloud, and the [list of devices](#devices) says which.",
     "flow": [
       ["Smart home app", "Apple Home, Google Home or Alexa"],
       ["KazeBridge32", "An ESP32 board on your Wi-Fi"],
@@ -127,7 +127,7 @@
       ["BRP069-era adapters", "", "Older adapters with the classic local HTTP interface."],
       ["Secure BRP072C adapters", "", "They need the 13-digit key from the adapter’s label. Their encryption may not work with the ESP32’s TLS library."],
       ["AirBase and SkyFi ducted systems", "", "SkyFi units are added by IP address, with their password if they have one."],
-      ["Cloud-only adapters", "Not possible", "Recognised and explained during setup, but they can’t be added: they have no local interface."]
+      ["Other cloud-only adapters", "Not possible", "Adapters with no local interface whose app is neither Onecta nor SkyportHome. Recognised and explained during setup, but they can’t be added."]
     ],
     "brands": [
       ["Panasonic", "Washers, dryers and other appliances on your Panasonic account are listed too, but can’t be added. Panasonic Comfort Cloud is supported from version 0.8.0 and Eolia from 0.9.0: if you have one of these units, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."],
@@ -148,8 +148,9 @@
       ["Daikin", [
         ["Daikin Mobile Controller", "Taiwan and many other regions", "On your network", "Units with built-in Wi-Fi and Daikin’s Wi-Fi adapters answer on your network. Secure BRP072C adapters need the 13-digit key from their label.", ""],
         ["Daikin Online Controller, or Onecta with a BRP069A/B adapter", "Europe", "On your network", "These earlier adapters keep their local interface, whichever app set them up.", ""],
-        ["Onecta with a BRP069C adapter", "Europe", "Firmware 2.8.0+", "Before firmware 2.8.0 these adapters work only through Daikin’s cloud; 2.8.0 added a local interface. Setup tells the two apart.", ""],
-        ["Daikin Comfort Control", "United States", "Some models", "BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through Daikin’s cloud, which the bridge doesn’t use.", ""],
+        ["Onecta with a BRP069C adapter", "Europe, the Middle East and Africa", "Cloud account", "Air conditioners and air purifiers. These adapters have no interface on your network that reads or controls the unit, so on the bridge you sign in under Daikin Onecta with this app’s email and password, and these units are marked as reached through the cloud. An account made with Google, Apple or Facebook has no password the bridge can use. Air-to-water heat pumps (Altherma) and hot water tanks are listed but can’t be added. If your air conditioner or air purifier is on this app, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues).", "", true],
+        ["SkyportHome (formerly Daikin One Home)", "North America", "Network or cloud account", "Ductless mini splits with built-in Wi-Fi from about 2024 on, such as FTXV09AVJU9 and FTXF18BVJU9. Let the bridge search your network first: owners of units with adapter firmware 3_2_0 control them there, so yours may work without an account. If the search doesn’t find it, try Enter IP Address. If that fails too, sign in on the bridge under Daikin SkyportHome with this app’s email and password. A Daikin One thermostat set up in this app is listed but can’t be added. If you have one of these mini splits, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues).", "", true],
+        ["Daikin Comfort Control", "United States", "Some models", "BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through this app’s cloud, which the bridge doesn’t use.", ""],
         ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by IP address, with their password. Reserve that address in your router: if it changes, the unit has to be added again.", ""]
       ]],
       ["Panasonic", [
@@ -227,6 +228,8 @@
       ["First-time setup", "docs/setup-flow.md", "Every screen, from the hotspot to pairing"],
       ["Install and updates", "docs/firmware-update.md", "The web installer, signed updates and rollback"],
       ["Daikin protocols", "docs/daikin-protocols.md", "Which adapters work, and why"],
+      ["Daikin Onecta protocol", "docs/onecta-protocols.md", "The app’s sign-in and the cloud’s API, for adapters without a local interface"],
+      ["Daikin SkyportHome protocol", "docs/skyporthome-protocols.md", "The cloud of the North American app, for mini splits that don’t answer on your network"],
       ["Panasonic protocols", "docs/panasonic-protocols.md", "Cloud, local module and the appliances supported"],
       ["Panasonic Comfort Cloud protocol", "docs/comfort-cloud-protocols.md", "Signing in with a Panasonic ID, and how often the cloud may be asked"],
       ["ECHONET Lite protocol", "docs/echonet-protocols.md", "Japan’s standard for home appliances on your network: finding air conditioners and what they offer"],
@@ -348,7 +351,7 @@
     "pv_bridge_h": "The bridge",
     "pv_bridge": [
       "**What stays on the bridge.** Your Wi-Fi password, your adapters’ keys, the admin password and the sign-in details of brand accounts are stored on the bridge. Each is used only where it belongs: on your own network, or to sign in to that brand’s own service. A settings backup contains them, so keep that file somewhere safe.",
-      "**Brand services.** A device that can’t be reached on your network is controlled through its maker’s cloud service, with your account, as the maker’s app does. What those services keep is covered by their own privacy policies. If you use Daikin Onecta and Daikin’s cloud stops accepting the bridge, the bridge (from version 1.0.2-beta.4 on) reads a small file with new identifiers of Daikin’s app from kazebridge32.ctsite.cc, at most once an hour until it works again. That request shows only that a bridge at your IP address uses Daikin Onecta.",
+      "**Brand services.** A device that can’t be reached on your network is controlled through its maker’s cloud service, with your account, as the maker’s app does. What those services keep is covered by their own privacy policies. If you use Daikin Onecta and Daikin’s cloud stops accepting the bridge, the bridge (from version 1.0.2-beta.4 on) reads a small file with new identifiers of Daikin’s app from kazebridge32.ctsite.cc, at most once an hour, or once a minute while you are signing in, until it works again. That request shows only that a bridge at your IP address uses Daikin Onecta.",
       "**Updates and time.** When you open the Firmware tab or install an update, the bridge reads from kazebridge32.ctsite.cc. From version 1.0.2-beta.3 on, it also looks there for a new version by itself: shortly after each start, then about once a day. Cloudflare delivers this site and sees the IP address of every request, as with any website. The bridge sets its clock from public time servers (pool.ntp.org and time.google.com). None of these requests says anything about your devices."
     ],
     "pv_stats_h": "Usage statistics, only if you agree",
@@ -411,7 +414,7 @@
     "foot_issues": "回報問題",
     "foot_roadmap": "開發藍圖",
     "foot_license": "授權條款",
-    "tm": "KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。",
+    "tm": "KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。",
 
     "home_title": "KazeBridge32｜用 ESP32 將冷氣接入 HomeKit 或 Matter",
     "home_desc": "用一片平價 ESP32 為相容的大金、三菱電機、三菱重工、Panasonic 和日立冷氣，以及 Dyson 風扇加上 HomeKit 或 Matter，和泰（HOTAI）除濕機也能加入 HomeKit。保留原廠韌體、App 和遙控器。",
@@ -472,13 +475,13 @@
       ["指令有沒有生效", "不知道冷氣有沒有收到", "冷氣會回報狀態，看得出來"],
       ["現在的室溫", "冷氣不會回傳，要靠控制器自己的感測器", "直接讀取冷氣回報的室溫"]
     ],
-    "state_note": "與只發射紅外線的控制器比較；有些產品另外有感測器，或能接收遙控器的訊號。在區網裡直接連線的機種，通常 30 秒內更新；經由原廠雲端的多半約 1 分鐘，Panasonic Comfort Cloud 要 5 到 15 分鐘，甚至更久。有些機種不回報室溫，例如台灣三菱電機的冷氣。",
+    "state_note": "與只發射紅外線的控制器比較；有些產品另外有感測器，或能接收遙控器的訊號。在區網裡直接連線的機種，通常 30 秒內更新；經由原廠雲端的多半約 1 分鐘，Daikin Onecta 最多約 5 分鐘，Panasonic Comfort Cloud 要 5 到 15 分鐘，甚至更久。有些機種不回報室溫，例如台灣三菱電機的冷氣。",
     "state_alt": "動畫：用紅外線控制器時，有人拿遙控器把冷氣調到 27°，App 還停在 24°。換成 KazeBridge32，App 跟著變成 27°，再變成 25°。",
     "loop_pause": "暫停動畫",
     "loop_play": "播放動畫",
 
     "local_h2": "區網優先",
-    "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。以大金為例，不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，冷氣照樣能控制。有些品牌沒有已知的區網介面，要透過該品牌的雲端，[裝置清單](#devices)裡都有標示。",
+    "local_p": "橋接器盡可能直接和家裡網路上的裝置溝通，就像原廠 App 在家裡的做法。以大金為例，許多網路卡不需要帳號，也不需要連上網際網路，就算大金的伺服器停擺，冷氣照樣能控制。有些品牌沒有已知的區網介面，要透過該品牌的雲端，[裝置清單](#devices)裡都有標示。",
     "flow": [
       ["智慧家庭 App", "Apple「家庭」、Google Home 或 Alexa"],
       ["KazeBridge32", "連上 Wi-Fi 的 ESP32 開發板"],
@@ -513,7 +516,7 @@
       ["BRP069 世代的網路卡", "", "較舊的網路卡，使用傳統的區網 HTTP 介面。"],
       ["加密的 BRP072C 網路卡", "", "需要網路卡貼紙上的 13 位數金鑰。它的加密方式不一定能和 ESP32 的 TLS 函式庫相容。"],
       ["AirBase 與 SkyFi 吊隱式系統", "", "SkyFi 要用 IP 位址加入；有設密碼的話要輸入密碼。"],
-      ["只能用雲端的網路卡", "無法支援", "設定時會辨識並說明原因，但無法加入：它們沒有區網介面。"]
+      ["其他只能用雲端的網路卡", "無法支援", "沒有區網介面，使用的 App 也不是 Onecta 或 SkyportHome 的網路卡。設定時會辨識並說明原因，但無法加入。"]
     ],
     "brands": [
       ["Panasonic", "Panasonic 帳號裡的洗衣機、乾衣機等其他家電也會列出，但無法加入。Panasonic Comfort Cloud 從 0.8.0 版、Eolia 從 0.9.0 版開始支援；如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"],
@@ -534,8 +537,9 @@
       ["大金", [
         ["Daikin Mobile Controller", "台灣與許多其他地區", "區網直連", "內建 Wi-Fi 的機種和大金 Wi-Fi 網路卡都能在區網內直接連線。加密的 BRP072C 網路卡需要輸入貼紙上的 13 位數金鑰。", ""],
         ["Daikin Online Controller，或搭配 BRP069A/B 網路卡的 Onecta", "歐洲", "區網直連", "這些較早的網路卡保有區網介面，不論是用哪個 App 設定的。", ""],
-        ["搭配 BRP069C 網路卡的 Onecta", "歐洲", "需韌體 2.8.0 以上", "這款網路卡在韌體 2.8.0 之前只能透過大金雲端控制，2.8.0 起才有區網介面。設定時會分辨出這兩種情況。", ""],
-        ["Daikin Comfort Control", "美國", "部分機型", "BRP072C42 網路卡可以使用，需要貼紙上的 13 位數金鑰。用這個 App 設定的內建 Wi-Fi 機種（例如 ATMOSPHERA）只能透過大金雲端控制，而橋接器不使用大金雲端。", ""],
+        ["搭配 BRP069C 網路卡的 Onecta", "歐洲、中東與非洲", "雲端帳號", "冷氣和空氣清淨機。這款網路卡沒有能讀取或控制裝置的區網介面，所以要在橋接器上選 Daikin Onecta，用這個 App 的電子郵件和密碼登入；橋接器會標示這些裝置是經由雲端控制。用 Google、Apple 或 Facebook 建立的帳號沒有密碼，無法使用。暖氣、熱水用的熱泵（Altherma）與熱水儲槽會列出，但無法加入。如果你的冷氣或空氣清淨機用的是這個 App，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
+        ["SkyportHome（原 Daikin One Home）", "北美", "區網或雲端帳號", "約 2024 年起、內建 Wi-Fi 的分離式冷氣，例如 FTXV09AVJU9 和 FTXF18BVJU9。請先讓橋接器搜尋家裡的網路：已經有人在區網內直接控制網路卡韌體為 3_2_0 的冷氣，所以你的冷氣有機會不用帳號就能使用。搜尋不到的話，再試「輸入 IP 位址」。還是不行，就在橋接器上選 Daikin SkyportHome，用這個 App 的電子郵件和密碼登入。用這個 App 設定的 Daikin One 溫控器會列出，但無法加入。如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
+        ["Daikin Comfort Control", "美國", "部分機型", "BRP072C42 網路卡可以使用，需要貼紙上的 13 位數金鑰。用這個 App 設定的內建 Wi-Fi 機種（例如 ATMOSPHERA）只能透過這個 App 的雲端控制，而橋接器不使用這個雲端。", ""],
         ["Daikin Airbase、Daikin SkyFi", "澳洲", "區網直連", "搭配 AirBase（BRP15B61）或 SkyFi 網路卡的吊隱式系統。SkyFi 要用 IP 位址加入，並輸入它的密碼。請在路由器上固定這個位址：位址一變，這一台就要重新加入。", ""]
       ]],
       ["Panasonic", [
@@ -613,6 +617,8 @@
       ["初次設定", "docs/setup-flow.md", "從熱點到配對的每個畫面"],
       ["安裝與更新", "docs/firmware-update.md", "網頁安裝程式、簽章更新與自動退回"],
       ["大金通訊協定", "docs/daikin-protocols.md", "哪些網路卡可用，以及原因"],
+      ["Daikin Onecta 通訊協定", "docs/onecta-protocols.md", "App 的登入方式和雲端 API，給沒有區網介面的網路卡"],
+      ["Daikin SkyportHome 通訊協定", "docs/skyporthome-protocols.md", "北美 App 的雲端，給在區網裡沒有回應的分離式冷氣"],
       ["Panasonic 通訊協定", "docs/panasonic-protocols.md", "雲端、區網模組，以及支援的家電"],
       ["Panasonic Comfort Cloud 通訊協定", "docs/comfort-cloud-protocols.md", "以 Panasonic ID 登入，以及雲端的查詢次數限制"],
       ["ECHONET Lite 通訊協定", "docs/echonet-protocols.md", "日本的家電區網標準：如何找到冷氣，以及能控制哪些功能"],
@@ -734,7 +740,7 @@
     "pv_bridge_h": "橋接器",
     "pv_bridge": [
       "**留在橋接器上的東西。**Wi-Fi 密碼、網路卡金鑰、管理密碼和廠牌帳號的登入資料都存在橋接器上，只用在該用的地方：你自己的網路，或登入該廠牌自己的服務。設定備份檔裡有這些資料，請妥善保管。",
-      "**廠牌的服務。**無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。如果你使用 Daikin Onecta，而大金的雲端不再接受橋接器，橋接器（從 1.0.2-beta.4 版開始）會到 kazebridge32.ctsite.cc 讀取一個小檔案，裡面是大金 App 的新識別碼，每小時最多一次，直到恢復正常。這個請求只會透露你的 IP 位址有橋接器在使用 Daikin Onecta。",
+      "**廠牌的服務。**無法從區網連到的裝置，會用你的帳號透過原廠的雲端服務控制，和原廠 App 的做法相同。那些服務保留什麼資料，以它們自己的隱私權政策為準。如果你使用 Daikin Onecta，而大金的雲端不再接受橋接器，橋接器（從 1.0.2-beta.4 版開始）會到 kazebridge32.ctsite.cc 讀取一個小檔案，裡面是大金 App 的新識別碼，每小時最多一次（正在登入時每分鐘最多一次），直到恢復正常。這個請求只會透露你的 IP 位址有橋接器在使用 Daikin Onecta。",
       "**更新和時間。**打開「韌體」分頁或安裝更新時，橋接器會連到 kazebridge32.ctsite.cc。從 1.0.2-beta.3 版開始，橋接器也會自己到那裡查有沒有新版：每次啟動後不久一次，之後大約每天一次。這個網站由 Cloudflare 傳送，它會看到每個請求的 IP 位址，和任何網站一樣。橋接器向公開的時間伺服器（pool.ntp.org 和 time.google.com）對時。這些請求都不含你裝置的任何資訊。"
     ],
     "pv_stats_h": "使用統計：你同意才送",
@@ -797,7 +803,7 @@
     "foot_issues": "問題を報告",
     "foot_roadmap": "ロードマップ",
     "foot_license": "ライセンス",
-    "tm": "KazeBridge32 は独立したプロジェクトです。Matter プロトコルを実装しただけのもので、HomeKit、Matter とも認証は受けていません。Apple、Google、Amazon、Connectivity Standards Alliance、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Matter は Connectivity Standards Alliance™ が開発したもので、このブランドと関連するロゴ、マークは同アライアンスの商標です。All rights reserved. Apple「ホーム」、HomeKit、Siri は Apple Inc. の商標です。Google Home は Google LLC の商標、Alexa は Amazon.com, Inc. またはその関連会社の商標です。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。",
+    "tm": "KazeBridge32 は独立したプロジェクトです。Matter プロトコルを実装しただけのもので、HomeKit、Matter とも認証は受けていません。Apple、Google、Amazon、Connectivity Standards Alliance、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Matter は Connectivity Standards Alliance™ が開発したもので、このブランドと関連するロゴ、マークは同アライアンスの商標です。All rights reserved. Apple「ホーム」、HomeKit、Siri は Apple Inc. の商標です。Google Home は Google LLC の商標、Alexa は Amazon.com, Inc. またはその関連会社の商標です。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。",
 
     "home_title": "KazeBridge32｜ESP32 でエアコンを HomeKit や Matter に接続",
     "home_desc": "手頃な価格の ESP32 でダイキン、パナソニック（エオリア）、三菱電機、三菱重工、日立の対応機種や Dyson のファンを HomeKit や Matter に接続。純正アプリもリモコンもそのまま。",
@@ -858,13 +864,13 @@
       ["操作は届いた？", "エアコンが受け取ったかどうかはわからない", "エアコンが状態を知らせるので、確かめられる"],
       ["今の室温", "エアコンからは届かず、自前のセンサーが必要", "エアコンが知らせる室温を読み取る"]
     ],
-    "state_note": "赤外線を送るだけの製品との比較です。センサーを備えた製品や、リモコンの信号を受け取れる製品もあります。自宅のネットワークで直接つながる機種は、ふつう 30 秒以内に更新されます。メーカーのクラウドを経由する機種は多くが約 1 分、Panasonic Comfort Cloud では 5〜15 分以上かかることがあります。台湾三菱電機のエアコンなど、室温を知らせない機種もあります。",
+    "state_note": "赤外線を送るだけの製品との比較です。センサーを備えた製品や、リモコンの信号を受け取れる製品もあります。自宅のネットワークで直接つながる機種は、ふつう 30 秒以内に更新されます。メーカーのクラウドを経由する機種は多くが約 1 分、Daikin Onecta では 5 分ほど、Panasonic Comfort Cloud では 5〜15 分以上かかることがあります。台湾三菱電機のエアコンなど、室温を知らせない機種もあります。",
     "state_alt": "アニメーション：赤外線のスマートリモコンでは、だれかがリモコンでエアコンを 27° に変えても、アプリは 24° のまま。KazeBridge32 なら、アプリも 27°、続いて 25° に変わる。",
     "loop_pause": "アニメーションを一時停止",
     "loop_play": "アニメーションを再生",
 
     "local_h2": "ローカルネットワーク優先",
-    "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。たとえばダイキンはアカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。ローカルのインターフェースが知られていないメーカーの機器は、そのメーカーのクラウドを経由します。どの機器がそうかは、[対応機器の一覧](#devices)に書いてあります。",
+    "local_p": "ブリッジは、できる限り自宅のネットワーク上の機器と直接通信します。純正アプリが自宅でしているのと同じ方法です。たとえばダイキンのアダプターの多くは、アカウントもインターネット接続も要らないので、ダイキンのサーバーが止まってもエアコンを操作できます。ローカルのインターフェースが知られていないメーカーの機器は、そのメーカーのクラウドを経由します。どの機器がそうかは、[対応機器の一覧](#devices)に書いてあります。",
     "flow": [
       ["スマートホームアプリ", "Apple「ホーム」、Google Home、Alexa"],
       ["KazeBridge32", "Wi-Fi につながった ESP32 ボード"],
@@ -899,7 +905,7 @@
       ["BRP069 世代のアダプター", "", "従来のローカル HTTP インターフェースを持つ旧型のアダプターです。"],
       ["暗号化対応の BRP072C アダプター", "", "アダプターのラベルにある 13 桁のキーが必要です。暗号化の方式が ESP32 の TLS ライブラリで使えない可能性があります。"],
       ["AirBase と SkyFi（ダクト式）", "", "SkyFi は IP アドレスで追加し、パスワードがあれば入力します。"],
-      ["クラウド専用アダプター", "対応不可", "設定時に認識して理由を説明しますが、追加はできません。ローカルのインターフェースがないためです。"]
+      ["そのほかのクラウド専用アダプター", "対応不可", "ローカルのインターフェースがなく、アプリも Onecta や SkyportHome ではないアダプターです。設定時に認識して理由を説明しますが、追加はできません。"]
     ],
     "brands": [
       ["パナソニック", "パナソニックのアカウントにある洗濯機や衣類乾燥機なども一覧に表示されますが、追加はできません。Panasonic Comfort Cloud はバージョン 0.8.0、エオリアは 0.9.0 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"],
@@ -920,8 +926,9 @@
       ["ダイキン", [
         ["Daikin Mobile Controller", "台湾ほか多くの地域", "ネットワーク内で直接", "Wi-Fi 内蔵機とダイキンの Wi-Fi アダプターは、ネットワーク内で直接応答します。セキュアな BRP072C アダプターには、ラベルにある 13 桁のキーが必要です。", ""],
         ["Daikin Online Controller、または BRP069A/B アダプターの Onecta", "ヨーロッパ", "ネットワーク内で直接", "これら以前のアダプターは、どのアプリで設定してもローカルのインターフェースを保っています。", ""],
-        ["BRP069C アダプターの Onecta", "ヨーロッパ", "ファームウェア 2.8.0 以降", "このアダプターはファームウェア 2.8.0 より前はダイキンのクラウド経由でしか操作できず、2.8.0 でローカルのインターフェースが加わりました。セットアップで両者を見分けます。", ""],
-        ["Daikin Comfort Control", "アメリカ", "一部の機種", "BRP072C42 アダプターは、ラベルにある 13 桁のキーで使えます。このアプリで設定した Wi-Fi 内蔵機（ATMOSPHERA など）はダイキンのクラウド経由でしか操作できず、ブリッジはそのクラウドを使いません。", ""],
+        ["BRP069C アダプターの Onecta", "ヨーロッパ、中東、アフリカ", "クラウドのアカウント", "エアコンと空気清浄機。このアダプターには、機器の状態を読んだり操作したりできるローカルのインターフェースがありません。ブリッジでは Daikin Onecta を選び、このアプリのメールアドレスとパスワードでサインインします。ブリッジはクラウド経由であることを表示します。Google、Apple、Facebook で作成したアカウントにはパスワードがないため使えません。ヒートポンプ式の温水暖房・給湯機（Altherma）と貯湯タンクは一覧に出ますが、追加できません。このアプリでエアコンや空気清浄機をお使いの方は、[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
+        ["SkyportHome（旧 Daikin One Home）", "北米", "ネットワークまたはクラウド", "2024 年ごろ以降の Wi-Fi 内蔵ルームエアコン（FTXV09AVJU9、FTXF18BVJU9 など）。まずブリッジで自宅のネットワークを検索してください。アダプターのファームウェアが 3_2_0 の機器を自宅のネットワーク内で直接操作している方がいるため、アカウントなしで使える可能性があります。見つからないときは「IP アドレスを入力」を試してください。それでも使えない場合は、ブリッジで Daikin SkyportHome を選び、このアプリのメールアドレスとパスワードでサインインします。このアプリで設定した Daikin One サーモスタットは一覧に出ますが、追加できません。このアプリでエアコンをお使いの方は、[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
+        ["Daikin Comfort Control", "アメリカ", "一部の機種", "BRP072C42 アダプターは、ラベルにある 13 桁のキーで使えます。このアプリで設定した Wi-Fi 内蔵機（ATMOSPHERA など）はこのアプリのクラウド経由でしか操作できず、ブリッジはそのクラウドを使いません。", ""],
         ["Daikin Airbase、Daikin SkyFi", "オーストラリア", "ネットワーク内で直接", "AirBase（BRP15B61）または SkyFi アダプターのダクト式システム。SkyFi は IP アドレスとパスワードで追加します。アドレスが変わると、その機器は追加し直しになるため、ルーターで固定しておいてください。", ""]
       ]],
       ["パナソニック", [
@@ -999,6 +1006,8 @@
       ["初回設定", "docs/setup-flow.md", "ホットスポットからペアリングまでの全画面"],
       ["インストールとアップデート", "docs/firmware-update.md", "Web インストーラー、署名付きアップデート、ロールバック"],
       ["ダイキンの通信方式", "docs/daikin-protocols.md", "使えるアダプターとその理由"],
+      ["Daikin Onecta の通信方式", "docs/onecta-protocols.md", "アプリのサインインとクラウドの API（ローカルのインターフェースがないアダプター向け）"],
+      ["Daikin SkyportHome の通信方式", "docs/skyporthome-protocols.md", "北米向けアプリのクラウド（ネットワーク内で応答しないルームエアコン向け）"],
       ["パナソニックの通信方式", "docs/panasonic-protocols.md", "クラウド、ローカルモジュール、対応する家電"],
       ["Panasonic Comfort Cloud の通信方式", "docs/comfort-cloud-protocols.md", "Panasonic ID でのサインインと、クラウドへの問い合わせ回数の制限"],
       ["ECHONET Lite の通信方式", "docs/echonet-protocols.md", "日本の家電の標準規格：ネットワーク内のエアコンの検索と、操作できる機能"],
@@ -1120,7 +1129,7 @@
     "pv_bridge_h": "ブリッジ",
     "pv_bridge": [
       "**ブリッジに残るもの。**Wi-Fi のパスワード、アダプターのキー、管理者パスワード、ブランドのアカウントのサインイン情報は、ブリッジに保存されます。使われるのは本来の場所だけです。自宅のネットワーク内か、そのブランド自身のサービスへのサインインです。設定のバックアップにはこれらが含まれるので、ファイルは安全な場所に保管してください。",
-      "**ブランドのサービス。**自宅のネットワークから届かない機器は、メーカーのアプリと同じように、お使いのアカウントでメーカーのクラウドサービスを通じて操作します。それらのサービスが保持する内容は、各社のプライバシーポリシーに従います。Daikin Onecta を使っていて、ダイキンのクラウドがブリッジを受け付けなくなった場合、ブリッジ（バージョン 1.0.2-beta.4 以降）は、ダイキンのアプリの新しい識別情報が入った小さなファイルを kazebridge32.ctsite.cc から読み込みます。元に戻るまで、多くても 1 時間に 1 回です。このリクエストから分かるのは、お使いの IP アドレスにあるブリッジが Daikin Onecta を使っていることだけです。",
+      "**ブランドのサービス。**自宅のネットワークから届かない機器は、メーカーのアプリと同じように、お使いのアカウントでメーカーのクラウドサービスを通じて操作します。それらのサービスが保持する内容は、各社のプライバシーポリシーに従います。Daikin Onecta を使っていて、ダイキンのクラウドがブリッジを受け付けなくなった場合、ブリッジ（バージョン 1.0.2-beta.4 以降）は、ダイキンのアプリの新しい識別情報が入った小さなファイルを kazebridge32.ctsite.cc から読み込みます。元に戻るまで、多くても 1 時間に 1 回（サインインの操作中は 1 分に 1 回）です。このリクエストから分かるのは、お使いの IP アドレスにあるブリッジが Daikin Onecta を使っていることだけです。",
       "**アップデートと時刻。**「ファームウェア」タブを開いたときや、アップデートをインストールするとき、ブリッジは kazebridge32.ctsite.cc に接続します。バージョン 1.0.2-beta.3 以降は、これに加えて、起動の少し後と、その後 1 日に 1 回ほど、新しいバージョンがないかをここで確認します。このサイトは Cloudflare が配信しており、ほかのウェブサイトと同じく、リクエストごとの IP アドレスが Cloudflare に伝わります。ブリッジは公開の時刻サーバー（pool.ntp.org と time.google.com）で時計を合わせます。これらのリクエストに、機器に関する情報は含まれません。"
     ],
     "pv_stats_h": "利用統計：同意した場合だけ",
