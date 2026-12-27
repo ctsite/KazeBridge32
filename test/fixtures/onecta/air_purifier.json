@@ -1,0 +1,127 @@
+[
+ {
+  "id": "00000000-0000-4000-8000-000000000004",
+  "deviceModel": "air-purifier",
+  "isCloudConnectionUp": {
+   "settable": false,
+   "value": true
+  },
+  "managementPoints": [
+   {
+    "embeddedId": "gateway",
+    "managementPointType": "gateway",
+    "modelInfo": {
+     "value": "BRP069C4x"
+    },
+    "firmwareVersion": {
+     "value": "2_5_0"
+    },
+    "macAddress": {
+     "value": "02-00-00-00-00-04"
+    }
+   },
+   {
+    "embeddedId": "climateControl",
+    "managementPointType": "climateControl",
+    "name": {
+     "settable": false,
+     "maxLength": 20,
+     "value": ""
+    },
+    "onOffMode": {
+     "settable": true,
+     "values": [
+      "on",
+      "off"
+     ],
+     "value": "on"
+    },
+    "airPurificationMode": {
+     "settable": true,
+     "value": "manualFan",
+     "values": [
+      "manualFan",
+      "autoFan",
+      "econo",
+      "antiPollen",
+      "circulator",
+      "auto",
+      "moist"
+     ]
+    },
+    "fanControl": {
+     "ref": "#fanControl",
+     "settable": true,
+     "value": {
+      "airPurificationModes": {
+       "manualFan": {
+        "fanSpeed": {
+         "currentMode": {
+          "settable": false,
+          "value": "fixed",
+          "values": [
+           "fixed"
+          ]
+         },
+         "modes": {
+          "fixed": {
+           "settable": true,
+           "value": 2,
+           "minValue": 1,
+           "maxValue": 4,
+           "stepValue": 1
+          }
+         }
+        }
+       },
+       "autoFan": {
+        "fanSpeed": {
+         "currentMode": {
+          "settable": false,
+          "value": "auto",
+          "values": [
+           "auto"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "sensoryData": {
+     "ref": "#sensoryData",
+     "settable": false,
+     "value": {
+      "roomTemperature": {
+       "value": 21,
+       "unit": "°C"
+      },
+      "roomHumidity": {
+       "value": 56,
+       "unit": "%"
+      },
+      "pm1Concentration": {
+       "value": 1,
+       "unit": "µg/m³"
+      },
+      "pm25Concentration": {
+       "value": 2,
+       "unit": "µg/m³"
+      },
+      "pm10Concentration": {
+       "value": 2,
+       "unit": "µg/m³"
+      }
+     }
+    }
+   },
+   {
+    "embeddedId": "indoorUnit",
+    "managementPointType": "indoorUnit",
+    "modelInfo": {
+     "value": "MC80Z"
+    }
+   }
+  ]
+ }
+]

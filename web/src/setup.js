@@ -418,6 +418,13 @@ V.discover = V.add = function () {
   return h + '<div class="grow"></div><div class="dock">' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add}) + '</div>';
 };
 
+// A device without a local interface. Where another brand's account reaches
+// it, the tables say so (cloudOnly.<its integration>.<the account's>).
+function cloudOnly(id) {
+  var g = integrations().filter(function (x) { return ('cloudOnly.' + id + '.' + x.id) in BASE; })[0];
+  return g ? T('cloudOnly.' + id + '.' + g.id, {brand: g.brand}) : T('cloudOnly');
+}
+
 // A device: its own name, then (with several brands) the brand, its
 // protocol and address. One that needs its brand's account offers that
 // sign-in in place, except in a sheet (bare), which can't open another.
@@ -432,7 +439,7 @@ function candRow(c, inAcct, bare) {
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
-  if (unsup) h += '<span class="t2">' + T(c.reason === 'cloud_only' ? 'cloudOnly' : c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : c.reason === 'not_on_account' ? 'notOnAcct' : 'cantUse') + '</span>';
+  if (unsup) h += '<span class="t2">' + (c.reason === 'cloud_only' ? cloudOnly(c.integration) : T(c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : c.reason === 'not_on_account' ? 'notOnAcct' : 'cantUse')) + '</span>';
   else if (platHides(c.kind)) h += '<span class="t2 warn">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
   if (needKey) {

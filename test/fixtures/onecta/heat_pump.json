@@ -1,0 +1,78 @@
+[
+ {
+  "_id": "00000000-0000-4000-8000-000000000003",
+  "deviceModel": "Altherma",
+  "isCloudConnectionUp": {
+   "settable": false,
+   "value": true
+  },
+  "managementPoints": [
+   {
+    "embeddedId": "0",
+    "managementPointType": "gateway",
+    "modelInfo": {
+     "settable": false,
+     "value": "BRP069A62"
+    },
+    "macAddress": {
+     "settable": false,
+     "value": "02:00:00:00:00:02"
+    }
+   },
+   {
+    "embeddedId": "1",
+    "managementPointType": "climateControl",
+    "managementPointSubType": "mainZone",
+    "onOffMode": {
+     "settable": true,
+     "values": [
+      "on",
+      "off"
+     ],
+     "value": "on"
+    },
+    "operationMode": {
+     "settable": true,
+     "values": [
+      "heating",
+      "cooling",
+      "auto"
+     ],
+     "value": "heating"
+    },
+    "temperatureControl": {
+     "ref": "#temperatureControl",
+     "settable": true,
+     "value": {
+      "operationModes": {
+       "heating": {
+        "setpoints": {
+         "roomTemperature": {
+          "settable": true,
+          "value": 21,
+          "minValue": 12,
+          "maxValue": 30,
+          "stepValue": 0.5
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "embeddedId": "2",
+    "managementPointType": "domesticHotWaterTank",
+    "onOffMode": {
+     "settable": true,
+     "values": [
+      "on",
+      "off"
+     ],
+     "value": "on"
+    }
+   }
+  ],
+  "id": "00000000-0000-4000-8000-000000000003"
+ }
+]

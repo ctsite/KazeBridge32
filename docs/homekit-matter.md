@@ -79,7 +79,7 @@ The home app's page about an accessory shows what the device says it is (user's 
 
 | Shown as | HomeKit | Matter (Bridged Device Basic Information) | From |
 |---|---|---|---|
-| Manufacturer | `Manufacturer` | `VendorName` | The maker where the brand names an app or a service: Panasonic for Panasonic Comfort Cloud, Hitachi for Hitachi airCloud Go, Mitsubishi Electric for its Taiwanese and US/Canada apps, Mitsubishi Heavy Industries for AIRMON (`maker` in `kb_integration_t`), and what the device gives for Exosite. Else the brand |
+| Manufacturer | `Manufacturer` | `VendorName` | The maker where the brand names an app or a service: Daikin for Daikin Onecta, Panasonic for Panasonic Comfort Cloud, Hitachi for Hitachi airCloud Go, Mitsubishi Electric for its Taiwanese and US/Canada apps, Mitsubishi Heavy Industries for AIRMON (`maker` in `kb_integration_t`), and what the device gives for Exosite. Else the brand |
 | Model | `Model` | `ProductName` | The model code (`HP04`), else the protocol |
 | Serial number | `SerialNumber` | `SerialNumber` | The device's own, where its protocol gives one: Dyson, Mitsubishi Electric's Wi-Fi interface, US/Canada units, and Panasonic Comfort Cloud (from the device's GUID). Else its MAC address, else its part of the unit ID. airCloud's serial number is masked, so it isn't used |
 | Firmware | `FirmwareRevision` | `SoftwareVersionString` | The device's own version, or its network adapter's |

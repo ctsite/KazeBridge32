@@ -20,6 +20,7 @@ What the product does, screen by screen and behaviour by behaviour.
 
 - [Architecture](architecture.md): components, data flow, boot sequence, memory
 - [Daikin local protocols](daikin-protocols.md)
+- [Daikin Onecta protocol](onecta-protocols.md): the app's sign-in and the cloud's API, for adapters without a local interface
 - [Panasonic protocols](panasonic-protocols.md): the TaiSEIA module and the Smart App cloud
 - [Panasonic Comfort Cloud protocol](comfort-cloud-protocols.md): the Panasonic ID sign-in and the cloud's API, outside Taiwan
 - [Hitachi protocols](hitachi-protocols.md): the cloud sign-in and its MQTT connection, Taiwan

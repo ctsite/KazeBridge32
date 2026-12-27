@@ -1,6 +1,6 @@
 # Daikin local protocols
 
-KazeBridge32 talks to Daikin Wi-Fi adapters on the local network only. This page lists what the firmware must support and the device quirks that are already known. Behaviour is ported from [homebridge-daikin-local-platform](https://github.com/tasict/homebridge-daikin-local-platform) (same author, TypeScript): `src/daikin-local.ts` (dsiot), `src/daikin-brp069.ts`, `src/daikin-brp072c.ts`, `src/daikin-airbase.ts`, `src/daikin-skyfi.ts`, and the UDP discovery in `homebridge-ui/discover.js`. It has been tested against real units, so port its behaviour rather than re-deriving it.
+This integration talks to Daikin Wi-Fi adapters on the local network only; adapters that have no interface there are reached through the `onecta` integration ([onecta-protocols.md](onecta-protocols.md)). This page lists what the firmware must support and the device quirks that are already known. Behaviour is ported from [homebridge-daikin-local-platform](https://github.com/tasict/homebridge-daikin-local-platform) (same author, TypeScript): `src/daikin-local.ts` (dsiot), `src/daikin-brp069.ts`, `src/daikin-brp072c.ts`, `src/daikin-airbase.ts`, `src/daikin-skyfi.ts`, and the UDP discovery in `homebridge-ui/discover.js`. It has been tested against real units, so port its behaviour rather than re-deriving it.
 
 ## Discovery
 
@@ -10,7 +10,8 @@ KazeBridge32 talks to Daikin Wi-Fi adapters on the local network only. This page
 - Parse each reply like `basic_info`: a comma-separated `key=value` list. Replies are deduplicated by IP and by MAC; at most 16 adapters are kept per scan.
 - dsiot, BRP069, AirBase and BRP072C units answer it. SkyFi adapters don't; they are added by address.
 - A reply with `en_secure=1` is a BRP072C-style adapter that needs its 13-digit key. It is reported at once, without HTTP.
-- A reply with `protocol=DGC`, adapter firmware below 2.8 and no `en_secure` is a **cloud-only** adapter. It is listed in the setup flow (`reason: cloud_only`) but cannot be added.
+- A reply with `protocol=DGC`, adapter firmware below 2.8 and no `en_secure` is a **cloud-only** adapter (BRP069C4x). It is listed in the setup flow (`reason: cloud_only`) but cannot be added here.
+- **So is one that answers the search and then HTTP 404 to all three probes below** (from 1.0.2): BRP069C8x adapters answer `common/basic_info` over UDP like an older one, without `protocol=DGC`, and serve nothing over HTTP. Only a 404 to dsiot, to BRP069 and to AirBase says that; an adapter that is silent or busy is left unsettled, as before.
 - The unit name in `basic_info` is URL-encoded UTF-8. Decode it before showing or storing it. When it is malformed, the raw text is kept; when it is empty, the name is `Daikin` plus the last 4 MAC digits.
 - Every other unit is then probed over HTTP until the discovery time runs out, each request waiting at most 2 s: dsiot (`POST /dsiot/multireq`; an HTTP 429 also means dsiot), then BRP069 (`common/basic_info` and `aircon/get_control_info` with `ret=OK`), then AirBase (the same under `skyfi/`). A unit whose protocol isn't settled in time is reported without one, and its first poll finds it.
 

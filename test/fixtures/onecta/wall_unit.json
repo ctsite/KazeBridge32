@@ -1,0 +1,223 @@
+[
+ {
+  "_id": "00000000-0000-4000-8000-000000000001",
+  "deviceModel": "dx4",
+  "type": "dx4",
+  "isCloudConnectionUp": {
+   "settable": false,
+   "value": true
+  },
+  "managementPoints": [
+   {
+    "embeddedId": "gateway",
+    "managementPointType": "gateway",
+    "managementPointCategory": "secondary",
+    "modelInfo": {
+     "settable": false,
+     "value": "BRP069C4x"
+    },
+    "firmwareVersion": {
+     "settable": false,
+     "value": "2_6_2"
+    },
+    "ipAddress": {
+     "settable": false,
+     "value": "192.0.2.10"
+    },
+    "macAddress": {
+     "settable": false,
+     "value": "02:00:00:00:00:01"
+    }
+   },
+   {
+    "embeddedId": "climateControl",
+    "managementPointType": "climateControl",
+    "managementPointSubType": "mainZone",
+    "managementPointCategory": "primary",
+    "name": {
+     "settable": true,
+     "maxLength": 20,
+     "value": "Living Room"
+    },
+    "onOffMode": {
+     "settable": true,
+     "values": [
+      "on",
+      "off"
+     ],
+     "value": "on"
+    },
+    "operationMode": {
+     "settable": true,
+     "values": [
+      "fanOnly",
+      "heating",
+      "cooling",
+      "auto",
+      "dry"
+     ],
+     "value": "cooling"
+    },
+    "temperatureControl": {
+     "ref": "#temperatureControl",
+     "settable": true,
+     "value": {
+      "operationModes": {
+       "heating": {
+        "setpoints": {
+         "roomTemperature": {
+          "settable": true,
+          "value": 21,
+          "minValue": 10,
+          "maxValue": 31,
+          "stepValue": 0.5,
+          "unit": "°C"
+         }
+        }
+       },
+       "cooling": {
+        "setpoints": {
+         "roomTemperature": {
+          "settable": true,
+          "value": 25.5,
+          "minValue": 18,
+          "maxValue": 33,
+          "stepValue": 0.5,
+          "unit": "°C"
+         }
+        }
+       },
+       "auto": {
+        "setpoints": {
+         "roomTemperature": {
+          "settable": true,
+          "value": 24,
+          "minValue": 18,
+          "maxValue": 30,
+          "stepValue": 0.5,
+          "unit": "°C"
+         }
+        }
+       }
+      }
+     }
+    },
+    "fanControl": {
+     "ref": "#fanControl",
+     "settable": true,
+     "value": {
+      "operationModes": {
+       "cooling": {
+        "fanSpeed": {
+         "currentMode": {
+          "settable": true,
+          "value": "fixed",
+          "values": [
+           "auto",
+           "quiet",
+           "fixed"
+          ]
+         },
+         "modes": {
+          "fixed": {
+           "settable": true,
+           "value": 3,
+           "minValue": 1,
+           "maxValue": 5,
+           "stepValue": 1
+          }
+         }
+        },
+        "fanDirection": {
+         "horizontal": {
+          "currentMode": {
+           "settable": true,
+           "value": "stop",
+           "values": [
+            "stop",
+            "swing"
+           ]
+          }
+         },
+         "vertical": {
+          "currentMode": {
+           "settable": true,
+           "value": "swing",
+           "values": [
+            "stop",
+            "swing",
+            "windNice"
+           ]
+          }
+         }
+        }
+       },
+       "dry": {
+        "fanSpeed": {
+         "currentMode": {
+          "settable": true,
+          "value": "auto",
+          "values": [
+           "auto"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "powerfulMode": {
+     "settable": true,
+     "values": [
+      "on",
+      "off"
+     ],
+     "value": "off"
+    },
+    "sensoryData": {
+     "ref": "#sensoryData",
+     "settable": false,
+     "value": {
+      "roomTemperature": {
+       "settable": false,
+       "value": 26,
+       "minValue": -9,
+       "maxValue": 39,
+       "stepValue": 1,
+       "unit": "°C"
+      },
+      "outdoorTemperature": {
+       "settable": false,
+       "value": 31.5,
+       "minValue": -9,
+       "maxValue": 39,
+       "stepValue": 0.5,
+       "unit": "°C"
+      }
+     }
+    },
+    "schedule": {
+     "ref": "#schedule",
+     "settable": true,
+     "value": {}
+    },
+    "errorCode": {
+     "settable": false,
+     "value": "00"
+    }
+   },
+   {
+    "embeddedId": "indoorUnit",
+    "managementPointType": "indoorUnit",
+    "managementPointCategory": "secondary",
+    "modelInfo": {
+     "settable": false,
+     "value": "FTXM35R"
+    }
+   }
+  ],
+  "embeddedId": "000000001",
+  "timestamp": "2026-01-01T00:00:00.000Z",
+  "id": "00000000-0000-4000-8000-000000000001"
+ }
+]

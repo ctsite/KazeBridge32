@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Daikin Onecta"
+
+    config KB_INT_ONECTA
+        bool "Daikin units on the cloud of the Onecta app"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_ONECTA_SESSION_STACK
+        int "Stack of the cloud task (bytes)"
+        depends on KB_INT_ONECTA
+        default 10240
+        help
+            The cloud task signs in, reads units and sends commands over
+            HTTPS, TLS handshakes included. It exists only while requests
+            come, and logs its unused stack after its first request, and
+            again when a later one leaves less.
+
+    config KB_INT_ONECTA_MAX_DEVICES
+        int "Most units of the account read"
+        depends on KB_INT_ONECTA
+        range 1 64
+        default 24
+
+endmenu

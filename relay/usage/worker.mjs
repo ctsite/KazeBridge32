@@ -26,6 +26,7 @@ const MAX_BRANDS_LISTED = 6;
 // that reaches Panasonic both locally and through Comfort Cloud isn't.
 const BRANDS = new Map([
   ['daikin', 'daikin'],
+  ['onecta', 'daikin'],
   ['panasonic', 'panasonic'],
   ['comfortcloud', 'panasonic'],
   ['hitachi', 'hitachi'],

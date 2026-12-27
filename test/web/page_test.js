@@ -119,6 +119,12 @@ function rows() {
     const h = p.candRow(dev('mhi', {status: 'unsupported', reason}));
     ok(buttons(h).length === 0 && h.length > 150, `a device that can't be used (${reason}) says so and offers nothing`);
   }
+  // An adapter without a local interface: the account that reaches it is
+  // named, when this bridge has that integration.
+  const cloud = () => p.candRow(dev('daikin', {status: 'unsupported', reason: 'cloud_only'}));
+  ok(cloud().includes(p.T('cloudOnly')), 'a cloud-only adapter without an integration for its cloud says so');
+  p.S.info.integrations.push({id: 'onecta', brand: 'Daikin Onecta', account: {state: 'none', cloud: true}});
+  ok(cloud().includes('Daikin Onecta') && !cloud().includes(p.T('cloudOnly')), 'and with one names it');
   const plain = p.candRow(dev('mhi', {status: 'unsupported'})), tls = p.candRow(dev('mhi', {status: 'unsupported', reason: 'tls'}));
   ok(plain.includes(p.T('cantUse')) && !tls.includes(p.T('cantUse')), 'an adapter the bridge has no secure connection to says that');
 }

@@ -28,6 +28,9 @@
 #if CONFIG_KB_INT_DAIKIN
 #include "kb_int_daikin.h"
 #endif
+#if CONFIG_KB_INT_ONECTA
+#include "kb_int_onecta.h"
+#endif
 #if CONFIG_KB_INT_PANASONIC
 #include "kb_int_panasonic.h"
 #endif
@@ -228,6 +231,12 @@ void app_main(void)
     // A reduced bridge runs Daikin's DSIOT adapters only; units of the
     // others are kept for a full bridge. Integration IDs never change.
     bool full = kb_core_edition() == KB_EDITION_FULL;
+#if CONFIG_KB_INT_ONECTA
+    const kb_integration_t *onecta = full ? kb_int_onecta() : NULL;
+    if (onecta) { // not in a build without its identifiers
+        kb_core_register(onecta);
+    }
+#endif
 #if CONFIG_KB_INT_PANASONIC
     if (full) {
         kb_core_register(kb_int_panasonic());
@@ -289,6 +298,7 @@ void app_main(void)
     }
 #endif
     if (!full) {
+        kb_core_skip_integration("onecta");
         kb_core_skip_integration("panasonic");
         kb_core_skip_integration("comfortcloud");
         kb_core_skip_integration("hitachi");
