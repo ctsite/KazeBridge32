@@ -552,7 +552,7 @@ A.accts = function () { navAt = 'accts'; nav('#settings'); };
 function accountAlerts() {
   var l = acctIds('error'), one = l.length === 1 ? l[0] : null;
   return l.length ? '<button type="button" class="alert w"' + attrs(one ? {'data-a': 'acct', 'data-v': one.id} : {'data-a': 'accts'}) +
-    '><span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + (one ? T('acctAlert', {brand: one.brand}) : T('acctAlerts', {n: l.length})) + '</span>' + CHEV + '</button>' : '';
+    '><span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + (one ? T('acctAlert', {brand: one.brand}) : Tn('acctAlerts', l.length)) + '</span>' + CHEV + '</button>' : '';
 }
 // Which brand's account (user's wording, 2026-12-21): each row names the
 // brand, with the app whose account it is under it, from the tables
