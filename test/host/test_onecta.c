@@ -268,6 +268,8 @@ static cJSON *reversed(const cJSON *o)
     cJSON_ArrayForEach(c, o) {
         if (cJSON_IsObject(o)) {
             cJSON *v = reversed(c);
+            // A copied value brought its name along.
+            cJSON_free(v->string);
             v->string = strdup(c->string);
             cJSON_InsertItemInArray(r, 0, v);
         } else {
