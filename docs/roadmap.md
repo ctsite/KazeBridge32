@@ -306,7 +306,7 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Turning a target | A target temperature or humidity goes to the unit once no newer value came for 1.2 s, and after 3 s at most; everything else goes at once and takes it along. In `kb_core`, so for Apple Home, Matter, MQTT and the page alike; the page's own wait is 0.3 s instead of 0.7 s | Asked for by the user (2026-12-26): turning the temperature sent several values one after another. On a test bridge two taps on the page a second apart were two commands. A first limit of 5 s was too long for the user. Fan speeds don't wait: on the page one is a single press |
 | Support buttons | The two support links on the Firmware tab are outlined buttons side by side, each with its picture, instead of two rows with the address under the text | Asked for by the user (2026-12-26): livelier, and arranged like buttons |
 
-## 1.0.2
+## 1.0.2 (2026-12-27, beta 1 and beta 2 the same day)
 
 | Topic | Decision | Why |
 |---|---|---|
@@ -317,6 +317,7 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Accounts from Status | One row under the devices leads to the accounts on Settings; signing in happens there, or while adding devices | Asked for by the user (2026-12-27): somebody whose device is missing looks at the devices first |
 | No mark for an update | Neither the Settings tab nor Status says that a newer version is out | The page doesn't know: asking costs the bridge a TLS connection, so it asks when Firmware is opened |
 | Back | The page's arrow and the browser's Back share one history: the arrow goes back in it when the page above came right before, and otherwise takes the present page's place | With pages under Settings there is more going back. Each arrow used to add an entry, so the browser's Back opened the page just left |
+| The website's demo | Built from the latest release's own sources when the site deploys, no longer from `main` | Decided by the user (2026-12-27): a beta changes neither the website nor the demo. Visitors try the page that the installer puts on their board |
 | "Pairs with" | Setup says that Matter "pairs with" Apple Home, Google Home and Alexa, no longer that it "works with" them | "Works with" reads like a certification mark, and the bridge isn't certified |
 
 ## Open questions
