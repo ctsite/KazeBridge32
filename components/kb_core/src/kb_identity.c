@@ -122,6 +122,11 @@ bool kb_same_device(const char *mac_a, const char *ip_a, const char *mac_b, cons
 
 bool kb_listed_by(const kb_listing_t *c, const kb_listing_t *other)
 {
+    // A device only another integration can control. The address a cloud
+    // knows may have gone to another device, so the MAC address counts there.
+    if (c->unusable && !c->kept && other->works) {
+        return kb_same_device(c->mac, other->cloud ? NULL : c->ip, other->mac, other->ip);
+    }
     // Through a cloud, the other is no better than the standard on the home
     // network, and the address it knows may have gone to another device.
     return c->yields && !c->kept && !other->yields && other->works && !other->cloud &&

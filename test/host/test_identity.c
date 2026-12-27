@@ -141,6 +141,32 @@ static void test_listed_once(void)
     CHECK(kb_listed_by(&c, &o));
     o.ip = "192.0.2.2";                 // another device
     CHECK(!kb_listed_by(&c, &o));
+
+    // An adapter without a local interface: its account's integration lists it.
+    const kb_listing_t adapter = {.mac = mac, .ip = ip, .unusable = true};
+    const kb_listing_t account = {.mac = mac, .yields = true, .works = true, .cloud = true};
+    c = adapter;
+    o = account;
+    CHECK(kb_listed_by(&c, &o));
+    CHECK(!kb_listed_by(&o, &c));
+    o.works = false;                    // offline, or a kind it can't control either
+    CHECK(!kb_listed_by(&c, &o));
+    o = account;
+    o.mac = "02:00:00:a1:00:02";
+    o.ip = ip;                          // the address a cloud knows says nothing
+    CHECK(!kb_listed_by(&c, &o));
+    c.kept = true;
+    o.mac = mac;
+    CHECK(!kb_listed_by(&c, &o));
+    // One that answers on the home network is listed there, not by the account.
+    c = account;
+    o = maker;
+    CHECK(kb_listed_by(&c, &o));
+    CHECK(!kb_listed_by(&o, &c));
+    // One that still needs its key can be added either way.
+    o.works = false;
+    CHECK(!kb_listed_by(&c, &o));
+    CHECK(!kb_listed_by(&o, &c));
 }
 
 int main(void)

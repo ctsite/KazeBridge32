@@ -135,6 +135,7 @@ static kb_listing_t candidate_listing(const kb_candidate_t *c, const kb_integrat
 {
     return (kb_listing_t){.mac = c->mac, .ip = c->ip, .yields = in->yields, .cloud = c->cloud,
                           .works = c->status == KB_CAND_READY || c->credential_ok,
+                          .unusable = c->status == KB_CAND_UNSUPPORTED,
                           .kept = c->asked || core_find_unit(c->id) != NULL};
 }
 
@@ -143,7 +144,7 @@ static kb_listing_t candidate_listing(const kb_candidate_t *c, const kb_integrat
 static const kb_integration_t *listed_by(const kb_candidate_t *c)
 {
     const kb_integration_t *in = integration_of(c->id);
-    if (!in || !in->yields) {
+    if (!in || (!in->yields && c->status != KB_CAND_UNSUPPORTED)) {
         return NULL;
     }
     kb_listing_t own = candidate_listing(c, in);

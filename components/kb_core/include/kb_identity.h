@@ -42,6 +42,7 @@ typedef struct {
     const char *mac, *ip;
     bool yields;                  // its integration speaks a standard (kb_integration_t.yields)
     bool works;                   // can be added as it is; for a unit: it is answering
+    bool unusable;                // its integration can't control it at all, whatever a person enters
     bool cloud;                   // reached through a vendor cloud
     bool kept;                    // added already, or a person entered its address: always listed
 } kb_listing_t;
