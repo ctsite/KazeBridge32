@@ -328,6 +328,12 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | One row for one device | A row that only says a device can't be used gives way to one that can add it ([architecture.md](architecture.md#one-device-two-integrations)) | The rule of 0.9.0 the other way round: a BRP069C4x is found on the network, where nothing can be done with it, and in the Onecta account |
 | "Pairs with" | Setup says that Matter "pairs with" Apple Home, Google Home and Alexa, no longer that it "works with" them | "Works with" reads like a certification mark, and the bridge isn't certified |
 
+## 1.0.3
+
+| Topic | Decision | Why |
+|---|---|---|
+| Order on Status | By name, in the page; the bridge's own order stays as it is ([settings-page.md](settings-page.md#status)) | Agreed by the user (2026-12-28). The bridge lists units in the order in which their documents lie in flash, and every saved change can move one, so the list could look different after a restart. HomeKit, Matter and MQTT go through the units in that order too, so it wasn't touched. Units with a problem aren't moved to the top: the list would jump while somebody reads it |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.

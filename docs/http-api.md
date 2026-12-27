@@ -259,6 +259,8 @@ The bridge's name and IP address settings ([settings-page.md](settings-page.md#n
 - `rssi_level`: `excellent` (≥ -50), `good` (≥ -60), `fair` (≥ -70), `weak`.
 - `mqtt`: `off`, `connecting`, `connected` or `error`.
 
+`units` is in the order in which the bridge found their documents, which a restart can change. Sort them, by name or by `id`, before showing them.
+
 A unit summary (in `/api/status` and the `unit` event):
 
 ```json

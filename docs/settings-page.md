@@ -26,6 +26,8 @@ While nobody has answered whether the bridge may share [usage statistics](#usage
 - What it is doing: "Cooling to 26°, Room 27.5°", "Heating to 22°, …", or "Off, …".
 - The facts that tell whether to trust that, each in its own column so they read down the list (user's decision, 2026-12-24): when the unit last answered ("Updated 12 s ago"), then "2 errors today" when there were errors. Both are grey while all is well. The one that is wrong takes the colour: errors amber, and "No reply for 4 min" red in place of the update time.
 
+The rows are in the order of the names (2026-12-28), numbers in them by their value, and equal names by unit ID. A unit that stops answering stays where it is, and only a new name moves one. Before 1.0.3 the page kept the bridge's own order, which could change with a restart.
+
 A row has no switch (user's decision, 2026-12-24): a unit is controlled on its own page.
 
 While the list loads, it shows skeleton rows. With no units, a card says "No devices yet" with an **Add Devices** button, and the title has none.

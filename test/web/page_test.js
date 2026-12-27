@@ -515,6 +515,40 @@ function statusPage() {
   ok(!/ style="(?!--d:|height:|width:)/.test(js), 'looks are in the style sheet, only measures in the page');
 }
 
+// A device keeps its place on Status whatever order the bridge gives, which
+// can change with a restart.
+async function unitOrder() {
+  const unit = (id, name, o) => Object.assign({id, name, brand: 'Daikin', kind: 'climate', protocol: 'DSIOT', supported: true,
+    health: 'online', updated_s: 12, errors_today: 0, silent_s: null, state: {power: false}}, o);
+  const us = [unit('daikin:5', 'Room 10'), unit('daikin:3', 'bedroom'), unit('mhi:1', 'Room 2'), unit('daikin:9', 'AC'), unit('daikin:4', 'AC'), unit('daikin:7', 'Study')];
+  const want = 'daikin:4 daikin:9 daikin:3 mhi:1 daikin:5 daikin:7';
+  let given = us;
+  const p = load({'GET /api/status': () => ({bridge: {platform: 'homekit', heap_free: 184320, heap_min: 144384, heap_total: 307200, uptime_s: 1}, units: given}),
+    'GET /api/mqtt': {enabled: false, state: 'off'}, 'GET /api/units/daikin%3A4': {name: 'AC', mqtt_topic: 'ac', kind: 'climate'}});
+  p.S.info = info();
+  const rows = () => (p.V.status().match(/data-v="#unit\/[^"]+/g) || []).map((x) => decodeURIComponent(x.slice(14))).join(' ');
+  p.ENTER.status();
+  await settle();
+  ok(rows() === want, 'devices are listed by name, numbers by their value and equal names by unit ID: ' + rows());
+  given = us.slice().reverse();
+  p.EV.units();
+  await settle();
+  ok(p.S.units[0].id === 'daikin:7' && rows() === want, 'and the same after a restart that turned them round');
+  p.EV.unit({unit: unit('daikin:3', 'bedroom', {health: 'offline', silent_s: 240})});
+  ok(rows() === want, 'one that stops answering stays where it is');
+  p.EV.unit({unit: unit('daikin:3', 'Tatami')});
+  ok(rows() === 'daikin:4 daikin:9 mhi:1 daikin:5 daikin:7 daikin:3', 'a new name moves it to its place');
+  p.EV.unit({unit: unit('dyson:1', 'Hall')});
+  ok(rows() === 'daikin:4 daikin:9 dyson:1 mhi:1 daikin:5 daikin:7 daikin:3', 'and a new device has its own at once');
+  p.S.units[1].name = null;
+  ok(rows().split(' ').length === 7, 'one without a name is listed all the same');
+  given = us;
+  p.S.units = [];
+  await p.ENTER.mqtt();
+  await settle();
+  ok(p.S.mqUnit && p.calls.some((c) => c[0] === 'GET /api/units/daikin%3A4'), "MQTT's example is the first of them");
+}
+
 // A MAC address is shown with a button that copies the address alone.
 function macCopy() {
   const p = load({}), mac = '02:00:00:00:0a:1b', took = [];
@@ -1147,6 +1181,7 @@ function support() {
   rows();
   products();
   statusPage();
+  await unitOrder();
   macCopy();
   await signInAgain();
   await codes();

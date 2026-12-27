@@ -82,6 +82,14 @@ function loadStatus() {
     S.units.forEach(function (u) { u.rx = now; });
   });
 }
+// The bridge's units by name, as people read them, whatever language they
+// are named in. The bridge lists them as it finds their documents, which a
+// restart can change; equal names go by unit ID, which never changes.
+function unitList() {
+  var cmp = function (a, b) { return a < b ? -1 : a > b ? 1 : 0; }, byName = cmp;
+  try { byName = new Intl.Collator(LANGS[S.lang].html, {numeric: true}).compare; } catch (e) { byName = cmp; }
+  return (S.units || []).slice().sort(function (a, b) { return byName(a.name || '', b.name || '') || cmp(a.id, b.id); });
+}
 ENTER.status = function () { loadStatus().then(R); };
 POLL.status = [30000, 4000, loadStatus];
 
@@ -212,7 +220,7 @@ function unitRow(u) {
 }
 
 V.status = function () {
-  var b = S.bridge, us = S.units || [];
+  var b = S.bridge, us = unitList();
   var allAc = us.length ? us.every(function (u) { return (!u.kind || u.kind === 'climate') && !u.product; }) : !multi(), none = b && !us.length;
   // Without a device yet, the way to add one is the list's own button.
   var h = '<div class="hdr"><h1 class="big">' + T('statusTitle') + '</h1>' +
@@ -256,7 +264,7 @@ V.settings = function () {
 A.platAsk = function () {
   var from = S.info.platform, to = from === 'matter' ? 'homekit' : 'matter';
   // Devices the other platform has no place for say so before the switch.
-  var hid = (S.units || []).filter(function (u) { return u.supported !== false && platHides(u.kind, to); });
+  var hid = unitList().filter(function (u) { return u.supported !== false && platHides(u.kind, to); });
   ask(t('switchTitle', {to: t('pn.' + to)}), t('switchLead', {to: t('pn.' + to), from: t('pn.' + from), app: t('pa.' + from), name: bridgeName()}) +
     (hid.length ? ' ' + t('switchHidden', {to: t('pn.' + to), names: hid.map(function (u) { return u.name; }).join(t('listSep'))}) : ''),
     t('switchBtn'), 'platGo');
@@ -952,7 +960,7 @@ ENTER.mqtt = function () {
     R();
     return S.units && S.units.length ? null : loadStatus();
   }).then(function () {
-    var u = (S.units || []).filter(function (x) { return x.supported !== false; })[0];
+    var u = unitList().filter(function (x) { return x.supported !== false; })[0];
     if (!u) return;
     return api('GET', '/api/units/' + enc(u.id)).then(function (r) { if (r.ok) S.mqUnit = {name: r.data.name, topic: r.data.mqtt_topic, kind: r.data.kind || 'climate'}; });
   }).then(R);
