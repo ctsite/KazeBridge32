@@ -196,6 +196,9 @@
     };
     for (var i = 0; i < 6; i++) B.units.push(unitFrom(i));
     bootLog();
+    // The bridge's own look for a new version, sooner than a real one's, so
+    // that a visitor sees the mark come.
+    later(12000, look);
   }
 
   // As the firmware makes it: a name with too little ASCII, or none but the
@@ -321,7 +324,8 @@
       // another page, which the page loads. Here that would start over.
       version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
       platform: B.platform, platforms: ['homekit', 'matter'], platform_kinds: PLATFORM_KINDS, platform_parts_max: {homekit: null, matter: 8}, admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
-      edition: 'full', edition_reason: null, usage: B.loggedIn ? B.usage : undefined};
+      edition: 'full', edition_reason: null, usage: B.loggedIn ? B.usage : undefined,
+      update: B.loggedIn ? B.fw.update || null : undefined};
   }
   // Usage statistics, asked only through the card on Status, so that the
   // demo doesn't open with a question. The report is shown, never sent.
@@ -461,8 +465,18 @@
     var f = B.fw;
     for (var k in o) f.ota[k] = o[k];
     f.ota.version = v;
-    emit(clone({type: 'ota', phase: f.ota.phase, pct: f.ota.pct, error: null, version: v}));
+    otaEvent();
   }
+  function otaEvent() {
+    var o = B.fw.ota;
+    emit(clone({type: 'ota', phase: o.phase, pct: o.pct, error: null, version: o.version, update: B.fw.update || null}));
+  }
+  // What a check found, the bridge's own daily one too.
+  function found(r) {
+    var v = newer(r.latest, B.fw.version) ? r.latest : null;
+    if (v !== (B.fw.update || null)) { B.fw.update = v; otaEvent(); }
+  }
+  function look() { channelRelease(B.fw.channel).then(found); }
   function demoInstall(v) {
     var pct = 0;
     log('I', 'ota', 'downloading ' + v);
@@ -480,7 +494,7 @@
     otaStep(v, {phase: 'restart', pct: null});
     log('I', 'ota', 'image ' + v + ' verified, restarting');
     restart('update', function () {
-      f.previous = f.version; f.version = v; f.own = own; f.slot = f.slot === 'ota_0' ? 'ota_1' : 'ota_0';
+      f.previous = f.version; f.version = v; f.own = own; f.update = null; f.slot = f.slot === 'ota_0' ? 'ota_1' : 'ota_0';
       f.ota.phase = 'confirm';
       later(2500, function () { log('I', 'ota', 'running ' + v + ', marked valid'); otaStep(v, {phase: 'done'}); });
     });
@@ -746,10 +760,14 @@
         if (!body || ['stable', 'beta'].indexOf(body.channel) < 0) return err(400, 'bad_channel');
         if (B.fw.ota.phase !== 'idle' && B.fw.ota.phase !== 'done') return err(409, 'busy');
         B.fw.channel = body.channel;
+        B.fw.update = null;
+        otaEvent();
+        later(8000, look);
         return ok(firmware());
       case 'POST /api/firmware/check':
         return channelRelease(B.fw.channel).then(function (r) {
           var n = newer(r.latest, B.fw.version), back = !!B.fw.own && !n;
+          found(r);
           return new Promise(function (done) { later(600, function () { done(ok({latest: r.latest, available: n || back, newer: n, back: back, notes: r.notes})); }); });
         });
       case 'POST /api/firmware/install':
@@ -931,7 +949,7 @@
       s.readyState = 1;
       socks.push(s);
       if (s.onopen) s.onopen({});
-      deliver(s, {type: 'hello', seq: B.seq});
+      deliver(s, {type: 'hello', seq: B.seq, update: B.fw.update || null});
     });
   }
   FakeSocket.prototype.send = function () {};
