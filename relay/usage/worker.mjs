@@ -27,6 +27,7 @@ const MAX_BRANDS_LISTED = 6;
 const BRANDS = new Map([
   ['daikin', 'daikin'],
   ['onecta', 'daikin'],
+  ['skyporthome', 'daikin'],
   ['panasonic', 'panasonic'],
   ['comfortcloud', 'panasonic'],
   ['hitachi', 'hitachi'],

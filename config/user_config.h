@@ -32,6 +32,7 @@
 
 #define KB_INT_DAIKIN 1          // Daikin adapters on the local network
 #define KB_INT_ONECTA 1          // Daikin adapters on the cloud of the Onecta app: Onecta account
+#define KB_INT_SKYPORTHOME 1     // Daikin mini splits (US) on the cloud of the SkyportHome app: SkyportHome account
 #define KB_INT_PANASONIC 1       // Panasonic (Taiwan): Smart App account and the local CZ-T006/T007 module
 #define KB_INT_COMFORTCLOUD 1    // Panasonic (outside Taiwan): Comfort Cloud account
 #define KB_INT_HITACHI 1         // Hitachi (Taiwan): cloud account

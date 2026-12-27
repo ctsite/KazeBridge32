@@ -115,7 +115,7 @@ function rows() {
   }
   const p = load({});
   p.S.info = info();
-  for (const reason of [null, 'cloud_only', 'needs_full', 'tls']) {
+  for (const reason of [null, 'cloud_only', 'needs_full', 'tls', 'offline']) {
     const h = p.candRow(dev('mhi', {status: 'unsupported', reason}));
     ok(buttons(h).length === 0 && h.length > 150, `a device that can't be used (${reason}) says so and offers nothing`);
   }
@@ -125,6 +125,12 @@ function rows() {
   ok(cloud().includes(p.T('cloudOnly')), 'a cloud-only adapter without an integration for its cloud says so');
   p.S.info.integrations.push({id: 'onecta', brand: 'Daikin Onecta', account: {state: 'none', cloud: true}});
   ok(cloud().includes('Daikin Onecta') && !cloud().includes(p.T('cloudOnly')), 'and with one names it');
+  // Two of them, for different parts of the world: which one is the
+  // person's to say, so both are named, and no other brand's.
+  p.S.info.integrations.push({id: 'skyporthome', brand: 'Daikin SkyportHome', account: {state: 'none', cloud: true}});
+  ok(cloud().includes('Daikin Onecta, Daikin SkyportHome') && !cloud().includes('Panasonic'), 'and with two names both');
+  const off = p.candRow(dev('daikin', {integration: 'skyporthome', brand: 'Daikin SkyportHome', status: 'unsupported', reason: 'offline', cloud: true}));
+  ok(off.includes(p.T('candOff')) && !off.includes(p.T('cantUse')), "a unit that is offline isn't said to be unsupported");
   const plain = p.candRow(dev('mhi', {status: 'unsupported'})), tls = p.candRow(dev('mhi', {status: 'unsupported', reason: 'tls'}));
   ok(plain.includes(p.T('cantUse')) && !tls.includes(p.T('cantUse')), 'an adapter the bridge has no secure connection to says that');
 }

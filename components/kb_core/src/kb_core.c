@@ -1907,7 +1907,7 @@ int kb_core_account_units(const char *id)
 typedef struct {
     const kb_integration_t *integ;
     char user[96];
-    char password[96];
+    char password[132]; // the longest password_max is 128
     char code[16];
     char region[4];
     char err[64];

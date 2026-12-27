@@ -418,11 +418,13 @@ V.discover = V.add = function () {
   return h + '<div class="grow"></div><div class="dock">' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add}) + '</div>';
 };
 
-// A device without a local interface. Where another brand's account reaches
-// it, the tables say so (cloudOnly.<its integration>.<the account's>).
+// A device without a local interface. The accounts of the same maker that
+// may reach it are named: a brand that begins with this one's name and
+// controls its devices through a cloud.
 function cloudOnly(id) {
-  var g = integrations().filter(function (x) { return ('cloudOnly.' + id + '.' + x.id) in BASE; })[0];
-  return g ? T('cloudOnly.' + id + '.' + g.id, {brand: g.brand}) : T('cloudOnly');
+  var own = (integration(id) || {}).brand + ' ';
+  var l = integrations().filter(function (x) { return x.account && x.account.cloud && x.brand.indexOf(own) === 0; });
+  return l.length ? T('cloudOnly.by', {brands: l.map(function (x) { return x.brand; }).join(t('listSep'))}) : T('cloudOnly');
 }
 
 // A device: its own name, then (with several brands) the brand, its
@@ -439,7 +441,7 @@ function candRow(c, inAcct, bare) {
   if (c.added) h += '<span class="bdg bo">' + T('added') + '</span>';
   else if (needKey) h += '<span class="bdg bw">' + T(ac ? 'needAcct' : pw ? 'needPw' : 'needKey', {brand: g.brand || ''}) + '</span>';
   else if (c.credential_ok) h += '<span class="bdg bo">' + T(pw ? 'pwOk' : 'keyOk') + '</span>';
-  if (unsup) h += '<span class="t2">' + (c.reason === 'cloud_only' ? cloudOnly(c.integration) : T(c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : c.reason === 'not_on_account' ? 'notOnAcct' : 'cantUse')) + '</span>';
+  if (unsup) h += '<span class="t2">' + (c.reason === 'cloud_only' ? cloudOnly(c.integration) : T(c.reason === 'needs_full' ? 'needsFull' : c.reason === 'tls' ? 'cantSecure' : c.reason === 'not_on_account' ? 'notOnAcct' : c.reason === 'offline' ? 'candOff' : 'cantUse')) + '</span>';
   else if (platHides(c.kind)) h += '<span class="t2 warn">' + T('hideRow', {platform: t('pn.' + S.info.platform)}) + '</span>';
   h += '</span>';
   if (needKey) {

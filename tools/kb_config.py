@@ -65,6 +65,7 @@ OPTIONS = {
     # Brands
     "KB_INT_DAIKIN": ("bool", "CONFIG_KB_INT_DAIKIN", None),
     "KB_INT_ONECTA": ("bool", "CONFIG_KB_INT_ONECTA", None),
+    "KB_INT_SKYPORTHOME": ("bool", "CONFIG_KB_INT_SKYPORTHOME", None),
     "KB_INT_PANASONIC": ("bool", "CONFIG_KB_INT_PANASONIC", None),
     "KB_INT_COMFORTCLOUD": ("bool", "CONFIG_KB_INT_COMFORTCLOUD", None),
     "KB_INT_HITACHI": ("bool", "CONFIG_KB_INT_HITACHI", None),

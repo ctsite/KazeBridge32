@@ -1,0 +1,23 @@
+[
+ {
+  "id": "00000000-0000-4000-8000-0000000000a1",
+  "locationId": "00000000-0000-4000-8000-0000000000f1",
+  "name": "DaikinAP00000",
+  "model": "DENEB",
+  "brand": "DB",
+  "firmwareVersion": "3_2_0",
+  "createdDate": 1700000000,
+  "hasOwner": true,
+  "hasWrite": true
+ },
+ {
+  "id": "00000000-0000-4000-8000-0000000000a2",
+  "locationId": "00000000-0000-4000-8000-0000000000f1",
+  "name": "Hallway",
+  "model": "ONEPLUS",
+  "firmwareVersion": "3.2.19",
+  "createdDate": 1700000000,
+  "hasOwner": true,
+  "hasWrite": true
+ }
+]

@@ -1,6 +1,6 @@
 # Daikin local protocols
 
-This integration talks to Daikin Wi-Fi adapters on the local network only; adapters that have no interface there are reached through the `onecta` integration ([onecta-protocols.md](onecta-protocols.md)). This page lists what the firmware must support and the device quirks that are already known. Behaviour is ported from [homebridge-daikin-local-platform](https://github.com/tasict/homebridge-daikin-local-platform) (same author, TypeScript): `src/daikin-local.ts` (dsiot), `src/daikin-brp069.ts`, `src/daikin-brp072c.ts`, `src/daikin-airbase.ts`, `src/daikin-skyfi.ts`, and the UDP discovery in `homebridge-ui/discover.js`. It has been tested against real units, so port its behaviour rather than re-deriving it.
+This integration talks to Daikin Wi-Fi adapters on the local network only; adapters that have no interface there are reached through the `onecta` integration ([onecta-protocols.md](onecta-protocols.md)) or, in North America, `skyporthome` ([skyporthome-protocols.md](skyporthome-protocols.md)). This page lists what the firmware must support and the device quirks that are already known. Behaviour is ported from [homebridge-daikin-local-platform](https://github.com/tasict/homebridge-daikin-local-platform) (same author, TypeScript): `src/daikin-local.ts` (dsiot), `src/daikin-brp069.ts`, `src/daikin-brp072c.ts`, `src/daikin-airbase.ts`, `src/daikin-skyfi.ts`, and the UDP discovery in `homebridge-ui/discover.js`. It has been tested against real units, so port its behaviour rather than re-deriving it.
 
 ## Discovery
 

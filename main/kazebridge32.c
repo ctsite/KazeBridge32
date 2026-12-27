@@ -31,6 +31,9 @@
 #if CONFIG_KB_INT_ONECTA
 #include "kb_int_onecta.h"
 #endif
+#if CONFIG_KB_INT_SKYPORTHOME
+#include "kb_int_skyporthome.h"
+#endif
 #if CONFIG_KB_INT_PANASONIC
 #include "kb_int_panasonic.h"
 #endif
@@ -237,6 +240,11 @@ void app_main(void)
         kb_core_register(onecta);
     }
 #endif
+#if CONFIG_KB_INT_SKYPORTHOME
+    if (full) {
+        kb_core_register(kb_int_skyporthome());
+    }
+#endif
 #if CONFIG_KB_INT_PANASONIC
     if (full) {
         kb_core_register(kb_int_panasonic());
@@ -299,6 +307,7 @@ void app_main(void)
 #endif
     if (!full) {
         kb_core_skip_integration("onecta");
+        kb_core_skip_integration("skyporthome");
         kb_core_skip_integration("panasonic");
         kb_core_skip_integration("comfortcloud");
         kb_core_skip_integration("hitachi");

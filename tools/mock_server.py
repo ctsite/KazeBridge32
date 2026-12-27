@@ -243,6 +243,7 @@ class Bridge:
                 # Its account has the adapter that "daikin" can only list
                 # (Guest Room).
                 {"id": "onecta", "brand": "Daikin Onecta", "probe": False, "account": "email", "cloud": True},
+                {"id": "skyporthome", "brand": "Daikin SkyportHome", "probe": False, "account": "email", "cloud": True},
                 {"id": "panasonic", "brand": "Panasonic", "probe": False, "account": "email"},
                 # Comfort Cloud and airCloud Go run on tokens: no password is
                 # kept. Comfort Cloud asks some accounts for a code (try
@@ -357,6 +358,12 @@ class Bridge:
                 ("onecta:020000a10006", "Nursery", "Onecta", None, "ready", None, True),
                 ("onecta:020000a10007", "Heat Pump", "Onecta", None, "unsupported", None, True),
             ],
+            # One unit is offline, and a thermostat can't be added.
+            "skyporthome": [
+                ("skyporthome:020000a10008", "Den", "SkyportHome", None, "ready", None, True),
+                ("skyporthome:000000000000400080000000000000a1", "DaikinAP00000", "SkyportHome", None, "unsupported", None, True),
+                ("skyporthome:000000000000400080000000000000a2", "Hallway", "SkyportHome", None, "unsupported", None, True),
+            ],
             "panasonic": [
                 ("panasonic:mock-dh-01", "Dehumidifier", "TaiSEIA", "192.0.2.61", "ready", None, False),
                 ("panasonic:mock-ap-01", "Air Purifier", "Smart App", None, "ready", None, True),
@@ -428,12 +435,14 @@ class Bridge:
                 ("melec:mock-atw-01", "Heat Pump", "MELCloud Home", None, "unsupported", None, True),
             ],
         }[integration]
-        kinds = {"020000a10006": "air_purifier", "020000a10007": "unknown", "mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
+        kinds = {"020000a10006": "air_purifier", "020000a10007": "unknown",
+                 "000000000000400080000000000000a2": "unknown", "mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
                  "00000000000000000000000000000002": "unknown",
                  "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier",
                  "428da1d70f16e892-3501": "air_purifier"}
-        brand = {"daikin": "Daikin", "onecta": "Daikin Onecta", "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
+        brand = {"daikin": "Daikin", "onecta": "Daikin Onecta", "skyporthome": "Daikin SkyportHome",
+                 "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
                  "mhi": "Mitsubishi Heavy Industries", "echonet": "ECHONET Lite", "airmon": "AIRMON", "dyson": "Dyson",
                  "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric",
                  "comfortcloud": "Panasonic Comfort Cloud", "aircloud": "Hitachi airCloud Go",
@@ -445,7 +454,9 @@ class Bridge:
                 "kind": kinds.get(cid.split(":")[1], "climate"), "name": name, "protocol": proto, "ip": ip,
                 "product": DYSON.get(cid, {}).get("product"),
                 "status": status, "credential": cred, "credential_ok": False,
-                "reason": {"daikin": "cloud_only", "onecta": "unsupported_type", "melec": "unsupported_type"}.get(integration) if status == "unsupported" else None,
+                "reason": None if status != "unsupported" else "offline" if name == "DaikinAP00000" else
+                {"daikin": "cloud_only", "onecta": "unsupported_type", "skyporthome": "unsupported_type",
+                 "melec": "unsupported_type"}.get(integration),
                 "cloud": cloud, "added": False,
             })
             if self.reduced() and integration == "daikin" and proto and proto != "DSIOT":
