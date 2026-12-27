@@ -785,9 +785,9 @@ A.acctAdd = function () {
     else if (r.ok) {
       toast(tn('addedToast', ids.length));
     } else if (r.status !== 401) sh.err = errText(r);
-    // The rows under the sheet, or left in it, say Added now; Status lists
-    // the new units.
-    loadDisc().then(function () { return S.scr === 'status' ? loadStatus() : null; }).then(R);
+    // The rows under the sheet, or left in it, say Added now, and Status
+    // lists the new units.
+    loadDisc().then(function () { return S.scr === 'status' || S.scr === 'settings' ? loadStatus() : null; }).then(R);
     R();
   });
 };

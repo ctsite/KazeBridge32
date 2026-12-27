@@ -670,6 +670,14 @@ function settingsTab() {
   p.S.scr = 'pair';
   ok(p.V.pair().includes('>' + p.T('pairTitleMt') + '</h1>'), 'setup says what the code is for');
 
+  p = at({});
+  p.S.bridge = null;
+  h = p.V.settings();
+  ok(h.includes(p.T('pn.matter')) && !h.includes(p.T('platMt0')), "it doesn't say \"not paired\" before the bridge has answered");
+  p.calls.length = 0;
+  p.ENTER.settings();
+  ok(['GET /api/info', 'GET /api/status'].every((x) => p.calls.some((c) => c[0] === x)), 'opening it asks for the name, the network and the controllers');
+
   h = at({admin: 'declined'}).V.settings();
   ok(h.includes(p.T('noPwRow')) && !h.includes('data-a="logout"'), 'without a password it says so and has nothing to sign out of');
   h = at({platform: null, platforms: ['homekit']}).V.settings();

@@ -231,19 +231,20 @@ V.status = function () {
 
 // ---- Settings ----------------------------------------------------------------
 
-// The number of controllers, and the units a switch of platform concerns.
-ENTER.settings = ENTER.status;
+// The number of controllers and the units a switch of platform concerns,
+// and the name and network, which the pages under it change.
+ENTER.settings = function () { refreshInfo(); ENTER.status(); };
 POLL.settings = POLL.status;
 // What is set once: rows that lead to a page or ask first, never a form.
 // The groups of a fixed length come first, so the accounts, however many,
 // push nothing down but the backup and what restarts or erases the bridge.
 V.settings = function () {
-  var i = S.info, p = i.platform, b = S.bridge || {}, pw = adm() === 'set';
+  var i = S.info, p = i.platform, b = S.bridge, pw = adm() === 'set';
   var h = '<h1 class="big">' + T('tab.settings') + '</h1>' + hd(t('bridgeHd')) +
     card(navRow('fw', t('fwTitle'), '#fw', '', '', i.version) +
       navRow('wifi', t('netTitle'), '#net', pw ? join([i.hostname, i.wifi_ssid]) : t('noPwRow'), pw ? '' : 'warn') + navRow('info', t('infoLink'), '#info'), 't0');
   if (p) {
-    h += hd(t('homeHd')) + card(navRow(p === 'matter' ? 'matter' : 'home', t('pairCode'), '#pairing', platText(p, b.controllers)) +
+    h += hd(t('homeHd')) + card(navRow(p === 'matter' ? 'matter' : 'home', t('pairCode'), '#pairing', b ? platText(p, b.controllers) : t('pn.' + p)) +
       ((i.platforms || []).length > 1 ? link(t('switchTo', {to: t('pn.' + (p === 'matter' ? 'homekit' : 'matter'))}), 'platAsk') : ''), 't0');
   }
   h += accountRows() + hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
