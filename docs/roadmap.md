@@ -298,7 +298,7 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Support links | Two links at the end of the Firmware tab, not shown over the hotspot | Asked for by the user; kept out of the way |
 | Website | Google Analytics after a visitor allows it; nothing from Google before. The bar's two answers look alike, and its cookies belong to this host only, so that a changed mind deletes them | The same rule as on the bridge |
 
-## 1.0.1
+## 1.0.1 (2026-12-27, beta 1 the same day)
 
 | Topic | Decision | Why |
 |---|---|---|
