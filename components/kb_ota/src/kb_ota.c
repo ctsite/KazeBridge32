@@ -16,14 +16,17 @@
 
 #include "esp_app_desc.h"
 #include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_https_ota.h"
 #include "esp_image_format.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_random.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "kb_config_gen.h"
 #include "kb_core.h"
@@ -42,6 +45,21 @@ static const char *TAG = "ota";
 // self-test ends.
 #define SELF_TEST_STACK 6144
 #define CHECK_MAX_BODY (48 * 1024)
+
+// The daily look for a new version. The first one comes soon after a start,
+// but not with everything else, and not from every bridge at the same
+// moment after a power cut.
+#define LOOK_FIRST (5 * 60)
+#define LOOK_SPREAD (10 * 60)
+#define LOOK_AGAIN 3600     // after one that failed
+#define LOOK_CHANNEL 60     // after another channel was chosen
+// One TLS handshake with certificate checks runs on it.
+#define LOOK_STACK 7168
+// Nobody waits for it, so it needs what the connection takes at most
+// (28 KB), its stack, and 17 KB for everything else meanwhile.
+#define LOOK_FREE (52 * 1024)
+#define LOOK_BLOCK (20 * 1024)
+#define LOOK_CAPS (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
 #define HEADER_BYTES (sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t) + sizeof(esp_app_desc_t))
 
 #ifndef KB_MATTER_REF
@@ -74,12 +92,42 @@ static struct {
     uint8_t head[HEADER_BYTES];
     size_t head_len;
 
-    // The last release check.
+    // The last release check, under s_check: the daily look and a page's
+    // check can end at the same time.
+    int64_t answered_s; // the uptime at the channel's last answer, -1 without one
+    char update[32];    // the version that can be installed as an update, or ""
     char latest[32];
     char asset_url[256];
     size_t asset_size; // from release.json; 0 when it doesn't say
     bool back;         // the way back from an own build, newer or not
-} s;
+} s = {.answered_s = -1};
+
+static StaticSemaphore_t s_check_mem;
+static SemaphoreHandle_t s_check; // made by kb_ota_boot
+static esp_timer_handle_t s_look;
+
+static void check_lock(void)
+{
+    xSemaphoreTake(s_check, portMAX_DELAY);
+}
+
+static void check_unlock(void)
+{
+    xSemaphoreGive(s_check);
+}
+
+static int64_t uptime_s(void)
+{
+    return esp_timer_get_time() / 1000000;
+}
+
+static void look_in(int64_t seconds)
+{
+    if (s_look) {
+        esp_timer_stop(s_look);
+        esp_timer_start_once(s_look, (uint64_t)seconds * 1000000);
+    }
+}
 
 // ---- Names ---------------------------------------------------------------------
 
@@ -291,12 +339,22 @@ esp_err_t kb_ota_set_channel(const char *id)
         return ESP_ERR_INVALID_STATE;
     }
     // The last check was another channel's: Install must not use it.
+    check_lock();
+    const bool had = s.update[0];
     s.latest[0] = '\0';
+    s.update[0] = '\0';
     s.asset_url[0] = '\0';
     s.asset_size = 0;
     s.back = false;
+    s.answered_s = -1;
+    const esp_err_t err = kb_settings_set_str("ota", "channel", id);
+    check_unlock();
+    if (had) {
+        notify();
+    }
+    look_in(LOOK_CHANNEL); // unless the page has asked by then
     // A storage failure must not read as "busy".
-    return kb_settings_set_str("ota", "channel", id) == ESP_OK ? ESP_OK : ESP_FAIL;
+    return err == ESP_OK ? ESP_OK : ESP_FAIL;
 }
 
 esp_err_t kb_ota_set_signed_only(bool on)
@@ -431,6 +489,7 @@ cJSON *kb_ota_bridge_json(void)
 
 void kb_ota_boot(void)
 {
+    s_check = xSemaphoreCreateMutexStatic(&s_check_mem);
     const esp_partition_t *run = esp_ota_get_running_partition();
     esp_ota_img_states_t st;
     if (esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
@@ -826,6 +885,13 @@ esp_err_t kb_ota_check(cJSON **result)
     if (tag[0] == 'v') {
         tag++;
     }
+    check_lock();
+    if (url != release_url()) {
+        // Another channel was chosen while this one answered.
+        check_unlock();
+        cJSON_Delete(rel);
+        return ESP_ERR_INVALID_STATE;
+    }
     strlcpy(s.latest, tag, sizeof(s.latest));
     char want[64];
     // The whole name must match: "-esp32" is also the start of "-esp32-4mb"
@@ -852,9 +918,18 @@ esp_err_t kb_ota_check(cJSON **result)
     const otar_offer_t offer = otar_offer(newer, !newer && official && own_build(), official);
     s.back = offer == OTAR_BACK;
     cJSON_AddBoolToObject(o, "available", offer != OTAR_NONE && s.asset_url[0]);
+    const char *update = offer == OTAR_UPDATE && s.asset_url[0] ? s.latest : "";
+    const bool changed = strcmp(s.update, update) != 0;
+    strlcpy(s.update, update, sizeof(s.update));
+    s.answered_s = uptime_s();
     // The page tells an older release from one with no file for this build.
     cJSON_AddBoolToObject(o, "newer", newer);
     cJSON_AddBoolToObject(o, "back", s.back);
+    ESP_LOGI(TAG, "Latest release %s%s", s.latest, newer ? ", newer than this version" : "");
+    check_unlock();
+    if (changed) {
+        notify();
+    }
     cJSON *notes = cJSON_AddArrayToObject(o, "notes");
     const char *body = kb_json_str(rel, "body", "");
     // Bullets of the release body ("- " or "* ").
@@ -878,9 +953,57 @@ esp_err_t kb_ota_check(cJSON **result)
         }
     }
     cJSON_Delete(rel);
-    ESP_LOGI(TAG, "Latest release %s%s", s.latest, newer ? ", newer than this version" : "");
     *result = o;
     return ESP_OK;
+}
+
+void kb_ota_update(char *out, size_t len)
+{
+    check_lock();
+    strlcpy(out, s.update, len);
+    check_unlock();
+}
+
+static void look_task(void *arg)
+{
+    (void)arg;
+    cJSON *r = NULL;
+    kb_ota_check(&r); // it says in the log how it went
+    cJSON_Delete(r);
+    vTaskDelete(NULL);
+}
+
+// On the timer's task, so it only decides.
+static void on_look(void *arg)
+{
+    (void)arg;
+    static bool told;
+    const bool memory = heap_caps_get_free_size(LOOK_CAPS) >= LOOK_FREE && heap_caps_get_largest_free_block(LOOK_CAPS) >= LOOK_BLOCK;
+    if (!memory && !told) {
+        told = true;
+        ESP_LOGI(TAG, "The daily look for a new version waits for more free memory");
+    }
+    if (xSemaphoreTake(s_check, 0) != pdTRUE) {
+        look_in(LOOK_CHANNEL); // an answer is being noted
+        return;
+    }
+    const int64_t answered_s = s.answered_s;
+    check_unlock();
+    const bool ready = memory && kb_net_connected() && !s.busy && !s.trial;
+    const int64_t wait = otar_look_in(uptime_s(), answered_s, ready);
+    // Once it has its answer, the next time around finds that a day must pass.
+    look_in(wait ? wait : LOOK_AGAIN);
+    if (!wait) {
+        xTaskCreate(look_task, "kb_ota_look", LOOK_STACK, NULL, 1, NULL);
+    }
+}
+
+void kb_ota_look_start(void)
+{
+    const esp_timer_create_args_t t = {.callback = on_look, .name = "kb_ota_look"};
+    if (esp_timer_create(&t, &s_look) == ESP_OK) {
+        look_in(LOOK_FIRST + esp_random() % LOOK_SPREAD);
+    }
 }
 
 // arg: the image's URL, the task's own copy (a release check meanwhile
@@ -988,23 +1111,31 @@ esp_err_t kb_ota_install_latest(const char *version)
             return ESP_FAIL;
         }
     }
-    if (version && strcmp(version, s.latest) != 0) {
-        ESP_LOGW(TAG, "Not installing: the latest release is %s, not %s", s.latest, version);
+    // The daily look may end just now, with another release.
+    char latest[sizeof(s.latest)];
+    check_lock();
+    strlcpy(latest, s.latest, sizeof(latest));
+    char *url = strdup(s.asset_url);
+    const bool back = s.back;
+    check_unlock();
+    if (version && strcmp(version, latest) != 0) {
+        ESP_LOGW(TAG, "Not installing: the latest release is %s, not %s", latest, version);
+        free(url);
         return ESP_ERR_INVALID_VERSION;
     }
     s.part = esp_ota_get_next_update_partition(NULL);
     if (!s.part) {
+        free(url);
         return ESP_FAIL;
     }
     s.busy = true;
     // The way back leads to an official version, whatever the switch says.
-    s.older = s.back;
-    s.any = !s.back && !signed_only();
+    s.older = back;
+    s.any = !back && !signed_only();
     s.pct = 0;
-    strlcpy(s.version, s.latest, sizeof(s.version));
+    strlcpy(s.version, latest, sizeof(s.version));
     set_phase(KB_OTA_DOWNLOAD, NULL);
-    ESP_LOGI(TAG, "Downloading version %s", s.latest);
-    char *url = strdup(s.asset_url);
+    ESP_LOGI(TAG, "Downloading version %s", latest);
     if (!url || xTaskCreate(download_task, "kb_ota_dl", 8192, url, 4, NULL) != pdPASS) {
         free(url);
         s.busy = false;

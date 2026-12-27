@@ -88,6 +88,7 @@ A request without the session it needs gets `401 login_required`. Sessions live 
 - `hostname`: the bridge's `.local` name as it actually got it ([Network](#network)).
 - `ip`, `wifi_ssid`: the station's address and network, or `null` before joining.
 - `hotspot`: the setup hotspot's name, or `null` while it is off.
+- `update` (new in 1.0.2): the version that can be installed as an update, as the bridge's last look at its channel found it ([firmware-update.md](firmware-update.md#the-daily-look)), or `null`. Only for a request that counts as signed in. The page reads it and never asks for it to be looked up; `POST /api/firmware/check` does that, and its answer counts here too.
 - `usage` (new in 1.0.0): the choice about [usage statistics](usage-statistics.md), only for a request from the home network that counts as signed in, and only in an image that has the feature. `{"share": true | false | null, "seen": bool}`: `share` is `null` until somebody answers, and `false` after a yes that was given for another address than this build's; `seen` says whether the question has opened by itself. `{"ready": false}` for a few seconds after a start, while the bridge checks its own signature.
 - `platform_kinds`: for each platform in `platforms`, the unit kinds it shows in the home app, or `null` for every kind. The page warns about units the chosen platform leaves out (a dehumidifier with Matter); they stay on the bridge and in MQTT.
 - `platform_parts_max`: for each platform, how many units may show the parts it shows only when turned on (Matter's outdoor temperature sensors, each an endpoint of its own), or `null` for no limit.
@@ -422,7 +423,7 @@ OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upl
 
 | `type` | Fields | When |
 |---|---|---|
-| `hello` | `seq` (latest log line) | On connect |
+| `hello` | `seq` (latest log line), `update` as in `/api/info` | On connect. A page that was away hears here what was found meanwhile. Without `update` for a hotspot client that isn't signed in |
 | `log` | `seq`, `t`, `lv`, `tag`, `msg` | Every new log line |
 | `unit` | `unit` (unit summary) | A unit's state or health changed |
 | `units` | | Units were added, removed or renamed: re-read `/api/status` |
@@ -430,7 +431,7 @@ OTA progress (in `ota` and the `ota` event): `phase` is `idle`, `download`, `upl
 | `account` | `integration`, `state` | An account's state changed |
 | `wifi` | `phase`, `error`, `ssid` (the network being joined), `ip` | Joining progress |
 | `mqtt` | `state`, `error` | MQTT state changed (values as in `/api/mqtt`) |
-| `ota` | `phase`, `pct`, `error`, `version` | Firmware install progress |
+| `ota` | `phase`, `pct`, `error`, `version`, `update` | Firmware install progress, and the version that can be installed as in `/api/info`. Sent when either changes |
 | `bridge` | `heap_free`, `heap_min`, `rssi`, `uptime_s` | Every 10 seconds |
 
 ## Settings backup file

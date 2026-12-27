@@ -420,6 +420,11 @@ cJSON *json_info(const web_ctx_t *ctx)
     cJSON_AddBoolToObject(o, "admin_set", auth_admin_set());
     cJSON_AddBoolToObject(o, "logged_in", ctx->session);
     cJSON_AddItemToObject(o, "integrations", integrations_json(true, ctx->session));
+    if (ctx->session) {
+        char update[32];
+        kb_ota_update(update, sizeof(update));
+        add_str_or_null(o, "update", update);
+    }
     // The question about usage statistics is for the bridge's owner, at home.
     cJSON *usage = ctx->session && !ctx->hotspot ? kb_usage_info_json() : NULL;
     if (usage) {

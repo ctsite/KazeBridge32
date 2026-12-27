@@ -710,6 +710,70 @@ function settingsTab() {
   ok(!at({integrations: [BRANDS[0]]}).V.status().includes('data-a="accts"'), 'a bridge without account brands has no such row');
 }
 
+// A new version shows on every page: a mark on the tab that leads to
+// Firmware, and its number on the row there. The bridge looks for it; the
+// page asks nobody.
+async function newVersion() {
+  const found = {latest: '1.3.0', available: true, newer: true, back: false, notes: []};
+  let check = [200, found];
+  const fw = {version: '1.2.3', slot: 'ota_0', channel: 'stable', channels: ['stable', 'beta'], ota: {phase: 'idle'}};
+  const p = load({'POST /api/firmware/check': () => check, 'GET /api/firmware': fw});
+  const nav = () => p.view().slice(p.view().indexOf('<nav')), marks = () => (nav().match(/class="nd"/g) || []).length;
+  const said = p.T('tabNew', {tab: p.t('tab.settings')});
+  p.S.info = Object.assign(info(), {admin: 'set', version: '1.2.3', via: 'home', update: null});
+  p.S.bridge = {platform: 'matter', controllers: 0};
+  p.S.logs = [];
+  p.S.logHold = [];
+  p.S.scr = 'status';
+  ok(!marks() && !nav().includes('aria-label="' + said), 'no mark without a new version');
+  p.EV.ota({type: 'ota', phase: 'idle', update: '1.3.0'});
+  for (const s of ['status', 'mqtt', 'settings', 'logs', 'net', 'info']) {
+    p.S.scr = s;
+    ok(marks() === 1 && /data-v="#settings"[^>]*aria-label="[^"]+"[^>]*><b class="ni"><svg.*?<\/svg><i class="nd">/.test(nav()) && nav().includes(said), s + ' shows it, on the Settings tab, and says it');
+  }
+  p.S.scr = 'settings';
+  ok(p.V.settings().includes('<span class="t2 ok">' + p.T('fwNew', {v: '1.3.0'}) + '</span>'), 'the row names the version');
+  ok(!p.S.sheet && !p.calls.length, 'nothing opens, and nothing was asked');
+  p.EV.ota({type: 'ota', phase: 'download', pct: 3});
+  ok(marks() === 1, 'an event without the field changes nothing');
+  p.EV.ota({type: 'ota', phase: 'idle', update: null});
+  ok(!marks() && !p.V.settings().includes('class="t2 ok"'), 'it goes when the version does');
+
+  // Found while the page was in the background or cut off: it connects
+  // again, and the first message says so.
+  p.EV.hello({type: 'hello', seq: 9, update: '1.3.0'});
+  ok(marks() === 1, 'a page that was away has it once it connects again');
+  p.EV.hello({type: 'hello', seq: 9});
+  ok(marks() === 1, 'a first message without the field changes nothing');
+  p.EV.hello({type: 'hello', seq: 9, update: null});
+  ok(!marks(), 'or loses it');
+
+  // The Firmware page's own check says the same, without live updates too.
+  p.S.scr = 'fw';
+  p.S.fw = Object.assign({}, fw);
+  p.A.fwCheck();
+  await later();
+  ok(marks() === 1, 'a check on the Firmware page brings it');
+  check = [502, {error: 'check_failed'}];
+  p.A.fwCheck();
+  await later();
+  ok(marks() === 1, 'one that fails leaves it');
+  check = [200, Object.assign({}, found, {newer: false, back: true})];
+  p.A.fwCheck();
+  await later();
+  ok(!marks(), 'the way back to an official version is no new version');
+
+  // What the bridge finds while the page is open replaces what it showed.
+  check = [200, found];
+  const asked = () => p.calls.filter((c) => c[0] === 'POST /api/firmware/check').length, was = asked();
+  p.EV.ota({type: 'ota', phase: 'idle', update: '1.3.0'});
+  await later();
+  ok(asked() === was + 1 && p.S.fwChk.latest === '1.3.0' && p.S.fwChk.newer, 'the Firmware page reads the notes of the version found');
+  p.EV.ota({type: 'ota', phase: 'idle', update: '1.3.0'});
+  await later();
+  ok(asked() === was + 1, 'once');
+}
+
 // Back shares the browser's history: it never leaves the page behind for
 // the browser's own Back to open again.
 function backs() {
@@ -1085,6 +1149,7 @@ function support() {
   await lateAnswers();
   await ownPage();
   settingsTab();
+  await newVersion();
   backs();
   await names();
   await titles();

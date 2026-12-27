@@ -52,6 +52,12 @@ cJSON *kb_ota_bridge_json(void);      // "firmware" in /api/bridge
 // Asks the channel's release source for the latest release. Blocking
 // (a few seconds).
 esp_err_t kb_ota_check(cJSON **result);
+// Looks for a new version once a day from now on, when the bridge has the
+// memory to spare for it.
+void kb_ota_look_start(void);
+// The version the last check found that can be installed as an update, ""
+// without one. The listener hears of every change.
+void kb_ota_update(char *out, size_t len);
 // Downloads and installs the latest release in the background. version,
 // when not NULL, is the release the person read the notes of: when the
 // channel's latest is another one (the channel changed, or a release came

@@ -233,8 +233,12 @@ function header(s) {
 function tabs(cur) {
   var h = '<nav class="tabs" aria-label="' + T('settingsNav') + '">';
   TABS.forEach(function (b) {
-    h += '<button type="button" data-a="nav" data-v="#' + b[0] + '"' + (cur === b[0] ? ' aria-current="page"' : '') + '>' +
-      ic(b[1], 24) + '<span>' + T('tab.' + b[0]) + '</span></button>';
+    // Every page has the tabs, so the mark for a new version is on the one
+    // that leads to it (user's decision, 2026-12-27).
+    var nw = b[0] === 'settings' && S.info.update;
+    h += '<button type="button" data-a="nav" data-v="#' + b[0] + '"' + (cur === b[0] ? ' aria-current="page"' : '') +
+      (nw ? ' aria-label="' + T('tabNew', {tab: t('tab.' + b[0])}) + '"' : '') + '><b class="ni">' + ic(b[1], 24) +
+      (nw ? '<i class="nd"></i>' : '') + '</b><span>' + T('tab.' + b[0]) + '</span></button>';
   });
   return h + '</nav>';
 }

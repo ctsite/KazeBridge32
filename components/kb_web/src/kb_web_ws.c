@@ -128,6 +128,18 @@ void ws_close_all(void)
 }
 
 // Takes msg. Only Wi-Fi progress (wifi) goes to those without a session.
+// The version that can be installed as an update, or null.
+static void add_update(cJSON *o)
+{
+    char update[32];
+    kb_ota_update(update, sizeof(update));
+    if (update[0]) {
+        cJSON_AddStringToObject(o, "update", update);
+    } else {
+        cJSON_AddNullToObject(o, "update");
+    }
+}
+
 static void send_to(bool wifi, cJSON *msg)
 {
     char *text = cJSON_PrintUnformatted(msg);
@@ -293,6 +305,7 @@ static void send_event(const ev_t *ev)
     case EV_OTA: {
         cJSON *m = kb_ota_progress_json();
         cJSON_AddStringToObject(m, "type", "ota");
+        add_update(m);
         send_to(false, m);
         break;
     }
@@ -468,6 +481,9 @@ esp_err_t ws_welcome(httpd_req_t *req)
     add_client(fd, s_admit_wifi_only);
     cJSON *hello = typed("hello");
     cJSON_AddNumberToObject(hello, "seq", kb_log_last_seq());
+    if (!s_admit_wifi_only) {
+        add_update(hello); // found while this page was away
+    }
     char *text = cJSON_PrintUnformatted(hello);
     cJSON_Delete(hello);
     if (text) {

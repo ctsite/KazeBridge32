@@ -77,6 +77,17 @@ static void test_offer(void)
     CHECK_INT(otar_offer(false, true, false), OTAR_NONE);
 }
 
+static void test_look_in(void)
+{
+    CHECK_INT(otar_look_in(600, -1, true), 0);
+    CHECK_INT(otar_look_in(600, -1, false), OTAR_LOOK_LATER);
+    // An answer counts for a day, also one that somebody's page asked for.
+    CHECK_INT(otar_look_in(4200, 600, true), OTAR_LOOK_EVERY - 3600);
+    CHECK_INT(otar_look_in(600 + OTAR_LOOK_EVERY - 1, 600, false), 1);
+    CHECK_INT(otar_look_in(600 + OTAR_LOOK_EVERY, 600, true), 0);
+    CHECK_INT(otar_look_in(600 + OTAR_LOOK_EVERY, 600, false), OTAR_LOOK_LATER);
+}
+
 static void test_signed_only(void)
 {
     CHECK(otar_signed_only(-1, true));   // nobody chose: on
@@ -94,6 +105,7 @@ int main(void)
     test_source_name();
     test_next_record();
     test_offer();
+    test_look_in();
     test_signed_only();
     return check_done();
 }

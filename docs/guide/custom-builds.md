@@ -32,7 +32,7 @@ The official images carry every brand, both smart home platforms and every UI la
 | `KB_MATTER` | `1` | `0` leaves Matter out of an 8 MB build. HomeKit is always in; 4 MB builds never have Matter |
 | `KB_UI_LANGUAGES` | `""` | `""` builds in every language. A space-separated list of codes from `i18n/languages.json` builds only those; each language left out saves about 14 KB. With one language the page has no language button |
 | `KB_UI_DEFAULT_LANGUAGE` | `""` | The language the page falls back to. `""` means the registry's default when it is built in, else the first one listed |
-| `KB_OTA_URL` | this project's `release.json` | Where Check for Updates looks. See [Your own update server](#your-own-update-server) |
+| `KB_OTA_URL` | this project's `release.json` | Where the bridge looks for updates, once a day and on the Firmware page. See [Your own update server](#your-own-update-server) |
 | `KB_OTA_BETA_URL` | the site's `beta.json` | A second address of the same shape. When set, the Firmware page offers a Beta channel next to Stable (`KB_OTA_URL`); `""` offers Stable only |
 | `KB_OTA_CA_FILE` | `""` | The CA certificate of an update server with a self-signed certificate |
 | `KB_OTA_BUILD` | `""` | The `<build>` part of the asset name the bridge looks for; `""` means the chip, or `esp32-4mb` |

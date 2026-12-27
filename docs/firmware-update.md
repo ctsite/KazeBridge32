@@ -84,6 +84,14 @@ The phases shown on the Firmware page map to: Downloading/Uploading (writing the
   `tools/make_manifest.py assets` stages these from a build directory, but the checksums and the symbols, which the workflow makes.
 - Versions use semantic versioning (`0.4.1`). A release is a tagged commit named after the version. The tag is annotated, and its message holds the release notes, one `- ` bullet per line. Pushing it runs `.github/workflows/release.yml`, which checks that the tag equals `version.txt`, builds and signs every build, and publishes the release with the tag's message as its body.
 
+### The daily look
+
+From 1.0.2 the bridge looks for a new version by itself (user's decision, 2026-12-27), so that every page can show that there is one ([settings-page.md](settings-page.md#settings)). It installs nothing.
+
+- The first look comes 5 to 15 minutes after a start, at random, so that bridges coming back from a power cut don't all ask at once; then one every 24 hours. It asks the chosen channel, and a custom build its own server. Any answer counts for the day, also one that the Firmware page asked for. A look that fails is tried again after an hour. Another channel is asked a minute after it was chosen, unless the page has asked by then.
+- It waits, 15 minutes at a time, while there is no network, while an update or a self-test runs, and while less than 52 KB of internal RAM is free, 20 KB of it in one piece (`LOOK_FREE` and `LOOK_BLOCK` in `kb_ota.c`): the connection takes up to 28 KB and its task 7 KB, and nobody is waiting for the answer. A bridge without PSRAM that is full of units may therefore never look by itself. Its Firmware page asks as before, and the mark follows from that.
+- What it found is a version number in RAM. The bridge names it only when it can be installed as an update: newer than the running version, with a file for this build. The way back from somebody's own build ([below](#going-back-to-an-official-version)) is offered on the Firmware page alone.
+- The request is the one the Firmware page makes: a `GET` of the channel's file, with `KazeBridge32` as the user agent and nothing about the bridge or its devices.
 
 ### Channels
 

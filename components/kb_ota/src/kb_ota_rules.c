@@ -38,6 +38,14 @@ otar_offer_t otar_offer(bool newer, bool own, bool official)
     return newer ? OTAR_UPDATE : own && official ? OTAR_BACK : OTAR_NONE;
 }
 
+int64_t otar_look_in(int64_t now_s, int64_t answered_s, bool ready)
+{
+    if (answered_s >= 0 && now_s - answered_s < OTAR_LOOK_EVERY) {
+        return answered_s + OTAR_LOOK_EVERY - now_s;
+    }
+    return ready ? 0 : OTAR_LOOK_LATER;
+}
+
 bool otar_signed_only(int any, bool official)
 {
     return any < 0 ? official : !any;

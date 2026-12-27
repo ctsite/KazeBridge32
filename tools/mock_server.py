@@ -68,6 +68,7 @@ SCENARIOS = {
                "firmware upload; auto: by content (0xE9 first byte, else not_firmware)"),
     "build": (["official", "own"], "the running version is the project's, or somebody's own build, which may always go back"),
     "update": (["available", "latest", "check_failed"], "Check for Updates"),
+    "look": (["later", "done"], "the bridge's own daily look for a new version: still to come, or done, with what `update` and the channel give"),
     "channels": (["stable", "both"], "update channels offered: Stable only, as official builds now, or Stable and Beta (KB_OTA_BETA_URL)"),
     "size": (["known", "unknown"], "Install: download size known, or not (pct null, as from a server sending chunks)"),
     "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build), chosen from the start"),
@@ -213,6 +214,7 @@ class Bridge:
         self.ota = {"phase": "idle", "pct": None, "error": None, "version": None}
         self.channel = "stable"
         self.signed_only = True
+        self.looked = self.sc["look"] == "done"
         self.own = sc["build"] == "own"
         self.usage_reset()
         self.scan = {"scanning": False, "networks": []}
@@ -622,9 +624,23 @@ class Bridge:
             "platform_parts_max": {p: 8 if p == "matter" else None
                                    for p in (["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"])},
             "admin": self.admin, "admin_set": self.admin == "set", "logged_in": logged_in, "integrations": ints,
+            **({"update": self.update()} if logged_in else {}),
             "edition": "reduced" if self.reduced() else "full",
             "edition_reason": self.sc["edition"] if self.reduced() else None,
         }
+
+    def release(self):
+        """The channel's latest version and its notes."""
+        ch = self.channel if self.sc["channels"] == "both" else "stable"
+        if self.sc["update"] == "latest" and ch == "stable":
+            return self.version, []
+        return RELEASES[ch]
+
+    def update(self):
+        """The version the last look found, when it can be installed as an update."""
+        latest = self.release()[0]
+        found = self.looked and version_key(latest) > version_key(self.version)
+        return latest if found else None
 
     def finish(self, why):
         self.mode = "normal"
@@ -1091,6 +1107,9 @@ class Handler(BaseHTTPRequestHandler):
                 b.reset()
             elif "usage" in changes:
                 b.usage_reset()
+            if {"look", "update", "channels"} & set(changes):
+                b.looked = b.sc["look"] == "done"
+                b.emit(dict(b.ota, type="ota", update=b.update()))
         print("mock: scenario %s" % fmt_scenario(b.sc))
         return self.send(200, {"scenario": b.sc, "choices": {k: v[0] for k, v in SCENARIOS.items()}})
 
@@ -1158,7 +1177,7 @@ class Handler(BaseHTTPRequestHandler):
         sock = self.connection
         client = (sock, threading.Lock())
         with client[1]:
-            sock.sendall(ws_frame(json.dumps({"type": "hello", "seq": b.seq}).encode()))
+            sock.sendall(ws_frame(json.dumps({"type": "hello", "seq": b.seq, "update": b.update()}).encode()))
         b.ws.append(client)
         try:
             while True:
@@ -2101,7 +2120,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.b.ota["phase"] in ("download", "upload", "verify", "restart", "confirm"):
             return self.err(409, "busy")
         # Kept even when a later scenario offers fewer channels, as the bridge does.
-        self.b.channel = d["channel"]
+        self.b.channel, self.b.looked = d["channel"], False
+        self.ota_event()
         self.send(200, self.firmware_view())
 
     def put_api_firmware(self):
@@ -2129,17 +2149,16 @@ class Handler(BaseHTTPRequestHandler):
         u = self.b.sc["update"]
         if u == "check_failed":
             return self.err(502, "check_failed")
-        ch = self.firmware_view()["channel"]
-        latest, notes = RELEASES[ch]
-        if u == "latest" and ch == "stable":
-            latest, notes = self.b.version, []
+        latest, notes = self.b.release()
+        self.b.looked = True
+        self.ota_event()
         newer = version_key(latest) > version_key(self.b.version)
         back = self.b.own and not newer
         self.send(200, {"latest": latest, "available": newer or back, "newer": newer, "back": back, "notes": notes})
 
     def ota_event(self):
         o = self.b.ota
-        self.b.emit(dict(o, type="ota"))
+        self.b.emit(dict(o, type="ota", update=self.b.update()))
 
     def install(self, version, phase, start_pct=0, own=False):
         """Download (or upload) progress, signature check, restart, self-test."""
@@ -2160,7 +2179,7 @@ class Handler(BaseHTTPRequestHandler):
             b.log("I", "ota", "image %s verified, restarting" % version)
 
             def swap():
-                b.previous, b.version, b.own = b.version, version, own
+                b.previous, b.version, b.own, b.looked = b.version, version, own, False
                 b.slot = "ota_1" if b.slot == "ota_0" else "ota_0"
                 b.ota.update(phase="confirm")
 

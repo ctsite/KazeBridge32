@@ -42,6 +42,14 @@ typedef enum {
 } otar_offer_t;
 otar_offer_t otar_offer(bool newer, bool own, bool official);
 
+// The daily look for a new version: how many seconds to wait, 0 to look
+// now. `answered_s` is the uptime at the channel's last answer, whoever
+// asked for it, -1 without one; `ready` says that nothing speaks against a
+// connection at this moment.
+#define OTAR_LOOK_EVERY (24 * 3600)
+#define OTAR_LOOK_LATER (15 * 60)
+int64_t otar_look_in(int64_t now_s, int64_t answered_s, bool ready);
+
 // Official Versions Only: `any` is the stored choice (1 off, 0 on, -1 none)
 // and `official` says whether this build updates from the project's server.
 // Without a choice the switch is on, and off in a build for a server of its

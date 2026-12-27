@@ -1,6 +1,6 @@
 # Settings pages
 
-After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Name & Network](#name--network)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **MQTT**, **Settings** and **Logs** (user's decision, 2026-12-27). Status shows how the units and the bridge are doing; unit details and Add Devices open from it. Settings has everything about the bridge that can be changed, on pages of their own: Firmware, Name & Network, Bridge Information and the pairing code.
+After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Name & Network](#name--network)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **MQTT**, **Settings** and **Logs** (user's decision, 2026-12-27). Status shows how the units and the bridge are doing; unit details and Add Devices open from it. Settings has everything about the bridge that can be changed, on pages of their own: Firmware, Name & Network, Bridge Information and the pairing code. While a new version can be installed, the Settings tab carries a green dot, on every page, and is read out as "Settings, new firmware available" (user's decision, 2026-12-27).
 
 ## Admin password
 
@@ -48,7 +48,7 @@ Everything that is set up once and then left alone, in one list (user's decision
 
 **Bridge**:
 
-- **Firmware**, with the version running at the right: [Firmware](#firmware).
+- **Firmware**, with the version running at the right, and "Version X is available" in green under it while a newer one can be installed: [Firmware](#firmware).
 - **Name & Network**, with the bridge's address and Wi-Fi network under it, or "No admin password" in amber while there is none: [Name & Network](#name--network).
 - **Bridge Information**: [Bridge information](#bridge-information).
 
@@ -207,7 +207,7 @@ The card ends with a link to the project site, "News and guides on the website" 
 
 **Latest on <channel>** (user's request, 2026-12-21, for 0.6.0): under the card, what the chosen channel offers, always with that version's release notes:
 
-- The page asks the channel when it opens, unless it asked the same channel in the last 10 minutes, whenever another channel is chosen, and once the bridge is idle again after an install or upload. Each ask costs the bridge a TLS connection, so it doesn't ask on every visit. "Check Again" at the right of the heading asks again; it shows a spinner while the bridge asks, and the card shows skeleton lines.
+- The page asks the channel when it opens, unless it asked the same channel in the last 10 minutes, whenever another channel is chosen, and once the bridge is idle again after an install or upload. Each ask costs the bridge a TLS connection, so it doesn't ask on every visit. What the bridge finds on its [daily look](firmware-update.md#the-daily-look) while the page is open makes it ask once more, for the notes. "Check Again" at the right of the heading asks again; it shows a spinner while the bridge asks, and the card shows skeleton lines.
 - The card shows the version in large type with a badge: **Newer**, **Running** (the version installed), **Older**, or **Not for this bridge** (newer, but the release has no file for this build). Below it the release notes as bullets, or "This version came without release notes."
 - A bridge that runs a version the project didn't build has another badge, **Official**, when the channel's version isn't newer, with the line "This bridge runs a version the project didn't build. You can go back to the official one at any time." and the button **Install Official X** ([firmware-update.md](firmware-update.md#going-back-to-an-official-version)). It asks once more like an update: "Install the official X?", with **Install**.
 - Otherwise only a newer version has a button, **Update to X**, at the bottom of the card. The others end with a line instead: "You're on the latest version.", "Older than the version running, so it isn't offered.", or "This release has no file for this bridge's build."

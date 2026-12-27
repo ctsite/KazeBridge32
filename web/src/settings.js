@@ -87,6 +87,7 @@ POLL.status = [30000, 4000, loadStatus];
 
 // The log lives in RAM, so after a restart its numbers start over.
 EV.hello = function (m) {
+  foundUpdate(m.update);
   if (!S.logsLoaded) return;
   if (m.seq < S.logSeq) S.logsLoaded = false;
   if (!S.logsLoaded || m.seq > S.logSeq) loadLogs();
@@ -241,7 +242,7 @@ POLL.settings = POLL.status;
 V.settings = function () {
   var i = S.info, p = i.platform, b = S.bridge, pw = adm() === 'set';
   var h = '<h1 class="big">' + T('tab.settings') + '</h1>' + hd(t('bridgeHd')) +
-    card(navRow('fw', t('fwTitle'), '#fw', '', '', i.version) +
+    card(navRow('fw', t('fwTitle'), '#fw', i.update ? t('fwNew', {v: i.update}) : '', 'ok', i.version) +
       navRow('wifi', t('netTitle'), '#net', pw ? join([i.hostname, i.wifi_ssid]) : t('noPwRow'), pw ? '' : 'warn') + navRow('info', t('infoLink'), '#info'), 't0');
   if (p) {
     h += hd(t('homeHd')) + card(navRow(p === 'matter' ? 'matter' : 'home', t('pairCode'), '#pairing', b ? platText(p, b.controllers) : t('pn.' + p)) +
@@ -1094,7 +1095,18 @@ ENTER.fw = function () { loadFw().then(function () { autoChk(); R(); }); };
 function fwPhase() { return S.up ? S.up.phase : S.fwHold ? 'restart' : S.fw && S.fw.ota && S.fw.ota.phase || 'idle'; }
 function fwBusy() { return /^(download|upload|verify|restart|confirm)$/.test(fwPhase()); }
 POLL.fw = [function () { return fwBusy() ? 2000 : S.fw ? 0 : 4000; }, function () { return fwBusy() ? 2000 : 10000; }, function () { return loadFw().then(autoChk); }];
-EV.ota = function (m) { if (S.fw && !S.fwHold) { S.fw.ota = m; autoChk(); } };
+EV.ota = function (m) {
+  if (S.fw && !S.fwHold) { S.fw.ota = m; autoChk(); }
+  foundUpdate(m.update);
+};
+// What the bridge has found, now or while this page was away (hello).
+function foundUpdate(v) {
+  if (v === undefined || v === S.info.update) return;
+  S.info.update = v;
+  if (S.busy.chk) return;
+  S.fwChk = null; // older than that
+  autoChk();
+}
 
 function rejText(e) {
   var x = e.error, k = 'rej.' + x;
@@ -1225,6 +1237,7 @@ function fwAsk(hand) {
     S.fwChk = r.ok ? r.data : {available: false, err: r.error === 'check_failed' ? t('e.check_failed') : errText(r)};
     S.fwChk.ch = ch;
     S.fwChk.at = Date.now();
+    if (r.ok) S.info.update = r.data.available && r.data.newer ? r.data.latest : null;
     R();
   });
 }
