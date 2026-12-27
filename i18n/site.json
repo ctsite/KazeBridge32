@@ -101,7 +101,7 @@
     "flow_links": ["HomeKit or Matter", "Local network"],
     "privacy": [
       ["Cloud only when needed", "A vendor’s cloud is used only for devices the bridge can’t reach on your network, or as a fallback when the local path fails, and the bridge marks those units clearly."],
-      ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account password is sent only to that service’s own cloud, to sign in."],
+      ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account password is sent only to that service’s own cloud, to sign in."],
       ["Signed updates", "The bridge installs only releases signed by the project, unless you allow builds of your own, and a bad update rolls itself back."],
       ["Statistics only if you agree", "The bridge shares anonymous usage statistics, and this site records visits, only after you say yes. No external fonts."]
     ],
@@ -110,7 +110,7 @@
     "feat_p": "One small board replaces a Homebridge server for your air conditioners, and sets itself up from your phone.",
     "feats": [
       ["Install from your browser", "Plug the board into a computer and install the firmware from this site. The installer can hand over your Wi-Fi details in the same step."],
-      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. Then, on your home network, protect the bridge with a password, choose from the devices it finds or sign in to your Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account, and pair with the code shown. In English, 繁體中文 or 日本語."],
+      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. Then, on your home network, protect the bridge with a password, choose from the devices it finds or sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account, and pair with the code shown. In English, 繁體中文 or 日本語."],
       ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again."],
       ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password. Each unit’s page also chooses which of its sensors and switches Apple Home (HomeKit) shows beside it."],
       ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter."],
@@ -148,8 +148,8 @@
       ["Daikin", [
         ["Daikin Mobile Controller", "Taiwan and many other regions", "On your network", "Units with built-in Wi-Fi and Daikin’s Wi-Fi adapters answer on your network. Secure BRP072C adapters need the 13-digit key from their label.", ""],
         ["Daikin Online Controller, or Onecta with a BRP069A/B adapter", "Europe", "On your network", "These earlier adapters keep their local interface, whichever app set them up.", ""],
-        ["Onecta with a BRP069C adapter", "Europe, the Middle East and Africa", "Cloud account", "Air conditioners and air purifiers. These adapters have no interface on your network that reads or controls the unit, so on the bridge you sign in under Daikin Onecta with this app’s email and password, and these units are marked as reached through the cloud. An account made with Google, Apple or Facebook has no password the bridge can use. Air-to-water heat pumps (Altherma) and hot water tanks are listed but can’t be added. If your air conditioner or air purifier is on this app, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues).", "", true],
-        ["SkyportHome (formerly Daikin One Home)", "North America", "Network or cloud account", "Ductless mini splits with built-in Wi-Fi from about 2024 on, such as FTXV09AVJU9 and FTXF18BVJU9. Let the bridge search your network first: owners of units with adapter firmware 3_2_0 control them there, so yours may work without an account. If the search doesn’t find it, try Enter IP Address. If that fails too, sign in on the bridge under Daikin SkyportHome with this app’s email and password. A Daikin One thermostat set up in this app is listed but can’t be added. If you have one of these mini splits, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues).", "", true],
+        ["Onecta with a BRP069C adapter", "Europe, the Middle East and Africa", "Cloud account", "Air conditioners and air purifiers. These adapters have no interface on your network that reads or controls the unit, so on the bridge you sign in under Daikin Onecta with this app’s email and password, and these units are marked as reached through the cloud. An account made with Google, Apple or Facebook has no password the bridge can use. Air-to-water heat pumps (Altherma) and hot water tanks are listed but can’t be added. Needs version 1.0.2 or later and a board with PSRAM. If your air conditioner or air purifier is on this app, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues).", ""],
+        ["SkyportHome (formerly Daikin One Home)", "North America", "Network or cloud account", "Ductless mini splits with built-in Wi-Fi from about 2024 on, such as FTXV09AVJU9 and FTXF18BVJU9. Let the bridge search your network first: owners of units with adapter firmware 3_2_0 control them there, so yours may work without an account. If the search doesn’t find it, try Enter IP Address. If that fails too, sign in on the bridge under Daikin SkyportHome with this app’s email and password. A Daikin One thermostat set up in this app is listed but can’t be added. The account needs version 1.0.2 or later and a board with PSRAM. If you have one of these mini splits, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues).", ""],
         ["Daikin Comfort Control", "United States", "Some models", "BRP072C42 adapters work, with the 13-digit key from their label. Units with built-in Wi-Fi set up in this app, such as ATMOSPHERA, work only through this app’s cloud, which the bridge doesn’t use.", ""],
         ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by IP address, with their password. Reserve that address in your router: if it changes, the unit has to be added again.", ""]
       ]],
@@ -190,7 +190,7 @@
     "steps": [
       ["Install", "Connect the board to your computer by USB and press Connect on the install page."],
       ["Join Wi-Fi", "Enter your Wi-Fi in the installer. Or join the `KazeBridge32-XXXX` hotspot from your phone and pick your 2.4 GHz network there."],
-      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account to list theirs. Choose the ones to add."],
+      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account to list theirs. Choose the ones to add."],
       ["Pair", "Choose Apple Home or Matter, then enter or scan the code the page shows. Your devices appear in the app."]
     ],
     "steps_cta": "Go to the installer",
@@ -210,7 +210,7 @@
     "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in. A brand account takes any email and password, and any six digits as Dyson’s code.",
     "demo_reset": "Start over",
     "demo_frame": "Demo of the KazeBridge32 settings page",
-    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway", "Family Room", "Sunroom", "Loft", "Den", "Playroom", "Basement"],
+    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway", "Family Room", "Sunroom", "Loft", "Den", "Playroom", "Basement", "Attic", "Home Gym"],
     "demo_modes": [["Continuous", "Auto", "Laundry"], ["Auto", "Turbo", "Sleep"], ["Normal", "Natural", "Sleep"]],
     "demo_ssid": "Home Wi-Fi",
 
@@ -497,7 +497,7 @@
     "flow_links": ["HomeKit 或 Matter", "區網"],
     "privacy": [
       ["必要時才用雲端", "只有在橋接器無法從區網連到裝置，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
-      ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
+      ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
       ["簽章更新", "橋接器只安裝本專案簽章的版本，除非你允許安裝自己編譯的版本；更新出問題時會自動退回上一版。"],
       ["統計要你同意才送", "橋接器分享匿名的使用統計、這個網站記錄造訪，都要你先同意。網站不使用外部字型。"]
     ],
@@ -506,7 +506,7 @@
     "feat_p": "一片小小的開發板，就能取代為空調架設的 Homebridge 伺服器，而且用手機就能設定好。",
     "feats": [
       ["用瀏覽器安裝", "把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。"],
-      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的 Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
+      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
       ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可。"],
       ["設定頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時紀錄，並以管理密碼保護。每台裝置的頁面還能選擇要在 Apple「家庭」（HomeKit）裡一併顯示哪些感測器和開關。"],
       ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用。"],
@@ -544,8 +544,8 @@
       ["大金", [
         ["Daikin Mobile Controller", "台灣與許多其他地區", "區網直連", "內建 Wi-Fi 的機種和大金 Wi-Fi 網路卡都能在區網內直接連線。加密的 BRP072C 網路卡需要輸入貼紙上的 13 位數金鑰。", ""],
         ["Daikin Online Controller，或搭配 BRP069A/B 網路卡的 Onecta", "歐洲", "區網直連", "這些較早的網路卡保有區網介面，不論是用哪個 App 設定的。", ""],
-        ["搭配 BRP069C 網路卡的 Onecta", "歐洲、中東與非洲", "雲端帳號", "冷氣和空氣清淨機。這款網路卡沒有能讀取或控制裝置的區網介面，所以要在橋接器上選 Daikin Onecta，用這個 App 的電子郵件和密碼登入；橋接器會標示這些裝置是經由雲端控制。用 Google、Apple 或 Facebook 建立的帳號沒有密碼，無法使用。暖氣、熱水用的熱泵（Altherma）與熱水儲槽會列出，但無法加入。如果你的冷氣或空氣清淨機用的是這個 App，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
-        ["SkyportHome（原 Daikin One Home）", "北美", "區網或雲端帳號", "約 2024 年起、內建 Wi-Fi 的分離式冷氣，例如 FTXV09AVJU9 和 FTXF18BVJU9。請先讓橋接器搜尋家裡的網路：已經有人在區網內直接控制網路卡韌體為 3_2_0 的冷氣，所以你的冷氣有機會不用帳號就能使用。搜尋不到的話，再試「輸入 IP 位址」。還是不行，就在橋接器上選 Daikin SkyportHome，用這個 App 的電子郵件和密碼登入。用這個 App 設定的 Daikin One 溫控器會列出，但無法加入。如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
+        ["搭配 BRP069C 網路卡的 Onecta", "歐洲、中東與非洲", "雲端帳號", "冷氣和空氣清淨機。這款網路卡沒有能讀取或控制裝置的區網介面，所以要在橋接器上選 Daikin Onecta，用這個 App 的電子郵件和密碼登入；橋接器會標示這些裝置是經由雲端控制。用 Google、Apple 或 Facebook 建立的帳號沒有密碼，無法使用。暖氣、熱水用的熱泵（Altherma）與熱水儲槽會列出，但無法加入。需要 1.0.2 以上的版本和有 PSRAM 的開發板。如果你的冷氣或空氣清淨機用的是這個 App，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。", ""],
+        ["SkyportHome（原 Daikin One Home）", "北美", "區網或雲端帳號", "約 2024 年起、內建 Wi-Fi 的分離式冷氣，例如 FTXV09AVJU9 和 FTXF18BVJU9。請先讓橋接器搜尋家裡的網路：已經有人在區網內直接控制網路卡韌體為 3_2_0 的冷氣，所以你的冷氣有機會不用帳號就能使用。搜尋不到的話，再試「輸入 IP 位址」。還是不行，就在橋接器上選 Daikin SkyportHome，用這個 App 的電子郵件和密碼登入。用這個 App 設定的 Daikin One 溫控器會列出，但無法加入。登入帳號需要 1.0.2 以上的版本和有 PSRAM 的開發板。如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。", ""],
         ["Daikin Comfort Control", "美國", "部分機型", "BRP072C42 網路卡可以使用，需要貼紙上的 13 位數金鑰。用這個 App 設定的內建 Wi-Fi 機種（例如 ATMOSPHERA）只能透過這個 App 的雲端控制，而橋接器不使用這個雲端。", ""],
         ["Daikin Airbase、Daikin SkyFi", "澳洲", "區網直連", "搭配 AirBase（BRP15B61）或 SkyFi 網路卡的吊隱式系統。SkyFi 要用 IP 位址加入，並輸入它的密碼。請在路由器上固定這個位址：位址一變，這一台就要重新加入。", ""]
       ]],
@@ -586,7 +586,7 @@
     "steps": [
       ["安裝", "用 USB 把開發板接上電腦，在安裝頁按「連線」。"],
       ["連上 Wi-Fi", "在安裝程式裡輸入 Wi-Fi；或用手機連上 `KazeBridge32-XXXX` 熱點，在那裡選擇 2.4 GHz 網路。"],
-      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入 Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，就會列出帳號裡的裝置。勾選要加入的即可。"],
+      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，就會列出帳號裡的裝置。勾選要加入的即可。"],
       ["配對", "選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。"]
     ],
     "steps_cta": "前往安裝頁",
@@ -606,7 +606,7 @@
     "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。登入廠牌帳號時，電子郵件和密碼可以隨意填，Dyson 的驗證碼輸入任意六位數字即可。",
     "demo_reset": "重新開始",
     "demo_frame": "KazeBridge32 設定頁示範",
-    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊", "起居室", "日光室", "閣樓", "起居間", "遊戲室", "地下室"],
+    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊", "起居室", "日光室", "閣樓", "起居間", "遊戲室", "地下室", "頂樓", "健身房"],
     "demo_modes": [["連續除濕", "自動除濕", "衣物乾燥"], ["自動", "急速", "睡眠"], ["一般", "自然風", "睡眠風"]],
     "demo_ssid": "我家的 Wi-Fi",
 
@@ -893,7 +893,7 @@
     "flow_links": ["HomeKit か Matter", "ローカルネットワーク"],
     "privacy": [
       ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ブリッジがローカルで操作できない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
-      ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。"],
+      ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。"],
       ["署名付きアップデート", "ブリッジは、自分でビルドしたバージョンを許可しないかぎり、プロジェクトが署名したリリースだけをインストールします。問題のあるアップデートは自動で元に戻ります。"],
       ["統計は同意したときだけ", "ブリッジが匿名の利用統計を共有するのも、このサイトが訪問を記録するのも、同意した場合だけです。外部フォントは使いません。"]
     ],
@@ -902,7 +902,7 @@
     "feat_p": "小さなボード 1 枚が、エアコンのための Homebridge サーバーの代わりになります。設定はスマホだけで完了します。",
     "feats": [
       ["ブラウザーからインストール", "ボードをパソコンにつなぎ、このサイトからファームウェアをインストールします。Wi-Fi の設定も同時にブリッジへ渡せます。"],
-      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
+      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
       ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。"],
       ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。各機器のページでは、Apple「ホーム」（HomeKit）に一緒に表示するセンサーやスイッチも選べます。"],
       ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時に使えます。"],
@@ -940,8 +940,8 @@
       ["ダイキン", [
         ["Daikin Mobile Controller", "台湾ほか多くの地域", "ネットワーク内で直接", "Wi-Fi 内蔵機とダイキンの Wi-Fi アダプターは、ネットワーク内で直接応答します。セキュアな BRP072C アダプターには、ラベルにある 13 桁のキーが必要です。", ""],
         ["Daikin Online Controller、または BRP069A/B アダプターの Onecta", "ヨーロッパ", "ネットワーク内で直接", "これら以前のアダプターは、どのアプリで設定してもローカルのインターフェースを保っています。", ""],
-        ["BRP069C アダプターの Onecta", "ヨーロッパ、中東、アフリカ", "クラウドのアカウント", "エアコンと空気清浄機。このアダプターには、機器の状態を読んだり操作したりできるローカルのインターフェースがありません。ブリッジでは Daikin Onecta を選び、このアプリのメールアドレスとパスワードでサインインします。ブリッジはクラウド経由であることを表示します。Google、Apple、Facebook で作成したアカウントにはパスワードがないため使えません。ヒートポンプ式の温水暖房・給湯機（Altherma）と貯湯タンクは一覧に出ますが、追加できません。このアプリでエアコンや空気清浄機をお使いの方は、[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
-        ["SkyportHome（旧 Daikin One Home）", "北米", "ネットワークまたはクラウド", "2024 年ごろ以降の Wi-Fi 内蔵ルームエアコン（FTXV09AVJU9、FTXF18BVJU9 など）。まずブリッジで自宅のネットワークを検索してください。アダプターのファームウェアが 3_2_0 の機器を自宅のネットワーク内で直接操作している方がいるため、アカウントなしで使える可能性があります。見つからないときは「IP アドレスを入力」を試してください。それでも使えない場合は、ブリッジで Daikin SkyportHome を選び、このアプリのメールアドレスとパスワードでサインインします。このアプリで設定した Daikin One サーモスタットは一覧に出ますが、追加できません。このアプリでエアコンをお使いの方は、[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。", "", true],
+        ["BRP069C アダプターの Onecta", "ヨーロッパ、中東、アフリカ", "クラウドのアカウント", "エアコンと空気清浄機。このアダプターには、機器の状態を読んだり操作したりできるローカルのインターフェースがありません。ブリッジでは Daikin Onecta を選び、このアプリのメールアドレスとパスワードでサインインします。ブリッジはクラウド経由であることを表示します。Google、Apple、Facebook で作成したアカウントにはパスワードがないため使えません。ヒートポンプ式の温水暖房・給湯機（Altherma）と貯湯タンクは一覧に出ますが、追加できません。バージョン 1.0.2 以降と、PSRAM のあるボードが必要です。このアプリでエアコンや空気清浄機をお使いの方は、[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。", ""],
+        ["SkyportHome（旧 Daikin One Home）", "北米", "ネットワークまたはクラウド", "2024 年ごろ以降の Wi-Fi 内蔵ルームエアコン（FTXV09AVJU9、FTXF18BVJU9 など）。まずブリッジで自宅のネットワークを検索してください。アダプターのファームウェアが 3_2_0 の機器を自宅のネットワーク内で直接操作している方がいるため、アカウントなしで使える可能性があります。見つからないときは「IP アドレスを入力」を試してください。それでも使えない場合は、ブリッジで Daikin SkyportHome を選び、このアプリのメールアドレスとパスワードでサインインします。このアプリで設定した Daikin One サーモスタットは一覧に出ますが、追加できません。アカウントでのサインインには、バージョン 1.0.2 以降と PSRAM のあるボードが必要です。このアプリでエアコンをお使いの方は、[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。", ""],
         ["Daikin Comfort Control", "アメリカ", "一部の機種", "BRP072C42 アダプターは、ラベルにある 13 桁のキーで使えます。このアプリで設定した Wi-Fi 内蔵機（ATMOSPHERA など）はこのアプリのクラウド経由でしか操作できず、ブリッジはそのクラウドを使いません。", ""],
         ["Daikin Airbase、Daikin SkyFi", "オーストラリア", "ネットワーク内で直接", "AirBase（BRP15B61）または SkyFi アダプターのダクト式システム。SkyFi は IP アドレスとパスワードで追加します。アドレスが変わると、その機器は追加し直しになるため、ルーターで固定しておいてください。", ""]
       ]],
@@ -982,7 +982,7 @@
     "steps": [
       ["インストール", "ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。"],
       ["Wi-Fi に接続", "インストーラーで Wi-Fi を入力します。または、スマホで `KazeBridge32-XXXX` ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。"],
-      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。"],
+      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。"],
       ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。"]
     ],
     "steps_cta": "インストールページへ",
@@ -1002,7 +1002,7 @@
     "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。ブランドのアカウントは任意のメールアドレスとパスワードで、Dyson のコードは任意の 6 桁の数字でサインインできます。",
     "demo_reset": "最初からやり直す",
     "demo_frame": "KazeBridge32 設定ページのデモ",
-    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下", "ファミリールーム", "サンルーム", "ロフト", "書庫", "プレイルーム", "地下室"],
+    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下", "ファミリールーム", "サンルーム", "ロフト", "書庫", "プレイルーム", "地下室", "屋根裏", "ジム"],
     "demo_modes": [["連続除湿", "自動除湿", "衣類乾燥"], ["自動", "ターボ", "おやすみ"], ["標準", "リズム風", "おやすみ風"]],
     "demo_ssid": "自宅の Wi-Fi",
 

@@ -146,19 +146,27 @@
     // Through the cloud, as every one is until Enter IP Address. The account
     // has the first one's local password, so that one moves to the network.
     ['kumo:0000p000q000a001f', 16, 'climate', 'Comfort', true, noTemps(climate(true, 'heat', 20, 19, '2'), false)],
-    ['kumo:0000p000q000a002f', 17, 'climate', 'Comfort', true, noTemps(climate(false, 'cool', 25, 26, 'auto'), false)]
+    ['kumo:0000p000q000a002f', 17, 'climate', 'Comfort', true, noTemps(climate(false, 'cool', 25, 26, 'auto'), false)],
+    // The Onecta account also has a heat pump (air to water), the
+    // SkyportHome one a thermostat: listed, not supported.
+    ['onecta:020000a10021', 18, 'climate', 'Onecta', true, climate(false, 'heat', 21, 20, 'auto')],
+    ['onecta:020000a10022', 'Altherma', 'climate', 'Onecta', true, noTemps(climate(false, 'heat', 45, null, 'auto'), true), 'unsupported_type'],
+    ['skyporthome:020000a10023', 19, 'climate', 'SkyportHome', true, humid(climate(true, 'cool', 24, 25.5, '3'), 52)],
+    ['skyporthome:000000000000400080000000000000a2', 'One+', 'climate', 'SkyportHome', true, noTemps(climate(false, 'cool', 24, null, 'auto'), true), 'unsupported_type']
   ];
   var PROBE_ONLY = {'melec:020000b30002': true};
   var KUMO_LOCAL = 'kumo:0000p000q000a001f';
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
     mhi: 'Mitsubishi Heavy Industries', echonet: 'ECHONET Lite', airmon: 'AIRMON', dyson: 'Dyson',
     melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric', comfortcloud: 'Panasonic Comfort Cloud',
-    aircloud: 'Hitachi airCloud Go', kumo: 'Mitsubishi Electric US/Canada'};
+    aircloud: 'Hitachi airCloud Go', kumo: 'Mitsubishi Electric US/Canada', onecta: 'Daikin Onecta',
+    skyporthome: 'Daikin SkyportHome'};
   // What a brand's sign-in needs beside a plain email address and password.
   var ACCT = {
     dyson: {code: true, token: true, regions: DYSON_REGIONS}, melectw: {label: 'email_phone', cloud: true},
     hitachi: {cloud: true}, exosite: {cloud: true}, airmon: {cloud: true}, comfortcloud: {cloud: true, token: true},
-    aircloud: {label: 'email_phone', cloud: true, token: true}, kumo: {regions: ['US', 'CA']}
+    aircloud: {label: 'email_phone', cloud: true, token: true}, kumo: {regions: ['US', 'CA']},
+    onecta: {cloud: true}, skyporthome: {cloud: true}
   };
   function nameOf(d) {
     return typeof d[1] === 'string' ? d[1] : L.names[d[1]] || BRAND[d[0].split(':')[0]];
@@ -189,7 +197,8 @@
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
         exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null},
         melectw: {state: 'none', user: null}, melec: {state: 'none', user: null}, comfortcloud: {state: 'none', user: null},
-        aircloud: {state: 'none', user: null}, kumo: {state: 'none', user: null}},
+        aircloud: {state: 'none', user: null}, kumo: {state: 'none', user: null}, onecta: {state: 'none', user: null},
+        skyporthome: {state: 'none', user: null}},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null},
       fw: {version: VERSION, previous: null, slot: 'ota_0', channel: 'stable', ota: {phase: 'idle', pct: null, error: null, version: null}}
@@ -228,7 +237,7 @@
       supported: true, reason: null, health: 'online', last_ok: now() - 3000 - n * 2500, errors_today: 0, state: clone(d[5]),
       ip: w[2], mac: w[1] ? null : macOf(i),
       // ECHONET Lite has no property for a firmware version.
-      firmware: integ === 'echonet' ? null : ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
+      firmware: integ === 'echonet' ? null : integ === 'onecta' ? '2.6.2' : integ === 'skyporthome' ? '3.2.0' : ['3.12.3', '1.14.48', '3.3.6'][i % 3], resp_ms: 140 + n * 40,
       mqtt_topic: mqttTopic() + '/' + slug(name, d[0])
     };
   }
@@ -309,7 +318,7 @@
   }
 
   function info() {
-    var ints = [['daikin', true], ['panasonic', false], ['comfortcloud', false], ['hitachi', false], ['aircloud', false],
+    var ints = [['daikin', true], ['onecta', false], ['skyporthome', false], ['panasonic', false], ['comfortcloud', false], ['hitachi', false], ['aircloud', false],
       ['exosite', false], ['mhi', true], ['echonet', true], ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true],
       ['kumo', true]].map(function (g) {
       var a = B.accounts[g[0]], x = ACCT[g[0]] || {}, n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
