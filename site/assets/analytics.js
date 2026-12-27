@@ -12,6 +12,7 @@
   const KEY = 'kb-analytics';
   let answer = null; // 'granted', 'denied' or null
   let loaded = false;
+  let viewed = false; // this page's view has been reported
   try { answer = localStorage.getItem(KEY); } catch (e) { /* storage blocked: asked on every page */ }
 
   function remember(value) {
@@ -34,19 +35,22 @@
         analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
       });
       // Cookies for this host alone, not for every site on the domain, so that
-      // stop() can delete them. gtag.js takes this only before 'js'; after it,
-      // or among config's values, it goes unnoticed.
-      window.gtag('set', { cookie_domain: own.host });
-      window.gtag('js', new Date());
-      window.gtag('config', ID, {
-        site_lang: own.lang, page_type: own.page, allow_google_signals: false, allow_ad_personalization_signals: false,
+      // stop() can delete them. gtag.js takes settings only before 'js'; after
+      // it, or among config's values, they go unnoticed. So do the language
+      // and the kind of page, which therefore go with every event by name.
+      window.gtag('set', {
+        cookie_domain: own.host, allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: false,
       });
+      window.gtag('js', new Date());
+      window.gtag('config', ID);
       const s = document.createElement('script');
       s.async = true;
       s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
       document.head.append(s);
     }
-    window.kbTrack = (name, params) => window.gtag('event', name, params || {});
+    window.kbTrack = (name, params) => window.gtag('event', name, { site_lang: own.lang, page_type: own.page, ...params });
+    if (!viewed) window.kbTrack('page_view');
+    viewed = true;
   }
 
   // A changed mind: what is loaded stops sending, and its cookies go.
