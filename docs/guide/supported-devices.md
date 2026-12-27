@@ -31,7 +31,7 @@ A Daikin unit that works only through Daikin's cloud still appears in the list, 
 | [エオリア アプリ](https://apps.apple.com/jp/app/id1261216665) (Eolia) | Japan | On your network, untested | Room air conditioners with built-in wireless LAN, or with a CF-TA9, CF-TA10 or CF-TA11 adapter, through [ECHONET Lite](#echonet-lite-japan); new in 0.9.0 |
 | Panasonic's other apps | Japan and other regions | No | Other cloud services and modules, which the bridge doesn't speak |
 
-**Panasonic IoT TW.** Sign in on the bridge under **Panasonic** with the app's account, on the Devices step of setup or under Accounts on the Status page. The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. Every device on the account is listed, including washers and other appliances it can't control.
+**Panasonic IoT TW.** Sign in on the bridge under **Panasonic** with the app's account, on the Devices step of setup or under Settings (on the Status page before 1.0.2). The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. Every device on the account is listed, including washers and other appliances it can't control.
 
 Signing the bridge in with the same account as your phone may sign the phone's app out. A second account that your main account shares its devices with avoids that.
 

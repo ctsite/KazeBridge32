@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Settings pages (docs/settings-page.md): admin password, Status, unit
-// detail, Name & Network, Bridge information, Logs, MQTT and Firmware with the settings
-// backup.
+// detail, Settings with Name & Network, Bridge information and Firmware
+// under it, Logs and MQTT.
 
 // ---- admin password ------------------------------------------------------------
 
@@ -222,19 +222,37 @@ V.status = function () {
     T(S.wsUp ? 'live' : 'notLive') + '</span></div>';
   if (!b) return h + card(skel(t('loading'), 3), 't0');
   h += (none ? card('<div class="hero">' + kindIcon(allAc ? 'climate' : 'fan', 40) + '</div><h2>' + T('noUnits') + '</h2><p class="lead">' + T('noUnitsLead') + '</p>' +
-    btn(t('addDevices'), 'nav', {v: '#add'}), 't0 empty') : card(us.map(unitRow).join(''), 't0')) + accountRows();
-  var plats = (S.info.platforms || []).length > 1, other = b.platform === 'matter' ? 'homekit' : 'matter';
-  h += hd(t('bridgeHd')) + card(row(t('bk.fw'), b.version) + row(t('bk.up'), dur(b.uptime_s + since(b.rx))) +
+    btn(t('addDevices'), 'nav', {v: '#add'}), 't0 empty') : card(us.map(unitRow).join(''), 't0'));
+  // How the bridge does, to read: what can be changed is on Settings.
+  return h + hd(t('bridgeHd')) + card(row(t('bk.plat'), platText(b.platform, b.controllers)) + row(t('bk.mqtt'), te('mq.', b.mqtt || 'off')) +
     row(t('bk.rssi'), rssiText(b.rssi, lvlOf(b.rssi))) + row(t('bk.heap'), t('heapV', {v: kb(b.heap_free), p: Math.floor(b.heap_free * 100 / b.heap_total), m: kb(b.heap_min)})) +
-    row(t('bk.plat'), platText(b.platform, b.controllers)) + row(t('bk.mqtt'), te('mq.', b.mqtt || 'off')) +
-    (b.platform ? link(t('pairCode'), 'nav', '#pairing') : '') +
-    (plats && b.platform ? link(t('switchTo', {to: t('pn.' + other)}), 'platAsk') : '') +
-    link(t('netTitle'), 'nav', '#net') + link(t('infoLink'), 'nav', '#info'), 't0');
-  return h + (adm() === 'set' ? btn(t('signOut'), 'logout', {cls: 'b3 mt'}) : '');
+    row(t('bk.up'), dur(b.uptime_s + since(b.rx))), 't0');
+};
+
+// ---- Settings ----------------------------------------------------------------
+
+// The number of controllers, and the units a switch of platform concerns.
+ENTER.settings = ENTER.status;
+POLL.settings = POLL.status;
+// What is set once: rows that lead to a page or ask first, never a form.
+// The groups of a fixed length come first, so the accounts, however many,
+// push nothing down but the backup and what restarts or erases the bridge.
+V.settings = function () {
+  var i = S.info, p = i.platform, b = S.bridge || {}, pw = adm() === 'set';
+  var h = '<h1 class="big">' + T('tab.settings') + '</h1>' + hd(t('bridgeHd')) +
+    card(navRow('fw', t('fwTitle'), '#fw', '', '', i.version) +
+      navRow('wifi', t('netTitle'), '#net', pw ? join([i.hostname, i.wifi_ssid]) : t('noPwRow'), pw ? '' : 'warn') + navRow('info', t('infoLink'), '#info'), 't0');
+  if (p) {
+    h += hd(t('homeHd')) + card(navRow(p === 'matter' ? 'matter' : 'home', t('pairCode'), '#pairing', platText(p, b.controllers)) +
+      ((i.platforms || []).length > 1 ? link(t('switchTo', {to: t('pn.' + (p === 'matter' ? 'homekit' : 'matter'))}), 'platAsk') : ''), 't0');
+  }
+  h += accountRows() + hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
+  if (S.rsrBad) h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' + T('rsrBad') + '</span></div>';
+  return h + card(link(t('rstBtn'), 'restartAsk') + (pw ? link(t('signOut'), 'logout') : '')) + card(link(t('erBtn'), 'erAsk', null, 'bd'));
 };
 
 A.platAsk = function () {
-  var from = S.bridge.platform, to = from === 'matter' ? 'homekit' : 'matter';
+  var from = S.info.platform, to = from === 'matter' ? 'homekit' : 'matter';
   // Devices the other platform has no place for say so before the switch.
   var hid = (S.units || []).filter(function (u) { return u.supported !== false && platHides(u.kind, to); });
   ask(t('switchTitle', {to: t('pn.' + to)}), t('switchLead', {to: t('pn.' + to), from: t('pn.' + from), app: t('pa.' + from), name: bridgeName()}) +
@@ -258,7 +276,7 @@ function loadUnit(id) {
   return api('GET', '/api/units/' + enc(id)).then(function (r) {
     if (S.scr !== 'unit' || S.arg !== id) return; // another screen by now
     if (r.ok) { S.ud = r.data; S.ud.rx = Date.now(); settle(S.ud); R(); }
-    else if (r.status === 404) { nav('#status'); return; }
+    else if (r.status === 404) { up('#status'); return; }
     // Only for Copy, so not with every poll.
     if (S.udbg && Date.now() - S.udbgAt < 60000) return;
     return api('GET', '/api/units/' + enc(id) + '/debug').then(function (d) {
@@ -584,7 +602,7 @@ A.removeGo = function () {
   S.busy.ask = true;
   api('DELETE', '/api/units/' + enc(S.ud.id)).then(function (r) {
     S.busy.ask = false;
-    if (r.ok) { S.sheet = null; nav('#status'); toast(t('removed')); } else fail(r);
+    if (r.ok) { S.sheet = null; up('#status'); toast(t('removed')); } else fail(r);
     R();
   });
 };
@@ -791,8 +809,7 @@ V.info = function () {
   var ints = (sv.integrations || []).map(function (g) { return row(g.brand, tn('nUnits', g.units || 0)); }).join('');
   h += grp(t('ig.svc'), row(t('bk.plat'), platText(sv.platform, sv.controllers)) + row(t('tab.mqtt'), te('mq.', mq.state || 'off')) +
     (mq.broker ? row(t('bi.broker'), mq.broker) + row('TLS', t(mq.tls ? 'onV' : 'offV')) + row(t('bi.client'), mq.client_id) : '') + ints);
-  return h + usSettings() + '<div class="ac">' + btn(copyLabel('info', T('copyInfo')), 'copyInfo', {cls: 'b2 sm', html: 1}) +
-    btn(t('restart'), 'restartAsk', {cls: 'b3'}) + '</div>';
+  return h + usSettings() + '<div class="ac">' + btn(copyLabel('info', T('copyInfo')), 'copyInfo', {cls: 'b2 sm', html: 1}) + '</div>';
 };
 A.copyInfo = function () {
   if (S.bdbg) return copyText(S.bdbg, 'info');
@@ -807,7 +824,7 @@ A.restartGo = function () {
   api('POST', '/api/restart').then(function (r) {
     S.busy.ask = false;
     // From setup's pair, setup continues where it was.
-    if (r.ok) waitRestart(t('waitRestart'), S.scr === 'pair' ? '' : '#info'); else fail(r);
+    if (r.ok) waitRestart(t('waitRestart'), S.scr === 'pair' ? '' : S.scr === 'pairing' ? '#pairing' : '#settings'); else fail(r);
     R();
   });
 };
@@ -1064,7 +1081,7 @@ function loadFw() {
     S.fw = r.data;
   });
 }
-// The tab shows what the chosen channel offers, its notes included, so it
+// The page shows what the chosen channel offers, its notes included, so it
 // asks the channel on arrival unless it asked a little while ago: each ask
 // costs the bridge a TLS connection.
 // After an install or upload too, once the bridge is idle again.
@@ -1163,14 +1180,8 @@ V.fw = function () {
     h += '<div class="ac"><div class="upl">' + btn(t('fwUpload'), 'fwPick', {cls: 'b2 sm'}) +
       '<button type="button" class="ib" data-a="fwHelp" aria-label="' + T('fwHelpTitle') + '">' + ic('info', 24) + '</button></div></div>';
   }
-  h += fwOnly(f, busy);
-
-  // Settings backup
-  h += hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
-  if (S.rsrBad) h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' + T('rsrBad') + '</span></div>';
   // The hotspot has no internet to follow a link with.
-  if (S.info.via === 'home') h += support();
-  return h + card(link(t('erBtn'), 'erAsk', null, 'bd'));
+  return h + fwOnly(f, busy) + (S.info.via === 'home' ? support() : '');
 };
 // Which file to upload: the one of this bridge's build, named as every
 // release names it, with where to get it and what else is safe to know.

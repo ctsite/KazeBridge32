@@ -4,7 +4,7 @@
     "tile_status": {"key": "to.cool", "args": {"t": 26}},
     "tile_now": {"key": "roomV", "args": {"t": 28}},
     "plats": ["optHome", "optMatter"],
-    "demo_ui": ["tab.status", "tab.logs", "tab.mqtt", "tab.fw", "infoLink", "acctMore"],
+    "demo_ui": ["tab.status", "tab.logs", "tab.mqtt", "fwTitle", "infoLink", "acctMore"],
     "beta": "ch.beta"
   },
   "en": {

@@ -73,7 +73,7 @@ jobs:
             --base-url "${base}firmware/"
           echo "STABLE_TAG=$tag" >> "$GITHUB_ENV"
           # The demo's pretend bridge runs the release before, so that its
-          # Firmware tab offers this one, with its notes, as an update.
+          # Firmware page offers this one, with its notes, as an update.
           prev=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
                    --jq '[.[] | select((.prerelease or .draft) | not) | .tag_name] | .[1] // empty')
           if [ -n "$prev" ]; then

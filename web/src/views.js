@@ -34,6 +34,9 @@ var ICONS = {
   st: [24, 2, '<path d="M3 12h4l3-7 4 14 3-7h4"/>'],
   logs: [24, 2, '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'],
   mqtt: [24, 2, '<path d="M4 18a14 14 0 0 1 14-14M4 12a8 8 0 0 1 8-8M4 6a2 2 0 0 1 2-2M20 6a14 14 0 0 1-14 14M20 12a8 8 0 0 1-8 8M20 18a2 2 0 0 1-2 2"/>'],
+  // The Settings tab, as in the sibling projects: two sliders.
+  set: [24, 2, '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>'],
+  wifi: [24, 2.2, '<path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10 16.4a3 3 0 0 1 4 0M12 19.6h.01"/>'],
   fw: [24, 2, '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>'],
   eye: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/>'],
   eyeOff: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/><path d="M3 19 19 3"/>'],
@@ -125,6 +128,12 @@ function support() {
     return '<a class="b" href="' + s[1] + '" target="_blank" rel="noopener"><svg viewBox="' + s[2] + '" fill="none" aria-hidden="true">' + s[3] + '</svg>' + T(s[0]) + '</a>';
   }).join('') + '</div><p class="note">' + T('supNote') + '</p>';
 }
+// A row that leads to a page: its mark, its name with what is worth knowing
+// under it (sub, coloured by cls), and a short value at the right.
+function navRow(icon, name, hash, sub, cls, val) {
+  return '<button type="button" class="r" data-a="nav" data-v="' + hash + '"><span class="mg">' + ic(icon, 22) + '</span><span class="tx"><span class="t1">' + esc(name) + '</span>' +
+    (sub ? '<span class="t2' + (cls ? ' ' + cls : '') + '">' + esc(sub) + '</span>' : '') + '</span>' + (val ? '<span class="v">' + esc(val) + '</span>' : '') + CHEV + '</button>';
+}
 // A tappable row that opens something.
 function link(label, act, v, cls, icon) {
   return '<button' + attrs({type: 'button', 'class': 'r lnk' + (cls ? ' ' + cls : ''), 'data-a': act, 'data-v': v}) + '>' +
@@ -184,9 +193,9 @@ function errLine(msg) { return msg ? '<p class="fe" role="alert">' + esc(msg) + 
 // a bar captioned with the step's name. Only in setup mode.
 var STEP = {wifi: 1, pw: 1, connecting: 1, error: 1, joined: 1, protect: 2, login: 2, name: 3, choose: 3, discover: 4, pair: 5};
 var BACK = {wifi: 'welcome', pw: 'wifi', error: 'pw', choose: 'name', discover: 'choose', pair: 'discover',
-  unit: '#status', net: '#status', info: '#status', add: '#status', pairing: '#status', setpw: '#status'};
-var TABS = [['status', 'st'], ['logs', 'logs'], ['mqtt', 'mqtt'], ['fw', 'fw']];
-var TAB_OF = {status: 'status', unit: 'status', net: 'status', info: 'status', add: 'status', pairing: 'status', logs: 'logs', mqtt: 'mqtt', fw: 'fw'};
+  unit: '#status', add: '#status', setpw: '#status', fw: '#settings', net: '#settings', info: '#settings', pairing: '#settings'};
+var TABS = [['status', 'st'], ['mqtt', 'mqtt'], ['settings', 'set'], ['logs', 'logs']];
+var TAB_OF = {status: 'status', unit: 'status', add: 'status', mqtt: 'mqtt', settings: 'settings', fw: 'settings', net: 'settings', info: 'settings', pairing: 'settings', logs: 'logs'};
 var SHEETS = {};
 
 function view() {

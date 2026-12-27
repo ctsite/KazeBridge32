@@ -4,7 +4,7 @@
 // the DOM event wiring.
 
 // Settings screens reachable through the hash (#status, #unit/<id>, ...).
-var SET = {status: 1, unit: 1, net: 1, info: 1, logs: 1, mqtt: 1, fw: 1, add: 1, pairing: 1};
+var SET = {status: 1, unit: 1, add: 1, mqtt: 1, settings: 1, fw: 1, net: 1, info: 1, pairing: 1, logs: 1};
 
 V.boot = function () { return wait(t('loading')); };
 V.offline = function () {
@@ -105,10 +105,25 @@ function hashRoute() {
   go(s, arg);
   usAuto();
 }
+// The page nav() was called on, until the browser has moved to the next.
+var navFrom = '';
 function nav(h) {
-  if (location.hash === h) hashRoute(); else location.hash = h;
+  if (location.hash === h) { hashRoute(); return; }
+  navFrom = location.hash || '#status';
+  location.hash = h;
+}
+// Back to a page: through the browser's own history when that page came
+// right before, so that the browser's Back doesn't lead into the one just
+// left. Else it takes this one's place.
+function up(h) {
+  var st = history.state;
+  if (location.hash === h) hashRoute();
+  else if (st && st.from === h) history.back();
+  else location.replace(h);
 }
 window.addEventListener('hashchange', function () {
+  if (navFrom) history.replaceState({from: navFrom}, '');
+  navFrom = '';
   if (S.info.mode === 'normal' && S.info.logged_in && !S.wait && S.scr !== 'erased') hashRoute();
 });
 
@@ -120,7 +135,7 @@ A.back = function () {
   var b = S.chg && S.scr === 'wifi' ? '#net' : S.scr === 'setpw' && location.hash ? location.hash : BACK[S.scr];
   if (b === 'choose' && onePlat()) b = 'name';
   if (!b) return;
-  if (b.charAt(0) === '#') nav(b);
+  if (b.charAt(0) === '#') up(b);
   else if (b === 'pw' && !S.secure) go('wifi');
   else go(b);
 };

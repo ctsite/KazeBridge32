@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto'];
+const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -27,7 +27,9 @@ function load(routes) {
     console, Promise, Date, JSON, Math, Intl, encodeURIComponent, calls,
     setTimeout: (f, ms) => (ms > 3000 ? timers.push(f) && 0 : setTimeout(f, 0)), clearTimeout: () => {},
     navigator: {languages: ['en-US'], language: 'en-US'},
-    location: {hash: '', href: 'http://bridge/', host: 'bridge', protocol: 'http:', hostname: 'bridge', reload: () => calls.push(['reload'])},
+    location: {hash: '', href: 'http://bridge/', host: 'bridge', protocol: 'http:', hostname: 'bridge', reload: () => calls.push(['reload']),
+      replace: (h) => { calls.push(['replace', h]); box.location.hash = h; }},
+    history: {state: null, replaceState: (st) => { box.history.state = st; }, back: () => calls.push(['back'])},
     localStorage: {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; }},
     document: {title: '', documentElement: {}, getElementById: () => null, addEventListener: () => {}},
     fetch: (url, init) => {
@@ -43,13 +45,14 @@ function load(routes) {
   // Live updates that open when the test says so.
   box.sockets = [];
   box.WebSocket = function () { box.sockets.push(this); this.close = () => { this.closed = true; }; };
-  box.addEventListener = () => {};
+  box.heard = {};
+  box.addEventListener = (k, f) => { box.heard[k] = f; };
   box.window = box;
   box.requestAnimationFrame = () => 1; // drawing is asked for by the tests
   vm.runInNewContext(js.replace(end, 'window.T_ = {' + NAMES.map((n) => n + ':' + n).join(',') + '};})();'), box);
   // What start() sets up before the first screen.
   Object.assign(box.T_.S, {v: {}, show: {}, sel: {}, wifi: {}, disc: {candidates: []}});
-  return Object.assign({calls, timers, document: box.document, location: box.location, sockets: box.sockets}, box.T_);
+  return Object.assign({calls, timers, document: box.document, location: box.location, history: box.history, heard: box.heard, sockets: box.sockets}, box.T_);
 }
 
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
@@ -143,11 +146,11 @@ async function signInAgain() {
     h = p.SHEETS.acct(p.S.sheet);
     ok(/id="acc"/.test(h), `account ${state}: the emailed code can be entered`);
   }
-  // Opened from Status, a connected account offers both.
+  // Opened from Settings, a connected account offers both.
   const inf = info({state: 'connected', user: 'user@example.com', region: 'TW', units: 1});
   const p = load({'GET /api/info': inf});
   p.S.info = inf;
-  p.S.scr = 'status';
+  p.S.scr = 'settings';
   p.A.acct('dyson', {getAttribute: () => null});
   let h = p.SHEETS.acct(p.S.sheet);
   ok(buttons(h).includes('acctOutAsk') && buttons(h).includes('acctRe'), 'a connected account that keeps no password offers a new sign-in and sign-out');
@@ -583,8 +586,8 @@ async function lateAnswers() {
   ok(p.S.scr === 'status' && p.S.toast && !p.calls.some((c) => /platform/.test(c[0])), 'leaving Add Devices early stays out of setup');
 }
 
-// The bridge's settings have a page of their own: Bridge Information only
-// says how the bridge is, but for the usage statistics' switch.
+// The bridge's own settings have a page: Bridge Information only says how
+// the bridge is, but for the usage statistics' switch.
 async function ownPage() {
   const net = {hostname: 'Hall', default_hostname: 'kazebridge32-test', ipv4: {mode: 'static', ip: '192.0.2.30', netmask: '255.255.255.0', gateway: '192.0.2.1', dns: ''},
     current: {ip: '192.0.2.30', netmask: '255.255.255.0', gateway: '192.0.2.1', dns: '192.0.2.1'}};
@@ -594,8 +597,6 @@ async function ownPage() {
     'PUT /api/network': net, 'POST /api/restart': {}});
   p.S.info = Object.assign(info(), {admin: 'set', hostname: 'Hall.local', via: 'home', usage: {share: true, seen: true}});
   p.S.bridge = {platform: 'homekit', heap_free: 1, heap_min: 1, heap_total: 2, uptime_s: 1};
-  const st = p.V.status(), to = (h) => st.indexOf('data-v="' + h + '"');
-  ok(to('#net') > 0 && to('#info') > to('#net'), 'Status leads to the settings, then to the information');
   p.S.scr = 'net';
   p.ENTER.net();
   ok(p.V.net().includes('class="r sk"'), 'a page still loading shows its shape');
@@ -613,9 +614,8 @@ async function ownPage() {
   await settle();
   ok(p.S.v.hn === 'Attic', 'the live signal leaves a name being typed alone');
   h = p.V.info();
-  ok(!set.some((x) => h.includes(x)) && h.includes('id="us-sw"') && h.includes('data-a="restartAsk"'), 'Bridge Information sets none of them');
+  ok(!set.some((x) => h.includes(x)) && h.includes('id="us-sw"') && !h.includes('data-a="restartAsk"'), 'Bridge Information sets none of them');
   ok(h.indexOf(p.T('ig.svc')) < h.indexOf('id="us-sw"'), 'and what there is to read comes first');
-  ok(p.view().includes('data-a="back"') && /data-v="#status" aria-current="page"/.test(p.view()), 'the page is under Status');
   p.location.hash = '#net';
   p.A.chgNet();
   ok(p.S.scr === 'wifi' && p.view().includes('data-a="back"'), 'Change Network opens the networks');
@@ -628,11 +628,94 @@ async function ownPage() {
   p.A.ipGo();
   await settle();
   ok(p.S.wait && p.S.wait.then === '#net' && p.S.wait.url === 'http://192.0.2.31', 'a new address opens it there');
-  p.S.wait = null;
-  p.S.scr = 'info';
-  p.A.restartGo();
-  await settle();
-  ok(p.S.wait && p.S.wait.then === '#info', 'a restart comes back to Bridge Information');
+  for (const [scr, then] of [['settings', '#settings'], ['pairing', '#pairing'], ['pair', '']]) {
+    p.S.wait = null;
+    p.S.scr = scr;
+    p.A.restartGo();
+    await settle();
+    ok(p.S.wait && p.S.wait.then === then, 'a restart asked for on ' + scr + ' comes back there');
+  }
+}
+
+// Four tabs, and everything there is to set up under Settings.
+function settingsTab() {
+  const at = (o, dyson) => {
+    const p = load({});
+    p.S.info = Object.assign(info(dyson), {admin: 'set', hostname: 'Hall.local', wifi_ssid: 'Home', version: '1.2.3', via: 'home'}, o);
+    p.S.bridge = {platform: p.S.info.platform, controllers: 2, heap_free: 1, heap_min: 1, heap_total: 2, uptime_s: 1};
+    p.S.scr = 'settings';
+    return p;
+  };
+  const order = (h, l) => l.map((x) => h.indexOf(x)), rises = (a) => a.every((x, i) => x > (i ? a[i - 1] : 0));
+  let p = at({}, {state: 'connected', user: 'user@example.com'}), h = p.V.settings();
+  const want = ['data-v="#fw"', 'data-v="#net"', 'data-v="#info"', 'data-v="#pairing"', 'data-a="platAsk"', 'data-a="acct" data-v="dyson"', 'data-a="acctPick"',
+    'data-a="bkAsk"', 'data-a="rsrPick"', 'data-a="restartAsk"', 'data-a="logout"', 'data-a="erAsk"'];
+  ok(rises(order(h, want)), 'Settings has all of it, in order: ' + order(h, want));
+  ok(h.includes('1.2.3') && h.includes('Hall.local') && h.includes(p.Tn('platMt', 2)), 'with the version, the name and the controllers');
+  ok(!/<input|<select|role="switch"/.test(h), 'and is a list, not a form');
+  ok(rises(order(p.view().slice(p.view().indexOf('<nav')), ['#status', '#mqtt', '#settings', '#logs'].map((x) => 'data-v="' + x + '"'))), 'the tabs are Status, MQTT, Settings, Logs');
+  const st = p.V.status();
+  ok(!want.some((x) => st.includes(x)), 'Status shows none of it: ' + want.filter((x) => st.includes(x)));
+  for (const s of ['fw', 'net', 'info', 'pairing']) {
+    p.S.scr = s;
+    const v = p.view();
+    ok(v.includes('data-a="back"') && /data-v="#settings" aria-current="page"/.test(v), s + ' is a page under Settings');
+  }
+  p.S.scr = 'fw';
+  p.S.fw = {version: '1.2.3', channel: 'stable', channels: ['stable'], ota: {phase: 'idle'}};
+  ok(!/data-a="(bkAsk|rsrPick|erAsk)"/.test(p.V.fw()) && p.V.fw().includes('id="fw-only"'), 'Firmware is about firmware');
+  p.S.scr = 'pairing';
+  p.S.pairing = {platform: 'matter', code: '1'};
+  ok(p.V.pairing().includes('>' + p.T('pairCode') + '</h1>'), 'Pairing Code has the title of its row');
+  p.S.scr = 'pair';
+  ok(p.V.pair().includes('>' + p.T('pairTitleMt') + '</h1>'), 'setup says what the code is for');
+
+  h = at({admin: 'declined'}).V.settings();
+  ok(h.includes(p.T('noPwRow')) && !h.includes('data-a="logout"'), 'without a password it says so and has nothing to sign out of');
+  h = at({platform: null, platforms: ['homekit']}).V.settings();
+  ok(!h.includes('#pairing') && !h.includes('platAsk'), 'no code before a platform is chosen');
+  h = at({platform: 'homekit', platforms: ['homekit'], integrations: [BRANDS[0]]}).V.settings();
+  ok(h.includes('#pairing') && !h.includes('platAsk') && !h.includes(p.T('acctHd')), 'one platform has no other, and brands without accounts no heading');
+
+  // What needs the person is on Status: one account opens there, several
+  // lead to their rows.
+  p = at({}, {state: 'error', user: 'user@example.com'});
+  ok(/data-a="acct" data-v="dyson"/.test(p.V.status()), 'an account to sign in to again opens from Status');
+  p.S.info.integrations[1].account.state = 'error';
+  h = p.V.status();
+  ok((h.match(/class="alert w"/g) || []).length === 1 && /class="alert w" data-a="nav" data-v="#settings"/.test(h), 'two are one line that leads to Settings');
+}
+
+// Back shares the browser's history: it never leaves the page behind for
+// the browser's own Back to open again.
+function backs() {
+  const p = load({});
+  const go = (hash) => { p.location.hash = hash; p.heard.hashchange(); };
+  p.S.info = Object.assign(info(), {admin: 'set'});
+  p.S.scr = 'settings';
+  p.location.hash = '#settings';
+  p.A.nav('#fw');
+  p.heard.hashchange();
+  ok(p.S.scr === 'fw' && p.history.state && p.history.state.from === '#settings', 'a page knows the one it was opened from');
+  p.A.back();
+  ok(p.calls.some((c) => c[0] === 'back') && !p.calls.some((c) => c[0] === 'replace'), 'Back goes back to it');
+  p.calls.length = 0;
+  p.history.state = null; // opened from a bookmark
+  go('#net');
+  p.A.back();
+  ok(p.location.hash === '#settings' && p.calls.some((c) => c[0] === 'replace') && !p.calls.some((c) => c[0] === 'back'), 'a page opened by its address makes way for the one above it');
+  p.history.state = {from: '#logs'};
+  go('#info');
+  p.A.back();
+  ok(p.location.hash === '#settings', 'and so does one opened from another tab');
+  p.location.hash = '';
+  p.A.nav('#unit/daikin%3A1');
+  p.heard.hashchange();
+  ok(p.history.state.from === '#status', 'the address without a hash is Status');
+  for (const [hash, scr] of [['#fw', 'fw'], ['#net', 'net'], ['#info', 'info'], ['#pairing', 'pairing'], ['#mqtt', 'mqtt'], ['#logs', 'logs'], ['#settings', 'settings'], ['#other', 'status']]) {
+    go(hash);
+    ok(p.S.scr === scr, hash + ' opens ' + scr);
+  }
 }
 
 // The bridge's name keeps its capitals, and the address is the same without.
@@ -952,7 +1035,7 @@ function support() {
     p.S.info = Object.assign(info(), {via});
     const h = p.V.fw(), n = ['https://tasict.bobaboba.me', 'https://paypal.me/tasict'].filter((u) => h.includes('href="' + u + '" target="_blank" rel="noopener"')).length;
     ok(n === (via === 'home' ? 2 : 0) && h.includes(p.T('supHd')) === (via === 'home'), `${via}: ${n} sponsor links`);
-    ok(h.lastIndexOf('data-a="erAsk"') > h.lastIndexOf('paypal'), `${via}: Erase All Settings stays last`);
+    ok(via !== 'home' || h.indexOf('id="fw-only"') < h.indexOf('bobaboba'), 'after everything about firmware');
     // Each with its picture, drawn in the page and not read out.
     const pics = (h.match(/rel="noopener"><svg [^>]*aria-hidden="true">/g) || []).length;
     ok(pics === n && !/<img|url\(/.test(h), `${via}: ${pics} pictures on them, none loaded from elsewhere`);
@@ -977,6 +1060,8 @@ function support() {
   await taps();
   await lateAnswers();
   await ownPage();
+  settingsTab();
+  backs();
   await names();
   await titles();
   goingBack();

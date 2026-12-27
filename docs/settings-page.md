@@ -1,6 +1,6 @@
 # Settings pages
 
-After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Name & Network](#name--network)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **Logs**, **MQTT** and **Firmware**. Unit details, Name & Network and Bridge information open from Status.
+After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.local` on the home network, or at the name given to it ([Name & Network](#name--network)). `xxxx` is the bridge ID, which is also in the hotspot name and on the label. They use the same single HTML file as the [setup flow](setup-flow.md). Four tabs sit at the bottom: **Status**, **MQTT**, **Settings** and **Logs** (user's decision, 2026-12-27). Status shows how the units and the bridge are doing; unit details and Add Devices open from it. Settings has everything about the bridge that can be changed, on pages of their own: Firmware, Name & Network, Bridge Information and the pairing code.
 
 ## Admin password
 
@@ -15,7 +15,7 @@ After setup, the bridge serves its settings pages at `http://kazebridge32-xxxx.l
 
 Title "Status", with **Add** at its right. It opens **Add Devices**, which runs the same discovery as [setup](setup-flow.md#discover) and adds the chosen units without leaving the settings pages. It was the list's last row before 0.9.0, where a longer list pushed it off the screen (user's decision, 2026-12-24).
 
-An account the bridge can no longer sign in to puts an alert above the list: "Sign in to <brand> again: its devices reached through the cloud aren't answering." Tapping it opens the sign-in sheet.
+An account the bridge can no longer sign in to puts an alert above the list: "Sign in to <brand> again: its devices reached through the cloud aren't answering." Tapping it opens the sign-in sheet. Several such accounts are one alert, "<n> brand accounts need you to sign in again: …", which leads to their rows on [Settings](#settings), so that the units stay in sight.
 
 While nobody has answered whether the bridge may share [usage statistics](#usage-statistics), a card above the list says "Share usage statistics?" with a **Choose** button. It goes away with the answer.
 
@@ -30,32 +30,49 @@ A row has no switch (user's decision, 2026-12-24): a unit is controlled on its o
 
 While the list loads, it shows skeleton rows. With no units, a card says "No devices yet" with an **Add Devices** button, and the title has none.
 
-**Bridge**:
+**Bridge**, how the bridge is doing, to read only (user's decision, 2026-12-27; what can be changed is on [Settings](#settings), where the version stands too):
 
 | Row | Example |
 |---|---|
-| Firmware | `0.4.1` |
-| Uptime | 2 d 4 h 13 min |
-| Wi-Fi signal | -58 dBm, good |
-| Free memory | 180 KB (60%, lowest 141 KB) |
 | Platform | Apple Home, 2 controllers / Matter, 2 ecosystems |
 | MQTT | Connected / Connecting… / Off |
+| Wi-Fi signal | -58 dBm, good |
+| Free memory | 180 KB (60%, lowest 141 KB) |
+| Uptime | 2 d 4 h 13 min |
 
-**Accounts**, when the bridge runs an integration that signs in (never on a [reduced bridge](architecture.md#full-and-reduced-bridges)): one row per account in use, with its mark, "<brand> Account", and "Signed in as <user>", "Signing in…" or "Sign-in failed.", then one row for the rest, however many brands the image has (user's request, 2026-12-21): "Sign In to a Brand Account…" while none is signed in, "Sign In to Another Brand Account…" once one is (user's wording, 2026-12-21), which open the app picker ([discover](setup-flow.md#discover)); in an image with a single account brand, "Sign In to <brand>…". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, after which the sheet lists the account's devices to add, or sign out after a confirmation that says how many of its devices go with it: signing out removes the account's devices from the bridge, and so from the home app (with their rooms and automations there) and MQTT (user's decision, 2026-12-19).
+## Settings
 
-The section ends with links:
+Everything that is set up once and then left alone, in one list (user's decision, 2026-12-27; before that it was spread over Status, Bridge Information and a Firmware tab). Its rows lead to a page or ask first; nothing is typed or switched here. The groups whose length never changes come first, so that the accounts, however many there are, push only the last ones down.
 
-- **Pairing Code**: the current HomeKit setup code or Matter pairing code with its QR code, as on the setup [pair](setup-flow.md#pair) screen, for adding the bridge to a home app again.
-  - With Matter, an **Added To** group follows the QR code: one row per fabric, named after the ecosystem that added it (Apple Home; "Apple Devices (Matter Accessories)" for the iPhone's own; Google Home, Alexa, SmartThings, Home Assistant; otherwise "Matter App (Vendor XXXX)"), with the label it gave as a second line when that says something more, and a red **Remove** on each (user's request, 2026-12-18). Remove asks first: the bridge and its devices leave that app; remove "KazeBridge32 xxxx" there too; to add it again, use the code on this page. It then calls `DELETE /api/pairing/{id}` and shows "Pairing Removed". When the iPhone's own fabric is listed, a note says Apple Home adds the bridge twice, the two count as one ecosystem, and removing the bridge in the Home app leaves the second, to be removed here. The list follows the bridge: the page asks again every 5 seconds, so a pairing a home app removes disappears by itself. The vendor names are in the string tables (`vid.<vendor ID>`).
-  - Once a controller has paired, a red **Remove All Pairings…** row comes last (user's request, 2026-12-18, as Homebridge offers). It is for a home app that lost the bridge but left its pairing behind, such as the iPhone's own Matter pairing after the bridge was removed from Apple Home, which only an erase cleared before. It asks first: the bridge and its devices leave the home app ("every app it was added to" for Matter); remove "KazeBridge32 xxxx" there too, then add it again with the code on this page; with HomeKit the bridge also restarts. It then calls `DELETE /api/pairing`. Matter shows "Pairings Removed" and the code, with pairing open; HomeKit waits for the restart and comes back to the code. Devices, settings and the pairing code stay.
-- **Switch to Matter…** (or **Switch to Apple Home…**), see [Switching platform](#switching-platform).
-- **Name & Network**, the bridge's own settings: its name, IP address, Wi-Fi network, admin password and time zone.
-- **Bridge Information**, everything about the bridge for troubleshooting.
-- **Sign Out**, while the bridge has a password.
+**Bridge**:
+
+- **Firmware**, with the version running at the right: [Firmware](#firmware).
+- **Name & Network**, with the bridge's address and Wi-Fi network under it, or "No admin password" in amber while there is none: [Name & Network](#name--network).
+- **Bridge Information**: [Bridge information](#bridge-information).
+
+**Smart home**, once a platform is chosen:
+
+- **Pairing Code**, with the platform and the number of controllers under it: [Pairing code](#pairing-code).
+- **Switch to Matter…** (or **Switch to Apple Home…**), only when the image has both: [Switching platform](#switching-platform).
+
+**Brand accounts**, when the bridge runs an integration that signs in (never on a [reduced bridge](architecture.md#full-and-reduced-bridges)): one row per account in use, with its mark, the brand, and "Signed in as <user>", "Signing in…" or "Sign-in failed.", then one row for the rest, however many brands the image has (user's request, 2026-12-21): "Sign In to a Brand Account…" while none is signed in, "Sign In to Another Brand Account…" once one is (user's wording, 2026-12-21), which open the app picker ([discover](setup-flow.md#discover)); in an image with a single account brand, "Sign In to <brand>…". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, after which the sheet lists the account's devices to add, or sign out after a confirmation that says how many of its devices go with it: signing out removes the account's devices from the bridge, and so from the home app (with their rooms and automations there) and MQTT (user's decision, 2026-12-19).
+
+**Backup**: **Back Up Settings…** and **Restore Settings…**, see [Settings backup](#settings-backup).
+
+Then **Restart Bridge…**, which asks first, restarts the bridge and comes back here; the page waits for it, and after a minute without the bridge the wait adds what to check. It isn't red: nothing is lost. Under it **Sign Out**, while the bridge has a password. Last, on a card of its own and in red, **Erase All Settings…** ([Erase all settings](#erase-all-settings)).
+
+The four pages above have a Back arrow to Settings, and the Settings tab stays marked on them. Their addresses are the same as before (`#fw`, `#net`, `#info`, `#pairing`), so bookmarks go on working.
+
+## Pairing code
+
+The current HomeKit setup code or Matter pairing code with its QR code, as on the setup [pair](setup-flow.md#pair) screen, for adding the bridge to a home app again. The title is "Pairing Code", like the row that leads here; setup's says what the code is for.
+
+- With Matter, an **Added To** group follows the QR code: one row per fabric, named after the ecosystem that added it (Apple Home; "Apple Devices (Matter Accessories)" for the iPhone's own; Google Home, Alexa, SmartThings, Home Assistant; otherwise "Matter App (Vendor XXXX)"), with the label it gave as a second line when that says something more, and a red **Remove** on each (user's request, 2026-12-18). Remove asks first: the bridge and its devices leave that app; remove "KazeBridge32 xxxx" there too; to add it again, use the code on this page. It then calls `DELETE /api/pairing/{id}` and shows "Pairing Removed". When the iPhone's own fabric is listed, a note says Apple Home adds the bridge twice, the two count as one ecosystem, and removing the bridge in the Home app leaves the second, to be removed here. The list follows the bridge: the page asks again every 5 seconds, so a pairing a home app removes disappears by itself. The vendor names are in the string tables (`vid.<vendor ID>`).
+- Once a controller has paired, a red **Remove All Pairings…** row comes last (user's request, 2026-12-18, as Homebridge offers). It is for a home app that lost the bridge but left its pairing behind, such as the iPhone's own Matter pairing after the bridge was removed from Apple Home, which only an erase cleared before. It asks first: the bridge and its devices leave the home app ("every app it was added to" for Matter); remove "KazeBridge32 xxxx" there too, then add it again with the code on this page; with HomeKit the bridge also restarts. It then calls `DELETE /api/pairing`. Matter shows "Pairings Removed" and the code, with pairing open; HomeKit waits for the restart and comes back to the code. Devices, settings and the pairing code stay.
 
 ## Name & Network
 
-The bridge's own settings, on a page of their own (user's decision, 2026-12-27; before that they stood on top of Bridge Information). One card each, with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password and time zone. They are read once, when the page opens; only the Wi-Fi signal is live. Changing the network, or an address the page has to follow, comes back here.
+The bridge's own settings, on a page of their own under Settings (user's decision, 2026-12-27; before that they stood on top of Bridge Information). One card each, with its own "Save" button right under it where it has one: name, IP address, Wi-Fi, admin password and time zone. They are read once, when the page opens; only the Wi-Fi signal is live. Changing the network, or an address the page has to follow, comes back here.
 
 **Name.** The same field as in setup ([name](setup-flow.md#name)): the hostname, shown as `<name>.local`, 1 to 32 letters, digits and hyphens, with capitals kept as typed. "Reset to Default" puts back `kazebridge32-xxxx`. It changes only the hostname, at once for `.local` and at the next address renewal for the router; the hotspot, Apple Home, Matter and MQTT names keep the bridge ID. A page opened at the old `.local` name moves to the new one, where a bridge with a password asks to sign in again; when only capitals change, the address is the same and the page stays.
 
@@ -111,8 +128,6 @@ What a report holds, and when one is sent, is in [usage-statistics.md](usage-sta
 **Last restart reason.** Power on, reset button, firmware update, rollback, platform switch, watchdog, crash, or power supply too weak (brownout). The chip reports every deliberate restart only as a software restart, so the firmware records its own reason just before restarting and shows that.
 
 **Low-voltage restarts** (user's request, 2026-12-21). The chip tells a restart for low voltage (brownout) apart, but the last restart reason keeps only the latest start, and unsteady power also corrupts memory, so its crashes look like the firmware's. The bridge therefore counts low-voltage restarts since the power was last connected (a power-on start, which is when someone has moved or replugged it, starts over at zero) and keeps the time of the last one once the clock is known. While the count isn't zero, the Running group shows it, as "3 since the power was connected, last at …", with a warning under the group: the power dropped too low; plug the bridge into the computer's own USB port or a USB charger, or try another cable. Every start with a count logs it as a `boot` warning.
-
-**Restart Bridge**, after a confirmation, restarts the bridge; the page waits for it and starts over. After a minute without the bridge, the wait adds what to check. Neither is red: nothing is lost.
 
 **Copy Information** copies the page as English text for bug reports. The copy leaves out the Wi-Fi network name, the BSSID, the IP addresses, the MAC address and the MQTT broker's host, and keeps the bridge ID. It shows "Copied" briefly.
 
@@ -190,7 +205,7 @@ The card ends with a link to the project site, "News and guides on the website" 
 
 **Latest on <channel>** (user's request, 2026-12-21, for 0.6.0): under the card, what the chosen channel offers, always with that version's release notes:
 
-- The page asks the channel when the tab opens, unless it asked the same channel in the last 10 minutes, whenever another channel is chosen, and once the bridge is idle again after an install or upload. Each ask costs the bridge a TLS connection, so it doesn't ask on every visit. "Check Again" at the right of the heading asks again; it shows a spinner while the bridge asks, and the card shows skeleton lines.
+- The page asks the channel when it opens, unless it asked the same channel in the last 10 minutes, whenever another channel is chosen, and once the bridge is idle again after an install or upload. Each ask costs the bridge a TLS connection, so it doesn't ask on every visit. "Check Again" at the right of the heading asks again; it shows a spinner while the bridge asks, and the card shows skeleton lines.
 - The card shows the version in large type with a badge: **Newer**, **Running** (the version installed), **Older**, or **Not for this bridge** (newer, but the release has no file for this build). Below it the release notes as bullets, or "This version came without release notes."
 - A bridge that runs a version the project didn't build has another badge, **Official**, when the channel's version isn't newer, with the line "This bridge runs a version the project didn't build. You can go back to the official one at any time." and the button **Install Official X** ([firmware-update.md](firmware-update.md#going-back-to-an-official-version)). It asks once more like an update: "Install the official X?", with **Install**.
 - Otherwise only a newer version has a button, **Update to X**, at the bottom of the card. The others end with a line instead: "You're on the latest version.", "Older than the version running, so it isn't offered.", or "This release has no file for this bridge's build."
@@ -222,24 +237,24 @@ Rejected files produce an alert and change nothing:
 
 All end with "X is still running."
 
-**Support KazeBridge32.** Between the settings backup and Erase All Settings, two outlined buttons to the project's support pages, the same two as on the site (user's request, 2026-12-26), each with its picture before the text (user's request the same day, for 1.0.1): the site's cup of boba, and PayPal's mark on a pale tile, so that it can be seen on a dark page. They are the one place where the page shows another company's logo. Side by side where both fit on a line, otherwise one above the other. The pictures are drawn in the page, which loads nothing from elsewhere. They open in a new tab and carry nothing about the bridge. Not shown over the hotspot, which has no internet.
+**Support KazeBridge32.** At the end of the page, two outlined buttons to the project's support pages, the same two as on the site (user's request, 2026-12-26), each with its picture before the text (user's request the same day, for 1.0.1): the site's cup of boba, and PayPal's mark on a pale tile, so that it can be seen on a dark page. They are the one place where the page shows another company's logo. Side by side where both fit on a line, otherwise one above the other. The pictures are drawn in the page, which loads nothing from elsewhere. They open in a new tab and carry nothing about the bridge. Not shown over the hotspot, which has no internet.
 
 ## Settings backup
 
-Tasmota-style backup and restore, on the Firmware tab below the firmware actions.
+Tasmota-style backup and restore, on [Settings](#settings).
 
-- **Back Up Settings** asks for the admin password again (wrong attempts count toward the sign-in limit), then downloads `kazebridge32-<id>-<date>.json`. A bridge without a password downloads it at once. The file holds every settings document as stored, keys unknown to this version included ([architecture.md](architecture.md#compatibility-across-versions)). It also records the bridge ID and the firmware version that wrote it.
+- **Back Up Settings…** asks for the admin password again (wrong attempts count toward the sign-in limit), then downloads `kazebridge32-<id>-<date>.json`. A bridge without a password downloads it at once. The file holds every settings document as stored, keys unknown to this version included ([architecture.md](architecture.md#compatibility-across-versions)). It also records the bridge ID and the firmware version that wrote it.
 - **Secrets are included:** the Wi-Fi password, adapter keys, the MQTT password, cloud account sign-ins and the admin password hash. The file is plain JSON, so the button says so: "This file contains your Wi-Fi password and device keys. Keep it private." Access tokens are left out, because the bridge gets new ones by signing in.
 - **Not included:** the pairing codes in `fctry`, and the HomeKit pairings and Matter fabrics, which belong to the platform SDKs. Restoring onto the same bridge leaves its pairing alone. Restoring onto another bridge, or onto one that was erased, works like a fresh bridge: remove the old accessory from the home apps and pair again.
-- **Restore Settings** takes such a file and shows what it holds before changing anything: bridge ID, firmware version, network name, number of units, and whether it has an admin password. "Restore and Restart" replaces the settings and restarts the bridge. The admin password is then the one stored in the backup, and the page says so; a backup made without a password leaves the bridge without one, and the page warns about that.
+- **Restore Settings…** takes such a file and shows what it holds before changing anything: bridge ID, firmware version, network name, number of units, and whether it has an admin password. "Restore and Restart" replaces the settings and restarts the bridge. The admin password is then the one stored in the backup, and the page says so; a backup made without a password leaves the bridge without one, and the page warns about that.
   - A backup from another bridge is accepted, with a note that the bridge ID differs. Names follow this bridge's own ID: its name and static IP address are left out, so the two bridges don't share an address, and this bridge keeps its own.
   - A backup from a newer version is accepted. Keys this version doesn't know are stored and kept.
   - A backup from an older version gets the defaults for its missing keys.
-- A file that isn't a KazeBridge32 backup changes nothing: "This isn't a KazeBridge32 settings backup. Nothing was changed."
+- A file that isn't a KazeBridge32 backup changes nothing: "This isn't a KazeBridge32 settings backup. Nothing was changed.", under the two rows.
 
 ## Erase all settings
 
-Last on the Firmware tab, below the settings backup (user's request, 2026-12-17). **Erase All Settings…**, in red, returns the bridge to the state it was in right after installing: it forgets the Wi-Fi network, the admin password (or the choice to go without one), its name and IP address settings, the time zone and language, every device and account, MQTT, the platform choice, and the HomeKit pairings or Matter fabrics. The firmware stays, and so does the pairing code (`fctry`). Holding the bridge's button for 10 seconds is the lighter reset: it clears only the password and the IP address settings ([Admin password](#admin-password)).
+Last on [Settings](#settings) (user's request, 2026-12-17; on the Firmware tab before 1.0.2). **Erase All Settings…**, in red, returns the bridge to the state it was in right after installing: it forgets the Wi-Fi network, the admin password (or the choice to go without one), its name and IP address settings, the time zone and language, every device and account, MQTT, the platform choice, and the HomeKit pairings or Matter fabrics. The firmware stays, and so does the pairing code (`fctry`). Holding the bridge's button for 10 seconds is the lighter reset: it clears only the password and the IP address settings ([Admin password](#admin-password)).
 
 It asks three times before anything is erased:
 
@@ -251,4 +266,4 @@ A wrong password says so under the field and counts toward the sign-in limit. On
 
 ## Switching platform
 
-The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The page puts it on Status, in the Bridge section under the Platform row: "Switch to Matter…" asks first: the bridge restarts with the other platform; remove "KazeBridge32 xxxx" from the home app first, and pair again with the code shown afterwards; devices and settings are kept. When the other platform doesn't show some of the units, the question names them: "Matter doesn't support <names>: they will stay on the bridge, but not in the app." It then calls `PUT /api/platform`, waits for the restart and opens the pairing code. A platform the image doesn't carry is not offered.
+The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The page puts it on [Settings](#settings), under the pairing code: "Switch to Matter…" asks first: the bridge restarts with the other platform; remove "KazeBridge32 xxxx" from the home app first, and pair again with the code shown afterwards; devices and settings are kept. When the other platform doesn't show some of the units, the question names them: "Matter doesn't support <names>: they will stay on the bridge, but not in the app." It then calls `PUT /api/platform`, waits for the restart and opens the pairing code. A platform the image doesn't carry is not offered.

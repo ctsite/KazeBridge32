@@ -25,7 +25,7 @@ The user's rule: one integration for several protocols when that works, separate
 | Add Devices | "Devices on a brand account" → picker row "Mitsubishi Electric Taiwan · 三菱電機空調" | "Enter IP Address" → brand Mitsubishi Electric, or the picker row "Mitsubishi Electric · MELCloud Home" |
 | Unit ID | `melectw:<device id>`, the cloud's id in lower case (the API gives no MAC); one too long for `KB_ID_LEN` (48) is cut and ends in a hash of the whole | `melec:<mac>`, the adapter MAC as 12 lowercase hex digits, for both paths; a cloud unit whose identifier isn't 12 hex digits takes `melec:<cloud id>` (a UUID, 42 characters; Matter's UniqueID keeps the first 32) |
 
-**Distinct brand strings.** The page shows the brand alone in several places: the section of a signed-in account, the Accounts and integrations rows on Status, the "Signed in to <brand>" toast, and "The bridge keeps one <brand> account". Two integrations both called "Mitsubishi Electric" would read the same there. Brand strings live in C and must be ASCII, so the Taiwanese name can't be used; "Mitsubishi Electric Taiwan" is the app's publisher.
+**Distinct brand strings.** The page shows the brand alone in several places: the section of a signed-in account, the rows of the brand accounts on Settings and of the integrations on Bridge Information, the "Signed in to <brand>" toast, and "The bridge keeps one <brand> account". Two integrations both called "Mitsubishi Electric" would read the same there. Brand strings live in C and must be ASCII, so the Taiwanese name can't be used; "Mitsubishi Electric Taiwan" is the app's publisher.
 
 **Why `/smart` and MELCloud Home belong together,** as Panasonic's cloud and local paths do:
 

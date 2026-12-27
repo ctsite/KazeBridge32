@@ -1,6 +1,6 @@
 # Custom builds
 
-The official images carry every brand, both smart home platforms and every UI language, and update from this project's website. A build of your own can change that, Tasmota style: you change a few lines in one header file, build, and flash over USB or upload the file on the bridge's Firmware tab.
+The official images carry every brand, both smart home platforms and every UI language, and update from this project's website. A build of your own can change that, Tasmota style: you change a few lines in one header file, build, and flash over USB or upload the file on the bridge's Firmware page.
 
 ## How it works
 
@@ -33,7 +33,7 @@ The official images carry every brand, both smart home platforms and every UI la
 | `KB_UI_LANGUAGES` | `""` | `""` builds in every language. A space-separated list of codes from `i18n/languages.json` builds only those; each language left out saves about 14 KB. With one language the page has no language button |
 | `KB_UI_DEFAULT_LANGUAGE` | `""` | The language the page falls back to. `""` means the registry's default when it is built in, else the first one listed |
 | `KB_OTA_URL` | this project's `release.json` | Where Check for Updates looks. See [Your own update server](#your-own-update-server) |
-| `KB_OTA_BETA_URL` | the site's `beta.json` | A second address of the same shape. When set, the Firmware tab offers a Beta channel next to Stable (`KB_OTA_URL`); `""` offers Stable only |
+| `KB_OTA_BETA_URL` | the site's `beta.json` | A second address of the same shape. When set, the Firmware page offers a Beta channel next to Stable (`KB_OTA_URL`); `""` offers Stable only |
 | `KB_OTA_CA_FILE` | `""` | The CA certificate of an update server with a self-signed certificate |
 | `KB_OTA_BUILD` | `""` | The `<build>` part of the asset name the bridge looks for; `""` means the chip, or `esp32-4mb` |
 | `KB_USAGE_URL` | this project's relay | Where a bridge sends usage statistics after its owner agreed. `""` leaves the feature out. Your own address makes your builds report there. See [Usage statistics](#usage-statistics) |
@@ -57,11 +57,11 @@ Presets put their passwords into the firmware image and the build directory. Don
 
 ## Signing
 
-Your build needs no signature. To install it over the network, turn off **Official Versions Only** on the bridge's Firmware tab, then upload `build/<variant>/kazebridge32.bin` with **Upload .bin File**. Check where each file comes from while the switch is off: the bridge then checks that an image is whole and made for its board, but not who made it.
+Your build needs no signature. To install it over the network, open **Firmware** on the bridge's settings pages (under **Settings**; a tab at the bottom before 1.0.2), turn off **Official Versions Only**, then upload `build/<variant>/kazebridge32.bin` with **Upload .bin File**. Check where each file comes from while the switch is off: the bridge then checks that an image is whole and made for its board, but not who made it.
 
 - **The version must have the switch.** Up to 0.9.1 bridges take official versions only. Install a later official version first, or flash over USB.
 - **A version that doesn't work goes back by itself**, as with every update.
-- **Back to an official version at any time.** While your build runs, the Firmware tab offers the channel's latest official version, whatever its number. Every build knows the project's public key, so this works with the switch on, too.
+- **Back to an official version at any time.** While your build runs, the Firmware page offers the channel's latest official version, whatever its number. Every build knows the project's public key, so this works with the switch on, too.
 - A bridge that runs a build made before the switch, signed with your own key, goes back over USB.
 
 ### A key of your own
@@ -91,11 +91,11 @@ espsecure.py generate_signing_key --version 2 --scheme rsa3072 my_s3_c6_key.pem 
 
 - GitHub, Gitea or Forgejo releases work as they are, and so does a static file on any web server. `tools/make_manifest.py release-json` writes such a file for a release.
 - With your own address in `KB_OTA_URL`, **Official Versions Only** starts off, so the bridges take your images, signed or not. Somebody who turns it on gets official versions only, and your images are refused. A bridge where the switch was used before keeps that choice.
-- The bridge installs the asset named `kazebridge32-<version>-<build>.bin`, and only when the version is newer than the one running. Uploading a file on the Firmware tab still installs an older version.
+- The bridge installs the asset named `kazebridge32-<version>-<build>.bin`, and only when the version is newer than the one running. Uploading a file on the Firmware page still installs an older version.
 - A URL starting with `http://` is allowed, and then its downloads may be `http://` too. Then anyone who can change the traffic can put firmware of their own on the bridge, since the signature isn't checked while Official Versions Only is off; use it only on a network you trust. With an `https://` URL every download must be https.
 - For a server with a self-signed certificate, set `KB_OTA_CA_FILE` to the CA certificate that signed it, or to the server's own certificate. It is trusted for the hosts in `KB_OTA_URL` and `KB_OTA_BETA_URL` only; a redirect to another host is checked against the public certificate authorities.
-- The Firmware tab names the source: `github.com/<owner>/<repo>` for GitHub, otherwise the server's host and folder, without the file name.
-- `KB_OTA_BETA_URL` adds a Beta channel, chosen on the Firmware tab. A beta must still be newer than the running version, so switching back to Stable offers nothing until a stable release passes the beta.
+- The Firmware page names the source: `github.com/<owner>/<repo>` for GitHub, otherwise the server's host and folder, without the file name.
+- `KB_OTA_BETA_URL` adds a Beta channel, chosen on the Firmware page. A beta must still be newer than the running version, so switching back to Stable offers nothing until a stable release passes the beta.
 
 ## Usage statistics
 

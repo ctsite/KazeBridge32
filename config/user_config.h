@@ -73,7 +73,7 @@
 // running version.
 //
 // In a build with an address of your own, Official Versions Only on the
-// bridge's Firmware tab starts off, so the bridge installs your images
+// bridge's Firmware page starts off, so the bridge installs your images
 // whether they are signed or not. Then only https:// vouches for them: a
 // URL starting with http:// is allowed (and then http:// images too), but
 // nothing checks where those come from. With https:// every download must

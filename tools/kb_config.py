@@ -696,7 +696,7 @@ def main(argv=None):
                 print("Images are signed with %s." % (key.relative_to(ROOT) if key.is_relative_to(ROOT) else key))
             else:
                 print("No signing key: the images are unsigned. A bridge installs them over the network while\n"
-                      "Official Versions Only is off on its Firmware tab (docs/guide/custom-builds.md#signing).")
+                      "Official Versions Only is off on its Firmware page (docs/guide/custom-builds.md#signing).")
         elif a.cmd == "generate":
             generate(a.out, a.sdkconfig, target=a.target)
         else:

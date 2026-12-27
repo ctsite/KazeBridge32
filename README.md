@@ -68,7 +68,7 @@ python3 tools/mock_server.py        # the web UI against a mock API
 | `esp32s3` | ESP32-S3 | 8 MB | HomeKit and Matter |
 | `esp32c6` | ESP32-C6 | 8 MB | HomeKit and Matter |
 
-`tools/build.sh` builds into `build/<variant>` (or `$KB_BUILD_ROOT/<variant>`). The app is unsigned unless you have a signing key; to install it over the network, turn off Official Versions Only on the bridge's Firmware tab ([custom builds](docs/guide/custom-builds.md#signing)). See [tools/README.md](tools/README.md) for the scripts.
+`tools/build.sh` builds into `build/<variant>` (or `$KB_BUILD_ROOT/<variant>`). The app is unsigned unless you have a signing key; to install it over the network, turn off Official Versions Only on the bridge's Firmware page ([custom builds](docs/guide/custom-builds.md#signing)). See [tools/README.md](tools/README.md) for the scripts.
 
 The host tests compile cJSON from `managed_components/` (a firmware build fetches it; `CJSON_DIR` names another copy) and ESP-IDF's AES from `$IDF_PATH` (default: the pinned ESP-IDF under `~/esp`); the rest of the SDK isn't needed, and CI checks out only ESP-IDF's `components/mbedtls`.
 

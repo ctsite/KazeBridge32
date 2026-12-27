@@ -452,7 +452,7 @@ A.addUnits = function () {
   var next = function () {
     // Left before the bridge answered: the screen stays.
     if (S.scr !== scr) toast(tn('addedToast', ids.length));
-    else if (scr === 'add') { nav('#status'); if (ids.length) toast(tn('addedToast', ids.length)); }
+    else if (scr === 'add') { up('#status'); if (ids.length) toast(tn('addedToast', ids.length)); }
     else go('pair');
   };
   if (!ids.length) return next();
@@ -520,8 +520,8 @@ A.verify = function () {
 
 // ---- account sign-in ------------------------------------------------------------
 
-// The Accounts group on Status: the accounts in use, and one row to sign
-// in to another app's, however many brands the image has.
+// The accounts on Settings: those in use, and one row to sign in to
+// another app's, however many brands the image has.
 function accountRows() {
   var h = '', all = acctIds(), none = acctIds('none');
   if (!all.length) return '';
@@ -530,7 +530,7 @@ function accountRows() {
     if (st === 'none') return;
     var sub = st === 'connected' ? t('acctAs', {user: g.account.user || ''}) : st === 'connecting' ? t('acctConnecting') : t('acctError');
     h += '<button type="button" class="r" data-a="acct" data-v="' + esc(g.id) + '">' + mono(g.brand) + '<span class="tx">' +
-      '<span class="t1">' + T('acctName', {brand: g.brand}) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
+      '<span class="t1">' + esc(g.brand) + '</span><span class="t2' + (st === 'error' ? ' bad' : '') + '">' +
       esc(sub) + '</span></span>' + (st === 'connecting' ? spin(20) : CHEV) + '</button>';
   });
   if (none.length) {
@@ -539,12 +539,13 @@ function accountRows() {
   }
   return hd(t('acctHd')) + card(h, 't0');
 }
-// An account the bridge can no longer sign in to, shown above the units.
+// An account the bridge can no longer sign in to, shown above the units and
+// opened from there. Several are one line that leads to their rows, so that
+// the units stay in sight.
 function accountAlerts() {
-  return integrations().filter(function (g) { return g.account && g.account.state === 'error'; }).map(function (g) {
-    return '<button type="button" class="alert w" data-a="acct" data-v="' + esc(g.id) + '">' +
-      '<span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + T('acctAlert', {brand: g.brand}) + '</span>' + CHEV + '</button>';
-  }).join('');
+  var l = acctIds('error'), one = l.length === 1 ? l[0] : null;
+  return l.length ? '<button type="button" class="alert w"' + attrs({'data-a': one ? 'acct' : 'nav', 'data-v': one ? one.id : '#settings'}) +
+    '><span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + (one ? T('acctAlert', {brand: one.brand}) : T('acctAlerts', {n: l.length})) + '</span>' + CHEV + '</button>' : '';
 }
 // Which brand's account (user's wording, 2026-12-21): each row names the
 // brand, with the app whose account it is under it, from the tables
@@ -971,12 +972,12 @@ V.pair = V.pairing = function () {
   var p = S.pairing, setup = S.scr === 'pair', f = S.pfail, pl = S.info.platform;
   // The title comes first, so focus lands on it while the code loads.
   if (!p) {
-    return head(t(pl === 'matter' ? 'pairTitleMt' : 'pairTitleHk')) + (f ? '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' +
+    return head(t(!setup ? 'pairCode' : pl === 'matter' ? 'pairTitleMt' : 'pairTitleHk')) + (f ? '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' +
       esc(f.error === 'platform_failed' ? t('platFail', {p: t('pn.' + pl)}) : errText(f)) + '</span></div>' + btn(t('restart'), 'restartGo', {cls: 'mt', off: S.busy.ask}) :
       '<div class="card mid sk" role="status" aria-label="' + T('loading') + '"><i></i><i></i></div>');
   }
   var hk = p.platform !== 'matter', name = bridgeName();
-  var h = head(t(hk ? 'pairTitleHk' : 'pairTitleMt'), setup ? '' : t('pairLead'));
+  var h = head(t(!setup ? 'pairCode' : hk ? 'pairTitleHk' : 'pairTitleMt'), setup ? '' : t('pairLead'));
   if (p.paired) h += '<div class="alert g">' + ic('tick', 20) + '<span>' + Tn(hk ? 'pairedHk' : 'pairedMt', p.controllers || 0) + '</span></div>';
   h += '<div class="card mid"><span class="note">' + T(hk ? 'codeHk' : 'codeMt') + '</span><span class="code" translate="no">' + esc(p.code) +
     '</span><button type="button" class="tl" data-a="copyCode">' + copyLabel('code', T('copyCode')) + '</button></div>';
