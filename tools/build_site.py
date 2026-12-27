@@ -529,7 +529,7 @@ APP_KINDS = (
 # assets/apps/, named in site.json's "app_alt". Rows the bridge doesn't
 # support show none. The icons above the brands show each once, in this order.
 APP_ICONS = (
-    (("daikin-mobile-controller",), ("onecta",), ("onecta",), (), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
+    (("daikin-mobile-controller",), ("onecta",), ("onecta",), ("skyporthome",), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
     (("panasonic-smart-app",), ("panasonic-comfort-cloud",), ("eolia",), ()),
     (("aircloud-home",), ("aircloud-go",), ("shirokuma-kun",), ()),
     (("hotai-smart-home",),),
