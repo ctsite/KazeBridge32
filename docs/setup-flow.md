@@ -133,7 +133,7 @@ Two radio cards; "Continue" is disabled until one is picked.
 
 | Apple Home (HomeKit) | Matter |
 |---|---|
-| ✓ Simplest if everyone uses iPhone, iPad or Mac | ✓ Works with Apple Home, Google Home and Alexa |
+| ✓ Simplest if everyone uses iPhone, iPad or Mac | ✓ Pairs with Apple Home, Google Home and Alexa |
 | ✓ Works at home without an Apple TV or HomePod | ✓ Can be added to several apps at once |
 | ! Shows "Uncertified Accessory"; tap Add Anyway | ! Apple Home needs an Apple TV or HomePod as a home hub |
 

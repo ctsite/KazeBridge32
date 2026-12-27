@@ -105,6 +105,13 @@ IMAGE_FLASH_MB = {n: 1 << n for n in range(8)}
 # Same wait as the official manifests (tools/make_manifest.py).
 IMPROV_WAIT_S = 30
 
+# The film and the wordless loops cut from it, in assets/film/: a language's
+# film in two shapes, <code>-16x9 and <code>-4x5, each an .mp4 with its .jpg
+# poster. A language without one shows the default language's.
+FILM_DIR = "film"
+FILM_DATE = "2026-12-27T12:00:00+08:00"
+FILM_LENGTH = "PT35S"
+
 # The demo page, built into deployable copies only.
 DEMO_PAGE = "demo/app.html"
 
@@ -123,6 +130,18 @@ def esc(s):
 
 
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+
+# Terms that stay on one line: Wi-Fi, and model numbers. Browsers break at
+# their hyphens, and other hyphens would spoil copying and searching.
+TERM = re.compile(r"\b(?:Wi-Fi|(?=[A-Z0-9-]*\d)[A-Z0-9]+(?:-[A-Z0-9]+)+)\b")
+
+
+def unbroken(page):
+    """The page with those terms kept whole, in its text and nowhere else."""
+    head, body = page.split("<body", 1)
+    parts = re.split(r"(<(?:script|style|code|option)\b.*?</(?:script|style|code|option)>|<[^>]*>)", body, flags=re.S)
+    return head + "<body" + "".join(x if x.startswith("<") else TERM.sub(r'<span class="nb">\g<0></span>', x) for x in parts)
 
 
 def rich(s, **values):
@@ -190,6 +209,84 @@ CHECK = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fil
          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>')
 CROSS = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" '
          'stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>')
+
+
+PLAY = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M6 3.6v12.8L16.5 10z"/></svg>'
+PAUSE = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor">'
+         '<rect x="5" y="4" width="3.6" height="12" rx="1"/><rect x="11.4" y="4" width="3.6" height="12" rx="1"/></svg>')
+CHEVRON = ('<svg class="chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" '
+           'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5l5 5 5-5"/></svg>')
+
+
+def film_files(reg, code):
+    """The film in this language, or in the default one: {shape: (video,
+    poster)} with each asset's stamped name, and whose it is as "code"; or
+    None when the site has none."""
+    for c in (code, reg["default"]):
+        names = {shape: ["%s/%s-%s.%s" % (FILM_DIR, c, shape, ext) for ext in ("mp4", "jpg")] for shape in ("16x9", "4x5")}
+        if all((SITE / "assets" / n).is_file() for pair in names.values() for n in pair):
+            return dict({shape: [stamp(n) for n in pair] for shape, pair in names.items()}, code=c)
+    return None
+
+
+def film_ld(t, reg, film):
+    """The film for search engines."""
+    if not film:
+        return ""
+    video, poster = film["16x9"]
+    data = {"@context": "https://schema.org", "@type": "VideoObject", "name": t["film_title"], "description": t["film_desc"],
+            "thumbnailUrl": BASE + "assets/" + poster, "contentUrl": BASE + "assets/" + video,
+            "uploadDate": FILM_DATE, "duration": FILM_LENGTH,
+            "inLanguage": next(x["html"] for x in reg["languages"] if x["code"] == film["code"])}
+    return '<script type="application/ld+json">%s</script>\n' % json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+
+
+def film_section(t, a, film):
+    """The film. Its opening drawing lies on the band as part of the page;
+    a click puts the player in its place (site.js), and without scripts the
+    link opens the video itself."""
+    if not film:
+        return ""
+    (wide, wide_jpg), (tall, tall_jpg) = film["16x9"], film["4x5"]
+    return """
+<section class="band warm film" id="film" aria-labelledby="h-film">
+  <div class="wrap">
+    <h2 id="h-film">{h2}</h2>
+    <div class="film-stage">
+      <a class="film-play" href="{a}{wide}" data-wide="{a}{wide}" data-tall="{a}{tall}" data-title="{title}">
+        <picture><source media="(max-width: 640px)" srcset="{a}{tall_jpg}" width="864" height="1080"><img src="{a}{wide_jpg}" width="1600" height="900" alt="" decoding="async"></picture>
+        <span class="btn">{icon}<span>{play}<small>{length}</small></span></span>
+      </a>
+    </div>
+    <div class="film-foot">
+      <p>{note}</p>
+      <details><summary>{words_h}</summary><ol>{words}</ol></details>
+    </div>
+  </div>
+</section>
+""".format(a=a, h2=esc(t["film_h2"]), wide=wide, tall=tall, wide_jpg=wide_jpg, tall_jpg=tall_jpg, title=esc(t["film_title"]),
+           icon=PLAY, play=esc(t["film_play"]), length=esc(t["film_len"]), note=rich(t["film_note"]),
+           words_h=esc(t["film_words_h"]), words="".join("<li>%s</li>" % esc(w) for w in t["film_words"]))
+
+
+def loop(t, a, name, alt):
+    """A silent, wordless clip of the film that plays while it is in view,
+    unless the visitor asked for less motion or paused it (site.js)."""
+    video, poster = "%s/%s.mp4" % (FILM_DIR, name), "%s/%s.jpg" % (FILM_DIR, name)
+    if not all((SITE / "assets" / n).is_file() for n in (video, poster)):
+        return ""
+    return ('<div class="loop"><video src="%s%s" poster="%s%s" width="960" height="576" muted loop playsinline preload="none" '
+            'role="img" aria-label="%s"></video><button type="button" data-pause="%s" data-play="%s" aria-label="%s" hidden>%s%s</button></div>'
+            % (a, stamp(video), a, stamp(poster), esc(alt), esc(t["loop_pause"]), esc(t["loop_play"]), esc(t["loop_play"]), PAUSE, PLAY))
+
+
+def versus(t):
+    """An infrared hub beside the bridge: each question on its own line, the
+    two answers under it, so the table needs no other layout on a phone."""
+    rows = "".join('<tbody><tr><th colspan="2" scope="rowgroup">%s</th></tr><tr><td class="no">%s%s</td><td class="yes">%s%s</td></tr></tbody>'
+                   % (esc(ask), CROSS, esc(no), CHECK, esc(yes)) for ask, no, yes in t["state_rows"])
+    return ('<table class="versus"><caption>%s</caption><thead><tr>%s</tr></thead>%s</table>'
+            % (esc(t["state_cap"]), "".join('<th scope="col">%s</th>' % esc(c) for c in t["state_cols"]), rows))
 
 
 def unit_art(alt):
@@ -294,7 +391,7 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
     og_alts = "\n".join('<meta property="og:locale:alternate" content="%s">' % x["site"]["og_locale"]
                         for x in langs if x["code"] != code)
     cur = ' aria-current="page"'
-    return """<!doctype html>
+    return unbroken("""<!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Generated by tools/build_site.py from i18n/site.json. Do not edit. -->
 <html lang="{hl}"{cjk}>
@@ -396,7 +493,16 @@ def frame(reg, t, lang, page, body, title, desc, extra_head="", version=None):
         support_paypal=esc(t["support_paypal"]), support_note=esc(t["support_note"]),
         body=body.strip("\n"), foot_made=esc(t["foot_made"]), foot_releases=esc(t["foot_releases"]),
         foot_roadmap=esc(t["foot_roadmap"]), foot_issues=esc(t["foot_issues"]),
-        foot_license=esc(t["foot_license"]), tm=esc(t["tm"]))
+        foot_license=esc(t["foot_license"]), tm=esc(t["tm"])))
+
+
+def shop_line(copy, cls="shop"):
+    """A line naming example listings in a shop, for the languages whose text
+    has one. Its links are marked sponsored for search engines."""
+    if not copy:
+        return ""
+    links = rich(copy).replace('<a href=', '<a rel="sponsored nofollow noopener" href=')
+    return '\n      <p class="%s">%s</p>' % (cls, links)
 
 
 def chip(label, kind):
@@ -407,8 +513,8 @@ def chip(label, kind):
 # "apps": on your network, an account plus the network, a cloud account,
 # some models, not supported. A brand may end with true, after its rows:
 # it works with the current beta only, marked with the UI's word for that
-# channel ("beta") and explained under its rows ("beta_note"); the hero
-# leaves its apps out until then.
+# channel ("beta") and explained under its rows ("beta_note"); the row of
+# icons above leaves its apps out until then.
 APP_KINDS = (
     ("yes", "yes", "partial", "partial", "yes"),
     ("account", "cloud", "yes", "no"),
@@ -421,7 +527,7 @@ APP_KINDS = (
 
 # The App Store icons of each row's apps, in the same shape: files in
 # assets/apps/, named in site.json's "app_alt". Rows the bridge doesn't
-# support show none. The hero shows each icon once, in this order.
+# support show none. The icons above the brands show each once, in this order.
 APP_ICONS = (
     (("daikin-mobile-controller",), ("onecta",), ("onecta",), ("daikin-comfort-control",), ("daikin-airbase", "daikin-skyfi")),
     (("panasonic-smart-app",), ("panasonic-comfort-cloud",), ("eolia",), ()),
@@ -434,9 +540,9 @@ APP_ICONS = (
 ICON_PX = 144
 
 
-def app_icon(t, a, slug, size):
+def app_icon(t, a, slug, size, alt=None):
     return ('<img src="%sapps/%s.png" width="%d" height="%d" alt="%s" decoding="async">'
-            % (a, slug, size, size, esc(t["app_alt"][slug])))
+            % (a, slug, size, size, esc(t["app_alt"][slug] if alt is None else alt)))
 
 
 def beta_chip(t, flag):
@@ -450,9 +556,9 @@ def row_chips(t, status, kind, flag):
 
 
 def app_strip(t, a):
-    """The hero's row of app icons, each a link to its row in the table.
-    Apps that work with the beta only (their brand's flag, or the row's
-    own) aren't among them."""
+    """The apps to pick from, each a link to its row under its brand, which
+    site.js opens. Apps that work with the beta only (their brand's flag, or
+    the row's own) aren't among them."""
     seen, items = set(), []
     for brand, rows in zip(t["apps"], APP_ICONS):
         if brand[2:] == [True]:
@@ -463,25 +569,39 @@ def app_strip(t, a):
             for slug in slugs:
                 if slug not in seen:
                     seen.add(slug)
-                    items.append('<li><a href="#app-%s">%s</a></li>' % (slug, app_icon(t, a, slug, 44)))
-    return ('<div class="works"><p class="works-h" id="works-h">%s</p><ul class="app-icons" aria-labelledby="works-h">%s</ul></div>'
-            % (esc(t["works"]), "".join(items)))
+                    # Named as on a phone, without what the name goes on to
+                    # say in brackets; the title has all of it.
+                    name = t["app_alt"][slug]
+                    items.append('<li><a href="#app-%s" title="%s">%s<span>%s</span></a></li>'
+                                 % (slug, esc(name), app_icon(t, a, slug, 60, ""), esc(re.split(r"\s*[(\uff08]", name)[0])))
+    return '<ul class="app-icons">%s</ul>' % "".join(items)
 
 
-def apps_html(t, a):
+def makers_html(t, a, first_about):
+    """The brands, closed until one is picked: its apps and how the bridge
+    reaches each, then what else there is to know. site.json's "brands"
+    follow the brands of "apps" after the first, whose adapters have a list
+    of their own (first_about); any left over have no app of theirs."""
     if len(t["apps"]) != len(APP_KINDS) or len(APP_ICONS) != len(APP_KINDS):
         raise SystemExit("site.json: apps has %d brands, APP_KINDS %d, APP_ICONS %d"
                          % (len(t["apps"]), len(APP_KINDS), len(APP_ICONS)))
     out, anchored = [], set()
-    for entry, kinds, icons in zip(t["apps"], APP_KINDS, APP_ICONS):
+
+    def maker(name, flag, apps, body):
+        sub = "<small>%s</small>" % esc(apps) if apps else ""
+        out.append('<details class="maker"><summary><h4>%s%s</h4>%s%s</summary>%s</details>'
+                   % (esc(name), beta_chip(t, flag), sub, CHEVRON, body))
+
+    about = [first_about] + ['<p class="maker-about">%s</p>' % rich(b[1]) for b in t["brands"]]
+    for entry, kinds, icons, text in zip(t["apps"], APP_KINDS, APP_ICONS, about):
         brand, rows = entry[:2]
         if len(rows) != len(kinds) or len(rows) != len(icons):
             raise SystemExit("site.json: apps of %s has %d rows, APP_KINDS %d, APP_ICONS %d"
                              % (brand, len(rows), len(kinds), len(icons)))
         items = []
-        for (name, where, status, text, url, *flag), kind, slugs in zip(rows, kinds, icons):
+        for (name, where, status, how, url, *flag), kind, slugs in zip(rows, kinds, icons):
             link = ('<a class="store" href="%s" rel="noopener">%s</a>' % (esc(url), esc(t["apps_store"]))) if url else ""
-            # The hero's icons link to the first row that shows each: the
+            # The icons above link to the first row that shows each: the
             # row itself, or for its second icon an empty marker, both
             # outside the icon column, which screen readers skip.
             ids = [s for s in slugs if s not in anchored]
@@ -491,15 +611,16 @@ def apps_html(t, a):
             marks = "".join('<span class="app-ico">%s</span>' % app_icon(t, a, s, 40) for s in slugs)
             items.append('<li%s>%s<div class="app-icos" aria-hidden="true">%s</div><div><p class="app-name"><strong>%s</strong> %s</p>%s<p>%s</p>%s</div></li>'
                          % (first, more, marks, esc(name), row_chips(t, status, kind, flag),
-                            '<p class="app-where">%s</p>' % esc(where) if where else "", rich(text), link))
+                            '<p class="app-where">%s</p>' % esc(where) if where else "", rich(how), link))
         beta = entry[2:] == [True] or any(row[5:] == [True] for row in rows)
         note = '<p class="beta-note">%s</p>' % rich(t["beta_note"]) if beta else ""
-        out.append('<section class="app-brand"><h4>%s%s</h4><ul class="apps">%s</ul>%s</section>'
-                   % (esc(brand), beta_chip(t, entry[2:]), "".join(items), note))
+        maker(brand, entry[2:], t["list_sep"].join(row[0] for row in rows), '<ul class="apps">%s</ul>%s%s' % ("".join(items), note, text))
+    for brand, text in zip(t["brands"][len(t["apps"]) - 1:], about[len(t["apps"]):]):
+        maker(brand[0], brand[2:], "", text)
     return "".join(out)
 
 
-def home_page(t, lang, release):
+def home_page(t, lang, film):
     ldir = lang["site"]["dir"]
     up = rel(ldir.count("/"))
     install = page_href(up, ldir, "install/")
@@ -520,8 +641,8 @@ def home_page(t, lang, release):
     # say what has run on real hardware.
     daikin = "".join('<div><dt>%s%s</dt><dd>%s</dd></div>' % (esc(n), " " + chip(s, "no") if s else "", rich(p))
                      for n, s, p in t["daikin"])
-    # A brand may end with true, as in "apps": beta only.
-    brands = "".join('<li><h4>%s%s</h4><p>%s</p></li>' % (esc(b[0]), beta_chip(t, b[2:]), rich(b[1])) for b in t["brands"])
+    daikin = ('<div class="maker-about"><h5>%s</h5><p>%s</p><dl class="devs">%s</dl></div>'
+              % (esc(t["daikin_h3"]), rich(t["daikin_p"]), daikin))
     plats = "".join(
         '<li class="plat"><h3>%s</h3><p class="plat-sub">%s</p><ul>%s</ul></li>'
         % (esc(p[0]), esc(p[1]), "".join("<li>%s%s</li>" % (CHECK, rich(b)) for b in p[2:]))
@@ -531,8 +652,12 @@ def home_page(t, lang, release):
         '<li class="plat %s"><h3>%s</h3><p class="plat-sub">%s</p><ul>%s</ul></li>'
         % (cls, esc(c[0]), esc(c[1]), "".join("<li>%s%s</li>" % (mark, rich(b)) for b in c[2:]))
         for c, cls, mark in zip(t["why"], ("why-no", "why-yes"), (CROSS, CHECK)))
-    docs = "".join('<li><a href="%s/blob/%s/%s">%s</a><small>%s</small></li>'
-                   % (REPO, BRANCH, path, esc(label), esc(sub)) for label, path, sub in t["docs"])
+    # What a reader needs first, then the notes on each brand's protocol.
+    def doc_links(items):
+        return "".join('<li><a href="%s/blob/%s/%s">%s</a><small>%s</small></li>'
+                       % (REPO, BRANCH, path, esc(label), esc(sub)) for label, path, sub in items)
+    docs = doc_links(d for d in t["docs"] if "protocol" not in d[1])
+    docs_more = doc_links(d for d in t["docs"] if "protocol" in d[1])
     docs_lang = '<p class="fine">%s</p>' % esc(t["docs_lang"]) if t["docs_lang"] else ""
 
     # The demo's tips name the page's own tabs and the first unit.
@@ -547,11 +672,10 @@ def home_page(t, lang, release):
       <h1 id="hero-title">{h1}</h1>
       <p class="lede">{lede}</p>
       <div class="actions">
-        <a class="btn" href="{install}">{cta_install}</a>
-        <a href="#devices">{cta_devices}</a>
-        <a href="#demo">{cta_demo}</a>
+        <a class="btn" href="#devices">{cta_devices}</a>
+        <a class="btn quiet" href="{install}">{cta_install}</a>
       </div>
-      {works}
+      <p class="hero-demo"><a href="#demo">{cta_demo}</a></p>
     </div>
     <div class="room">
       {unit}
@@ -563,69 +687,73 @@ def home_page(t, lang, release):
       <p class="hint">{tile_via}</p>
     </div>
   </section>
+</div>
+{film}
+<section class="band" id="devices" aria-labelledby="h-dev">
+  <div class="wrap">
+    <h2 id="h-dev">{dev_h2}</h2>
+    <div class="finder" id="apps">
+      <div>
+        <h3>{apps_h3}</h3>
+        <p>{apps_p}</p>
+      </div>
+      {strip}
+    </div>
+    <h3 class="makers-h">{makers_h3}</h3>
+    <div class="makers">{makers}</div>
+    <p class="dev-note">{dev_p}</p>{dev_shop}
+  </div>
+</section>
 
-  <nav class="jump" aria-labelledby="hero-title">
-    <a href="#h-plat">{plat_h2}</a>
-    <a href="#start">{steps_h2}</a>
-    <a href="#demo">{demo_h2}</a>
-    <a href="#h-local">{local_h2}</a>
-    <a href="#h-feat">{feat_h2}</a>
-    <a href="#docs">{docs_h2}</a>
-  </nav>
-
-  <section class="band" id="why" aria-labelledby="h-why">
-    <div class="intro">
-      <h2 id="h-why">{why_h2}</h2>
-      <p>{why_p}</p>
+<section class="band" id="why" aria-labelledby="h-why">
+  <div class="wrap">
+    <div class="beside">
+      <div class="intro">
+        <h2 id="h-why">{why_h2}</h2>
+        <p>{why_p}</p>
+      </div>
+      {keep}
     </div>
     <ul class="plats">{why}</ul>
-  </section>
+  </div>
+</section>
 
-  <section class="band" id="devices" aria-labelledby="h-dev">
-    <div class="intro">
-      <h2 id="h-dev">{dev_h2}</h2>
+<section class="band" id="state" aria-labelledby="h-state">
+  <div class="wrap">
+    <div class="beside">
+      <div class="intro">
+        <h2 id="h-state">{state_h2}</h2>
+        <p>{state_p}</p>
+      </div>
+      {state}
     </div>
-    <div class="brand" id="apps">
-      <h3>{apps_h3}</h3>
-      <p class="brand-p">{apps_p}</p>
-      <div class="app-brands">{apps}</div>
-    </div>
-    <div class="brand">
-      <h3>{daikin_h3}</h3>
-      <p class="brand-p">{daikin_p}</p>
-      <dl class="devs">{daikin}</dl>
-    </div>
-    <div class="brand">
-      <h3>{next_h3}</h3>
-      <ul class="brands">{brands}</ul>
-    </div>
-    <p class="brand dev-note">{dev_p}</p>
-  </section>
+    {versus}
+    <p class="fine">{state_note}</p>
+  </div>
+</section>
 
-  <section class="band" aria-labelledby="h-plat">
-    <div class="intro">
-      <h2 id="h-plat">{plat_h2}</h2>
-      <p>{plat_p}</p>
-    </div>
-    <ul class="plats">{plats}</ul>
-  </section>
-
-  <section class="band" id="start" aria-labelledby="h-start">
-    <div class="intro">
-      <h2 id="h-start">{steps_h2}</h2>
-      <p>{steps_p}</p>
+<section class="band" id="start" aria-labelledby="h-start">
+  <div class="wrap">
+    <div class="beside">
+      <div class="intro">
+        <h2 id="h-start">{steps_h2}</h2>
+        <p>{steps_p}</p>
+        <p class="actions"><a class="btn" href="{install}">{steps_cta}</a></p>{steps_shop}
+      </div>
+      {plug}
     </div>
     <ol class="steps">{steps}</ol>
-    <p class="actions"><a class="btn" href="{install}">{steps_cta}</a></p>
-  </section>
+  </div>
+</section>
 
-  <section class="band demo" id="demo" aria-labelledby="h-demo">
-    <div class="intro">
-      <h2 id="h-demo">{demo_h2}</h2>
-      <p>{demo_p}</p>
-    </div>
+<section class="band cool demo" id="demo" aria-labelledby="h-demo">
+  <div class="wrap">
     <div class="demo-grid">
       <div class="demo-side">
+        <div class="intro">
+          <h2 id="h-demo">{demo_h2}</h2>
+          <p>{demo_p}</p>
+        </div>
         <ol class="demo-tips">{demo_tips}</ol>
         <p class="fine">{demo_note}</p>
         <p><button type="button" class="link-btn" data-demo-reset>{demo_reset}</button></p>
@@ -634,9 +762,22 @@ def home_page(t, lang, release):
         <iframe src="{demo_src}" title="{demo_frame}" loading="lazy"></iframe>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="band" aria-labelledby="h-local">
+<section class="band" aria-labelledby="h-plat">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-plat">{plat_h2}</h2>
+      <p>{plat_p}</p>
+    </div>
+    <ul class="plats">{plats}</ul>
+    <p class="cert" id="certification">{cert}</p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="h-local">
+  <div class="wrap">
     <div class="intro">
       <h2 id="h-local">{local_h2}</h2>
       <p>{local_p}</p>
@@ -645,25 +786,30 @@ def home_page(t, lang, release):
       {flow}
     </ol>
     <ul class="privacy">{privacy}</ul>
-  </section>
+  </div>
+</section>
 
-  <section class="band" aria-labelledby="h-feat">
+<section class="band" aria-labelledby="h-feat">
+  <div class="wrap">
     <div class="intro">
       <h2 id="h-feat">{feat_h2}</h2>
       <p>{feat_p}</p>
     </div>
     <ul class="feats">{feats}</ul>
-  </section>
+  </div>
+</section>
 
-  <section class="band" id="docs" aria-labelledby="h-docs">
+<section class="band" id="docs" aria-labelledby="h-docs">
+  <div class="wrap">
     <div class="intro">
       <h2 id="h-docs">{docs_h2}</h2>
       <p>{docs_p}</p>
     </div>
     <ul class="docs">{docs}</ul>
+    <details class="docs-more"><summary>{docs_more_h}</summary><ul class="docs">{docs_more}</ul></details>
     {docs_lang}
-  </section>
-</div>
+  </div>
+</section>
 """.format(
         h1=rich(t["h1"]), lede=rich(t["lede"]), install=install, cta_install=esc(t["cta_install"]),
         cta_devices=esc(t["cta_devices"]), unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
@@ -672,11 +818,15 @@ def home_page(t, lang, release):
         local_h2=esc(t["local_h2"]), local_p=rich(t["local_p"]),
         flow="\n      ".join(flow), privacy=pairs(t["privacy"]), feat_h2=esc(t["feat_h2"]),
         feat_p=rich(t["feat_p"]), feats=pairs(t["feats"]), dev_h2=esc(t["dev_h2"]), dev_p=rich(t["dev_p"]),
-        daikin_h3=esc(t["daikin_h3"]), daikin_p=rich(t["daikin_p"]), daikin=daikin, next_h3=esc(t["next_h3"]),
-        brands=brands, apps_h3=esc(t["apps_h3"]), apps_p=rich(t["apps_p"]), apps=apps_html(t, assets), works=app_strip(t, assets),
+        dev_shop=shop_line(t["dev_shop"], "dev-note shop"), steps_shop=shop_line(t["steps_shop"], "fine shop"),
+        apps_h3=esc(t["apps_h3"]), apps_p=rich(t["apps_p"]), strip=app_strip(t, assets), makers_h3=esc(t["makers_h3"]),
+        makers=makers_html(t, assets, daikin), film=film_section(t, assets, film), cert=rich(t["cert"]),
+        keep=loop(t, assets, "keep", t["keep_alt"]), state=loop(t, assets, "state", t["state_alt"]),
+        state_h2=esc(t["state_h2"]), state_p=rich(t["state_p"]), state_note=rich(t["state_note"]), versus=versus(t), plug=loop(t, assets, "plug", t["plug_alt"]),
         steps_h2=esc(t["steps_h2"]), steps_p=rich(t["steps_p"]), steps=pairs(t["steps"]),
         steps_cta=esc(t["steps_cta"]), plat_h2=esc(t["plat_h2"]), plat_p=rich(t["plat_p"]), plats=plats,
         docs_h2=esc(t["docs_h2"]), docs_p=rich(t["docs_p"]), docs=docs, docs_lang=docs_lang,
+        docs_more_h=esc(t["docs_more"]), docs_more=docs_more,
         cta_demo=esc(t["cta_demo"]), demo_h2=esc(t["demo_h2"]), demo_p=rich(t["demo_p"]), demo_tips=demo_tips,
         demo_note=rich(t["demo_note"]), demo_reset=esc(t["demo_reset"]), demo_frame=esc(t["demo_frame"]),
         demo_src=esc("%s%s?l=%s" % (up, DEMO_PAGE, lang["code"])))
@@ -779,13 +929,11 @@ def install_page(t, lang, release):
     # opens the USB help by itself when no port was chosen.
     hw = "".join('<div><dt>%s</dt><dd>%s</dd></div>' % (esc(b), rich(w)) for b, w in t["hw_rows"])
     # How to search for a board, then, for languages whose text names
-    # shops, example listings and their disclaimer; the links are marked
-    # sponsored for search engines.
+    # shops, example listings and their disclaimer.
     search = '\n      <p>%s</p>' % rich(t["hw_search"])
-    shop = ""
-    if t["hw_shop"]:
-        links = rich(t["hw_shop"]).replace('<a href=', '<a rel="sponsored nofollow noopener" href=')
-        shop += '\n      <p class="shop">%s</p>' % links + ('\n      <p class="fine">%s</p>' % rich(t["hw_shop_note"]) if t["hw_shop_note"] else "")
+    shop = shop_line(t["hw_shop"])
+    if shop:
+        shop += ('\n      <p class="fine">%s</p>' % rich(t["hw_shop_note"]) if t["hw_shop_note"] else "")
     body = """
 <div class="wrap install">
   <section class="install-head" aria-labelledby="h-install">
@@ -923,8 +1071,9 @@ def render(reg, text, release):
     for lang in reg["languages"]:
         t, ldir = text[lang["code"]], lang["site"]["dir"]
         v = release["version"] if release else None
-        out[ldir + "index.html"] = frame(reg, t, lang, "", home_page(t, lang, release),
-                                         t["home_title"], t["home_desc"], version=v)
+        film = film_files(reg, lang["code"])
+        out[ldir + "index.html"] = frame(reg, t, lang, "", home_page(t, lang, film),
+                                         t["home_title"], t["home_desc"], film_ld(t, reg, film), version=v)
         body, head = install_page(t, lang, release)
         out[ldir + "install/index.html"] = frame(reg, t, lang, "install/", body,
                                                  t["inst_title"], t["inst_desc"], head, version=v)

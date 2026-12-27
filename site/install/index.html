@@ -30,7 +30,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/site.css?v=73ae2360d4">
+<link rel="stylesheet" href="../assets/site.css?v=96a0f6ec31">
 <script>
 try {
   if (!localStorage.getItem('lang')) {
@@ -75,12 +75,12 @@ try {
 
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">Before you start</h2>
-    <dl class="checklist"><div><dt>Board</dt><dd>ESP32, ESP32-S3 or ESP32-C6. Every feature needs 8 MB of flash and PSRAM.</dd></div><div><dt>Browser</dt><dd>Chrome, Edge or Firefox on a computer, or Chrome on Android. Not iPhone or iPad.</dd></div><div><dt>Cable</dt><dd>A USB cable that carries data, not one that only charges.</dd></div></dl>
+    <dl class="checklist"><div><dt>Board</dt><dd>ESP32, <span class="nb">ESP32-S3</span> or <span class="nb">ESP32-C6</span>. Every feature needs 8 MB of flash and PSRAM.</dd></div><div><dt>Browser</dt><dd>Chrome, Edge or Firefox on a computer, or Chrome on Android. Not iPhone or iPad.</dd></div><div><dt>Cable</dt><dd>A USB cable that carries data, not one that only charges.</dd></div></dl>
     <details class="guide" id="boards">
       <summary>Which board should I buy?</summary>
       <p>What the bridge can do depends on the board’s memory.</p>
-      <dl class="reqs"><div><dt>ESP32-S3 N16R8 or N8R8</dt><dd><strong>Recommended.</strong> Everything: Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries, ECHONET Lite, Dyson and Mitsubishi Electric, Apple Home or Matter, and MQTT with TLS.</dd></div><div><dt>Classic ESP32 WROVER with 8 MB of flash or more</dt><dd>Everything, as above.</dd></div><div><dt>Boards without PSRAM the bridge can use: classic ESP32 WROOM, ESP32-C6, and ESP32-S3 with R2 (2 MB)</dt><dd>Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS.</dd></div><div><dt>Classic ESP32 with 4 MB of flash</dt><dd>Reduced, and Apple Home only.</dd></div></dl>
-      <p>To find one, search a shop for “ESP32-S3 N16R8” (or N8R8) and check that the listing says 8 MB PSRAM. Buy a development board, with a USB socket on it, not a bare module. “NodeMCU-32S” or “ESP32 DevKit” is usually a classic ESP32 with 4 MB of flash and no PSRAM, which runs the reduced bridge.</p>
+      <dl class="reqs"><div><dt><span class="nb">ESP32-S3</span> N16R8 or N8R8</dt><dd><strong>Recommended.</strong> Everything: Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries, ECHONET Lite, Dyson and Mitsubishi Electric, Apple Home or Matter, and MQTT with TLS.</dd></div><div><dt>Classic ESP32 WROVER with 8 MB of flash or more</dt><dd>Everything, as above.</dd></div><div><dt>Boards without PSRAM the bridge can use: classic ESP32 WROOM, <span class="nb">ESP32-C6</span>, and <span class="nb">ESP32-S3</span> with R2 (2 MB)</dt><dd>Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS.</dd></div><div><dt>Classic ESP32 with 4 MB of flash</dt><dd>Reduced, and Apple Home only.</dd></div></dl>
+      <p>To find one, search a shop for “<span class="nb">ESP32-S3</span> N16R8” (or N8R8) and check that the listing says 8 MB PSRAM. Buy a development board, with a USB socket on it, not a bare module. “NodeMCU-32S” or “ESP32 DevKit” is usually a classic ESP32 with 4 MB of flash and no PSRAM, which runs the reduced bridge.</p>
       <p class="fine">The other brands need more memory than a board without PSRAM has, most of it for encrypted connections. In a module’s name, R8 means 8 MB of PSRAM and N16 means 16 MB of flash.</p>
     </details>
   </section>
@@ -112,13 +112,13 @@ try {
     </details>
   </div>
   <div class="after-card">
-    <details class="help" data-usb-help><summary>USB connection help</summary><dl class="reqs"><div><dt>Driver</dt><dd>Boards with a CP210x or CH34x USB-to-serial chip may need its driver: <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x (Silicon Labs)</a>, <a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x (WCH)</a>. ESP32-S3 and ESP32-C6 boards connected through the chip’s own USB port need none.</dd></div><div><dt>BOOT button</dt><dd>If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts.</dd></div></dl></details>
+    <details class="help" data-usb-help><summary>USB connection help</summary><dl class="reqs"><div><dt>Driver</dt><dd>Boards with a CP210x or CH34x USB-to-serial chip may need its driver: <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x (Silicon Labs)</a>, <a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x (WCH)</a>. <span class="nb">ESP32-S3</span> and <span class="nb">ESP32-C6</span> boards connected through the chip’s own USB port need none.</dd></div><div><dt>BOOT button</dt><dd>If connecting fails, hold the board’s BOOT button while you press Connect, and release it once installing starts.</dd></div></dl></details>
     
   </div>
 
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">After installing</h2>
-    <ul class="ticks"><li>The installer asks for your Wi-Fi network and hands it to the bridge. Then <strong>Visit Device</strong> opens the bridge’s page, where you set an admin password and add your devices.</li><li>If you skip that, join the bridge’s <code>KazeBridge32-XXXX</code> hotspot from your phone and set up Wi-Fi there.</li><li>If you chose Erase, remove the old KazeBridge32 accessory from Apple Home or your Matter app, then pair again with the new code on the bridge’s page. A code printed on the bridge no longer applies.</li></ul>
+    <ul class="ticks"><li>The installer asks for your <span class="nb">Wi-Fi</span> network and hands it to the bridge. Then <strong>Visit Device</strong> opens the bridge’s page, where you set an admin password and add your devices.</li><li>If you skip that, join the bridge’s <code>KazeBridge32-XXXX</code> hotspot from your phone and set up <span class="nb">Wi-Fi</span> there.</li><li>If you chose Erase, remove the old KazeBridge32 accessory from Apple Home or your Matter app, then pair again with the new code on the bridge’s page. A code printed on the bridge no longer applies.</li></ul>
   </section>
 
   <section class="band-s" aria-labelledby="h-adv">
@@ -168,9 +168,9 @@ try {
       </div>
       <ul class="langs"><li><a href="../install/" hreflang="en" lang="en" aria-current="page">English</a></li><li><a href="../zh-TW/install/" hreflang="zh-TW" lang="zh-Hant-TW">繁體中文</a></li><li><a href="../ja/install/" hreflang="ja" lang="ja">日本語</a></li></ul>
     </div>
-    <p class="tm">KazeBridge32 is an independent project, not affiliated with or endorsed by Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric or the ECHONET Consortium. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite, Apple Home, HomeKit, Matter and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.</p>
+    <p class="tm">KazeBridge32 is an independent project. It is only an implementation of the Matter protocol, and neither its HomeKit nor its Matter support has been certified. It is not affiliated with or endorsed by Apple, Google, Amazon, the Connectivity Standards Alliance, Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric or the ECHONET Consortium. Matter is developed by the Connectivity Standards Alliance™. This brand, related logos, and marks are trademarks of the Alliance, all rights reserved. Apple Home, HomeKit and Siri are trademarks of Apple Inc. Google Home is a trademark of Google LLC. Alexa is a trademark of Amazon.com, Inc. or its affiliates. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.</p>
   </div>
 </footer>
-<script src="../assets/site.js?v=f0c68d20a1"></script>
+<script src="../assets/site.js?v=af4a6a2f32"></script>
 </body>
 </html>

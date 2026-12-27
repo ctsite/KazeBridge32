@@ -30,7 +30,7 @@
 <meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1619" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../../assets/icon.svg?v=39cc8e0d3a" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/site.css?v=73ae2360d4">
+<link rel="stylesheet" href="../../assets/site.css?v=96a0f6ec31">
 <script src="../../assets/analytics.js?v=bb2173333e" data-id="G-ZV7Y46J80M" data-host="kazebridge32.ctsite.cc" data-lang="ja" data-page="install" defer></script>
 <script type="module" src="../../assets/esp-web-tools/install-button.js"></script>
 <script src="../../assets/install.js?v=021d77e864" defer></script>
@@ -65,12 +65,12 @@
 
   <section class="prepare" aria-labelledby="h-req">
     <h2 id="h-req">始める前に</h2>
-    <dl class="checklist"><div><dt>ボード</dt><dd>ESP32、ESP32-S3、ESP32-C6。すべての機能を使うには 8 MB のフラッシュと PSRAM が必要です。</dd></div><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad は使えません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブル。充電専用のものは使えません。</dd></div></dl>
+    <dl class="checklist"><div><dt>ボード</dt><dd>ESP32、<span class="nb">ESP32-S3</span>、<span class="nb">ESP32-C6</span>。すべての機能を使うには 8 MB のフラッシュと PSRAM が必要です。</dd></div><div><dt>ブラウザー</dt><dd>パソコンの Chrome、Edge、Firefox、または Android の Chrome。iPhone と iPad は使えません。</dd></div><div><dt>ケーブル</dt><dd>データ通信に対応した USB ケーブル。充電専用のものは使えません。</dd></div></dl>
     <details class="guide" id="boards">
       <summary>どのボードを買えばいい？</summary>
       <p>ブリッジでできることは、ボードのメモリーで決まります。</p>
-      <dl class="reqs"><div><dt>ESP32-S3 N16R8 または N8R8</dt><dd><strong>おすすめ。</strong>すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Apple「ホーム」または Matter、TLS 付きの MQTT。</dd></div><div><dt>旧来の ESP32 WROVER（フラッシュ 8 MB 以上）</dt><dd>すべての機能（上と同じ）。</dd></div><div><dt>使える PSRAM のないボード：旧来の ESP32 WROOM、ESP32-C6、R2（2 MB）の ESP32-S3</dt><dd>機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。</dd></div><div><dt>フラッシュ 4 MB の旧来の ESP32</dt><dd>機能限定版で、Apple「ホーム」のみ。</dd></div></dl>
-      <p>探すときは、通販サイトで「ESP32-S3 N16R8」（または N8R8）を検索し、商品説明に 8 MB PSRAM とあるか確かめてください。USB 端子の付いた開発ボードを選び、モジュール単体は避けてください。「NodeMCU-32S」や「ESP32 DevKit」は、たいていフラッシュ 4 MB・PSRAM なしの旧来の ESP32 で、機能限定版になります。</p>
+      <dl class="reqs"><div><dt><span class="nb">ESP32-S3</span> N16R8 または N8R8</dt><dd><strong>おすすめ。</strong>すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Apple「ホーム」または Matter、TLS 付きの MQTT。</dd></div><div><dt>旧来の ESP32 WROVER（フラッシュ 8 MB 以上）</dt><dd>すべての機能（上と同じ）。</dd></div><div><dt>使える PSRAM のないボード：旧来の ESP32 WROOM、<span class="nb">ESP32-C6</span>、R2（2 MB）の <span class="nb">ESP32-S3</span></dt><dd>機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。</dd></div><div><dt>フラッシュ 4 MB の旧来の ESP32</dt><dd>機能限定版で、Apple「ホーム」のみ。</dd></div></dl>
+      <p>探すときは、通販サイトで「<span class="nb">ESP32-S3</span> N16R8」（または N8R8）を検索し、商品説明に 8 MB PSRAM とあるか確かめてください。USB 端子の付いた開発ボードを選び、モジュール単体は避けてください。「NodeMCU-32S」や「ESP32 DevKit」は、たいていフラッシュ 4 MB・PSRAM なしの旧来の ESP32 で、機能限定版になります。</p>
       <p class="fine">ほかのメーカーには PSRAM のないボードにある以上のメモリーが必要で、その多くは暗号化した通信のためです。モジュール名の R8 は 8 MB の PSRAM、N16 は 16 MB のフラッシュを表します。</p>
     </details>
   </section>
@@ -102,13 +102,13 @@
     </details>
   </div>
   <div class="after-card">
-    <details class="help" data-usb-help><summary>USB 接続のトラブル対処</summary><dl class="reqs"><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する ESP32-S3 と ESP32-C6 ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl></details>
+    <details class="help" data-usb-help><summary>USB 接続のトラブル対処</summary><dl class="reqs"><div><dt>ドライバー</dt><dd>CP210x や CH34x の USB シリアル変換チップを使うボードでは、ドライバーが必要な場合があります：<a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">CP210x（Silicon Labs）</a>、<a href="https://www.wch-ic.com/downloads/CH341SER_ZIP.html">CH34x（WCH）</a>。チップ内蔵の USB ポートで接続する <span class="nb">ESP32-S3</span> と <span class="nb">ESP32-C6</span> ボードでは不要です。</dd></div><div><dt>BOOT ボタン</dt><dd>接続できない場合は、ボードの BOOT ボタンを押したまま「接続」を押し、インストールが始まったら離してください。</dd></div></dl></details>
     
   </div>
 
   <section class="band-s" aria-labelledby="h-after">
     <h2 id="h-after">インストールしたあと</h2>
-    <ul class="ticks"><li>インストーラーが Wi-Fi ネットワークを尋ねてブリッジに渡します。続いて <strong>Visit Device</strong> でブリッジのページが開き、管理者パスワードの設定と機器の追加に進みます。</li><li>この手順を飛ばした場合は、スマホでブリッジの <code>KazeBridge32-XXXX</code> ホットスポットに接続し、そこで Wi-Fi を設定してください。</li><li>「消去」を選んだ場合は、Apple「ホーム」や Matter のアプリで古い KazeBridge32 アクセサリを削除し、ブリッジのページに表示される新しいコードでペアリングし直してください。ブリッジに印刷されたコードは使えなくなります。</li><li>インストーラーの画面は英語のみです。</li></ul>
+    <ul class="ticks"><li>インストーラーが <span class="nb">Wi-Fi</span> ネットワークを尋ねてブリッジに渡します。続いて <strong>Visit Device</strong> でブリッジのページが開き、管理者パスワードの設定と機器の追加に進みます。</li><li>この手順を飛ばした場合は、スマホでブリッジの <code>KazeBridge32-XXXX</code> ホットスポットに接続し、そこで <span class="nb">Wi-Fi</span> を設定してください。</li><li>「消去」を選んだ場合は、Apple「ホーム」や Matter のアプリで古い KazeBridge32 アクセサリを削除し、ブリッジのページに表示される新しいコードでペアリングし直してください。ブリッジに印刷されたコードは使えなくなります。</li><li>インストーラーの画面は英語のみです。</li></ul>
   </section>
 
   <section class="band-s" aria-labelledby="h-adv">
@@ -158,9 +158,9 @@
       </div>
       <ul class="langs"><li><a href="../../install/" hreflang="en" lang="en">English</a></li><li><a href="../../zh-TW/install/" hreflang="zh-TW" lang="zh-Hant-TW">繁體中文</a></li><li><a href="../../ja/install/" hreflang="ja" lang="ja" aria-current="page">日本語</a></li></ul>
     </div>
-    <p class="tm">KazeBridge32 は独立したプロジェクトで、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Apple「ホーム」、HomeKit、Matter など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。</p>
+    <p class="tm">KazeBridge32 は独立したプロジェクトです。Matter プロトコルを実装しただけのもので、HomeKit、Matter とも認証は受けていません。Apple、Google、Amazon、Connectivity Standards Alliance、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Matter は Connectivity Standards Alliance™ が開発したもので、このブランドと関連するロゴ、マークは同アライアンスの商標です。All rights reserved. Apple「ホーム」、HomeKit、Siri は Apple Inc. の商標です。Google Home は Google LLC の商標、Alexa は Amazon.com, Inc. またはその関連会社の商標です。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。</p>
   </div>
 </footer>
-<script src="../../assets/site.js?v=f0c68d20a1"></script>
+<script src="../../assets/site.js?v=af4a6a2f32"></script>
 </body>
 </html>

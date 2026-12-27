@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Project site: the language menu, the repository link's counts, starting
-// the demo over, and what is counted once a visitor allowed analytics.
+// Project site: the language menu, the repository link's counts, the film and
+// its loops, opening a brand, starting the demo over, and what is counted once
+// a visitor allowed analytics.
 
 // Does nothing unless analytics.js has a yes. Every event is on the privacy
 // page (pv_site_ga in i18n/site.json).
@@ -31,6 +32,67 @@ if (langMenu) {
   });
 }
 
+// The film: the player takes the place of its first picture, in the shape
+// that fits the screen. Without this the link opens the video itself.
+for (const a of document.querySelectorAll('.film-play')) {
+  a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const tall = matchMedia('(max-width: 640px)').matches;
+    const v = document.createElement('video');
+    v.src = tall ? a.dataset.tall : a.dataset.wide;
+    v.width = tall ? 864 : 1600;
+    v.height = tall ? 1080 : 900;
+    v.controls = v.playsInline = true;
+    v.poster = a.querySelector('img').currentSrc;
+    v.setAttribute('aria-label', a.dataset.title);
+    a.parentNode.classList.add('playing');
+    a.replaceWith(v);
+    v.focus({ preventScroll: true });
+    v.play().catch(() => { /* the controls are there to start it */ });
+  });
+}
+
+// The silent loops play while they are in view, unless the visitor paused
+// them or asked for less motion; the button starts them all the same.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+for (const box of document.querySelectorAll('.loop')) {
+  const v = box.querySelector('video');
+  const b = box.querySelector('button');
+  let wanted = !still.matches, seen = false;
+  const show = () => {
+    box.classList.toggle('paused', v.paused);
+    b.setAttribute('aria-label', v.paused ? b.dataset.play : b.dataset.pause);
+  };
+  const run = () => {
+    if (wanted && seen) v.play().catch(show);
+    else v.pause();
+  };
+  v.addEventListener('play', show);
+  v.addEventListener('pause', show);
+  b.addEventListener('click', () => { wanted = v.paused; seen = true; run(); });
+  still.addEventListener('change', () => { wanted = !still.matches; run(); });
+  b.hidden = false;
+  show();
+  new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; run(); }, { threshold: 0.35 }).observe(v);
+}
+
+// A link to an app's row opens the brand it is under first.
+function reveal() {
+  let el = null;
+  try { el = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { /* not an id */ }
+  const d = el && el.closest('details');
+  if (!d || d.open) return;
+  d.open = true;
+  el.scrollIntoView();
+}
+addEventListener('hashchange', reveal);
+for (const a of document.querySelectorAll('.app-icons a')) {
+  // The same app again after its brand was closed: the address stays as it is.
+  a.addEventListener('click', () => { if (a.hash === location.hash) reveal(); });
+}
+reveal();
+
 // The demo keeps its pretend bridge in the frame's memory, so loading the
 // frame again starts it over.
 for (const b of document.querySelectorAll('[data-demo-reset]')) {
@@ -46,8 +108,7 @@ function linkKind(a) {
     const icon = a.closest('li').querySelector('.app-ico img');
     return { target: 'store', item: icon ? icon.src.replace(/^.*\/|\.png.*$/g, '') : '' };
   }
-  const shop = a.closest('.shop');
-  if (shop) return { target: 'shop', item: String([...shop.querySelectorAll('a')].indexOf(a) + 1) };
+  if (a.closest('.shop')) return { target: 'shop', item: String([...document.querySelectorAll('.shop a')].indexOf(a) + 1) };
   if (a.hostname === 'tasict.bobaboba.me') return { target: 'boba' };
   if (a.hostname === 'paypal.me') return { target: 'paypal' };
   if (!a.href.startsWith(PROJECT)) return null;
