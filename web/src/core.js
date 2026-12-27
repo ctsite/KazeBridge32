@@ -282,6 +282,8 @@ function draw() {
     var f = document.getElementById(S.focusId);
     S.focusId = null;
     if (f) f.focus();
+    // A group a link led to comes up to the top.
+    if (f && f.className === 'hd') f.scrollIntoView();
     // Text to copy by hand comes selected.
     if (f && f.readOnly) f.select();
   }

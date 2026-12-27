@@ -683,7 +683,23 @@ function settingsTab() {
   ok(/data-a="acct" data-v="dyson"/.test(p.V.status()), 'an account to sign in to again opens from Status');
   p.S.info.integrations[1].account.state = 'error';
   h = p.V.status();
-  ok((h.match(/class="alert w"/g) || []).length === 1 && /class="alert w" data-a="nav" data-v="#settings"/.test(h), 'two are one line that leads to Settings');
+  ok((h.match(/class="alert w"/g) || []).length === 1 && /class="alert w" data-a="accts"/.test(h), 'two are one line that leads to their rows');
+
+  // Under the devices, the way to the accounts: what they are for, or whose.
+  h = p.V.status();
+  ok(h.includes('data-a="accts"><span class="mg">') && h.includes('>Panasonic, Dyson<') && !h.includes(p.T('acctGo')), 'Status names the accounts in use');
+  p = at({});
+  h = p.V.status();
+  ok(h.includes(p.T('acctGo')) && h.indexOf('data-a="accts"') > h.indexOf('data-a="nav" data-v="#add"'), 'without one it says what an account is for');
+  p.location.hash = '#status';
+  p.A.accts();
+  p.heard.hashchange();
+  ok(p.S.scr === 'settings' && p.S.focusId === 'accts' && p.V.settings().includes('id="accts"'), 'and leads to their group on Settings');
+  p.heard.hashchange();
+  p.S.focusId = null;
+  p.A.nav('#settings');
+  ok(p.S.focusId === null, 'the tab opens Settings at its top');
+  ok(!at({integrations: [BRANDS[0]]}).V.status().includes('data-a="accts"'), 'a bridge without account brands has no such row');
 }
 
 // Back shares the browser's history: it never leaves the page behind for

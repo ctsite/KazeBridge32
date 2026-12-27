@@ -222,7 +222,7 @@ V.status = function () {
     T(S.wsUp ? 'live' : 'notLive') + '</span></div>';
   if (!b) return h + card(skel(t('loading'), 3), 't0');
   h += (none ? card('<div class="hero">' + kindIcon(allAc ? 'climate' : 'fan', 40) + '</div><h2>' + T('noUnits') + '</h2><p class="lead">' + T('noUnitsLead') + '</p>' +
-    btn(t('addDevices'), 'nav', {v: '#add'}), 't0 empty') : card(us.map(unitRow).join(''), 't0'));
+    btn(t('addDevices'), 'nav', {v: '#add'}), 't0 empty') : card(us.map(unitRow).join(''), 't0')) + accountLink();
   // How the bridge does, to read: what can be changed is on Settings.
   return h + hd(t('bridgeHd')) + card(row(t('bk.plat'), platText(b.platform, b.controllers)) + row(t('bk.mqtt'), te('mq.', b.mqtt || 'off')) +
     row(t('bk.rssi'), rssiText(b.rssi, lvlOf(b.rssi))) + row(t('bk.heap'), t('heapV', {v: kb(b.heap_free), p: Math.floor(b.heap_free * 100 / b.heap_total), m: kb(b.heap_min)})) +

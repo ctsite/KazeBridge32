@@ -129,9 +129,10 @@ function support() {
   }).join('') + '</div><p class="note">' + T('supNote') + '</p>';
 }
 // A row that leads to a page: its mark, its name with what is worth knowing
-// under it (sub, coloured by cls), and a short value at the right.
-function navRow(icon, name, hash, sub, cls, val) {
-  return '<button type="button" class="r" data-a="nav" data-v="' + hash + '"><span class="mg">' + ic(icon, 22) + '</span><span class="tx"><span class="t1">' + esc(name) + '</span>' +
+// under it (sub, coloured by cls), and a short value at the right. to: the
+// page's hash, or the action that goes there.
+function navRow(icon, name, to, sub, cls, val) {
+  return '<button type="button" class="r" data-a="' + (to.charAt(0) === '#' ? 'nav" data-v="' + to : to) + '"><span class="mg">' + ic(icon, 22) + '</span><span class="tx"><span class="t1">' + esc(name) + '</span>' +
     (sub ? '<span class="t2' + (cls ? ' ' + cls : '') + '">' + esc(sub) + '</span>' : '') + '</span>' + (val ? '<span class="v">' + esc(val) + '</span>' : '') + CHEV + '</button>';
 }
 // A tappable row that opens something.

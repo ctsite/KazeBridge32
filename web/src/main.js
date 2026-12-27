@@ -103,10 +103,13 @@ function hashRoute() {
   var arg = p[1] ? decodeURIComponent(p[1]) : null;
   if (s === 'unit' && !arg) s = 'status';
   go(s, arg);
+  if (navAt) S.focusId = navAt;
+  navAt = '';
   usAuto();
 }
-// The page nav() was called on, until the browser has moved to the next.
-var navFrom = '';
+// The page nav() was called on, until the browser has moved to the next,
+// and the group to show there, by its id.
+var navFrom = '', navAt = '';
 function nav(h) {
   if (location.hash === h) { hashRoute(); return; }
   navFrom = location.hash || '#status';

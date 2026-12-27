@@ -30,6 +30,8 @@ A row has no switch (user's decision, 2026-12-24): a unit is controlled on its o
 
 While the list loads, it shows skeleton rows. With no units, a card says "No devices yet" with an **Add Devices** button, and the title has none.
 
+Under the devices, a row **Brand accounts** leads to that group on [Settings](#settings), for devices that can only be added once their brand's account is signed in to (user's request, 2026-12-27). It says so while no account is in use, and otherwise names the brands whose accounts are. A bridge without account brands has no such row.
+
 **Bridge**, how the bridge is doing, to read only (user's decision, 2026-12-27; what can be changed is on [Settings](#settings), where the version stands too):
 
 | Row | Example |

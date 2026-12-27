@@ -152,6 +152,7 @@
  "verify": "Verify",
  "verifying": "Verifying…",
  "acctHd": "Brand accounts",
+ "acctGo": "Sign in to add devices that need their brand’s account",
  "acctName": "{brand} account",
  "acctHint": "Sign in to list the devices on your {brand} account.",
  "acctAs": "Signed in as {user}",

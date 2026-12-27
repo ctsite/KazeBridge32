@@ -537,14 +537,21 @@ function accountRows() {
     var one = all.length === 1 ? none[0] : null;
     h += link(one ? t('signInTo', {brand: one.brand}) : t(none.length < all.length ? 'acctMore' : 'acctFirst'), one ? 'acct' : 'acctPick', one ? one.id : '', '', ic('plus', 22));
   }
-  return hd(t('acctHd')) + card(h, 't0');
+  return '<div class="hd" id="accts" tabindex="-1">' + T('acctHd') + '</div>' + card(h, 't0');
 }
+// The way there from the devices on Status: some can't be added before
+// their brand's account is signed in to. Names those in use.
+function accountLink() {
+  var all = acctIds(), used = all.filter(function (g) { return (g.account.state || 'none') !== 'none'; });
+  return all.length ? card(navRow('cloud', t('acctHd'), 'accts', used.length ? used.map(function (g) { return g.brand; }).join(t('listSep')) : t('acctGo'))) : '';
+}
+A.accts = function () { navAt = 'accts'; nav('#settings'); };
 // An account the bridge can no longer sign in to, shown above the units and
 // opened from there. Several are one line that leads to their rows, so that
 // the units stay in sight.
 function accountAlerts() {
   var l = acctIds('error'), one = l.length === 1 ? l[0] : null;
-  return l.length ? '<button type="button" class="alert w"' + attrs({'data-a': one ? 'acct' : 'nav', 'data-v': one ? one.id : '#settings'}) +
+  return l.length ? '<button type="button" class="alert w"' + attrs(one ? {'data-a': 'acct', 'data-v': one.id} : {'data-a': 'accts'}) +
     '><span class="warn">' + ic('cloud', 22) + '</span><span class="tx">' + (one ? T('acctAlert', {brand: one.brand}) : T('acctAlerts', {n: l.length})) + '</span>' + CHEV + '</button>' : '';
 }
 // Which brand's account (user's wording, 2026-12-21): each row names the

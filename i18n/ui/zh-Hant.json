@@ -147,6 +147,7 @@
  "verify": "驗證",
  "verifying": "驗證中…",
  "acctHd": "廠牌帳號",
+ "acctGo": "有些裝置要先登入廠牌帳號才能加入",
  "acctName": "{brand} 帳號",
  "acctHint": "登入後會列出你 {brand} 帳號裡的裝置。",
  "acctAs": "已登入：{user}",
