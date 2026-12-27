@@ -101,8 +101,9 @@ for (const b of document.querySelectorAll('[data-demo-reset]')) {
 }
 
 // Which kind of place a link that leaves the site goes to, and which shop
-// listing or app it is. Never the address.
+// listing, app or other project of the author it is. Never the address.
 const PROJECT = 'https://github.com/ctsite/KazeBridge32';
+const FAMILY = new Map([['namibridge32.ctsite.cc', 'namibridge32'], ['zigrouter.ctsite.cc', 'zigrouter']]);
 function linkKind(a) {
   if (a.matches('.store')) {
     const icon = a.closest('li').querySelector('.app-ico img');
@@ -111,6 +112,7 @@ function linkKind(a) {
   if (a.closest('.shop')) return { target: 'shop', item: String([...document.querySelectorAll('.shop a')].indexOf(a) + 1) };
   if (a.hostname === 'tasict.bobaboba.me') return { target: 'boba' };
   if (a.hostname === 'paypal.me') return { target: 'paypal' };
+  if (FAMILY.has(a.hostname)) return { target: 'family', item: FAMILY.get(a.hostname) };
   if (!a.href.startsWith(PROJECT)) return null;
   const path = a.href.slice(PROJECT.length);
   if (/^\/releases/.test(path)) return { target: 'releases' };

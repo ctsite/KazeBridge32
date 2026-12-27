@@ -620,6 +620,38 @@ def makers_html(t, a, first_about):
     return "".join(out)
 
 
+# The author's other projects, in the order of site.json's "family": each
+# has its mark in assets/family/, and site.js counts a click by this name.
+FAMILY = ("namibridge32", "zigrouter")
+
+
+def family_section(t, a):
+    """The other projects at the end of the landing page, each with its mark,
+    what it is for, the box it needs and one link to its own site."""
+    cards = "".join(
+        '<li><div class="family-name"><img src="%s%s" width="44" height="44" alt="" decoding="async">'
+        '<h3>%s</h3></div><p class="family-for">%s</p><p>%s</p><p class="family-go"><a href="%s">%s</a>%s</p></li>'
+        % (a, stamp("family/%s.svg" % slug), esc(name), esc(hook), rich(text), esc(url), esc(go),
+           " <small>%s</small>" % esc(note) if note else "")
+        for slug, (name, hook, text, url, go, note) in zip(FAMILY, t["family"]))
+    return """
+<section class="band" id="family" aria-labelledby="h-family">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-family">%s</h2>
+      <p>%s</p>
+    </div>
+    <ul class="family">%s</ul>
+  </div>
+</section>
+""" % (esc(t["family_h2"]), rich(t["family_p"]), cards)
+
+
+def family_line(t):
+    """The same two projects as one sentence, for the end of the install page."""
+    return rich(t["family_line"], **{slug: item[3] for slug, item in zip(FAMILY, t["family"])})
+
+
 def home_page(t, lang, film):
     ldir = lang["site"]["dir"]
     up = rel(ldir.count("/"))
@@ -810,7 +842,7 @@ def home_page(t, lang, film):
     {docs_lang}
   </div>
 </section>
-""".format(
+{family}""".format(
         h1=rich(t["h1"]), lede=rich(t["lede"]), install=install, cta_install=esc(t["cta_install"]),
         cta_devices=esc(t["cta_devices"]), unit=unit_art(t["unit_alt"]), icon_unit=ICON_UNIT,
         tile_room=esc(t["tile_room"]), tile_status=esc(t["tile_status"]), tile_now=esc(t["tile_now"]),
@@ -826,7 +858,7 @@ def home_page(t, lang, film):
         steps_h2=esc(t["steps_h2"]), steps_p=rich(t["steps_p"]), steps=pairs(t["steps"]),
         steps_cta=esc(t["steps_cta"]), plat_h2=esc(t["plat_h2"]), plat_p=rich(t["plat_p"]), plats=plats,
         docs_h2=esc(t["docs_h2"]), docs_p=rich(t["docs_p"]), docs=docs, docs_lang=docs_lang,
-        docs_more_h=esc(t["docs_more"]), docs_more=docs_more,
+        docs_more_h=esc(t["docs_more"]), docs_more=docs_more, family=family_section(t, assets),
         cta_demo=esc(t["cta_demo"]), demo_h2=esc(t["demo_h2"]), demo_p=rich(t["demo_p"]), demo_tips=demo_tips,
         demo_note=rich(t["demo_note"]), demo_reset=esc(t["demo_reset"]), demo_frame=esc(t["demo_frame"]),
         demo_src=esc("%s%s?l=%s" % (up, DEMO_PAGE, lang["code"])))
@@ -1002,6 +1034,7 @@ def install_page(t, lang, release):
   </section>
 
   <p class="fine credit">{credit}</p>
+  <p class="family-line">{family}</p>
 </div>
 """.format(
         h1=esc(t["inst_h1"]), lede=rich(t["inst_lede"]),
@@ -1018,7 +1051,7 @@ def install_page(t, lang, release):
         req_h2=esc(t["req_h2"]), reqs=requirements(t["reqs"][:3]),
         hw_btn=esc(t["hw_btn"]), hw_lede=rich(t["hw_lede"]), hw=hw, hw_why=rich(t["hw_why"]), search=search, shop=shop,
         usb_help=esc(t["usb_help"]), help_rows=requirements(t["reqs"][3:]), esptool_h2=esc(t["esptool_h2"]), esptool=esptool,
-        own_h2=esc(t["own_h2"]), own=own,
+        own_h2=esc(t["own_h2"]), own=own, family=family_line(t),
         credit=rich(t["ewt_credit"], version=EWT_VERSION, license=a + "esp-web-tools/LICENSE",
                     esptool=ESPTOOL_JS_VERSION, esptool_license=up + ESPTOOL_JS_DIR + "/LICENSE"))
     head = ('<script type="module" src="%sesp-web-tools/install-button.js"></script>\n'

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <!-- ZigRouter's mark, from its own repository. -->
+  <defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#00594a"/><stop offset="1" stop-color="#009e7c"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#a)"/><g transform="translate(4 4)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="14" width="16" height="6" rx="2"/><path d="M8 17h.01M11 17h.01M12 14V9M9.2 6.6a4 4 0 0 1 5.6 0M6.6 4.1a7.6 7.6 0 0 1 10.8 0"/></g>
+</svg>

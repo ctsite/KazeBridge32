@@ -397,6 +397,21 @@ h4 .chip { margin-left: 2px; vertical-align: 0.1em; }
 .docs-more { margin-top: 20px; }
 .docs-more .docs { margin-top: 16px; }
 
+/* The author's other projects: cards like the documentation's, each with
+   its own mark; on the install page one sentence under a rule. */
+.family { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 36px 0 0; padding: 0; list-style: none; }
+.family li { display: flex; flex-direction: column; padding: 20px 22px 12px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; }
+.family-name { display: flex; align-items: center; gap: 12px; }
+.family-name img { flex: none; border-radius: 10px; }
+.family-name h3 { font-size: 20px; }
+.family p { margin-top: 8px; font-size: 16px; color: var(--muted); }
+.family .family-for { margin-top: 16px; font-size: 17px; font-weight: 650; color: var(--ink); text-wrap: balance; }
+.family .family-go { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: auto; padding-top: 6px; }
+.family-go a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+.family-go small { font-size: 14.5px; }
+.family-line { max-width: 52em; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--rule); font-size: 15.5px; color: var(--muted); }
+.family-line strong { color: var(--ink); }
+
 /* ---------- Install page ---------- */
 .install-head { padding-top: 36px; max-width: 46em; }
 .install-head h1 { font-size: clamp(34px, 4.6vw, 52px); font-weight: 760; letter-spacing: -0.03em; }
@@ -615,7 +630,7 @@ footer { margin-top: 56px; padding-block: 40px 56px; border-top: 1px solid var(-
   .hero .actions { margin-top: 22px; }
   .hero { gap: 24px; }
   .unit { max-width: 260px; }
-  .privacy, .feats, .docs, .steps, .plats { grid-template-columns: 1fr; }
+  .privacy, .feats, .docs, .family, .steps, .plats { grid-template-columns: 1fr; }
   .steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 16px; }
   .steps li::before { grid-row: span 2; margin: 0; }
   .hide-s { display: none; }

@@ -245,6 +245,12 @@
       ["Roadmap", "docs/roadmap.md", "Decisions, milestones and open questions"]
     ],
 
+    "family_h2": "Zigbee at home too?",
+    "family_p": "KazeBridge32 has two sister projects by the same author, free and open source like this one. Both are for Zigbee networks, and neither adds HomeKit or Matter.",
+    "family": [
+      ["NamiBridge32", "Your whole Zigbee home on one small bridge", "Firmware for the Sonoff Zigbee Bridge Pro and other ESP32 Zigbee gateways. Switches, lamps, sensors and the triggers between them live on the bridge itself, which has a web page to run them and MQTT for whatever else listens. No server beside it, no account, no cloud.", "https://namibridge32.ctsite.cc/", "Visit the NamiBridge32 site", ""],
+      ["ZigRouter", "For Zigbee devices that keep dropping off", "Firmware that turns a Sonoff ZBBridge into a Zigbee router: plugged in halfway, it passes messages on for the devices around it. It needs the ZBBridge with an ESP8266, not the Pro, and your coordinator stays what it is.", "https://zigrouter.ctsite.cc/", "Visit the ZigRouter site", ""]
+    ],
     "inst_title": "Install KazeBridge32 firmware on ESP32 over USB",
     "inst_desc": "Check ESP32 board and browser requirements, flash KazeBridge32 over USB and set up Wi-Fi. Includes instructions for custom builds and esptool.",
     "inst_h1": "Install KazeBridge32",
@@ -337,6 +343,7 @@
       "A bridge that already runs KazeBridge32 can take your build over the network: open **Firmware** on its settings pages (under **Settings**, or a tab at the bottom before version 1.0.2), turn off **Official Versions Only**, then upload `build/esp32/kazebridge32.bin`. While your build runs, the same page offers the official version, so you can go back at any time. The switch comes with 0.10.0: update an official 0.9.1 or earlier first, or use USB."
     ],
     "ewt_credit": "The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} by the ESPHome project; before it opens, the page reads the board with Espressif’s [esptool-js](https://github.com/espressif/esptool-js) {esptool}. Both are served from this site under the Apache License 2.0 ([ESP Web Tools]({license}), [esptool-js]({esptool_license})).",
+    "family_line": "**Got a Sonoff Zigbee bridge too?** The same author also makes [NamiBridge32]({namibridge32}), firmware that lets the Bridge Pro run your Zigbee devices with no server, and [ZigRouter]({zigrouter}), which turns the ZBBridge with an ESP8266 into a Zigbee router. Neither adds HomeKit or Matter.",
     "ga_label": "Analytics",
     "ga_text": "To improve this site and the installer, may it count your visit with Google Analytics? It uses cookies. Nothing is sent to Google unless you allow it.",
     "ga_decline": "Decline",
@@ -384,13 +391,13 @@
       "Your language and your answer about analytics are remembered in your browser’s local storage."
     ],
     "pv_site_ga": [
-      "**If you choose Allow** on the bar at the bottom of a page, the page loads Google Analytics from Google, which receives your IP address with each request and, by its own account, does not store it. Analytics sets cookies (`_ga` and `_ga_…`, kept for up to two years) to recognise your browser on a later visit, and records: the pages you view, their language, how long you stay and the page that led you here; your country and region, language setting, browser, operating system and kind of device; a change of language; clicks on links to GitHub, the support pages, shops and app stores; an app icon you pick; that you used the demo; and from the installer, that an installation started (on Android: that Connect was pressed), for which build and chip, and whether it finished or failed and with which error. Advertising features are off. The data is kept for 14 months.",
+      "**If you choose Allow** on the bar at the bottom of a page, the page loads Google Analytics from Google, which receives your IP address with each request and, by its own account, does not store it. Analytics sets cookies (`_ga` and `_ga_…`, kept for up to two years) to recognise your browser on a later visit, and records: the pages you view, their language, how long you stay and the page that led you here; your country and region, language setting, browser, operating system and kind of device; a change of language; clicks on links to GitHub, the support pages, shops, app stores and the author’s other projects; an app icon you pick; that you used the demo; and from the installer, that an installation started (on Android: that Connect was pressed), for which build and chip, and whether it finished or failed and with which error. Advertising features are off. The data is kept for 14 months.",
       "You can change your answer at any time: {choice}. The same button is at the foot of every page."
     ],
     "pv_site_more": [
       "**The installer** runs in your browser. The firmware comes from this site, and the Wi-Fi details you enter go to the board over USB only.",
       "**The demo** of the settings page is simulated in your browser and sends nothing.",
-      "**Other sites.** Links to GitHub, the support pages, shops and app stores lead to sites with their own privacy policies."
+      "**Other sites.** Links to GitHub, the support pages, shops, app stores and the author’s other projects lead to sites with their own privacy policies."
     ],
     "pv_end_h": "Changes and questions",
     "pv_end": "This page changes with the firmware; the date at the top says when. For questions, [open an issue on GitHub]({issues})."
@@ -634,6 +641,12 @@
       ["開發藍圖", "docs/roadmap.md", "已做的決定、里程碑與待解問題"]
     ],
 
+    "family_h2": "家裡也有 Zigbee 裝置？",
+    "family_p": "KazeBridge32 還有兩個姊妹專案，出自同一位作者，同樣免費、開源。兩個都用在 Zigbee 網路，不提供 HomeKit 或 Matter。",
+    "family": [
+      ["NamiBridge32", "整個家的 Zigbee，交給一台小橋接器", "給 Sonoff Zigbee Bridge Pro 等 ESP32 Zigbee 閘道器用的韌體。開關、燈、感測器，還有它們之間的觸發，全都在橋接器上執行；平常用它自己的網頁操作，也能接 MQTT。不用另外開一台主機，不用註冊帳號，也不經過雲端。", "https://namibridge32.ctsite.cc/zh-TW/", "前往 NamiBridge32 網站", ""],
+      ["ZigRouter", "給常斷線的 Zigbee 裝置", "把 Sonoff ZBBridge 變成 Zigbee 路由器的韌體：插在中間，替附近的裝置轉送訊號。要裝在採用 ESP8266 的 ZBBridge 上，Pro 不能裝；你的協調器不用更換。", "https://zigrouter.ctsite.cc/zh-TW/", "前往 ZigRouter 網站", ""]
+    ],
     "inst_title": "KazeBridge32 安裝教學｜透過 USB 將韌體寫入 ESP32",
     "inst_desc": "確認開發板容量與瀏覽器需求，透過 USB 在 ESP32、ESP32-S3 或 ESP32-C6 上安裝 KazeBridge32，再設定 Wi-Fi。另附自行建置與 esptool 安裝說明。",
     "inst_h1": "安裝 KazeBridge32",
@@ -726,6 +739,7 @@
       "已經在執行 KazeBridge32 的橋接器，可以透過網路安裝自己編譯的版本：打開設定頁的「韌體」（在「設定」分頁裡；1.0.2 之前是下方的分頁），關閉「**只安裝官方版本**」，再上傳 `build/esp32/kazebridge32.bin`。執行自己編譯的版本時，同一頁會提供官方版本，隨時可以換回來。這個開關從 0.10.0 開始才有：官方的 0.9.1 和更早的版本請先更新，或改用 USB 安裝。"
     ],
     "ewt_credit": "安裝程式使用 ESPHome 專案的 [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version}；開啟前，本頁會先用 Espressif 的 [esptool-js](https://github.com/espressif/esptool-js) {esptool} 讀取開發板。兩者皆依 Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）由本網站提供。",
+    "family_line": "**手邊也有 Sonoff 的 Zigbee 橋接器？**同一位作者還有 [NamiBridge32]({namibridge32})，讓 Bridge Pro 不靠伺服器就能管理 Zigbee 裝置；以及 [ZigRouter]({zigrouter})，把採用 ESP8266 的 ZBBridge 變成 Zigbee 路由器。兩個都不提供 HomeKit 或 Matter。",
     "ga_label": "網站分析",
     "ga_text": "為了改善網站和安裝流程，可以用 Google Analytics 統計你的造訪嗎？它會使用 cookie。你同意之前，不會有任何資料送到 Google。",
     "ga_decline": "拒絕",
@@ -773,13 +787,13 @@
       "你選的語言和你對網站分析的回答，記在瀏覽器的本機儲存空間裡。"
     ],
     "pv_site_ga": [
-      "**如果你在頁面底部選了「同意」，**網頁會從 Google 載入 Google Analytics；Google 會收到每個請求的 IP 位址，依它的說明不會儲存。Analytics 會設定 cookie（`_ga` 和 `_ga_…`，最長保留兩年），用來在你下次造訪時認出同一個瀏覽器，並記錄：你看了哪些頁面、頁面的語言、停留多久，以及你是從哪個網頁來的；你的國家和地區、語言設定、瀏覽器、作業系統和裝置類型；你切換了語言；你點了哪些前往 GitHub、贊助頁面、商店和 App 商店的連結；你點了哪個 App 圖示；你用過示範；以及在安裝程式裡，安裝已開始（Android 上是按了「連線」）、裝的是給哪種開發板和晶片的版本、成功或失敗和錯誤的種類。廣告功能是關閉的。資料保留 14 個月。",
+      "**如果你在頁面底部選了「同意」，**網頁會從 Google 載入 Google Analytics；Google 會收到每個請求的 IP 位址，依它的說明不會儲存。Analytics 會設定 cookie（`_ga` 和 `_ga_…`，最長保留兩年），用來在你下次造訪時認出同一個瀏覽器，並記錄：你看了哪些頁面、頁面的語言、停留多久，以及你是從哪個網頁來的；你的國家和地區、語言設定、瀏覽器、作業系統和裝置類型；你切換了語言；你點了哪些前往 GitHub、贊助頁面、商店、App 商店和作者其他專案的連結；你點了哪個 App 圖示；你用過示範；以及在安裝程式裡，安裝已開始（Android 上是按了「連線」）、裝的是給哪種開發板和晶片的版本、成功或失敗和錯誤的種類。廣告功能是關閉的。資料保留 14 個月。",
       "你隨時可以改變回答：{choice}。每一頁的頁尾都有同一個按鈕。"
     ],
     "pv_site_more": [
       "**安裝程式**在你的瀏覽器裡執行。韌體來自這個網站；你輸入的 Wi-Fi 資料只會經由 USB 送到開發板上。",
       "**示範**的設定頁是在你的瀏覽器裡模擬的，不會送出任何東西。",
-      "**其他網站。**前往 GitHub、贊助頁面、商店和 App 商店的連結會離開這個網站，那些網站各有自己的隱私權政策。"
+      "**其他網站。**前往 GitHub、贊助頁面、商店、App 商店和作者其他專案的連結會離開這個網站，那些網站各有自己的隱私權政策。"
     ],
     "pv_end_h": "修改和問題",
     "pv_end": "這一頁會隨著韌體修改，最上面的日期是最後修改的時間。有問題請[到 GitHub 開 issue]({issues})。"
@@ -1023,6 +1037,12 @@
       ["ロードマップ", "docs/roadmap.md", "決定事項、マイルストーン、未解決の課題"]
     ],
 
+    "family_h2": "Zigbee 機器もお使いですか？",
+    "family_p": "KazeBridge32 には、同じ作者による姉妹プロジェクトが 2 つあります。どちらも無料のオープンソースです。Zigbee ネットワークのためのもので、HomeKit や Matter には対応しません。",
+    "family": [
+      ["NamiBridge32", "家じゅうの Zigbee を、小さなブリッジ 1 台で", "Sonoff Zigbee Bridge Pro などの ESP32 Zigbee ゲートウェイ用のファームウェアです。スイッチ、照明、センサーと、それらを連動させるトリガーがブリッジの中で動き、ブリッジ自身の Web ページと MQTT で操作できます。サーバーもアカウントもクラウドも要りません。", "https://namibridge32.ctsite.cc/", "NamiBridge32 のサイトへ", "英語のサイトです"],
+      ["ZigRouter", "よく切れる Zigbee 機器のために", "Sonoff ZBBridge を Zigbee ルーターにするファームウェアです。途中に差しておくと、近くの機器の通信を中継します。ESP8266 を使った ZBBridge が必要で、Pro では動きません。コーディネーターはそのまま使えます。", "https://zigrouter.ctsite.cc/ja/", "ZigRouter のサイトへ", ""]
+    ],
     "inst_title": "ESP32 に KazeBridge32 を USB 経由でインストール",
     "inst_desc": "ボードとブラウザーの要件を確認し、USB 経由で ESP32 に KazeBridge32 を書き込んで Wi-Fi を設定します。独自ビルドと esptool の手順も掲載しています。",
     "inst_h1": "KazeBridge32 をインストール",
@@ -1115,6 +1135,7 @@
       "すでに KazeBridge32 が動いているブリッジには、自分のビルドをネットワーク経由でインストールできます。設定ページで「ファームウェア」（「設定」タブの中。1.0.2 より前は下のタブ）を開き、「**公式バージョンのみ**」をオフにして、`build/esp32/kazebridge32.bin` をアップロードします。自分のビルドが動いている間は同じページに公式バージョンが表示され、いつでも戻せます。このスイッチは 0.10.0 からです。公式の 0.9.1 までのバージョンは、先にアップデートするか、USB を使ってください。"
     ],
     "ewt_credit": "インストーラーには ESPHome プロジェクトの [ESP Web Tools](https://github.com/esphome/esp-web-tools) {version} を使用し、開く前に Espressif の [esptool-js](https://github.com/espressif/esptool-js) {esptool} でボードを読み取ります。どちらも Apache License 2.0（[ESP Web Tools]({license})、[esptool-js]({esptool_license})）に基づいてこのサイトから配信しています。",
+    "family_line": "**Sonoff の Zigbee ブリッジもお持ちですか？**同じ作者が、Bridge Pro だけでサーバーなしに Zigbee 機器を管理できる [NamiBridge32]({namibridge32})（英語のサイト）と、ESP8266 を使った ZBBridge を Zigbee ルーターにする [ZigRouter]({zigrouter}) も公開しています。どちらも HomeKit や Matter には対応しません。",
     "ga_label": "アクセス解析",
     "ga_text": "サイトとインストール手順の改善のため、Google アナリティクスで訪問を集計してもよいですか？Cookie を使います。許可するまで、Google には何も送信されません。",
     "ga_decline": "拒否",
@@ -1162,13 +1183,13 @@
       "選んだ言語と、アクセス解析についての回答は、ブラウザーのローカルストレージに保存されます。"
     ],
     "pv_site_ga": [
-      "**ページ下部で「許可」を選んだ場合、**ページは Google から Google アナリティクスを読み込みます。リクエストごとの IP アドレスは Google に届きますが、Google の説明では保存されません。次回の訪問で同じブラウザーだと分かるように Cookie（`_ga` と `_ga_…`、最長 2 年）が設定され、次の内容が記録されます：表示したページとその言語、滞在時間、どのページから来たか、国と地域・言語設定・ブラウザー・OS・デバイスの種類、言語の切り替え、GitHub・支援ページ・ショップ・アプリストアへのリンクのクリック、選んだアプリのアイコン、デモを使ったこと、インストーラーではインストールの開始（Android では「接続」を押したこと）、ビルドとチップ、完了または失敗とエラーの種類。広告機能はオフです。データは 14 か月間保存されます。",
+      "**ページ下部で「許可」を選んだ場合、**ページは Google から Google アナリティクスを読み込みます。リクエストごとの IP アドレスは Google に届きますが、Google の説明では保存されません。次回の訪問で同じブラウザーだと分かるように Cookie（`_ga` と `_ga_…`、最長 2 年）が設定され、次の内容が記録されます：表示したページとその言語、滞在時間、どのページから来たか、国と地域・言語設定・ブラウザー・OS・デバイスの種類、言語の切り替え、GitHub・支援ページ・ショップ・アプリストア・作者のほかのプロジェクトへのリンクのクリック、選んだアプリのアイコン、デモを使ったこと、インストーラーではインストールの開始（Android では「接続」を押したこと）、ビルドとチップ、完了または失敗とエラーの種類。広告機能はオフです。データは 14 か月間保存されます。",
       "回答はいつでも変更できます：{choice}。同じボタンがすべてのページのフッターにあります。"
     ],
     "pv_site_more": [
       "**インストーラー**はブラウザーの中で動きます。ファームウェアはこのサイトから取得し、入力した Wi-Fi の情報は USB でボードにだけ送られます。",
       "**デモ**の設定ページはブラウザーの中でシミュレートされ、何も送信しません。",
-      "**ほかのサイト。**GitHub、支援ページ、ショップ、アプリストアへのリンクの先は、それぞれのプライバシーポリシーを持つサイトです。"
+      "**ほかのサイト。**GitHub、支援ページ、ショップ、アプリストア、作者のほかのプロジェクトへのリンクの先は、それぞれのプライバシーポリシーを持つサイトです。"
     ],
     "pv_end_h": "変更と問い合わせ",
     "pv_end": "このページはファームウェアとともに変わります。最終更新日は冒頭のとおりです。ご質問は [GitHub の issue]({issues}) でお寄せください。"
