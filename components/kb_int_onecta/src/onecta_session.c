@@ -22,6 +22,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "kb_core.h"
+#include "kb_config_gen.h"
 #include "kb_webauth.h"
 #include "onecta_proto.h"
 #include "sdkconfig.h"
@@ -41,14 +42,21 @@
 // name the app, not a person, and are the same in every copy of it. Source:
 // the public project homebridge-daikin-cloud, DAIKIN_MOBILE_CONFIG in
 // https://github.com/mp-consulting/homebridge-daikin-cloud/blob/170a506/src/api/daikin-types.ts
-// (read 2026-12-27). Daikin can withdraw them at any time. A build with an
-// empty OC_APP_KEY leaves the integration out.
+// (read 2026-12-27). The site key names Daikin's own accounts and stays
+// what it is here. The client ID and secret are in onecta-app.json; when
+// Daikin no longer takes them, the bridge looks for newer ones at
+// KB_ONECTA_APP_URL (config/user_config.h). A build with an empty OC_APP_KEY
+// leaves the integration out.
 #ifndef OC_APP_KEY
 #define OC_APP_KEY "3_xRB3jaQ62bVjqXU1omaEsPDVYC0Twi1zfq1zHPu_5HFT0zWkDvZJS97Yw1loJnTm"
-#define OC_APP_CLIENT "FjS6T5oZHvzpZENIDybFRdtK"
-#define OC_APP_SECRET "_yWGLBGUnQFrN-u7uIOAZhSBsJOfcnBs0IS87wTgUvUmnLnEOs4NQmaKagqZBpQpG0XYl07KeCx8XHHKxAn24w"
 #endif
-static const oc_app_t APP = {OC_APP_KEY, OC_APP_CLIENT, OC_APP_SECRET};
+#ifndef OC_IDS_URL
+#define OC_IDS_URL KB_CFG_ONECTA_APP_URL
+#endif
+extern const char ids_file[] asm("_binary_onecta_app_json_start");
+static oc_ids_t s_ids;                   // the ones in use
+static int s_ids_built_in;               // the revision this firmware came with
+static const oc_app_t APP = {OC_APP_KEY, s_ids.client, s_ids.secret};
 
 #define SEC_US (1000LL * 1000)
 #define GAP_US (400LL * 1000)            // between two requests
@@ -72,7 +80,11 @@ static const oc_app_t APP = {OC_APP_KEY, OC_APP_CLIENT, OC_APP_SECRET};
 #define HOLD_US (50LL * SEC_US)          // after a failed list, before the next try
 #define HOLD_403_US (600LL * SEC_US)
 #define FORCED_EVERY_US (3600LL * SEC_US) // renewals because a request was refused
-#define WITHDRAWN_US (6LL * 3600 * SEC_US)
+#define WITHDRAWN_US (6LL * 3600 * SEC_US) // before Daikin is asked again with identifiers it refused
+#define IDS_EVERY_US (3600LL * SEC_US)   // looks for newer identifiers, while there is need of them
+#define IDS_GAP_US (60LL * SEC_US)       // the same while a person is waiting
+#define IDS_TIMEOUT_MS 10000
+#define IDS_ROOM_US (20LL * SEC_US)      // what such a look and a second try need of a sign-in's time
 #define SHOW_FAILS 3                     // renewals failed in a row before the account shows it
 // Signing in again with the stored password, when the refresh token isn't
 // taken any more. It never becomes a loop, and a refused password isn't
@@ -97,7 +109,7 @@ static const char *TAG_POLL = "poll";
 
 #define ENDED "the session has ended, sign in again"
 #define REJECTED "the cloud refused the stored password, sign in again"
-#define WITHDRAWN "the cloud no longer takes this version of the bridge"
+#define WITHDRAWN "the cloud refuses the app's identifiers; looking for new ones"
 
 typedef enum { JOB_LOGIN, JOB_LIST, JOB_COMMAND } job_type_t;
 
@@ -145,6 +157,8 @@ static struct {
     // The cloud task's own.
     int64_t last_us;
     int64_t next_forced_us;
+    int64_t refused_until_us;            // the identifiers were refused: not tried again before this
+    int64_t ids_asked_us;                // the last look for newer ones
     oc_burst_t burst;
     unsigned stack_left;                 // the least logged
     bool list_logged, full_logged;
@@ -187,7 +201,10 @@ static void wipe_free(char *s)
 
 bool oc_session_possible(void)
 {
-    return APP.key[0] && APP.client[0] && APP.secret[0];
+    if (!s_ids_built_in && oc_ids_parse(ids_file, &s_ids)) {
+        s_ids_built_in = s_ids.revision;
+    }
+    return APP.key[0] && s_ids_built_in;
 }
 
 void oc_session_init(void)
@@ -241,6 +258,9 @@ static void save_doc(const char *access, const char *refresh, int64_t renew_at)
     if (t && renew_at) {
         cJSON_AddNumberToObject(t, "renew_at", (double)renew_at);
     }
+    if (t && s_ids.revision > s_ids_built_in) {
+        cJSON_AddItemToObject(t, "app", oc_ids_doc(&s_ids));
+    }
     if (!t || kb_core_account_tokens_save(OC_INTEGRATION_ID, t) != ESP_OK) {
         ESP_LOGW(TAG, OC_BRAND ": could not store the session");
     }
@@ -281,6 +301,7 @@ static bool take_tokens(kb_wa_tokens_t *t, bool own)
         g.rejected = false;
         g.next_login_us = 0;
     }
+    g.refused_until_us = 0;
     unlock();
     ESP_LOGI(TAG, OC_BRAND ": %s; access token of %u bytes for %d s, refresh token of %u bytes%s",
              own ? "signed in" : "session renewed", (unsigned)strlen(t->access), t->expires_in,
@@ -302,8 +323,13 @@ static void load_session(void)
     const char *a = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(t, "access"));
     const char *r = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(t, "refresh"));
     const cJSON *at = cJSON_GetObjectItemCaseSensitive(t, "renew_at");
+    oc_ids_t ids;
+    oc_ids_get(cJSON_GetObjectItemCaseSensitive(t, "app"), &ids);
     lock();
     if (!g.loaded && !g.stopped) {
+        if (ids.revision > s_ids.revision) {
+            s_ids = ids;
+        }
         free_tokens();
         g.access = a && a[0] ? strdup(a) : NULL;
         g.refresh = r && r[0] ? strdup(r) : NULL;
@@ -352,6 +378,7 @@ typedef struct {
     kb_wa_jar_t *jar;                    // cookies to send and keep: a request of the sign-in page
     bool page, script;                   // from the sign-in page; by its script: with its origin
     bool once;                           // must not go out twice
+    bool plain;                          // to the project's site, which isn't told the version
     bool headers_only;                   // the body is of no use
     oc_list_t *list;                     // the body goes here as it arrives
     int timeout_ms;
@@ -520,7 +547,7 @@ static esp_err_t https(conn_t *k, const req_t *q, ans_t *a, char *err, size_t er
             .method = q->method,
             .timeout_ms = q->timeout_ms,
             .crt_bundle_attach = esp_crt_bundle_attach,
-            .user_agent = agent,
+            .user_agent = q->plain ? "KazeBridge32" : agent,
             .buffer_size = 1536,
             .buffer_size_tx = TX_CAP,
             .disable_auto_redirect = true,
@@ -619,6 +646,42 @@ static esp_err_t https(conn_t *k, const req_t *q, ans_t *a, char *err, size_t er
     return e;
 }
 
+// Daikin has just refused the identifiers, or did a while ago. Look at the
+// project's site for newer ones and take them; true when there are any.
+// Never on a day when everything works, and not while another connection of
+// this task is open. `person`: somebody is waiting for a sign-in.
+static OWN_FRAME bool newer_ids(bool person)
+{
+    int64_t now = now_us();
+    if (!OC_IDS_URL[0] || (g.ids_asked_us && now - g.ids_asked_us < (person ? IDS_GAP_US : IDS_EVERY_US))) {
+        return false;
+    }
+    g.ids_asked_us = now;
+    const req_t q = {.method = HTTP_METHOD_GET, .url = OC_IDS_URL, .what = "identifiers", .plain = true,
+                     .timeout_ms = IDS_TIMEOUT_MS};
+    conn_t k = {0};
+    ans_t a;
+    char err[48];
+    esp_err_t e = https(&k, &q, &a, err, sizeof(err));
+    conn_close(&k);
+    oc_ids_t ids = {0};
+    if (e == ESP_OK) {
+        if (a.status == 200 && !oc_ids_parse(a.body, &ids)) {
+            ESP_LOGW(TAG, OC_BRAND ": the file with the app's identifiers can't be read");
+        }
+        ESP_LOGI(TAG, OC_BRAND ": identifiers of revision %d on the project's site (HTTP %d), %d in use", ids.revision,
+                 a.status, s_ids.revision);
+        ans_free(&a);
+    }
+    if (ids.revision <= s_ids.revision) {
+        return false;
+    }
+    lock();
+    s_ids = ids;
+    unlock();
+    return true;
+}
+
 // ---- Sign-in ------------------------------------------------------------------------
 
 // What the sign-in's steps share, off the stack that TLS needs.
@@ -638,6 +701,7 @@ typedef struct {
     const char *user, *password;
     bool own;                            // a person is signing in
     bool posted;                         // the password went out
+    bool refused;                        // the service doesn't know the app
 } walk_t;
 
 // One request of the sign-in, within its time. `ok`: the address or the
@@ -688,6 +752,7 @@ static esp_err_t login_walk(walk_t *w, char *err, size_t err_len, const char **a
         return e;
     }
     bool got = oc_context(a.location, w->context, sizeof(w->context), w->why);
+    w->refused = !got && oc_unknown_app(a.location);
     ans_free(&a);
     if (!got) {
         snprintf(err, err_len, "HTTP %d %s", a.status, w->why);
@@ -712,7 +777,7 @@ static esp_err_t login_walk(walk_t *w, char *err, size_t err_len, const char **a
                      .script = true, .once = true},
              &a, err, err_len);
     memset(w->form, 0, sizeof(w->form));
-    w->posted = e == ESP_OK || a.sent;
+    w->posted |= e == ESP_OK || a.sent;
     if (e != ESP_OK) {
         return e;
     }
@@ -752,7 +817,8 @@ static esp_err_t login_walk(walk_t *w, char *err, size_t err_len, const char **a
     ans_free(&a);
     if (r != OC_TOKENS_OK || !t.refresh || strlen(t.access) > OC_TOKEN_MAX || strlen(t.refresh) > OC_TOKEN_MAX) {
         kb_wa_tokens_free(&t);
-        snprintf(err, err_len, r == OC_TOKENS_WITHDRAWN ? WITHDRAWN : "no tokens (HTTP %d %s)", a.status, w->why);
+        w->refused = r == OC_TOKENS_WITHDRAWN;
+        snprintf(err, err_len, "no tokens (HTTP %d %s)", a.status, w->why);
         return ESP_FAIL;
     }
     if (!take_tokens(&t, w->own)) {
@@ -762,6 +828,8 @@ static esp_err_t login_walk(walk_t *w, char *err, size_t err_len, const char **a
     return ESP_OK;
 }
 
+// The whole sign-in. ESP_ERR_NOT_SUPPORTED: the identifiers are refused,
+// and there are no newer ones.
 static OWN_FRAME esp_err_t login(const char *user, const char *password, bool own, bool *posted, char *err, size_t err_len)
 {
     *posted = false;
@@ -773,22 +841,35 @@ static OWN_FRAME esp_err_t login(const char *user, const char *password, bool ow
     w->user = user;
     w->password = password;
     w->own = own;
-    uint8_t r[32];
-    esp_fill_random(r, sizeof(r));
-    kb_wa_pkce(r, w->verifier, w->challenge);
-    esp_fill_random(r, sizeof(r));
-    for (int i = 0; i < 16; i++) {
-        snprintf(w->state + 2 * i, 3, "%02x", r[i]);
-    }
     w->until_us = now_us() + SIGN_IN_US;
-    const char *at = "";
-    esp_err_t e = login_walk(w, err, err_len, &at);
-    if (e != ESP_OK) {
+    esp_err_t e;
+    for (bool again = false;; again = true) {
+        uint8_t r[32];
+        esp_fill_random(r, sizeof(r));
+        kb_wa_pkce(r, w->verifier, w->challenge);
+        esp_fill_random(r, sizeof(r));
+        for (int i = 0; i < 16; i++) {
+            snprintf(w->state + 2 * i, 3, "%02x", r[i]);
+        }
+        w->refused = false;
+        const char *at = "";
+        e = login_walk(w, err, err_len, &at);
+        conn_close(&w->k);
+        kb_wa_jar_clear(&w->jar);
+        if (e == ESP_OK) {
+            break;
+        }
         ESP_LOGW(TAG, OC_BRAND ": sign-in stopped at \"%s\": %s", at, err);
+        if (!w->refused) {
+            break;
+        }
+        if (again || w->until_us - now_us() < IDS_ROOM_US || !newer_ids(own)) {
+            snprintf(err, err_len, WITHDRAWN);
+            e = ESP_ERR_NOT_SUPPORTED;
+            break;
+        }
     }
     *posted = w->posted;
-    conn_close(&w->k);
-    kb_wa_jar_clear(&w->jar);
     memset(w, 0, sizeof(*w));
     free(w);
     return e;
@@ -833,6 +914,9 @@ static OWN_FRAME esp_err_t login_stored(char *err, size_t err_len)
     if (e == ESP_ERR_INVALID_ARG) {
         g.rejected = true;
         snprintf(err, err_len, REJECTED);
+    } else if (e == ESP_ERR_NOT_SUPPORTED) {
+        g.refused_until_us = now_us() + WITHDRAWN_US;
+        g.next_login_us = 0; // at once with newer identifiers, not before
     } else {
         g.next_login_us = now_us() + (!posted                                                  ? LOGIN_SOON_US
                                       : e == KB_ACCOUNT_LOCKED || e == KB_ACCOUNT_TERMS ? LOGIN_LONG_US
@@ -851,7 +935,7 @@ static OWN_FRAME esp_err_t login_stored(char *err, size_t err_len)
 
 // Renew the tokens, on a connection of its own. ESP_ERR_INVALID_ARG: the
 // refresh token isn't taken any more, so only the password starts a new
-// session.
+// session. ESP_ERR_NOT_SUPPORTED: the identifiers aren't; the tokens stay.
 static OWN_FRAME esp_err_t renew(char *err, size_t err_len)
 {
     lock();
@@ -909,13 +993,18 @@ static OWN_FRAME esp_err_t renew(char *err, size_t err_len)
         snprintf(err, err_len, "not signed in");
         return ESP_ERR_INVALID_STATE;
     }
+    if (v == OC_TOKENS_WITHDRAWN) {
+        unlock();
+        ESP_LOGW(TAG, OC_BRAND ": %s; the tokens stay", err);
+        return ESP_ERR_NOT_SUPPORTED;
+    }
     int wait = 0;
     if (v == OC_TOKENS_ENDED) {
         g.over = true;
         free_tokens();
         save_doc(NULL, NULL, 0);
     } else {
-        wait = v == OC_TOKENS_WITHDRAWN ? (int)(WITHDRAWN_US / SEC_US) : oc_renew_wait(++g.renew_fails);
+        wait = oc_renew_wait(++g.renew_fails);
         g.renew_retry_us = now_us() + wait * SEC_US;
     }
     unlock();
@@ -924,10 +1013,6 @@ static OWN_FRAME esp_err_t renew(char *err, size_t err_len)
         return ESP_ERR_INVALID_ARG;
     }
     ESP_LOGW(TAG, OC_BRAND ": %s; the tokens stay, next try in %d s", err, wait);
-    if (v == OC_TOKENS_WITHDRAWN) {
-        snprintf(err, err_len, WITHDRAWN);
-        report(KB_ACCOUNT_ERROR, WITHDRAWN);
-    }
     return ESP_FAIL;
 }
 
@@ -951,6 +1036,15 @@ static esp_err_t ensure_session(conn_t *k, bool force, char *err, size_t err_len
     if (have && (!due || over || later)) {
         return ESP_OK; // the token serves until it is refused
     }
+    if (now < g.refused_until_us) {
+        conn_close(k);
+        if (!newer_ids(false)) {
+            snprintf(err, err_len, WITHDRAWN);
+            return ESP_FAIL;
+        }
+        g.refused_until_us = 0;
+        later = false;
+    }
     if (over) {
         conn_close(k);
         return login_stored(err, err_len);
@@ -961,6 +1055,15 @@ static esp_err_t ensure_session(conn_t *k, bool force, char *err, size_t err_len
     }
     conn_close(k); // one TLS slot at a time
     esp_err_t e = renew(err, err_len);
+    if (e == ESP_ERR_NOT_SUPPORTED && newer_ids(false)) {
+        e = renew(err, err_len);
+    }
+    if (e == ESP_ERR_NOT_SUPPORTED) {
+        g.refused_until_us = now_us() + WITHDRAWN_US;
+        snprintf(err, err_len, WITHDRAWN);
+        report(KB_ACCOUNT_ERROR, WITHDRAWN);
+        return have ? ESP_OK : ESP_FAIL;
+    }
     if (e == ESP_ERR_INVALID_ARG) {
         return login_stored(err, err_len);
     }

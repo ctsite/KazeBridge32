@@ -168,10 +168,71 @@ bool oc_basic(char *out, size_t cap, const oc_app_t *app)
 static void refusal(const char *location, char why[OC_WHY_LEN])
 {
     char said[160] = "";
-    if (!kb_wa_url_param(location, "error_description", said, sizeof(said)) || !said[0]) {
-        kb_wa_url_param(location, "error", said, sizeof(said));
+    // Step 1 has names of its own for them.
+    static const char *const NAMES[] = {"error_description", "errorMessage", "error", "errorCode"};
+    for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]) && !said[0]; i++) {
+        if (!kb_wa_url_param(location, NAMES[i], said, sizeof(said))) {
+            said[0] = '\0';
+        }
     }
     reason(why, said);
+}
+
+bool oc_unknown_app(const char *location)
+{
+    char code[40] = "";
+    if (!location || (!kb_wa_url_param(location, "errorCode", code, sizeof(code)) &&
+                      !kb_wa_url_param(location, "error", code, sizeof(code)))) {
+        return false;
+    }
+    // invalid_request: the address the app is sent back to isn't one of its own.
+    return !strcmp(code, "unauthorized_client") || !strcmp(code, "invalid_client") || !strcmp(code, "invalid_request");
+}
+
+// ---- The app's identifiers ----------------------------------------------------
+
+static bool take_id(const cJSON *o, const char *name, char *out, size_t cap)
+{
+    const char *v = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, name));
+    size_t n = v ? strlen(v) : 0;
+    if (!n || n >= cap || strspn(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~") != n) {
+        return false;
+    }
+    memcpy(out, v, n + 1);
+    return true;
+}
+
+bool oc_ids_get(const cJSON *o, oc_ids_t *ids)
+{
+    memset(ids, 0, sizeof(*ids));
+    const cJSON *schema = cJSON_GetObjectItemCaseSensitive(o, "schema");
+    const cJSON *rev = cJSON_GetObjectItemCaseSensitive(o, "revision");
+    if (!cJSON_IsNumber(schema) || schema->valueint != 1 || !cJSON_IsNumber(rev) || rev->valueint < 1 ||
+        !take_id(o, "client", ids->client, sizeof(ids->client)) ||
+        !take_id(o, "secret", ids->secret, sizeof(ids->secret))) {
+        memset(ids, 0, sizeof(*ids));
+        return false;
+    }
+    ids->revision = rev->valueint;
+    return true;
+}
+
+bool oc_ids_parse(const char *json, oc_ids_t *ids)
+{
+    cJSON *o = json ? cJSON_Parse(json) : NULL;
+    bool ok = oc_ids_get(o, ids);
+    cJSON_Delete(o);
+    return ok;
+}
+
+cJSON *oc_ids_doc(const oc_ids_t *ids)
+{
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "schema", 1);
+    cJSON_AddNumberToObject(o, "revision", ids->revision);
+    cJSON_AddStringToObject(o, "client", ids->client);
+    cJSON_AddStringToObject(o, "secret", ids->secret);
+    return o;
 }
 
 bool oc_context(const char *location, char *context, size_t cap, char why[OC_WHY_LEN])

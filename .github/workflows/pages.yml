@@ -21,6 +21,7 @@ on:
       - 'web/**'
       - 'tools/build_web.py'
       - 'version.txt'
+      - 'components/kb_int_onecta/onecta-app.json'
       - '.github/workflows/pages.yml'
   workflow_run:
     workflows: [Release]
@@ -112,6 +113,15 @@ jobs:
           else
             echo "No release yet."
           fi
+
+      # Read by bridges whose own copy Daikin no longer takes, so a change
+      # to this file on main reaches them without a new firmware
+      # (docs/onecta-protocols.md#when-the-identifiers-change).
+      - name: Identifiers for Daikin Onecta
+        run: |
+          mkdir -p _site/firmware
+          python3 -m json.tool components/kb_int_onecta/onecta-app.json > /dev/null
+          cp components/kb_int_onecta/onecta-app.json _site/firmware/
 
       - name: Website, with the pinned ESP Web Tools and esptool-js
         run: python3 tools/build_site.py --out _site --esp-web-tools ${DEMO_FROM:+--demo-version "$DEMO_FROM"}

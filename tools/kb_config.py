@@ -85,6 +85,7 @@ OPTIONS = {
     # Firmware updates
     "KB_OTA_URL": ("str", None, None),
     "KB_OTA_BETA_URL": ("str", None, None),
+    "KB_ONECTA_APP_URL": ("str", None, None),
     "KB_OTA_CA_FILE": ("str", None, None),
     "KB_OTA_BUILD": ("str", "CONFIG_KB_OTA_BUILD", ""),
     "KB_FIRMWARE_NAME": ("str", "CONFIG_KB_FIRMWARE_NAME", ""),
@@ -265,6 +266,9 @@ def check_values(v, langs_path=LANGUAGES):
     usage = v["KB_USAGE_URL"]
     if usage and (not re.match(r"^https?://[^\s/]+(/\S*)?$", usage) or len(usage) > 200):
         raise ConfigError("KB_USAGE_URL must be \"\" or an http:// or https:// address of at most 200 characters")
+    app = v["KB_ONECTA_APP_URL"]
+    if app and (not re.match(r"^https?://[^\s/]+(/\S*)?$", app) or len(app) > 200):
+        raise ConfigError("KB_ONECTA_APP_URL must be \"\" or an http:// or https:// address of at most 200 characters")
     if v["KB_OTA_CA_FILE"] and not url.startswith("https://"):
         raise ConfigError("KB_OTA_CA_FILE is for an https:// KB_OTA_URL")
     if v["KB_OTA_BUILD"] and not re.match(r"^[a-z0-9][a-z0-9-]{0,23}$", v["KB_OTA_BUILD"]):
@@ -587,6 +591,8 @@ def selftest():
         expect('#undef KB_OTA_BETA_URL\n#define KB_OTA_BETA_URL "beta.json"\n', False)
         expect('#undef KB_USAGE_URL\n#define KB_USAGE_URL ""\n', True, lambda g: g["KB_USAGE_URL"] == "")
         expect('#undef KB_USAGE_URL\n#define KB_USAGE_URL "usage.example/v1"\n', False)
+        expect('#undef KB_ONECTA_APP_URL\n#define KB_ONECTA_APP_URL ""\n', True, lambda g: g["KB_ONECTA_APP_URL"] == "")
+        expect('#undef KB_ONECTA_APP_URL\n#define KB_ONECTA_APP_URL "onecta-app.json"\n', False)
         expect('/* #undef KB_INT_DAIKIN\n#define KB_INT_DAIKIN 0 */\n', True, lambda g: g["KB_INT_DAIKIN"] == 1)
         expect("".join("#undef %s\n#define %s 0\n" % (k, k) for k in OPTIONS if k.startswith("KB_INT_")),
                False)  # no brand left

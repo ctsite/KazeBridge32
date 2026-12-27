@@ -90,6 +90,14 @@
 // from 0.5.0-beta.1 on, so like KB_OTA_URL it must keep being served.
 #define KB_OTA_BETA_URL "https://kazebridge32.ctsite.cc/firmware/beta.json"
 
+// Daikin Onecta signs in with the identifiers of Daikin's own app. When
+// Daikin no longer takes the ones in this firmware, the bridge reads newer
+// ones from this address, at most once an hour and only then. The site
+// serves components/kb_int_onecta/onecta-app.json here. "" never looks.
+// Official images read it from 1.0.2-beta.4 on, so it must keep being
+// served.
+#define KB_ONECTA_APP_URL "https://kazebridge32.ctsite.cc/firmware/onecta-app.json"
+
 // A server with a self-signed certificate: the CA certificate (PEM) that
 // signed it, or the server's own self-signed certificate, as a file name
 // in config/ (or an absolute path). It is used only for the hosts of

@@ -75,6 +75,15 @@ static void test_requests(void)
     CHECK_STR(v, "ab+cd==");
     CHECK(!oc_context("https://id.daikin.eu/x?error=invalid_request&error_description=bad%20client", v, sizeof(v), why));
     CHECK_STR(why, "bad client");
+    CHECK(!oc_unknown_app("https://id.daikin.eu/cdc/onecta/oidc/proxy.html?context=ab%2Bcd%3D%3D&mode=login"));
+    CHECK(oc_unknown_app("https://id.daikin.eu/x?error=invalid_request&error_description=bad%20client"));
+    const char *unknown = "https://id.daikin.eu/cdc/onecta/oidc/proxy.html?mode=error"
+                          "&errorMessage=The+client+was+not+found.&errorCode=unauthorized_client&state=00&client_id=x";
+    CHECK(oc_unknown_app(unknown));
+    CHECK(!oc_context(unknown, v, sizeof(v), why));
+    CHECK_STR(why, "The client was not found.");
+    CHECK(!oc_unknown_app("https://id.daikin.eu/x?errorCode=server_error"));
+    CHECK(!oc_unknown_app(NULL));
     CHECK(!oc_context(NULL, v, sizeof(v), why));
 
     CHECK(oc_code("daikinunified://cdc/?code=st2.abc%2Fdef&state=0011", "0011", v, sizeof(v), why));
@@ -596,9 +605,42 @@ static void test_overlay(void)
     CHECK_INT(u.fan[KB_MODE_COOL].now, OC_FAN_FIXED);
 }
 
+// The app's client ID and secret, from the file both the firmware and the
+// website have.
+static void test_ids(void)
+{
+    oc_ids_t ids, back;
+    char *file = check_read_file("../components/kb_int_onecta/onecta-app.json", NULL);
+    CHECK(oc_ids_parse(file, &ids));
+    CHECK(ids.revision >= 1 && ids.client[0] && ids.secret[0]);
+    free(file);
+    cJSON *o = oc_ids_doc(&ids);
+    CHECK(oc_ids_get(o, &back));
+    CHECK(back.revision == ids.revision);
+    CHECK_STR(back.client, ids.client);
+    CHECK_STR(back.secret, ids.secret);
+    cJSON_Delete(o);
+
+#define IDS(rev, client, secret) \
+    "{\"schema\":1,\"revision\":" rev ",\"client\":\"" client "\",\"secret\":\"" secret "\",\"new\":[1]}"
+    CHECK(oc_ids_parse(IDS("7", "c-1", "s_2.~"), &ids));
+    CHECK(ids.revision == 7);
+    const char *const NOT[] = {
+        NULL, "", "[]", "<html>", "{\"schema\":2,\"revision\":1,\"client\":\"c\",\"secret\":\"s\"}",
+        "{\"schema\":1,\"client\":\"c\",\"secret\":\"s\"}", IDS("0", "c", "s"), IDS("-1", "c", "s"), IDS("\"2\"", "c", "s"),
+        IDS("2", "", "s"), IDS("2", "c", ""), IDS("2", "a:b", "s"), IDS("2", "c&x=1", "s"), IDS("2", "c", "s\\r\\nX: y"),
+        IDS("2", "0123456789012345678901234567890123456789012345678901234567890123456789", "s"),
+    };
+    for (size_t i = 0; i < sizeof(NOT) / sizeof(NOT[0]); i++) {
+        CHECK(!oc_ids_parse(NOT[i], &ids));
+        CHECK(ids.revision == 0 && !ids.client[0] && !ids.secret[0]);
+    }
+}
+
 int main(void)
 {
     test_requests();
+    test_ids();
     test_login();
     test_tokens();
     test_budget();

@@ -34,6 +34,21 @@ typedef struct {
     const char *key, *client, *secret;
 } oc_app_t;
 
+// The part of them that can change while the bridge runs, as
+// onecta-app.json has it: in the firmware, on the project's site, and
+// beside the stored tokens. The highest revision counts. The site key and
+// the hosts aren't in it, so whoever writes that file can stop the sign-in
+// but never have the password sent somewhere else.
+#define OC_CLIENT_MAX 64
+#define OC_SECRET_MAX 160
+typedef struct {
+    int revision;
+    char client[OC_CLIENT_MAX + 1], secret[OC_SECRET_MAX + 1];
+} oc_ids_t;
+bool oc_ids_get(const cJSON *o, oc_ids_t *ids);
+bool oc_ids_parse(const char *json, oc_ids_t *ids);
+cJSON *oc_ids_doc(const oc_ids_t *ids);
+
 // ---- Sign-in ------------------------------------------------------------------
 
 // The addresses of steps 1, 2 and 4. False when one doesn't fit.
@@ -52,6 +67,8 @@ bool oc_basic(char *out, size_t cap, const oc_app_t *app);
 // `context` from step 1's Location. False with the service's reason in
 // `why` when there is none.
 bool oc_context(const char *location, char *context, size_t cap, char why[OC_WHY_LEN]);
+// Whether that Location says that the service doesn't know the app.
+bool oc_unknown_app(const char *location);
 // The code from step 4's Location, which must be the app's own address. A
 // `state` that comes along must be the one sent.
 bool oc_code(const char *location, const char *state, char *code, size_t cap, char why[OC_WHY_LEN]);

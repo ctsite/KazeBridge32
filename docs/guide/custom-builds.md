@@ -36,6 +36,7 @@ The official images carry every brand, both smart home platforms and every UI la
 | `KB_OTA_BETA_URL` | the site's `beta.json` | A second address of the same shape. When set, the Firmware page offers a Beta channel next to Stable (`KB_OTA_URL`); `""` offers Stable only |
 | `KB_OTA_CA_FILE` | `""` | The CA certificate of an update server with a self-signed certificate |
 | `KB_OTA_BUILD` | `""` | The `<build>` part of the asset name the bridge looks for; `""` means the chip, or `esp32-4mb` |
+| `KB_ONECTA_APP_URL` | the site's `onecta-app.json` | Where a bridge looks for newer identifiers of the Onecta app once Daikin refuses the ones in the firmware. `""` never looks |
 | `KB_USAGE_URL` | this project's relay | Where a bridge sends usage statistics after its owner agreed. `""` leaves the feature out. Your own address makes your builds report there. See [Usage statistics](#usage-statistics) |
 | `KB_FIRMWARE_NAME` | `""` | The name reported to the web installer, which offers an update without erasing only when it matches its manifest |
 | `KB_SIGNING_KEY` | `""` | A private key to sign your images with. Most builds need none. See [Signing](#signing) |

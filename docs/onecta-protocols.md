@@ -62,7 +62,7 @@ Every request carries the bridge's own name, `User-Agent: KazeBridge32/<version>
 
 ## Sign-in
 
-The app opens a web page for the sign-in. These are the page's own requests, without the page (read, M; its author and a contributor used them with real accounts in 2026, the last report with four units in November). `{key}`, `{client}` and `{secret}` are the app's site key, client ID and client secret: `OC_APP_KEY`, `OC_APP_CLIENT` and `OC_APP_SECRET` in `onecta_session.c`. They name the app, not a person, and are the same in every copy of it. They were read in [homebridge-daikin-cloud](https://github.com/mp-consulting/homebridge-daikin-cloud/blob/170a506/src/api/daikin-types.ts) (`DAIKIN_MOBILE_CONFIG`), where they are public; [doimus-onecta](https://github.com/doimushome/doimus-onecta) has the same ones. A build with an empty key leaves the integration out.
+The app opens a web page for the sign-in. These are the page's own requests, without the page (read, M; its author and a contributor used them with real accounts in 2026, the last report with four units in November). `{key}`, `{client}` and `{secret}` are the app's site key, client ID and client secret: `OC_APP_KEY` in `onecta_session.c`, and `onecta-app.json`. They name the app, not a person, and are the same in every copy of it. They were read in [homebridge-daikin-cloud](https://github.com/mp-consulting/homebridge-daikin-cloud/blob/170a506/src/api/daikin-types.ts) (`DAIKIN_MOBILE_CONFIG`), where they are public; [doimus-onecta](https://github.com/doimushome/doimus-onecta) has the same ones. A build with an empty key leaves the integration out.
 
 `{scope}` is `openid onecta:onecta.application offline_access`, `{redirect}` is `daikinunified://cdc/` with its slash.
 
@@ -136,10 +136,25 @@ So:
   - after six hours when the account is locked or something is left to do in the app;
   - **never again once the password was refused**, until the person signs in or the bridge restarts. The account then says so.
 - A backup holds the password but no tokens, so a restored bridge signs in with its first request.
-- `invalid_client` means that Daikin has withdrawn the app's identifiers: signing in again doesn't help, only a new version of the firmware. The account says so, the tokens stay, no password is sent, and the next try comes after six hours.
+- `invalid_client` means that Daikin no longer takes the app's identifiers. The tokens stay, and [newer identifiers](#when-the-identifiers-change) are looked for.
 - An API request refused with 401 renews once and is repeated once, at most once an hour.
 
 The remaining gap is a power cut in the moment between the service's renewal and the bridge's write to flash. The next renewal is then refused, and the stored password starts a new session.
+
+### When the identifiers change
+
+Daikin can withdraw the app's client ID and secret, as it did with others in July 2024. A bridge in use then needs no new firmware, only a change to one file in this repository:
+
+- `components/kb_int_onecta/onecta-app.json` is built into the firmware, and the website serves the same file at `https://kazebridge32.ctsite.cc/firmware/onecta-app.json` (`KB_ONECTA_APP_URL`). The address is frozen: bridges from 1.0.2-beta.4 on read it.
+- `{"schema": 1, "revision": 1, "client": "…", "secret": "…", "source": "…"}`. **The highest revision counts**, whether it is built in, stored or on the site. Client and secret are letters, digits and `-._~`, at most 64 and 160 characters; `source` says where they were read and is for people.
+- **The site key and the hosts aren't in it.** They stay as they are in the firmware, so whoever controls that file can stop the sign-in but can't have the password sent to another place. That is why the file isn't signed.
+- **The bridge reads it only when Daikin refuses its identifiers:** `invalid_client` from the token host, or `unauthorized_client`, `invalid_client` or `invalid_request` in step 1's `Location` (`errorCode`). It then asks at most once an hour, or once a minute while a person is signing in, over HTTPS with the certificate checked, without a version, an account or anything else about the bridge.
+- **With a newer revision** the renewal is repeated once. When only the secret has changed, the tokens go on. When the client ID has too, they end, and the stored password starts a new session, as above. The identifiers are stored with the tokens; a sign-out forgets both.
+- **Without one** the account says so, no password is sent, and Daikin is asked again after six hours, or at once when a newer revision turns up.
+
+To change them: edit the file, raise `revision`, name the source, and push to `main`. The site has it a few minutes later (`.github/workflows/pages.yml`), and each bridge within the hour. It doesn't help when Daikin changes the sign-in itself or the site key; that takes a new version of the firmware.
+
+Seen on 2026-12-27, without an account: an unknown client ID gives step 1's 302 to `proxy.html?mode=error&errorMessage=The+client+was+not+found.&errorCode=unauthorized_client`; an address the client isn't registered with gives `errorCode=invalid_request`; an unknown site key gives HTTP 200 with `errorCode` 400093 in the body and no `Location`; a wrong secret gives HTTP 403 `invalid_client`, and a made-up code with the right one HTTP 400 `invalid_grant`.
 
 **Signing out** forgets everything on the bridge and sends nothing. The app on the phone has tokens of its own and stays signed in (read, for the developer portal's tokens).
 
@@ -386,7 +401,7 @@ Every value a command changed stays as sent until a list read later agrees, or u
 - The whole sign-in, and whether it works without `riskContext`.
 - The lifetime of both tokens with the app's identifiers, whether the refresh token changes with each renewal there too, and whether an old one is taken again for a few seconds.
 - The day's limit, and whether the app on the phone draws on the same one.
-- The size of the list with the app's tokens, the length of `context`, `login_token` and the tokens.
+- The size of the list with the app's tokens, the length of `login_token` and the tokens. (`context` had 866 characters on 2026-12-27.)
 - Every command. The bodies are Daikin's own examples; the answers to the purifiers' weren't seen by anyone.
 - How long the list lags.
 - BRP069C5x: that `dry` without a fan entry is all there is to it.
