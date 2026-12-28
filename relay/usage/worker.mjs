@@ -19,11 +19,19 @@ const MAX_GROUPS = 23;
 const MAX_UNITS = 64;
 const MAX_HOURS = 99999;
 const MAX_RESTARTS = 999;
-// Six ids of 15 characters still fit Analytics' 100 characters per value.
+const MAX_VALUE = 100; // characters in one value, for Analytics
+// Six ids of 15 characters still fit.
 const MAX_BRANDS_LISTED = 6;
 
+// The next three lists needn't grow with the firmware: a name an official
+// version gives comes from the project's own code and is passed on, known here
+// or not (named). They are for builds of one's own, whose names could say
+// whose they are, and for the manufacturers.
+
 // Integration id to manufacturer. "Mixed" is about manufacturers: a home
-// that reaches Panasonic both locally and through Comfort Cloud isn't.
+// that reaches Panasonic both locally and through Comfort Cloud isn't. An id
+// that isn't here counts as a manufacturer of its own, so only another way to
+// one that is here needs a line.
 const BRANDS = new Map([
   ['daikin', 'daikin'],
   ['onecta', 'daikin'],
@@ -168,22 +176,26 @@ function toEvents(r, session, debug) {
     return [{name: 'bridge_update', params: {...common, ...bridge, prev_version: r.updated_from}}];
   }
 
+  const named = (names, v) => (r.official ? v : known(names, v));
   const groups = r.groups.map((g) => ({
-    brand: known(BRANDS, g.brand),
-    maker: BRANDS.get(g.brand) ?? 'other',
-    kind: known(KINDS, g.kind),
+    brand: named(BRANDS, g.brand),
+    maker: BRANDS.get(g.brand) ?? named(BRANDS, g.brand),
+    kind: named(KINDS, g.kind),
     group_units: g.units,
     group_cloud: g.cloud_units,
     // Older bridges don't tell these two: nothing then, not "unknown".
     ...(r.schema > 1 && {
-      unit_protocol: g.protocol === null ? 'unknown' : known(PROTOCOLS, g.protocol),
+      unit_protocol: g.protocol === null ? 'unknown' : named(PROTOCOLS, g.protocol),
       unit_model: g.model ?? 'unknown',
     }),
   }));
   const brands = distinct(groups.map((g) => g.brand));
   const makers = distinct(groups.map((g) => g.maker));
   const kinds = distinct(groups.map((g) => g.kind));
-  const list = (values) => values.join('+') || 'none';
+  const list = (values) => {
+    const all = values.join('+') || 'none';
+    return all.length > MAX_VALUE ? 'many' : all;
+  };
   const listed = brands.length > MAX_BRANDS_LISTED ? 'many' : list(brands);
   const crashed = crashes(r);
   return [

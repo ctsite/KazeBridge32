@@ -134,7 +134,6 @@ test('a model is a model, or nothing', async () => {
     assert.equal((await told(null, v)).body?.field, 'groups', String(v));
   }
   assert.equal((await told(null, null)).sent[0].body.events[2].params.unit_protocol, 'unknown');
-  assert.equal((await told(null, 'Living Room')).sent[0].body.events[2].params.unit_protocol, 'other');
 });
 
 test('nothing of the request itself is passed on', async () => {
@@ -227,10 +226,10 @@ test('two integrations of one manufacturer are not mixed', async () => {
   assert.equal(params.brand_count, '2');
 });
 
-test('names the relay does not know become other', async () => {
+test('names of a build of one\'s own that the relay does not know become other', async () => {
   // "constructor" is a property of every object, and must not count as known.
   const groups = [{brand: 'constructor', kind: 'constructor', protocol: 'constructor', model: null, units: 1, cloud_units: 0}];
-  const r = await send({...report(), build: 'esp32p4', units: 1, groups});
+  const r = await send({...report(), official: false, crash_at: null, build: 'esp32p4', units: 1, groups});
   assert.equal(r.status, 204);
   const [bridge, , unit] = r.sent[0].body.events;
   assert.equal(bridge.params.build, 'other');
@@ -240,6 +239,31 @@ test('names the relay does not know become other', async () => {
   assert.equal(unit.params.maker, 'other');
   assert.equal(unit.params.kind, 'other');
   assert.equal(unit.params.unit_protocol, 'other');
+});
+
+// A new brand, kind or protocol of an official version needs no new relay and
+// nothing in Analytics.
+test('new names of an official version are passed on', async () => {
+  const group = (brand, kind, protocol) => ({brand, kind, protocol, model: null, units: 1, cloud_units: 0});
+  const groups = [group('constructor', 'heat_pump', 'New Cloud'), group('onecta', 'climate', 'Onecta')];
+  const r = await send({...report(), units: 2, groups});
+  assert.equal(r.status, 204);
+  const [bridge, , unit, old] = r.sent[0].body.events;
+  assert.equal(bridge.params.brands, 'constructor+onecta');
+  assert.equal(bridge.params.makers, 'constructor+daikin');
+  assert.equal(bridge.params.maker_count, '2');
+  assert.equal(bridge.params.kinds, 'climate+heat_pump');
+  assert.deepEqual([unit.params.brand, unit.params.maker, unit.params.kind, unit.params.unit_protocol],
+    ['constructor', 'constructor', 'heat_pump', 'New Cloud']);
+  assert.equal(old.params.maker, 'daikin');
+  // As before the shape is checked: none of this is an id or a name.
+  for (const bad of [group('New Brand', 'climate', null), group('new', 'Heat pump', null), group('new', 'climate', 'http://x?y')]) {
+    assert.equal((await send({...report(), units: 1, groups: [bad]})).status, 400);
+  }
+  // So many that they don't fit one value.
+  const many = Array.from({length: 23}, (_, i) => group(`manufacturer_${10 + i}`, 'climate', null));
+  const {params} = (await send({...report(), units: 23, groups: many})).sent[0].body.events[0];
+  assert.deepEqual([params.brands, params.makers, params.maker_count], ['many', 'many', '23']);
 });
 
 test('Analytics takes the largest report', async () => {
@@ -378,10 +402,12 @@ function integrations() {
 }
 
 test('every integration has a manufacturer, every kind, protocol and build a name', async () => {
+  // As a build of one's own gives them: only then do the lists count.
+  const own = {...report(), official: false, crash_at: null};
   const ids = integrations();
   assert.ok(ids.length >= 13);
   for (const id of ids) {
-    const {events} = (await send({...report(), units: 1, groups: groupsOf(id)})).sent[0].body;
+    const {events} = (await send({...own, units: 1, groups: groupsOf(id)})).sent[0].body;
     assert.equal(events[2].params.brand, id);
     assert.notEqual(events[2].params.maker, 'other', id);
   }
@@ -390,7 +416,7 @@ test('every integration has a manufacturer, every kind, protocol and build a nam
   assert.ok(kinds.length >= 5);
   for (const kind of kinds) {
     const groups = [{...groupsOf('daikin')[0], kind}];
-    assert.equal((await send({...report(), units: 1, groups})).sent[0].body.events[2].params.kind, kind);
+    assert.equal((await send({...own, units: 1, groups})).sent[0].body.events[2].params.kind, kind);
   }
   // The names the pages show for how a unit is reached: constants of the
   // integrations, two in Panasonic's code and Daikin's list.
@@ -404,7 +430,7 @@ test('every integration has a manufacturer, every kind, protocol and build a nam
   assert.ok(protocols.length >= 23, 'protocols in the integrations');
   for (const protocol of protocols) {
     const groups = [{...groupsOf('daikin')[0], protocol}];
-    assert.equal((await send({...report(), units: 1, groups})).sent[0].body.events[2].params.unit_protocol, protocol);
+    assert.equal((await send({...own, units: 1, groups})).sent[0].body.events[2].params.unit_protocol, protocol);
   }
   const builds = [...read('../../tools/build.sh').matchAll(/^\s*(esp32[a-z0-9-]*)\)/gm)].map((m) => m[1]);
   assert.ok(builds.length >= 4, 'builds in tools/build.sh');

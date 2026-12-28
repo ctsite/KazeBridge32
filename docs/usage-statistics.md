@@ -205,7 +205,14 @@ The number is the `client_id`, so a bridge is a "user". Advertising use is denie
 
 Analytics takes 25 events in one request and 25 parameters in one event. Hence at most 23 groups in a report, and `bridge_health` as an event of its own, which is full: with `debug_mode` of the test path it has 25.
 
-`maker` puts integrations of one manufacturer together, so that a home that reaches Panasonic both ways doesn't count as mixed: `maker_count` over 1 is a home with several makers. The map is in the relay, so a new integration goes there before the firmware that has it.
+`maker` puts integrations of one manufacturer together, so that a home that reaches Panasonic both ways doesn't count as mixed: `maker_count` over 1 is a home with several makers. The map is in the relay.
+
+**A new integration needs no change here** (from 1.0.3's relay on): brands, kinds, protocols and models are values, not definitions, so new ones appear in Analytics by themselves, and the relay passes on every name an official version gives, in the shape it checks. Two things still need a hand:
+
+- Another integration of a manufacturer that already has one gets a line in the relay's map, or it counts as a manufacturer of its own. Its brand is right either way.
+- A new *field* of the report takes a new schema, a custom dimension in Analytics, the privacy page and the question ([above](#asking-again)).
+
+Builds of one's own can have integrations of any name, which could say whose they are: from those the relay takes only the names it knows, and the rest become `other`.
 
 ### Reading the numbers
 
