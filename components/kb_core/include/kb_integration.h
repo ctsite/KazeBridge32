@@ -180,6 +180,10 @@ typedef struct kb_integration {
     // unless a person enters its address here
     // (docs/architecture.md#one-device-two-integrations).
     bool yields;
+    // What it gives as the model may be something else, such as a code of
+    // the single device: nobody has compared it with a real unit yet. Usage
+    // statistics then leave it out (docs/usage-statistics.md#models).
+    bool model_unsure;
     uint32_t min_gap_ms;          // default minimum gap between two requests to one unit
     uint32_t poll_ms;             // default interval between status polls
     const kb_account_decl_t *account; // NULL when the integration has no account

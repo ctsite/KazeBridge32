@@ -1,6 +1,6 @@
 # Usage statistics
 
-From 1.0.0 a bridge can report, once a day and only after its owner agreed, on which version and board it runs, how many devices of which brands it controls, how often it restarts or crashes, and where. The reports are for making the project more stable: they show what is in use and where it fails (user's request, 2026-12-26).
+From 1.0.0 a bridge can report, once a day and only after its owner agreed, on which version and board it runs, how many devices of which brands and models it controls, how often it restarts or crashes, and where. The reports are for making the project more stable and for knowing which brands and models to work on: they show what is in use and where it fails (user's requests, 2026-12-26 and, for the models, 2026-12-28).
 
 What visitors of the project's site and owners of a bridge are told is on the [privacy page](https://kazebridge32.ctsite.cc/privacy/). It and this document change together.
 
@@ -11,7 +11,7 @@ What visitors of the project's site and owners of a bridge are told is on the [p
 - **What is asked for is what is sent.** The question shows this bridge's own numbers, and **What Is Sent** the whole report as the bridge would send it now.
 - **No secret on the bridge.** Google Analytics takes reports from anyone who has its API secret. The bridge has none: it posts to a relay on the project's own host, and only the relay has the secret.
 - **Every build asks.** A build of one's own asks the same question and needs the same yes, and its reports say that it isn't an official one (user's decision, 2026-12-26).
-- **Asked once per bridge, not per version.** The answer is on the bridge and outlives every change of firmware.
+- **Asked once per question, not per version.** The answer is on the bridge and outlives every change of firmware. Only when a report comes to tell more than people were asked about is everybody asked again, whatever they answered before, and nothing is sent until they choose Share (user's decision, 2026-12-28).
 - **A yes is for one address.** A build that reports to another host than the one agreed to sends nothing (user's decision, 2026-12-26).
 - **Less important than anything else the bridge does.** No report during an update or its self-test, while memory is short or while every TLS connection is taken.
 
@@ -30,7 +30,8 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
 | Record | Holds |
 |---|---|
 | `use_share` | `1` or `0`. Missing: not answered |
-| `use_seen` | `1` once the question has opened by itself, so that it does so only once |
+| `use_answer` | Which question that answered, and the random number a yes made: `2 1804289383.846930886`, or `2 ` for a no. From 1.0.3 on ([below](#asking-again)) |
+| `use_seen` | The number of the last question that opened by itself, so that each does so only once |
 | `use_host` | The host the yes was given for, such as `kazebridge32.ctsite.cc` |
 | `use_id` | The random number the reports carry, two numbers and a dot, such as `1804289383.846930886` |
 | `use_at` | When the last `first` or `daily` report was sent |
@@ -41,7 +42,22 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
 - **Reports to another address.** When `KB_USAGE_URL` of the running build names another host than `use_host`, sharing is off there: nothing is sent, the API and the switch say so, and nobody is asked. The log notes it once after a start. Whoever wants to share with that host turns the switch on, which makes a new number and replaces the earlier yes. Otherwise the records stay as they are, and a build that reports to the first host goes on where it stopped. The port and the path don't matter.
 - **Not in backups.** A backup restored on another bridge must not carry the number there, nor undo a choice made since.
 - **Erase All Settings** takes everything away, and the question comes again.
-- **Changing the firmware** changes nothing, and nobody is asked again: not after an update or a way back, not with a build of one's own in place of an official one or the other way round, and not after the web installer without its erase. A version before 1.0.0 ignores the records, and a later one finds them. Erasing the flash, which writing a `-factory.bin` does as well, takes every setting away, this one included.
+- **Changing the firmware** changes nothing, and nobody is asked again as long as the question is the same: not after an update or a way back, not with a build of one's own in place of an official one or the other way round, and not after the web installer without its erase. A version before 1.0.0 ignores the records, and a later one finds them. Erasing the flash, which writing a `-factory.bin` does as well, takes every setting away, this one included.
+
+### Asking again
+
+`USAGE_QUESTION` in `kb_usage_report.h` is the number of the question. It goes up by one whenever a report comes to tell more than the question before it said.
+
+| Question | From | A report tells |
+|---|---|---|
+| 1 | 1.0.0 | Versions, boards, devices by brand and kind, restarts and crashes |
+| 2 | 1.0.3 | Also each device's model, and how the bridge reaches it |
+
+- **An answer counts for its own question only.** After an update that brings a new one, the choice is open again after a yes and after a no: the question opens by itself once more, says why, and the card on Status keeps it. Nothing is sent meanwhile.
+- **Yes again** goes on with the bridge's number, so that it still counts as one bridge. What was counted while the question was open is cleared. **No** deletes the number, like turning sharing off.
+- **Going back** to a version with the earlier question finds the earlier answer, as long as nobody gave a new one: a yes covered what that version sends.
+- **An answer given there doesn't count here.** Older versions leave `use_answer` alone, and a yes of theirs makes another number than the one in it, so this version asks.
+- A yes given for another address stays as it was: sharing is off, and nobody is asked.
 
 ## When
 
@@ -63,10 +79,10 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "report": "daily",
   "id": "1804289383.846930886",
-  "firmware": "1.0.0",
+  "firmware": "1.0.3",
   "official": true,
   "build": "esp32s3",
   "channel": "stable",
@@ -81,15 +97,15 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
   "crash_at": "4201848e 42018a10 4201b0c4",
   "units": 3,
   "groups": [
-    {"brand": "daikin", "kind": "climate", "units": 2, "cloud_units": 0},
-    {"brand": "panasonic", "kind": "dehumidifier", "units": 1, "cloud_units": 1}
+    {"brand": "daikin", "kind": "climate", "protocol": "DSIOT", "model": null, "units": 2, "cloud_units": 0},
+    {"brand": "panasonic", "kind": "dehumidifier", "protocol": "Smart App", "model": "F-Y00XX", "units": 1, "cloud_units": 1}
   ]
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `schema` | The format's number |
+| `schema` | The format's number: 1 up to 1.0.2, 2 from 1.0.3 on, which adds `protocol` and `model` |
 | `report` | `first`, `daily` or `update` |
 | `updated_from` | With `update` only: the version in the report before |
 | `id` | The random number |
@@ -104,9 +120,21 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
 | `crash_after_h` | Whole hours it had run when it last crashed or hung, 0 for less than one. `null` without a crash in `restarts`, or when that isn't known |
 | `crash_at` | Where in the firmware that was: up to eight addresses in hex, the crash first, then its callers ([below](#where-it-crashed)). `null` when `crash_after_h` has nothing to tell either, when no address is known, and always in a build of one's own |
 | `units` | How many devices the bridge controls. Those of brands or kinds this version doesn't support don't count |
-| `groups` | The same devices by integration and kind, sorted, each pair once; `cloud_units` of them are reached through the maker's cloud |
+| `groups` | The same devices by integration, kind, protocol and model, sorted, each combination once; `cloud_units` of them are reached through the maker's cloud |
+| `protocol` | How the bridge reaches them, by the name on the device's page (`DSIOT`, `BRP072C`, `Comfort Cloud`). `null` before the bridge knows |
+| `model` | What the device or its service gives as its model ([below](#models)), else `null` |
 
-**What is never in it:** the log, the text and the task of a crash (both can name a device), the bridge's name or ID, MAC and IP addresses, the Wi-Fi network, the names, models and serial numbers of devices, account names, and anything somebody typed. A field that isn't in the table is refused by the relay, so adding one takes a new version of the relay, this document and the privacy page first.
+**What is never in it:** the log, the text and the task of a crash (both can name a device), the bridge's name or ID, MAC and IP addresses, the Wi-Fi network, the names and serial numbers of devices, account names, and anything somebody typed. A field that isn't in the table is refused by the relay, so adding one takes a new version of the relay, this document and the privacy page first.
+
+### Models
+
+Which brands and models are in use says where work is worth it (user's request, 2026-12-28). The brand alone doesn't: Daikin's adapters speak five protocols, some of which nobody has reported on.
+
+- **Many devices don't tell.** Daikin's DSIOT adapters often say only `RA`, older ones `aircon`, and `WF-RAC` is the adapter. That is why the protocol is sent too. For some brands the model is the adapter's or the controller's.
+- **Only what looks like a model is sent:** 2 to 31 plain letters, digits and `./()+_-`, with a digit among them (`usage_model`). A placeholder has none.
+- **Never what could tell one device from another of the same model:** no text with eight digits or twelve hexadecimal ones in a row, nor one with the device's own serial number or ID in it. `null` then.
+- An integration whose field is only thought to be the model says so (`model_unsure` in `kb_integration.h`), and its models are left out until somebody has compared one with a real unit: Mitsubishi Electric Taiwan.
+- With more than 23 groups, which takes as many different models, all of them are counted without their models, so that every device still counts.
 
 ### Restarts and crashes
 
@@ -144,7 +172,7 @@ xtensa-esp32s3-elf-addr2line -pfiaC -e symbols-1.0.0-esp32s3.elf 4201848e 42018a
 
 For the classic ESP32 the tool is `xtensa-esp32-elf-addr2line`, for the C6 `riscv32-esp-elf-addr2line`. Addresses from `40000000` to `4006ffff` are the chip's ROM, which the file doesn't name.
 
-`test/fixtures/usage/` holds one report of each shape. The firmware's host test makes exactly these, and the relay's test reads them.
+`test/fixtures/usage/` holds one report of each shape. The firmware's host test makes exactly these, and the relay's test reads them, with those of schema 1 (`-1`), which stay as they are. `models.json` there is what counts as a model, for both.
 
 ## The relay
 
@@ -154,7 +182,7 @@ For the classic ESP32 the tool is `xtensa-esp32-elf-addr2line`, for the C6 `risc
 |---|---|
 | `POST /usage/v1` with a good report | `204` once Analytics has taken it |
 | The same with anything wrong | `400` with `error` and the first bad `field`; `411`, `413`, `415` for the length, the size and the type |
-| `GET /usage/v1` | `{"schemas": [1]}`, to see that it runs |
+| `GET /usage/v1` | `{"schemas": [1, 2]}`, to see that it runs and which formats it takes |
 | `POST /usage/test` | As `/usage/v1`, but the events are marked for Analytics' DebugView and enter no report |
 | Analytics doesn't answer, or the secrets are missing | `502`, `503`: the bridge tries again |
 
@@ -172,7 +200,7 @@ The number is the `client_id`, so a bridge is a "user". Advertising use is denie
 |---|---|---|
 | `bridge_report` | Each `first` and `daily` report | `fw_version`, `release` (stable or beta), `fw_origin` (official or own), `channel`, `build`, `chip`, `edition`, `psram`, `platform`, `paired`, `mqtt`, `units`, `cloud_units`, `unit_count`, `brands`, `brand_count`, `makers`, `maker_count`, `kinds`, `report_type` |
 | `bridge_health` | The same reports | `uptime_h`, `uptime_range`, `restarts` (all causes), `crashes` (`crash` and `watchdog`), `hangs` (`watchdog` alone), `rollbacks`, `low_voltage`, `power_ons`, `crashed` (yes or no), `crash_after` (a range), `crash_at` (`none` without a crash, `unknown` without a place), `brands`, `psram`, and the version, board and platform parameters of `bridge_report` |
-| `unit_group` | Each group in it | `brand`, `maker`, `kind`, `group_units`, `group_cloud`, `fw_version`, `release`, `fw_origin`, `build`, `edition`, `platform` |
+| `unit_group` | Each group in it | `brand`, `maker`, `kind`, `unit_protocol`, `unit_model` (both `unknown` when the bridge doesn't know, and missing in reports of schema 1), `group_units`, `group_cloud`, `fw_version`, `release`, `fw_origin`, `build`, `edition`, `platform` |
 | `bridge_update` | Each `update` report | `prev_version` and the version, board and platform parameters of `bridge_report` |
 
 Analytics takes 25 events in one request and 25 parameters in one event. Hence at most 23 groups in a report, and `bridge_health` as an event of its own, which is full: with `debug_mode` of the test path it has 25.
@@ -189,6 +217,8 @@ Analytics takes 25 events in one request and 25 parameters in one event. Hence a
 - Where a version crashes: `bridge_health` events by `crash_at`, with `fw_version` and `build`, since the same address is another place in another build. It is the last crash of each report only.
 - A bridge that never stays up long enough to report isn't in the numbers.
 - To add up devices, take a single day: every daily report holds the full count.
+- Which brands and models are in use: `unit_group` events by `brand` (or `maker`), `unit_protocol` and `unit_model`, adding up `group_units`.
+- From 1.0.3 on every bridge is silent until its owner has answered the new question, so the number of bridges drops with that version and comes back only in part.
 
 ## Testing
 

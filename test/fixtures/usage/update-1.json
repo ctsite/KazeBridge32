@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "report": "update",
+  "updated_from": "0.10.0",
+  "id": "1804289383.846930886",
+  "firmware": "1.0.0",
+  "official": true,
+  "build": "esp32s3",
+  "channel": "stable",
+  "edition": "full",
+  "psram": true,
+  "platform": "matter",
+  "paired": true,
+  "mqtt": false,
+  "uptime_h": 17,
+  "restarts": {"power": 0, "planned": 1, "rollback": 0, "low_voltage": 0, "crash": 2, "watchdog": 0, "other": 0},
+  "crash_after_h": 5,
+  "crash_at": "4201848e 42018a10 4201b0c4",
+  "units": 9,
+  "groups": [
+    {"brand": "daikin", "kind": "climate", "units": 6, "cloud_units": 0},
+    {"brand": "hitachi", "kind": "climate", "units": 1, "cloud_units": 1},
+    {"brand": "panasonic", "kind": "air_purifier", "units": 1, "cloud_units": 0},
+    {"brand": "panasonic", "kind": "dehumidifier", "units": 1, "cloud_units": 1}
+  ]
+}

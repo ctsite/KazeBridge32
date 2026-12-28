@@ -10,9 +10,9 @@ static usage_report_t sample(void)
 {
     usage_report_t r = {
         .id = "1804289383.846930886",
-        .firmware = "1.0.0",
+        .firmware = "1.0.3",
         .official = true,
-        .updated_from = "0.10.0",
+        .updated_from = "1.0.2",
         .build = "esp32s3",
         .channel = "stable",
         .edition = "full",
@@ -25,12 +25,14 @@ static usage_report_t sample(void)
                      .crash_at = {0x4201848e, 0x42018a10, 0x4201b0c4}},
     };
     // In no order, as units are added over time.
-    usage_add_unit(&r, "panasonic", kb_kind_name(KB_KIND_DEHUMIDIFIER), true);
-    usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), false);
-    usage_add_unit(&r, "hitachi", kb_kind_name(KB_KIND_CLIMATE), true);
-    usage_add_unit(&r, "panasonic", kb_kind_name(KB_KIND_AIR_PURIFIER), false);
-    for (int i = 0; i < 5; i++) {
-        usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), false);
+    usage_add_unit(&r, "panasonic", kb_kind_name(KB_KIND_DEHUMIDIFIER), "Smart App", "F-Y00XX", true);
+    usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), "DSIOT", "FTX00XX", false);
+    usage_add_unit(&r, "hitachi", kb_kind_name(KB_KIND_CLIMATE), "AirCloud Home", "RAS-00XX", true);
+    usage_add_unit(&r, "panasonic", kb_kind_name(KB_KIND_AIR_PURIFIER), "TaiSEIA", "F-P00X", false);
+    usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), "DSIOT", "FTX00XX", false);
+    usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), "BRP072C", "", false);
+    for (int i = 0; i < 3; i++) {
+        usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), "DSIOT", "", false);
     }
     return r;
 }
@@ -70,7 +72,7 @@ static void test_report(void)
     // A new bridge: nothing on it, no platform yet, no number yet.
     usage_report_t none = {.id = "", .firmware = "1.0.0", .build = "esp32", .channel = "beta", .edition = "reduced"};
     char *s = printed(usage_report_json(&none, USAGE_DAILY));
-    CHECK_STR(s, "{\"schema\":1,\"report\":\"daily\",\"id\":null,\"firmware\":\"1.0.0\",\"official\":false,\"build\":\"esp32\","
+    CHECK_STR(s, "{\"schema\":2,\"report\":\"daily\",\"id\":null,\"firmware\":\"1.0.0\",\"official\":false,\"build\":\"esp32\","
                  "\"channel\":\"beta\",\"edition\":\"reduced\",\"psram\":false,\"platform\":\"none\",\"paired\":false,"
                  "\"mqtt\":false,\"uptime_h\":0,\"restarts\":{\"power\":0,\"planned\":0,\"rollback\":0,\"low_voltage\":0,"
                  "\"crash\":0,\"watchdog\":0,\"other\":0},\"crash_after_h\":null,\"crash_at\":null,\"units\":0,\"groups\":[]}");
@@ -111,9 +113,13 @@ static void test_limits(void)
     for (int i = 0; i < USAGE_GROUPS_MAX + 6; i++) {
         char brand[16];
         snprintf(brand, sizeof(brand), "abcdefghijklm%02d", i);
-        usage_add_unit(&r, brand, kb_kind_name(KB_KIND_AIR_PURIFIER), true);
+        usage_add_unit(&r, brand, kb_kind_name(KB_KIND_AIR_PURIFIER), "ABCDEFGHIJKLMNO", "", true);
     }
     CHECK_INT(r.n_groups, USAGE_GROUPS_MAX);
+    // The longest there can be: as many models as fit.
+    for (int i = 0; i < USAGE_GROUPS_MAX; i++) {
+        memset(r.groups[i].model, 'X', USAGE_MODEL_LEN - 1);
+    }
     cJSON *o = usage_report_json(&r, USAGE_UPDATE);
     CHECK_INT(cJSON_GetArraySize(cJSON_GetObjectItem(o, "groups")), USAGE_GROUPS_MAX);
     CHECK_INT(cJSON_GetObjectItem(o, "units")->valueint, USAGE_GROUPS_MAX);
@@ -122,6 +128,70 @@ static void test_limits(void)
     char *s = printed(o);
     CHECK(strlen(s) < USAGE_BODY_MAX);
     free(s);
+}
+
+// More models than there is room for: every unit still counts.
+static void test_many_models(void)
+{
+    usage_report_t r = {.id = "1.1", .firmware = "1.0.3", .build = "esp32s3", .channel = "stable", .edition = "full"};
+    usage_add_unit(&r, "dyson", kb_kind_name(KB_KIND_AIR_PURIFIER), "Dyson", "TP00", false);
+    for (int i = 0; i < 64; i++) {
+        char model[USAGE_MODEL_LEN];
+        snprintf(model, sizeof(model), "X%02d", i);
+        usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), i % 2 ? "DSIOT" : "BRP069", model, i % 4 == 0);
+        CHECK_INT(r.no_models, i + 2 > USAGE_GROUPS_MAX);
+    }
+    char *s = printed(usage_report_json(&r, USAGE_DAILY));
+    CHECK(strstr(s, "\"units\":65,\"groups\":["
+                    "{\"brand\":\"daikin\",\"kind\":\"climate\",\"protocol\":\"BRP069\",\"model\":null,\"units\":32,\"cloud_units\":16},"
+                    "{\"brand\":\"daikin\",\"kind\":\"climate\",\"protocol\":\"DSIOT\",\"model\":null,\"units\":32,\"cloud_units\":0},"
+                    "{\"brand\":\"dyson\",\"kind\":\"air_purifier\",\"protocol\":\"Dyson\",\"model\":null,\"units\":1,\"cloud_units\":0}]}") != NULL);
+    free(s);
+
+    // A protocol's name that is none, as a changed backup could hold.
+    r = (usage_report_t){.id = "1.1", .firmware = "1.0.3", .build = "esp32s3", .channel = "stable", .edition = "full"};
+    usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), "\xE5\xAE\xA2\xE5\xBB\xB3", "", false);
+    usage_add_unit(&r, "daikin", kb_kind_name(KB_KIND_CLIMATE), "", "", false);
+    CHECK_INT(r.n_groups, 1);
+    CHECK_STR(r.groups[0].protocol, "");
+}
+
+// The relay's tests read the same list: what is told here, it takes.
+static void test_models(void)
+{
+    char *text = check_read_file("fixtures/usage/models.json", NULL);
+    cJSON *list = cJSON_Parse(text), *c;
+    CHECK(cJSON_GetArraySize(list) > 20);
+    cJSON_ArrayForEach(c, list)
+    {
+        const cJSON *serial = cJSON_GetObjectItem(c, "serial"), *id = cJSON_GetObjectItem(c, "id");
+        const char *told = cJSON_GetStringValue(cJSON_GetObjectItem(c, "told"));
+        char out[USAGE_MODEL_LEN];
+        const bool is = usage_model(cJSON_GetObjectItem(c, "given")->valuestring, serial ? serial->valuestring : "",
+                                    id ? id->valuestring : "daikin:001122aabbcc", out);
+        CHECK_STR(out, told ? told : "");
+        CHECK_INT(is, told != NULL);
+    }
+    cJSON_Delete(list);
+    free(text);
+}
+
+static void test_answer(void)
+{
+    char yes[USAGE_ANSWER_LEN], no[USAGE_ANSWER_LEN];
+    usage_answer("2147483647.2147483647", yes);
+    usage_answer("", no);
+    CHECK(usage_answered(yes, "2147483647.2147483647"));
+    CHECK(usage_answered(no, ""));
+    // Another number: an older version, which leaves this note alone, was
+    // told no and yes again since.
+    CHECK(!usage_answered(yes, "1.1"));
+    CHECK(!usage_answered(yes, ""));
+    CHECK(!usage_answered(no, "1.1"));
+    // Nothing noted, or an earlier question.
+    CHECK(!usage_answered("", ""));
+    CHECK(!usage_answered("1 1.1", "1.1"));
+    CHECK(!usage_answered("1 ", ""));
 }
 
 static const uint32_t WHERE[KB_CRASH_AT] = {0x42000100, 0x42000200};
@@ -388,6 +458,9 @@ int main(void)
 {
     test_report();
     test_limits();
+    test_many_models();
+    test_models();
+    test_answer();
     test_restarts();
     test_where();
     test_version();

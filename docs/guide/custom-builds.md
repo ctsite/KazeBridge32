@@ -100,10 +100,10 @@ espsecure.py generate_signing_key --version 2 --scheme rsa3072 my_s3_c6_key.pem 
 
 ## Usage statistics
 
-Like an official version, a build of your own asks once whether the bridge may share anonymous usage statistics ([what is sent](../usage-statistics.md)), and sends nothing without a yes. Its reports say that it isn't an official version. The answer stays on the bridge: if you gave it with an official version, your own build doesn't ask again.
+Like an official version, a build of your own asks once whether the bridge may share anonymous usage statistics ([what is sent](../usage-statistics.md)), and sends nothing without a yes. Its reports say that it isn't an official version. The answer stays on the bridge: if you gave it with an official version that asked the same question, your own build doesn't ask again.
 
 - For a build that never asks, set `KB_USAGE_URL` to `""`.
-- To collect statistics of your own, deploy the relay in [`relay/usage/`](../../relay/usage/) to a Cloudflare account of yours, give it your own Google Analytics secrets, and set `KB_USAGE_URL` to its address. A yes given to this project isn't a yes to you: on a bridge that already shares, your build sends nothing until somebody turns on **Share Usage Statistics** on Bridge Information.
+- To collect statistics of your own, deploy the relay in [`relay/usage/`](../../relay/usage/) to a Cloudflare account of yours, give it your own Google Analytics secrets, and set `KB_USAGE_URL` to its address. Update the relay before the bridges: it refuses reports of a format it doesn't know yet. A yes given to this project isn't a yes to you: on a bridge that already shares, your build sends nothing until somebody turns on **Share Usage Statistics** on Bridge Information.
 - If you publish builds for other people, change `KB_USAGE_URL` to your own relay or to `""`. Left as it is, their bridges report to this project.
 - The website's analytics are separate: `GA_ID` in `tools/build_site.py`, `""` for none.
 

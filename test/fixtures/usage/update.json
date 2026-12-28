@@ -1,9 +1,9 @@
 {
-  "schema": 1,
+  "schema": 2,
   "report": "update",
-  "updated_from": "0.10.0",
+  "updated_from": "1.0.2",
   "id": "1804289383.846930886",
-  "firmware": "1.0.0",
+  "firmware": "1.0.3",
   "official": true,
   "build": "esp32s3",
   "channel": "stable",
@@ -18,9 +18,11 @@
   "crash_at": "4201848e 42018a10 4201b0c4",
   "units": 9,
   "groups": [
-    {"brand": "daikin", "kind": "climate", "units": 6, "cloud_units": 0},
-    {"brand": "hitachi", "kind": "climate", "units": 1, "cloud_units": 1},
-    {"brand": "panasonic", "kind": "air_purifier", "units": 1, "cloud_units": 0},
-    {"brand": "panasonic", "kind": "dehumidifier", "units": 1, "cloud_units": 1}
+    {"brand": "daikin", "kind": "climate", "protocol": "BRP072C", "model": null, "units": 1, "cloud_units": 0},
+    {"brand": "daikin", "kind": "climate", "protocol": "DSIOT", "model": null, "units": 3, "cloud_units": 0},
+    {"brand": "daikin", "kind": "climate", "protocol": "DSIOT", "model": "FTX00XX", "units": 2, "cloud_units": 0},
+    {"brand": "hitachi", "kind": "climate", "protocol": "AirCloud Home", "model": "RAS-00XX", "units": 1, "cloud_units": 1},
+    {"brand": "panasonic", "kind": "air_purifier", "protocol": "TaiSEIA", "model": "F-P00X", "units": 1, "cloud_units": 0},
+    {"brand": "panasonic", "kind": "dehumidifier", "protocol": "Smart App", "model": "F-Y00XX", "units": 1, "cloud_units": 1}
   ]
 }

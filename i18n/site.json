@@ -353,7 +353,7 @@
     "pv_title": "Privacy: what the bridge and this site send | KazeBridge32",
     "pv_desc": "What a KazeBridge32 bridge and this website send, to whom, and how to stop it. Neither sends statistics unless you agree.",
     "pv_h1": "Privacy",
-    "pv_date": "Last changed on 27 December 2026, for version 1.0.2.",
+    "pv_date": "Last changed on 28 December 2026, for version 1.0.3.",
     "pv_lead": "KazeBridge32 is a small board in your home, and this website. This page says what each of them sends, to whom, and how to stop it. Neither sends anything for statistics unless you say yes.",
     "pv_bridge_h": "The bridge",
     "pv_bridge": [
@@ -363,24 +363,24 @@
     ],
     "pv_stats_h": "Usage statistics, only if you agree",
     "pv_stats": [
-      "From version 1.0.0 on, its beta versions included, the settings page asks once whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
-      "The numbers are for making the project more stable: they show which versions, boards and devices are in use, and where bridges restart or crash. A report contains:"
+      "From version 1.0.0 on, its beta versions included, the settings page asks whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again, unless its reports tell more than you were asked about. Version 1.0.3 is such a case: its reports also contain the models of your devices and how the bridge reaches them. So it asks everybody once more, whatever they answered before, and sends nothing until you choose Share. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
+      "The numbers are for making the project more stable and for knowing which brands and models to work on: they show which versions, boards and devices are in use, and where bridges restart or crash. A report contains:"
     ],
     "pv_stats_list": [
       "the firmware version, whether it is a stable or a beta version, whether it is an official one or one you built yourself, and the update channel;",
       "the build and chip of the board, whether the bridge is full or reduced, and whether it has PSRAM;",
       "HomeKit or Matter, whether a controller is paired, and whether MQTT is on;",
-      "how many devices the bridge controls, counted by brand and by kind of device, and how many of them are reached through a cloud service;",
+      "how many devices the bridge controls, counted by brand, by kind of device and, from version 1.0.3 on, by model and by how the bridge reaches them (such as DSIOT or Comfort Cloud); and how many of them are reached through a cloud service;",
       "how many hours the bridge has been running; how often it restarted since the last report (at first, since you agreed) and why: power, a restart somebody asked for, an update that was rolled back, low voltage, a crash, a hang or something else; how many hours it had run before the last crash, and where in the firmware that was (program addresses, the same on every bridge with that version; a version you built yourself leaves them out);",
       "whether it is the first report, a daily one or the one after an update, and then which version the bridge was updated from;",
       "a random ID, made on the bridge when you agree and used for nothing else."
     ],
     "pv_stats_more": [
-      "It never contains the bridge’s log, its name or ID, MAC or IP addresses, your Wi-Fi name, the names, models or serial numbers of your devices, account names, or anything you typed.",
+      "It never contains the bridge’s log, its name or ID, MAC or IP addresses, your Wi-Fi name, the names or serial numbers of your devices, account names, or anything you typed. Versions before 1.0.3 don’t send models either.",
       "**Where it goes.** Shortly after you choose Share, then about once a day and once after an update, the bridge sends the report to a small relay on kazebridge32.ctsite.cc, run on Cloudflare. Cloudflare sees the IP address the request comes from, as for any request to this site. The relay keeps no log and stores nothing. It adds the country the request came from and passes the report to Google Analytics, a service of Google. Your IP address is not passed on. No advertising features are used.",
       "**How long.** Google Analytics keeps reports that carry an ID for 14 months. After that only totals remain.",
       "**Turning it off.** On Bridge Information, turn off Share Usage Statistics. The bridge deletes its ID and sends nothing more. Erase All Settings does the same. What Is Sent, on the same page, shows the whole report.",
-      "**Removing earlier reports.** Before you turn sharing off, copy the ID from What Is Sent and send it in [an issue on GitHub]({issues}). The reports with that ID will be deleted. Issues are public: the ID will stand beside your GitHub name, and it tells readers nothing.",
+      "**Removing earlier reports.** Before you turn sharing off, or choose Don’t Share when version 1.0.3 asks again, copy the ID from What Is Sent and send it in [an issue on GitHub]({issues}). The reports with that ID will be deleted. Issues are public: the ID will stand beside your GitHub name, and it tells readers nothing.",
       "[How Google uses information from sites and apps that use its services]({google})"
     ],
     "pv_site_h": "This website",
@@ -749,7 +749,7 @@
     "pv_title": "隱私權：橋接器和網站送出什麼｜KazeBridge32",
     "pv_desc": "KazeBridge32 橋接器和這個網站各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會送出統計。",
     "pv_h1": "隱私權",
-    "pv_date": "最後修改：2026 年 12 月 27 日，配合 1.0.2 版。",
+    "pv_date": "最後修改：2026 年 12 月 28 日，配合 1.0.3 版。",
     "pv_lead": "KazeBridge32 是放在你家裡的一塊小板子，加上這個網站。這一頁說明兩者各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會為了統計送出任何東西。",
     "pv_bridge_h": "橋接器",
     "pv_bridge": [
@@ -759,24 +759,24 @@
     ],
     "pv_stats_h": "使用統計：你同意才送",
     "pv_stats": [
-      "從 1.0.0 版起（包含它的測試版），設定頁會問一次，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
-      "這些數字用來讓專案更穩定：看得出大家使用哪些版本、開發板和裝置，以及橋接器在哪些組合上重新啟動或當機。一份報告的內容："
+      "從 1.0.0 版起（包含它的測試版），設定頁會問你，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問，除非報告的內容比當時問你的還多。1.0.3 版就是這樣：報告多了裝置的型號，以及橋接器和裝置的連線方式。所以不論之前怎麼回答，每個人都會再被問一次；在你選「分享」之前，什麼都不會送。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
+      "這些數字用來讓專案更穩定，也用來了解哪些廠牌和型號需要改善：看得出大家使用哪些版本、開發板和裝置，以及橋接器在哪些組合上重新啟動或當機。一份報告的內容："
     ],
     "pv_stats_list": [
       "韌體版本、是穩定版還是測試版、是官方版本還是自己編譯的版本，以及更新通道；",
       "韌體是給哪種開發板和晶片的版本、橋接器是完整版還是精簡版、有沒有 PSRAM；",
       "用 HomeKit 還是 Matter、有沒有配對控制器、MQTT 有沒有開；",
-      "橋接器控制幾台裝置，依廠牌和裝置種類計數，以及其中幾台透過雲端服務連線；",
+      "橋接器控制幾台裝置，依廠牌和裝置種類計數，從 1.0.3 版起也依型號和連線方式（例如 DSIOT 或 Comfort Cloud）計數；以及其中幾台透過雲端服務連線；",
       "橋接器已經運作幾小時；上次報告之後（第一次則是你同意之後）重新啟動了幾次，以及原因：接上電源、有人要求的重新啟動、退回更新、電壓不足、當機、停止回應或其他原因；最近一次當機之前運作了幾小時，以及當機發生在韌體的哪個位置（程式裡的位址，同一版韌體都一樣；自己編譯的版本不送這一項）；",
       "這是第一份、每天的，還是更新後的報告；更新後的報告會寫是從哪個版本更新來的；",
       "一組隨機編號，在你同意時由橋接器產生，不用在別的地方。"
     ],
     "pv_stats_more": [
-      "報告裡絕對沒有：橋接器的紀錄、名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱、型號或序號、帳號名稱，或任何你輸入的內容。",
+      "報告裡絕對沒有：橋接器的紀錄、名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱或序號、帳號名稱，或任何你輸入的內容。1.0.3 之前的版本也不送型號。",
       "**送到哪裡。**選了「分享」後不久送第一次，之後大約每天一次，更新後另外一次。橋接器把報告送到 kazebridge32.ctsite.cc 上的一個小型轉送程式，它在 Cloudflare 上執行。Cloudflare 會看到請求來自哪個 IP 位址，和這個網站的任何請求一樣。轉送程式不留紀錄，也不儲存任何東西；它加上請求來自哪個國家，再把報告轉給 Google 的服務 Google Analytics。你的 IP 位址不會轉給 Google。沒有使用任何廣告功能。",
       "**保留多久。**帶有編號的報告，Google Analytics 保留 14 個月，之後只剩彙總的數字。",
       "**怎麼關閉。**在「橋接器資訊」關掉「分享使用統計」。橋接器會刪除它的編號，之後不再送出任何東西。「清除所有設定」也有同樣的效果。同一頁的「送出的內容」會顯示完整的報告。",
-      "**刪除已送出的報告。**關閉分享之前，先從「送出的內容」複製編號，[到 GitHub 開一個 issue]({issues}) 並附上它，帶有那組編號的報告就會被刪除。issue 是公開的：編號會和你的 GitHub 名稱一起出現，但別人無法從它得知任何事。",
+      "**刪除已送出的報告。**關閉分享之前，或在 1.0.3 版再次詢問時選「不分享」之前，先從「送出的內容」複製編號，[到 GitHub 開一個 issue]({issues}) 並附上它，帶有那組編號的報告就會被刪除。issue 是公開的：編號會和你的 GitHub 名稱一起出現，但別人無法從它得知任何事。",
       "[Google 如何使用來自採用其服務的網站和應用程式的資訊]({google})"
     ],
     "pv_site_h": "這個網站",
@@ -1145,7 +1145,7 @@
     "pv_title": "プライバシー：ブリッジとサイトが送るもの｜KazeBridge32",
     "pv_desc": "KazeBridge32 のブリッジとこのウェブサイトが、何をどこへ送るのか、どうすれば止められるのか。同意がない限り、統計は送信されません。",
     "pv_h1": "プライバシー",
-    "pv_date": "最終更新：2026 年 12 月 27 日（バージョン 1.0.2 向け）。",
+    "pv_date": "最終更新：2026 年 12 月 28 日（バージョン 1.0.3 向け）。",
     "pv_lead": "KazeBridge32 は、自宅に置く小さなボードと、このウェブサイトです。このページでは、それぞれが何をどこへ送るのか、どうすれば止められるのかを説明します。どちらも、同意がない限り、統計のために何かを送ることはありません。",
     "pv_bridge_h": "ブリッジ",
     "pv_bridge": [
@@ -1155,24 +1155,24 @@
     ],
     "pv_stats_h": "利用統計：同意した場合だけ",
     "pv_stats": [
-      "バージョン 1.0.0 以降（そのベータ版を含む）の設定ページは、ブリッジが利用統計を共有してよいかを一度だけ尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
-      "数字はプロジェクトの安定性を高めるために使います。どのバージョン、ボード、機器が使われているか、どの組み合わせで再起動やクラッシュが起きているかが分かります。レポートの内容："
+      "バージョン 1.0.0 以降（そのベータ版を含む）の設定ページは、ブリッジが利用統計を共有してよいかを尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。ただし、レポートの内容が、尋ねたときより増える場合は別です。バージョン 1.0.3 がこれに当たり、機器の型番と、ブリッジと機器の接続方法がレポートに加わりました。そのため、前回の回答にかかわらず全員にもう一度尋ね、「共有する」を選ぶまで何も送信しません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
+      "数字は、プロジェクトの安定性を高め、どのブランドや型番に改善が必要かを知るために使います。どのバージョン、ボード、機器が使われているか、どの組み合わせで再起動やクラッシュが起きているかが分かります。レポートの内容："
     ],
     "pv_stats_list": [
       "ファームウェアのバージョン、安定版かベータ版か、公式バージョンか自分でビルドしたものか、アップデートのチャンネル",
       "ボードのビルドとチップ、ブリッジが全機能版か機能限定版か、PSRAM の有無",
       "HomeKit か Matter か、コントローラーとペアリング済みか、MQTT がオンか",
-      "ブリッジが操作している機器の数（ブランド別・機器の種類別）と、そのうちクラウドサービス経由の台数",
+      "ブリッジが操作している機器の数（ブランド別・機器の種類別。バージョン 1.0.3 以降は型番別・接続方法別（DSIOT、Comfort Cloud など）も）と、そのうちクラウドサービス経由の台数",
       "ブリッジの稼働時間、前回のレポート以降（初回は同意してから）の再起動の回数とその理由（電源投入、操作による再起動、アップデートの取り消し、電圧低下、クラッシュ、応答停止、その他）、最後のクラッシュまでの稼働時間（稼働時間はいずれも時間単位）、そのクラッシュがファームウェアのどこで起きたか（プログラム内のアドレス。同じバージョンならどのブリッジでも同じで、自分でビルドしたバージョンでは送りません）",
       "最初のレポートか、毎日のものか、アップデート後のものか。アップデート後のものには、どのバージョンから更新したか",
       "ランダムな ID。同意したときにブリッジが作り、ほかの目的には使いません"
     ],
     "pv_stats_more": [
-      "次のものは決して含まれません：ブリッジのログ、名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・型番・シリアル番号、アカウント名、入力した内容。",
+      "次のものは決して含まれません：ブリッジのログ、名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・シリアル番号、アカウント名、入力した内容。1.0.3 より前のバージョンは、型番も送りません。",
       "**送信先。**「共有する」を選んだ直後に 1 回、その後は 1 日に 1 回ほど、およびアップデートの後に 1 回、ブリッジは kazebridge32.ctsite.cc 上の小さな中継プログラムにレポートを送ります。中継は Cloudflare 上で動いています。このサイトへのほかのリクエストと同じく、送信元の IP アドレスが Cloudflare に伝わります。中継はログを残さず、何も保存しません。送信元の国を加えて、Google のサービスである Google アナリティクスにレポートを渡します。IP アドレスは渡しません。広告機能は使っていません。",
       "**保存期間。**ID の付いたレポートは、Google アナリティクスに 14 か月間保存されます。その後は合計の数字だけが残ります。",
       "**オフにするには。**「ブリッジ情報」で「利用統計を共有」をオフにします。ブリッジは ID を削除し、それ以降は何も送信しません。「すべての設定を消去」でも同じです。同じページの「送信される内容」で、レポートのすべてを確認できます。",
-      "**送信済みのレポートを削除するには。**共有をオフにする前に「送信される内容」から ID をコピーし、[GitHub の issue]({issues}) で知らせてください。その ID の付いたレポートを削除します。issue は公開されます。ID は GitHub の名前と並んで表示されますが、ID からは何も分かりません。",
+      "**送信済みのレポートを削除するには。**共有をオフにする前、またはバージョン 1.0.3 がもう一度尋ねたときに「共有しない」を選ぶ前に、「送信される内容」から ID をコピーし、[GitHub の issue]({issues}) で知らせてください。その ID の付いたレポートを削除します。issue は公開されます。ID は GitHub の名前と並んで表示されますが、ID からは何も分かりません。",
       "[Google のサービスを使用するサイトやアプリから収集した情報の Google による使用]({google})"
     ],
     "pv_site_h": "このウェブサイト",

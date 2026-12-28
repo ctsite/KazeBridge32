@@ -289,7 +289,7 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Usage statistics | Off until somebody agrees on the settings page; a sheet asks once, a switch on Bridge Information changes it, and a sheet there shows the whole report ([usage-statistics.md](usage-statistics.md)) | Nothing leaves a home without a yes |
 | Where reports go | To a relay on the project's own host (`KB_USAGE_URL`), which checks them and passes them to Google Analytics | Shipped bridges depend on the project's address only; the analytics secret is in no image and no repository file |
 | Which builds | Every build asks, and a report says whether the image is an official one | The project also wants to know how many people run builds of their own; the first plan let only images signed by the project ask |
-| How often it asks | Once per bridge. The answer survives updates, going back and a change between official and own builds | Nobody should be asked again because the firmware changed |
+| How often it asks | Once per bridge (since [1.0.3](#103) once per question). The answer survives updates, going back and a change between official and own builds | Nobody should be asked again because the firmware changed |
 | Builds that report elsewhere | A yes covers the address it was given for. A build with another one sends nothing and doesn't ask; the switch on Bridge Information turns it on | Whoever agreed did so for this project, not for whoever builds the next firmware |
 | What a report holds | Version, whether it is official, channel, build, edition, platform, MQTT, device counts by brand and kind, uptime, restarts by cause, and where the last crash was, with a random ID made for this only | Enough to see what is in use and where it crashes; nothing that names a home or a device |
 | Crashes | How often, how long the bridge had run, and where in the firmware, as addresses; not the text or the task, which can name a device. Every release keeps the debug file to look them up in | Asked for by the user. The counts show which version and board to look at, the addresses which line |
@@ -333,6 +333,8 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Topic | Decision | Why |
 |---|---|---|
 | Order on Status | By name, in the page; the bridge's own order stays as it is ([settings-page.md](settings-page.md#status)) | Agreed by the user (2026-12-28). The bridge lists units in the order in which their documents lie in flash, and every saved change can move one, so the list could look different after a restart. HomeKit, Matter and MQTT go through the units in that order too, so it wasn't touched. Units with a problem aren't moved to the top: the list would jump while somebody reads it |
+| Models in the usage statistics | A report also tells each device's model and how the bridge reaches it ([usage-statistics.md](usage-statistics.md#models)) | Asked for by the user (2026-12-28), to know which brands and models are in use and so where to improve. The protocol was added because Daikin's adapters often give no model |
+| Asking again | Everybody is asked once more, those who shared and those who didn't, and nothing is sent until they choose Share ([usage-statistics.md](usage-statistics.md#asking-again)) | Decided by the user (2026-12-28), replacing "once per bridge" of 1.0.0. The question and the privacy page had said that models are never sent, so an earlier yes doesn't cover them. The price: a bridge whose settings page nobody opens leaves the statistics |
 
 ## Open questions
 

@@ -1026,11 +1026,13 @@ function tabIcon() {
 }
 
 // Usage statistics: what the page asks, and that only an answer is an answer.
-const REPORT = {schema: 1, report: 'daily', id: null, firmware: '1.0.0', official: true, build: 'esp32s3', channel: 'stable', edition: 'full',
+const REPORT = {schema: 2, report: 'daily', id: null, firmware: '1.0.3', official: true, build: 'esp32s3', channel: 'stable', edition: 'full',
   psram: true, platform: 'matter', paired: true, mqtt: false, uptime_h: 52,
   restarts: {power: 0, planned: 0, rollback: 0, low_voltage: 0, crash: 0, watchdog: 0, other: 0}, crash_after_h: null, crash_at: null, units: 4, groups: [
-    {brand: 'daikin', kind: 'climate', units: 2, cloud_units: 0}, {brand: 'panasonic', kind: 'air_purifier', units: 1, cloud_units: 0},
-    {brand: 'panasonic', kind: 'climate', units: 1, cloud_units: 1}]};
+    {brand: 'daikin', kind: 'climate', protocol: 'DSIOT', model: null, units: 1, cloud_units: 0},
+    {brand: 'daikin', kind: 'climate', protocol: 'DSIOT', model: 'FTX00XX', units: 1, cloud_units: 0},
+    {brand: 'panasonic', kind: 'air_purifier', protocol: 'TaiSEIA', model: 'F-P00X', units: 1, cloud_units: 0},
+    {brand: 'panasonic', kind: 'climate', protocol: 'Smart App', model: 'F-P00X', units: 1, cloud_units: 1}]};
 async function usage() {
   const at = async (usage, o) => {
     const p = load(Object.assign({
@@ -1051,8 +1053,9 @@ async function usage() {
   let p = await at({share: null, seen: false});
   let h = p.view();
   ok(asks(p) && h.includes(p.T('usTitle')), 'the first visit asks');
+  ok(h.includes(p.T('usLead')) && !h.includes(p.T('usLeadAgain')), 'the first question says nothing of an earlier one');
   ok(JSON.stringify(puts(p)) === '[{"seen":true}]', 'and notes that it did, without an answer');
-  ok(h.includes('Daikin 2, Panasonic 2') && h.includes('1.0.0, ESP32-S3') && h.includes(p.T('usHours', {n: 52})) && h.includes(p.T('usRstNow')),
+  ok(h.includes('Daikin 2, Panasonic 2') && h.includes('FTX00XX, F-P00X<') && h.includes('1.0.3, ESP32-S3') && h.includes(p.T('usHours', {n: 52})) && h.includes(p.T('usRstNow')),
     'with what this bridge would send');
   const row2 = h.slice(h.indexOf('row2 sbar'));
   ok(row2.indexOf('data-a="usNo"') > 0 && row2.indexOf('data-a="usYes"') > 0 && !/ disabled/.test(row2), 'both answers stand side by side');
@@ -1080,6 +1083,26 @@ async function usage() {
   p.A.usNo();
   await settle();
   ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.sheet && p.S.info.usage.share === false, "so is Don't Share");
+
+  // A report tells more than when they answered: asked once more, and told why.
+  p = await at({share: null, seen: false, again: true});
+  h = p.view();
+  ok(asks(p) && h.includes(p.T('usLeadAgain')) && !h.includes(p.T('usLead')), 'an earlier answer: asked again, with the reason');
+  p.A.close();
+  ok(p.view().includes(p.T('usCardSub')), 'closed: the card keeps it');
+  // The switch must not agree to something it doesn't say.
+  p.A.usSw();
+  await settle();
+  ok(!answers(p).length && p.S.info.usage.share === null && p.S.sheet.k === 'usAsk' && p.view().includes(p.T('usLeadAgain')),
+    'asked again: the switch opens the question and answers nothing');
+  p.A.usNo();
+  await settle();
+  ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.info.usage.again && !p.view().includes(p.T('usCardSub')), 'answered: it is over');
+
+  // No device that says its model: no empty row.
+  p = await at({share: null, seen: false}, {routes: {'GET /api/usage': {share: null, seen: false, host: 'x', last_sent: null,
+    report: Object.assign({}, REPORT, {groups: [REPORT.groups[0]]})}}});
+  ok(asks(p) && !p.view().includes(p.T('usModels') + '<'), 'no model known: no row for it');
 
   // Not saved: nothing counts as agreed.
   p = await at({share: null, seen: true}, {routes: {'PUT /api/usage': [500, {error: 'storage'}]}});

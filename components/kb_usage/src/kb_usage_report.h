@@ -12,13 +12,15 @@
 #include "cJSON.h"
 #include "kb_restarts.h"
 
-#define USAGE_SCHEMA 1
+#define USAGE_SCHEMA 2 // 2 adds each group's protocol and model (1.0.3)
 #define USAGE_GROUPS_MAX 23 // with the relay's two events for the bridge, all that Analytics takes at once
 #define USAGE_RESTARTS_MAX 999
 #define USAGE_HOURS_MAX 99999
 #define USAGE_BODY_MAX 4096  // what the relay takes
 #define USAGE_ID_LEN 24      // two numbers of up to 10 digits and a dot
 #define USAGE_VERSION_LEN 32
+#define USAGE_MODEL_LEN 32
+#define USAGE_PROTOCOL_LEN 16
 
 typedef enum {
     USAGE_NONE = 0,
@@ -34,6 +36,8 @@ const char *usage_kind_name(usage_kind_t kind); // "first", "daily", "update"
 typedef struct {
     char brand[16]; // integration id
     const char *kind;
+    char protocol[USAGE_PROTOCOL_LEN]; // how the bridge talks to it, "" = not known
+    char model[USAGE_MODEL_LEN];       // as usage_model() gives it, "" = not known
     int units;
     int cloud_units; // of those, reached through the maker's cloud
 } usage_group_t;
@@ -52,13 +56,24 @@ typedef struct {
     bool mqtt;
     int64_t uptime_s;
     kb_restarts_t restarts; // since the last report that told them
+    bool no_models; // more groups than fit: they are counted without models
     int n_groups;
     usage_group_t groups[USAGE_GROUPS_MAX];
 } usage_report_t;
 
-// Counts one unit. All that is taken from it is its integration, its kind
-// and whether it is reached through a cloud.
-void usage_add_unit(usage_report_t *r, const char *brand, const char *kind, bool cloud);
+// The model as a report gives it, from what the device or its service calls
+// itself; false and "" when that is no model. It has to look like one (plain
+// letters, a digit in it), so a placeholder such as "aircon" is none. Nor is
+// anything that could tell one device from another of the same model: a long
+// number, or a text with the device's own serial number or ID in it.
+bool usage_model(const char *model, const char *serial, const char *unit_id, char out[USAGE_MODEL_LEN]);
+
+// Counts one unit. All that is taken from it is its integration, its kind,
+// the protocol's name, the model from usage_model() and whether it is
+// reached through a cloud. When there are more groups than fit, all of them
+// go on without their models, so that every unit still counts.
+void usage_add_unit(usage_report_t *r, const char *brand, const char *kind, const char *protocol, const char *model,
+                    bool cloud);
 
 // The report as the relay takes it; the groups are sorted here. NULL
 // without memory.
@@ -71,6 +86,20 @@ void usage_version(const char *version, char out[USAGE_VERSION_LEN]);
 
 // The random number a report carries, from two random values.
 void usage_make_id(uint32_t a, uint32_t b, char out[USAGE_ID_LEN]);
+
+// ---- The question --------------------------------------------------------------
+
+// Which question a bridge asks. One more whenever a report comes to tell
+// more than the question before it said: everybody is asked again then, also
+// who said no, and nothing is sent until they answer. 2: models and protocols.
+#define USAGE_QUESTION 2
+#define USAGE_ANSWER_LEN (USAGE_ID_LEN + 12)
+
+// What is noted with an answer: the question, and the number the yes made,
+// "" for a no. An older version knows nothing of this note, so an answer
+// given there doesn't match it and doesn't count here.
+void usage_answer(const char *id, char out[USAGE_ANSWER_LEN]);
+bool usage_answered(const char *noted, const char *id);
 
 // ---- When --------------------------------------------------------------------
 

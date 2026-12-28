@@ -342,13 +342,14 @@
     var by = {};
     B.units.forEach(function (u) {
       if (u.supported === false) return;
-      var k = u.integration + ' ' + u.kind, g = by[k] = by[k] || {brand: u.integration, kind: u.kind, units: 0, cloud_units: 0};
+      var m = whatIs(u.integration, u.kind)[1], k = [u.integration, u.kind, u.protocol, m].join('\n');
+      var g = by[k] = by[k] || {brand: u.integration, kind: u.kind, protocol: u.protocol, model: m || null, units: 0, cloud_units: 0};
       g.units++;
       if (u.cloud) g.cloud_units++;
     });
     var groups = Object.keys(by).sort().map(function (k) { return by[k]; });
     return {share: B.usage.share, seen: B.usage.seen, host: 'kazebridge32.ctsite.cc', last_sent: null,
-      report: {schema: 1, report: 'daily', id: B.usageId, firmware: B.fw.version, official: true, build: 'esp32',
+      report: {schema: 2, report: 'daily', id: B.usageId, firmware: B.fw.version, official: true, build: 'esp32',
         channel: B.fw.channel,
         edition: 'full', psram: true, platform: B.platform || 'none', paired: ctl() > 0, mqtt: mqttState() !== 'off',
         uptime_h: Math.floor(uptime() / 3600),

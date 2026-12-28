@@ -51,7 +51,8 @@ static const char *TAG = "cloud";
 
 // System records, so they are in no backup and never reach another bridge.
 #define K_SHARE "use_share" // "1", "0", or missing: not answered
-#define K_SEEN "use_seen"
+#define K_ANSWER "use_answer" // which question that answers (usage_answer)
+#define K_SEEN "use_seen" // the last question that opened by itself, by its number
 #define K_HOST "use_host" // whom the yes was given to
 #define K_ID "use_id"
 #define K_AT "use_at"
@@ -72,8 +73,9 @@ static atomic_bool s_task; // a task of this component runs
 // Under s_lock.
 static struct {
     bool answered, share, seen;
+    bool again;     // answered once, when a report told less: asked again
     bool elsewhere; // a yes is stored, but for another host than this build's
-    char id[USAGE_ID_LEN];
+    char id[USAGE_ID_LEN]; // while `again`, the one of the earlier yes
     char sent_version[USAGE_VERSION_LEN];
     int64_t sent_at;
     int64_t sent_uptime_s;
@@ -143,26 +145,28 @@ static bool yes_is_for_us(void)
 
 static void load(void)
 {
-    char v[24] = "";
+    char v[24] = "", answer[USAGE_ANSWER_LEN];
     s.answered = kb_sys_get_str(K_SHARE, v, sizeof(v)) && (v[0] == '0' || v[0] == '1');
     s.share = s.answered && v[0] == '1';
-    s.seen = kb_sys_get_str(K_SEEN, v, sizeof(v)) && v[0] == '1';
+    s.seen = kb_sys_get_str(K_SEEN, v, sizeof(v)) && atoi(v) >= USAGE_QUESTION;
     if (!kb_sys_get_str(K_ID, s.id, sizeof(s.id))) {
         s.id[0] = '\0';
     }
-    if (!s.share || !s.id[0]) {
-        // Off, or a change that power loss cut short.
-        if (s.id[0]) {
-            forget();
-        }
-        s.share = false;
+    if (!s.share && s.id[0]) {
+        forget(); // a change that power loss cut short
+    }
+    s.share = s.share && s.id[0];
+    s.again = s.answered &&
+              !(kb_sys_get_str(K_ANSWER, answer, sizeof(answer)) && usage_answered(answer, s.share ? s.id : ""));
+    if (!s.share) {
+        s.answered = s.answered && !s.again;
         return;
     }
     if (!yes_is_for_us()) {
         // Sharing is off here, and nobody is asked again. The records stay
         // for the way back to a build that reports to that host.
         s.elsewhere = true;
-        s.share = false;
+        s.share = s.again = false;
         s.id[0] = '\0';
         ESP_LOGI(TAG, "Usage statistics stay off: this version sends them to another address than the one agreed to");
         return;
@@ -172,6 +176,11 @@ static void load(void)
     }
     if (!kb_sys_get_str(K_FW, s.sent_version, sizeof(s.sent_version))) {
         s.sent_version[0] = '\0';
+    }
+    if (s.again) {
+        // The records stay for a way back to the version that asked before.
+        s.answered = s.share = false;
+        ESP_LOGI(TAG, "Usage statistics wait for a new answer: a report tells more than when it was given");
     }
 }
 
@@ -195,7 +204,7 @@ static const char *build(void)
     return strcmp(name, CONFIG_IDF_TARGET "-4mb") == 0 ? name : CONFIG_IDF_TARGET;
 }
 
-static cJSON *report(usage_kind_t kind, const char *id, const char *updated_from, int *units, int *brands)
+static cJSON *report(usage_kind_t kind, bool shared, const char *id, const char *updated_from, int *units, int *brands)
 {
     usage_report_t *r = calloc(1, sizeof(*r));
     kb_unit_info_t *u = malloc(sizeof(*u));
@@ -214,13 +223,16 @@ static cJSON *report(usage_kind_t kind, const char *id, const char *updated_from
         r->paired = p && p->controllers && p->controllers() > 0;
         r->mqtt = kb_mqtt_state() != KB_MQTT_OFF;
         r->uptime_s = uptime_s();
-        if (id[0]) { // without a yes there is nothing to tell yet
+        if (shared) { // without a yes there is nothing to tell yet
             kb_sys_restarts(&r->restarts);
         }
         const int n = kb_core_unit_count();
         for (int i = 0; i < n; i++) {
             if (kb_core_unit_get(i, u) && u->supported) {
-                usage_add_unit(r, u->integration, kb_kind_name(u->kind), u->cloud);
+                const kb_integration_t *in = kb_core_integration_find(u->integration);
+                char model[USAGE_MODEL_LEN];
+                usage_model(in && !in->model_unsure ? u->model : "", u->serial, u->id, model);
+                usage_add_unit(r, u->integration, kb_kind_name(u->kind), u->protocol, model, u->cloud);
             }
         }
         o = usage_report_json(r, kind);
@@ -314,7 +326,7 @@ static void send_report(void)
         return;
     }
     int units = 0, brands = 0, status = 0;
-    cJSON *o = report(kind, id, from, &units, &brands);
+    cJSON *o = report(kind, true, id, from, &units, &brands);
     char *body = o ? cJSON_PrintUnformatted(o) : NULL;
     cJSON_Delete(o);
     const esp_err_t err = body ? post(body, id, &status) : ESP_ERR_NO_MEM;
@@ -452,6 +464,9 @@ static void add_choice(cJSON *o)
         cJSON_AddNullToObject(o, "share");
     }
     cJSON_AddBoolToObject(o, "seen", s.seen);
+    if (s.again) {
+        cJSON_AddBoolToObject(o, "again", true);
+    }
 }
 
 cJSON *kb_usage_info_json(void)
@@ -483,6 +498,7 @@ cJSON *kb_usage_json(void)
     add_choice(o);
     strlcpy(id, s.id, sizeof(id));
     const int64_t sent_at = s.sent_at;
+    const bool shared = s.share;
     unlock();
     usage_host(KB_CFG_USAGE_URL, host, sizeof(host));
     cJSON_AddStringToObject(o, "host", host);
@@ -491,7 +507,7 @@ cJSON *kb_usage_json(void)
     } else {
         cJSON_AddNullToObject(o, "last_sent");
     }
-    cJSON_AddItemToObject(o, "report", report(USAGE_DAILY, id, NULL, &units, &brands));
+    cJSON_AddItemToObject(o, "report", report(USAGE_DAILY, shared, id, NULL, &units, &brands));
     return o;
 }
 
@@ -502,16 +518,31 @@ esp_err_t kb_usage_set(int share, bool seen)
     }
     esp_err_t err = ESP_OK;
     bool turned = false;
+    char answer[USAGE_ANSWER_LEN];
     lock();
-    if (share == 1 && !s.share) {
+    if (share == 1 && !s.share && s.id[0]) {
+        // Asked again, and yes again: the same bridge goes on with its number.
+        // What happened while the question was open isn't told.
+        usage_answer(s.id, answer);
+        err = kb_sys_set_str(K_ANSWER, answer);
+        if (err == ESP_OK) {
+            kb_sys_restarts_clear();
+            s.answered = s.share = turned = true;
+            s.again = false;
+        }
+    } else if (share == 1 && !s.share) {
         char id[USAGE_ID_LEN], host[sizeof(KB_CFG_USAGE_URL)];
         usage_make_id(esp_random(), esp_random(), id);
         usage_host(KB_CFG_USAGE_URL, host, sizeof(host));
+        usage_answer(id, answer);
         forget();
-        // These two first: a choice without them doesn't count (load).
+        // These three first: a choice without them doesn't count (load).
         err = kb_sys_set_str(K_HOST, host);
         if (err == ESP_OK) {
             err = kb_sys_set_str(K_ID, id);
+        }
+        if (err == ESP_OK) {
+            err = kb_sys_set_str(K_ANSWER, answer);
         }
         if (err == ESP_OK) {
             err = kb_sys_set_str(K_SHARE, "1");
@@ -519,19 +550,23 @@ esp_err_t kb_usage_set(int share, bool seen)
         if (err == ESP_OK) {
             strlcpy(s.id, id, sizeof(s.id));
             s.answered = s.share = turned = true;
-            s.elsewhere = false;
+            s.again = s.elsewhere = false;
         }
     } else if (share == 0 && (s.share || s.elsewhere || !s.answered)) {
         err = kb_sys_set_str(K_SHARE, "0");
         if (err == ESP_OK) {
-            turned = s.share;
+            turned = s.share || s.id[0];
             s.answered = true;
-            s.share = s.elsewhere = false;
+            s.share = s.again = s.elsewhere = false;
             forget();
+            usage_answer("", answer);
+            err = kb_sys_set_str(K_ANSWER, answer);
         }
     }
     if (err == ESP_OK && (seen || share >= 0) && !s.seen) {
-        err = kb_sys_set_str(K_SEEN, "1");
+        char v[12];
+        snprintf(v, sizeof(v), "%d", USAGE_QUESTION);
+        err = kb_sys_set_str(K_SEEN, v);
         s.seen = err == ESP_OK;
     }
     const bool on = s.share;

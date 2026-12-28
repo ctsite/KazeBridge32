@@ -11,9 +11,11 @@ function usInfo() {
   return u && u.ready !== false && i.mode === 'normal' && i.via === 'home' ? u : null;
 }
 
-// Asks once, on the first visit to a settings page. Right after a start,
-// such as the one that ends an update, the bridge is still finding out
-// whether it has the feature, so the page looks again a few times.
+// Asks once, on the first visit to a settings page, and once more when a
+// report comes to tell more than it did (`again`), whatever the answer was.
+// Right after a start, such as the one that ends an update, the bridge is
+// still finding out whether it has the feature, so the page looks again a few
+// times.
 var usTries = 0, usTimer = 0;
 function usAuto() {
   var u = S.info.usage;
@@ -61,11 +63,13 @@ SHEETS.usAsk = function (sh) {
   if (r) {
     r.groups.forEach(function (g) { by[g.brand] = (by[g.brand] || 0) + g.units; });
     var names = Object.keys(by).map(function (id) { return (integration(id) || {brand: id}).brand + ' ' + by[id]; });
+    var models = r.groups.map(function (g) { return g.model; }).filter(function (m, i, all) { return m && all.indexOf(m) === i; });
     rows = row(t('usDev'), r.units) + (names.length ? row(t('usBrands'), names.join(t('listSep'))) : '') +
+      (models.length ? row(t('usModels'), models.join(t('listSep'))) : '') +
       row(t('usFw'), r.firmware + t('listSep') + S.info.chip) + row(t('bk.up'), t('usHours', {n: r.uptime_h})) +
       row(t('usRst'), t('usRstNow')) + link(t('usWhole'), 'usWhat');
   }
-  return sheetHead(t('usTitle'), t('usLead')) + hd(t('usSends')) + card((wait ? skel(t('loading'), 2) : rows) + usPrivacy(), 't0') +
+  return sheetHead(t('usTitle'), t(S.info.usage.again ? 'usLeadAgain' : 'usLead')) + hd(t('usSends')) + card((wait ? skel(t('loading'), 2) : rows) + usPrivacy(), 't0') +
     '<p class="note">' + T('usNote') + '</p>' + errLine(sh.err) +
     '<div class="row2 sbar">' + btn(t('usNo'), 'usNo', {cls: 'b2', off: off}) + btn(t('usYes'), 'usYes', {off: off}) + '</div>';
 };
@@ -101,7 +105,8 @@ function usCard() {
     T('usCardSub') + '</span></span><button type="button" class="pill" data-a="usAsk">' + T('usChoose') + '</button></div>', 'm16');
 }
 
-// On Bridge information: at once, like every switch outside a form.
+// On Bridge information: at once, like every switch outside a form. While
+// people are asked again it opens the question, which says what is new.
 function usSettings() {
   var u = usInfo();
   if (!u) return '';
@@ -110,6 +115,7 @@ function usSettings() {
 }
 A.usSw = function () {
   var u = S.info.usage, was = u.share;
+  if (u.again) return A.usAsk();
   u.share = !was;
   usPut(u.share).then(function (r) {
     if (!r.ok) { u.share = was; fail(r); }
@@ -128,7 +134,7 @@ SHEETS.usWhat = function (sh) {
   if (d) {
     h += '<textarea class="in" readonly id="us-rep" aria-labelledby="sh-t">' +
       esc(JSON.stringify(d.report, function (k, v) { return k === 'id' && v === null ? t('usIdNone') : v; }, 1)) + '</textarea>' +
-      '<div class="tips">' + ['usTipVia', 'usTipIp', 'usTipId'].concat(d.report.crash_at ? 'usTipAt' : []).map(function (k) { return '<div>' + T(k) + '</div>'; }).join('') + '</div>' +
+      '<div class="tips">' + ['usTipVia', 'usTipIp', 'usTipId'].concat(d.report.units ? 'usTipModel' : [], d.report.crash_at ? 'usTipAt' : []).map(function (k) { return '<div>' + T(k) + '</div>'; }).join('') + '</div>' +
       card(row(t('usLast'), d.last_sent ? when(d.last_sent) : t('usNotYet')) + usPrivacy(), 'mt');
   } else h += sh.err ? errLine(sh.err) : card(skel(t('loading'), 3), 't0');
   return h + '<div class="row2">' + (sh.back ? btn(t('back'), 'usBack', {cls: 'b2'}) : btn(t('closeBtn'), 'close', {cls: 'b2'})) + '</div>';

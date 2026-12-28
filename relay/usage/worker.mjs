@@ -42,6 +42,12 @@ const BRANDS = new Map([
   ['kumo', 'melec'],
 ]);
 const KINDS = new Set(['climate', 'dehumidifier', 'air_purifier', 'ventilator', 'fan']);
+// How a bridge talks to a unit, by the names its page shows.
+const PROTOCOLS = new Set([
+  'DSIOT', 'BRP069', 'AIRBASE', 'BRP072C', 'SKYFI', 'Onecta', 'SkyportHome', 'TaiSEIA', 'Smart App', 'Comfort Cloud',
+  'AirCloud Home', 'airCloud', 'Exosite', 'WF-RAC', 'AIRMON', 'ECHONET Lite', 'Dyson', 'IoT Module', 'Wi-Fi Interface',
+  'MELCloud Home', 'Kumo', 'Comfort', 'kumo cloud',
+]);
 const BUILDS = new Set(['esp32', 'esp32-4mb', 'esp32s3', 'esp32c6']);
 const CAUSES = ['power', 'planned', 'rollback', 'low_voltage', 'crash', 'watchdog', 'other'];
 
@@ -50,12 +56,15 @@ const oneOf = (...values) => (v) => values.includes(v);
 const flag = (v) => typeof v === 'boolean';
 const count = (min, max) => (v) => Number.isInteger(v) && v >= min && v <= max;
 
+// Bridges stay on old versions for years, so every format ever sent is taken.
+// 2 (from 1.0.3) adds the protocol and the model to each group.
+const SCHEMAS = [1, 2];
 const VERSION = /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-beta\.[0-9]{1,3})?$/;
 
 // Every field a report may have. Anything else in it is refused, so what
 // the privacy page lists is all that can ever pass through here.
 const REPORT = {
-  schema: oneOf(1),
+  schema: oneOf(...SCHEMAS),
   report: oneOf('first', 'daily', 'update'),
   id: text(/^[1-9][0-9]{0,9}\.[1-9][0-9]{0,9}$/),
   firmware: text(VERSION),
@@ -82,6 +91,15 @@ const GROUP = {
   units: count(1, MAX_UNITS),
   cloud_units: count(0, MAX_UNITS),
 };
+// What a device calls its model: plain letters with a digit among them, and
+// no number long enough to be the one of a single device. The bridge sends
+// null for anything else (usage_model in the firmware).
+const MODEL = /^(?=.*[0-9])(?!.*[0-9]{8})(?!.*[0-9A-Fa-f]{12})[A-Za-z0-9][A-Za-z0-9 .\/()+_-]{0,29}[A-Za-z0-9.\/()+_-]$/;
+const orNull = (check) => (v) => v === null || check(v);
+const GROUPS = {
+  1: GROUP,
+  2: {...GROUP, protocol: orNull(text(/^[A-Za-z0-9][A-Za-z0-9 .\/()+_-]{1,14}$/)), model: orNull(text(MODEL))},
+};
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -106,10 +124,10 @@ function badReport(r) {
   let units = 0;
   let before = '';
   for (const g of r.groups) {
-    if (!isObject(g) || badField(g, GROUP) || g.cloud_units > g.units) return 'groups';
-    // Sorted by brand, then kind, each pair once. A space sorts before
-    // every character an id may have.
-    const key = `${g.brand} ${g.kind}`;
+    if (!isObject(g) || badField(g, GROUPS[r.schema]) || g.cloud_units > g.units) return 'groups';
+    // Sorted by brand, kind, protocol and model, each combination once. A
+    // line break sorts before every character these may have.
+    const key = [g.brand, g.kind, g.protocol ?? '', g.model ?? ''].join('\n');
     if (key <= before) return 'groups';
     before = key;
     units += g.units;
@@ -125,8 +143,8 @@ const uptimeRange = (h) => (h < 24 ? 'under_1d' : h < 7 * 24 ? '1d_7d' : h < 30 
 const crashRange = (h) => (h < 1 ? 'under_1h' : h < 24 ? '1h_24h' : h < 7 * 24 ? '1d_7d' : 'over_7d');
 
 // The report as Analytics events: one for what the bridge is, one for how
-// it runs and one for each brand and kind; or, after an update, a single one
-// that says which version it was updated from.
+// it runs and one for each group of devices; or, after an update, a single
+// one that says which version it was updated from.
 function toEvents(r, session, debug) {
   const build = known(BUILDS, r.build);
   const release = r.firmware.includes('-beta.') ? 'beta' : 'stable';
@@ -156,6 +174,11 @@ function toEvents(r, session, debug) {
     kind: known(KINDS, g.kind),
     group_units: g.units,
     group_cloud: g.cloud_units,
+    // Older bridges don't tell these two: nothing then, not "unknown".
+    ...(r.schema > 1 && {
+      unit_protocol: g.protocol === null ? 'unknown' : known(PROTOCOLS, g.protocol),
+      unit_model: g.model ?? 'unknown',
+    }),
   }));
   const brands = distinct(groups.map((g) => g.brand));
   const makers = distinct(groups.map((g) => g.maker));
@@ -217,7 +240,7 @@ export default {
     // DebugView and no report.
     const debug = path === '/usage/test';
     if (!debug && path !== '/usage/v1') return answer(404, {error: 'not_found'});
-    if (request.method === 'GET' && !debug) return answer(200, {schemas: [1]});
+    if (request.method === 'GET' && !debug) return answer(200, {schemas: SCHEMAS});
     if (request.method !== 'POST') return answer(405, {error: 'method'}, {Allow: debug ? 'POST' : 'GET, POST'});
 
     // A web page can't send this type to another site without asking first,
@@ -238,7 +261,7 @@ export default {
       return answer(400, {error: 'bad_report', field: ''});
     }
     if (!isObject(report)) return answer(400, {error: 'bad_report', field: ''});
-    if (report.schema !== 1) return answer(400, {error: 'schema'});
+    if (!SCHEMAS.includes(report.schema)) return answer(400, {error: 'schema'});
     const field = badReport(report);
     if (field) return answer(400, {error: 'bad_report', field});
     if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET) return answer(503, {error: 'not_set_up'});

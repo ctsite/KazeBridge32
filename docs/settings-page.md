@@ -108,15 +108,15 @@ Everything about the bridge for troubleshooting and bug reports, modelled on Tas
 
 What a report holds, and when one is sent, is in [usage-statistics.md](usage-statistics.md). Images that have no such feature show none of this, and neither does the setup hotspot.
 
-**The question.** A sheet, "Share usage statistics?", opens by itself once, on the first visit to the settings pages after setup or after an update to a version that has it (user's request, 2026-12-26). Later updates or another build don't bring it back. It never opens over another sheet or while an update runs.
+**The question.** A sheet, "Share usage statistics?", opens by itself once, on the first visit to the settings pages after setup or after an update to a version that has it (user's request, 2026-12-26). Later updates or another build don't bring it back, unless a report tells more than it did when they answered: then everybody is asked once more, also after a no, and the sheet's first lines say what is new and that nothing is sent until they choose Share (user's decision, 2026-12-28; [usage-statistics.md](usage-statistics.md#asking-again)). It never opens over another sheet or while an update runs.
 
-- It says what the statistics are for (making the project more stable) and what they are, in neutral words (user's decision, 2026-12-26). Then it shows this bridge's own numbers under "This bridge would send": devices, brands with how many each, version and chip, uptime, and that restarts and crashes are recorded from now on. **See the Whole Report** opens What Is Sent, **Privacy** the site's privacy page in a new tab.
+- It says what the statistics are for (making the project more stable, and showing which brands and models to work on) and what they are, in neutral words (user's decision, 2026-12-26). Then it shows this bridge's own numbers under "This bridge would send": devices, brands with how many each, the models that are known, version and chip, uptime, and that restarts and crashes are recorded from now on. **See the Whole Report** opens What Is Sent, **Privacy** the site's privacy page in a new tab.
 - A note says what is never in a report, that reports go to Google Analytics through the project's website with a random ID, and that this can be turned off on Bridge Information at any time.
 - **Don't Share** and **Share** stand side by side, equally large, and stay in view on a short screen. Closing the sheet any other way answers nothing: it doesn't open by itself again, and the card on Status stays until there is an answer.
 
-**On Bridge Information**, a card with the switch **Share Usage Statistics**, which works at once, and **What Is Sent**.
+**On Bridge Information**, a card with the switch **Share Usage Statistics**, which works at once, and **What Is Sent**. While people are asked again, the switch opens the question instead, so that nobody agrees without having read what is new.
 
-**What Is Sent.** The whole report as the bridge would send it now, as text that can be selected; that the project's website passes it on and adds the country, but not the IP address; what the ID is; after a crash, what `crash_at` is; when the last report was sent; and the link to the privacy page.
+**What Is Sent.** The whole report as the bridge would send it now, as text that can be selected; that the project's website passes it on and adds the country, but not the IP address; what the ID is; what `protocol` and `model` are; after a crash, what `crash_at` is; when the last report was sent; and the link to the privacy page.
 
 ### Information
 

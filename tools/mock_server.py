@@ -81,8 +81,8 @@ SCENARIOS = {
     "command": (["ok", "ignored"], "unit controls: applied after a moment, or accepted but never confirmed by the unit"),
     "power": (["steady", "brownouts"], "the bridge's power: steady, or three low-voltage restarts since it was connected"),
     "ws": (["on", "off"], "live updates over /api/ws, or refused so the page falls back to polling"),
-    "usage": (["ask", "unanswered", "on", "off", "checking", "none"],
-              "usage statistics: never asked, asked but not answered, on, off, the bridge still finding out who "
+    "usage": (["ask", "again", "unanswered", "on", "off", "checking", "none"],
+              "usage statistics: never asked, answered before a report told more, asked but not answered, on, off, the bridge still finding out who "
               "signed its image (for 15 s), or a build without them"),
     "usage_save": (["ok", "fail"], "saving the choice about usage statistics"),
     "tls_slots": (["4", "3"], "TLS slots of a full bridge; with 3, the connection limit (signed-in Hitachi and Exosite "
@@ -170,6 +170,10 @@ def fake_qr(size, seed):
                 byte = (byte << 1) | (1 if x < size and g[y][x] else 0)
             rows.append(byte)
     return base64.b64encode(bytes(rows)).decode()
+
+
+# Made-up models, for the kinds whose services tell one; Daikin's adapters often don't.
+MODELS = {"dehumidifier": "F-Y00XX", "air_purifier": "F-P00X"}
 
 
 class Bridge:
@@ -519,7 +523,7 @@ class Bridge:
                     "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug)}
         return {
             "caps": caps if dyson else INTEG_CAPS.get(c["integration"]), "show": {},
-            "product": dyson["product"] if dyson else None, "model": dyson["model"] if dyson else "",
+            "product": dyson["product"] if dyson else None, "model": dyson["model"] if dyson else MODELS.get(kind, ""),
             "cool_air": bool(dyson) and kind == "climate",
             "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
             "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "reason": None, "health": "online",
@@ -581,8 +585,10 @@ class Bridge:
     def usage_reset(self):
         pick = self.sc["usage"]
         self.usage = {"share": {"on": True, "off": False}.get(pick), "seen": pick in ("unanswered", "on", "off")}
-        self.usage_id = "1804289383.846930886" if pick == "on" else None
-        self.usage_sent = int(now()) - 7200 if pick == "on" else None
+        if pick == "again":
+            self.usage["again"] = True
+        self.usage_id = "1804289383.846930886" if pick in ("on", "again") else None
+        self.usage_sent = int(now()) - 7200 if pick in ("on", "again") else None
         self.usage_ready_at = now() + (15 if pick == "checking" else 0)
 
     def usage_info(self):
@@ -594,21 +600,22 @@ class Bridge:
         groups = {}
         for u in self.units:
             if u.get("supported", True):
-                g = groups.setdefault((u["integration"], u.get("kind", "climate")), [0, 0])
+                g = groups.setdefault((u["integration"], u.get("kind", "climate"), u["protocol"], u.get("model") or ""), [0, 0])
                 g[0] += 1
                 g[1] += bool(u.get("cloud"))
         report = {
-            "schema": 1, "report": "daily", "id": self.usage_id, "firmware": self.version,
+            "schema": 2, "report": "daily", "id": self.usage_id, "firmware": self.version,
             "official": self.sc["build"] == "official", "build": "esp32",
             "channel": self.channel, "edition": "reduced" if self.reduced() else "full", "psram": not self.reduced(),
             "platform": self.platform or "none", "paired": self.controllers() > 0, "mqtt": self.mqtt["state"] != "off",
             "uptime_h": int(now() - self.started) // 3600,
-            "restarts": {"power": 0, "planned": 1 if self.usage_id else 0, "rollback": 0, "low_voltage": 0,
-                         "crash": 1 if self.usage_id else 0, "watchdog": 0, "other": 0},
-            "crash_after_h": 30 if self.usage_id else None,
-            "crash_at": "4201848e 42018a10 4201b0c4" if self.usage_id and self.sc["build"] == "official" else None,
+            "restarts": {"power": 0, "planned": 1 if self.usage["share"] else 0, "rollback": 0, "low_voltage": 0,
+                         "crash": 1 if self.usage["share"] else 0, "watchdog": 0, "other": 0},
+            "crash_after_h": 30 if self.usage["share"] else None,
+            "crash_at": "4201848e 42018a10 4201b0c4" if self.usage["share"] and self.sc["build"] == "official" else None,
             "units": sum(g[0] for g in groups.values()),
-            "groups": [{"brand": b, "kind": k, "units": n, "cloud_units": c} for (b, k), (n, c) in sorted(groups.items())],
+            "groups": [{"brand": b, "kind": k, "protocol": p or None, "model": m or None, "units": n, "cloud_units": c}
+                       for (b, k, p, m), (n, c) in sorted(groups.items())],
         }
         return dict(self.usage, host="kazebridge32.ctsite.cc", last_sent=self.usage_sent, report=report)
 
@@ -2117,8 +2124,10 @@ class Handler(BaseHTTPRequestHandler):
         b.usage["seen"] = True
         if "share" in d and share is not b.usage["share"]:
             b.usage["share"] = share
-            b.usage_id = "%d.%d" % (random.randint(1, 2**31 - 1), random.randint(1, 2**31 - 1)) if share else None
-            b.usage_sent = None
+            if not (share and b.usage.pop("again", False) and b.usage_id):  # a second yes goes on with the number
+                b.usage_id = "%d.%d" % (random.randint(1, 2**31 - 1), random.randint(1, 2**31 - 1)) if share else None
+                b.usage_sent = None
+            b.usage.pop("again", None)
             b.log("I", "cloud", "Usage statistics turned %s" % ("on" if share else "off"))
         self.send(200, b.usage_view())
 

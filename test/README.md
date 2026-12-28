@@ -14,7 +14,7 @@
   - `aircloud/`: sign-in, home list and unit replies of Hitachi airCloud Go, written from the clients' descriptions with made-up values ([aircloud-protocols.md](../docs/aircloud-protocols.md));
   - `comfortcloud/`: pages of the Panasonic ID sign-in, the device list, status and error replies, written the same way ([comfort-cloud-protocols.md](../docs/comfort-cloud-protocols.md));
   - `kumo/`: replies of the Comfort and KUMO Cloud services and of the adapter, written the same way, with invented secrets ([mitsubishi-comfort-protocols.md](../docs/mitsubishi-comfort-protocols.md));
-  - `usage/`: the usage reports of a made-up bridge, read by the firmware's tests and the relay's, so both sides agree on the format;
+  - `usage/`: the usage reports of a made-up bridge, read by the firmware's tests and the relay's, so both sides agree on the format; those of the first format (`-1`), which the relay still takes; and what counts as a model;
   - `settings/<version>/`: the settings documents each release writes (`0.1.0` for the first one), which every later version must still read ([compatibility](../docs/architecture.md#compatibility-across-versions)).
 
 Fixtures must be anonymized before they are committed. Replace MAC addresses, IP addresses, SSIDs, unit names, adapter keys, account names, tokens and device IDs with neutral values.

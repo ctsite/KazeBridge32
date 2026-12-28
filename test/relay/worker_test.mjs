@@ -3,13 +3,16 @@
 // Tests of the usage statistics relay (relay/usage/worker.mjs), with Google
 // Analytics played by the test: node --test test/relay/worker_test.mjs
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import worker from '../../relay/usage/worker.mjs';
 
 const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const report = () => JSON.parse(read('../fixtures/usage/report.json'));
 const update = () => JSON.parse(read('../fixtures/usage/update.json'));
+// As 1.0.0 to 1.0.2 send them.
+const oldReport = () => JSON.parse(read('../fixtures/usage/report-1.json'));
+const oldUpdate = () => JSON.parse(read('../fixtures/usage/update-1.json'));
 const ENV = {GA_MEASUREMENT_ID: 'measurement', GA_API_SECRET: 'secret&more'};
 const HOST = 'https://bridge.example';
 
@@ -42,7 +45,7 @@ async function send(body, {path = '/usage/v1', method = 'POST', headers = {}, co
   }
 }
 
-test('a daily report becomes two bridge events and one per brand and kind', async () => {
+test('a daily report becomes two bridge events and one per group', async () => {
   const r = await send(report());
   assert.equal(r.status, 204);
   assert.equal(r.headers.get('Cache-Control'), 'no-store');
@@ -56,9 +59,9 @@ test('a daily report becomes two bridge events and one per brand and kind', asyn
   const session = body.events[0].params.session_id;
   assert.match(session, /^[0-9]{10}$/);
   const always = {session_id: session, engagement_time_msec: 1};
-  const group = (brand, maker, kind, group_units, group_cloud) => ({name: 'unit_group', params: {
-    ...always, brand, maker, kind, group_units, group_cloud,
-    fw_version: '1.0.0', release: 'stable', fw_origin: 'official', build: 'esp32s3', edition: 'full', platform: 'matter',
+  const group = (brand, maker, kind, unit_protocol, unit_model, group_units, group_cloud) => ({name: 'unit_group', params: {
+    ...always, brand, maker, kind, unit_protocol, unit_model, group_units, group_cloud,
+    fw_version: '1.0.3', release: 'stable', fw_origin: 'official', build: 'esp32s3', edition: 'full', platform: 'matter',
   }});
   assert.deepEqual(body, {
     client_id: '1804289383.846930886',
@@ -67,8 +70,8 @@ test('a daily report becomes two bridge events and one per brand and kind', asyn
     events: [
       {name: 'bridge_report', params: {
         ...always,
-        schema: '1', report_type: 'daily',
-        fw_version: '1.0.0', release: 'stable', fw_origin: 'official', channel: 'stable',
+        schema: '2', report_type: 'daily',
+        fw_version: '1.0.3', release: 'stable', fw_origin: 'official', channel: 'stable',
         build: 'esp32s3', chip: 'esp32s3', edition: 'full', psram: 'yes',
         platform: 'matter', paired: 'yes', mqtt: 'off',
         unit_count: '9', maker_count: '3', makers: 'daikin+hitachi+panasonic',
@@ -78,19 +81,60 @@ test('a daily report becomes two bridge events and one per brand and kind', asyn
       }},
       {name: 'bridge_health', params: {
         ...always,
-        schema: '1', fw_version: '1.0.0', release: 'stable', fw_origin: 'official', channel: 'stable',
+        schema: '2', fw_version: '1.0.3', release: 'stable', fw_origin: 'official', channel: 'stable',
         build: 'esp32s3', chip: 'esp32s3', edition: 'full', psram: 'yes', platform: 'matter',
         brands: 'daikin+hitachi+panasonic',
         uptime_range: 'under_1d', crashed: 'yes', crash_after: '1h_24h',
         crash_at: '4201848e 42018a10 4201b0c4',
         uptime_h: 17, restarts: 3, crashes: 2, hangs: 0, rollbacks: 0, low_voltage: 0, power_ons: 0,
       }},
-      group('daikin', 'daikin', 'climate', 6, 0),
-      group('hitachi', 'hitachi', 'climate', 1, 1),
-      group('panasonic', 'panasonic', 'air_purifier', 1, 0),
-      group('panasonic', 'panasonic', 'dehumidifier', 1, 1),
+      group('daikin', 'daikin', 'climate', 'BRP072C', 'unknown', 1, 0),
+      group('daikin', 'daikin', 'climate', 'DSIOT', 'unknown', 3, 0),
+      group('daikin', 'daikin', 'climate', 'DSIOT', 'FTX00XX', 2, 0),
+      group('hitachi', 'hitachi', 'climate', 'AirCloud Home', 'RAS-00XX', 1, 1),
+      group('panasonic', 'panasonic', 'air_purifier', 'TaiSEIA', 'F-P00X', 1, 0),
+      group('panasonic', 'panasonic', 'dehumidifier', 'Smart App', 'F-Y00XX', 1, 1),
     ],
   });
+});
+
+test('a report of an older version goes on as before, without models', async () => {
+  const [now, before] = [(await send(report())).sent[0].body.events, (await send(oldReport())).sent[0].body.events];
+  const same = {...now[0].params, schema: '1', fw_version: '1.0.0', session_id: before[0].params.session_id};
+  assert.deepEqual(before[0], {name: 'bridge_report', params: same});
+  assert.equal(before[1].name, 'bridge_health');
+  assert.deepEqual(before.slice(2).map(({name, params: p}) => [name, p.brand, p.maker, p.kind, p.group_units, p.group_cloud]), [
+    ['unit_group', 'daikin', 'daikin', 'climate', 6, 0],
+    ['unit_group', 'hitachi', 'hitachi', 'climate', 1, 1],
+    ['unit_group', 'panasonic', 'panasonic', 'air_purifier', 1, 0],
+    ['unit_group', 'panasonic', 'panasonic', 'dehumidifier', 1, 1],
+  ]);
+  assert.ok(before.every((e) => !('unit_model' in e.params) && !('unit_protocol' in e.params)));
+  assert.equal((await send(oldUpdate())).sent[0].body.events[0].params.prev_version, '0.10.0');
+  // Each format has its own fields: neither passes with the other's.
+  assert.equal((await send({...report(), schema: 1})).body.field, 'groups');
+  assert.equal((await send({...oldReport(), schema: 2})).body.field, 'groups');
+});
+
+test('a model is a model, or nothing', async () => {
+  const told = (model, protocol = 'DSIOT') =>
+    send({...report(), units: 1, groups: [{brand: 'daikin', kind: 'climate', protocol, model, units: 1, cloud_units: 0}]});
+  // The firmware's test reads the same list.
+  const cases = JSON.parse(read('../fixtures/usage/models.json'));
+  assert.ok(cases.length > 20);
+  for (const {given, serial, id, told: model} of cases) {
+    const r = await told(model);
+    assert.equal(r.status, 204, String(model));
+    assert.equal(r.sent[0].body.events[2].params.unit_model, model ?? 'unknown');
+    // What only the bridge can know, the unit's own numbers, aside.
+    if (given !== model && !serial && !id) assert.equal((await told(given)).body?.field, 'groups', given);
+  }
+  for (const v of [undefined, 7, '', {}, 'FTX00XX\n']) assert.equal((await told(v)).body?.field, 'groups', String(v));
+  for (const v of [7, '', 'x', ' DSIOT', '客廳', 'DSIOT\n', 'ABCDEFGHIJKLMNOP']) {
+    assert.equal((await told(null, v)).body?.field, 'groups', String(v));
+  }
+  assert.equal((await told(null, null)).sent[0].body.events[2].params.unit_protocol, 'unknown');
+  assert.equal((await told(null, 'Living Room')).sent[0].body.events[2].params.unit_protocol, 'other');
 });
 
 test('nothing of the request itself is passed on', async () => {
@@ -104,8 +148,8 @@ test('an update is a single event with both versions', async () => {
   assert.equal(r.status, 204);
   const {events} = r.sent[0].body;
   assert.deepEqual(events, [{name: 'bridge_update', params: {
-    session_id: events[0].params.session_id, engagement_time_msec: 1, schema: '1',
-    fw_version: '1.0.0', prev_version: '0.10.0', release: 'stable', fw_origin: 'official', channel: 'stable',
+    session_id: events[0].params.session_id, engagement_time_msec: 1, schema: '2',
+    fw_version: '1.0.3', prev_version: '1.0.2', release: 'stable', fw_origin: 'official', channel: 'stable',
     build: 'esp32s3', chip: 'esp32s3', edition: 'full', platform: 'matter',
   }}]);
 });
@@ -173,7 +217,7 @@ test('versions, builds and an empty bridge', async () => {
   assert.equal(params.cloud_units, 0);
 });
 
-const groupsOf = (...brands) => brands.sort().map((brand) => ({brand, kind: 'climate', units: 1, cloud_units: 0}));
+const groupsOf = (...brands) => brands.sort().map((brand) => ({brand, kind: 'climate', protocol: null, model: null, units: 1, cloud_units: 0}));
 
 test('two integrations of one manufacturer are not mixed', async () => {
   const r = await send({...report(), units: 2, groups: groupsOf('panasonic', 'comfortcloud')});
@@ -185,7 +229,7 @@ test('two integrations of one manufacturer are not mixed', async () => {
 
 test('names the relay does not know become other', async () => {
   // "constructor" is a property of every object, and must not count as known.
-  const groups = [{brand: 'constructor', kind: 'constructor', units: 1, cloud_units: 0}];
+  const groups = [{brand: 'constructor', kind: 'constructor', protocol: 'constructor', model: null, units: 1, cloud_units: 0}];
   const r = await send({...report(), build: 'esp32p4', units: 1, groups});
   assert.equal(r.status, 204);
   const [bridge, , unit] = r.sent[0].body.events;
@@ -195,6 +239,7 @@ test('names the relay does not know become other', async () => {
   assert.equal(unit.params.brand, 'other');
   assert.equal(unit.params.maker, 'other');
   assert.equal(unit.params.kind, 'other');
+  assert.equal(unit.params.unit_protocol, 'other');
 });
 
 test('Analytics takes the largest report', async () => {
@@ -203,7 +248,7 @@ test('Analytics takes the largest report', async () => {
   assert.equal(seven.sent[0].body.events[0].params.brands, 'many');
 
   const kinds = ['air_purifier', 'climate', 'dehumidifier', 'fan', 'ventilator'];
-  const groups = ids.sort().flatMap((brand) => kinds.map((kind) => ({brand, kind, units: 1, cloud_units: 1}))).slice(0, 23);
+  const groups = ids.sort().flatMap((brand) => kinds.map((kind) => ({brand, kind, protocol: 'Wi-Fi Interface', model: 'X'.repeat(30) + '0', units: 1, cloud_units: 1}))).slice(0, 23);
   const r = await send({...report(), units: 23, groups});
   assert.equal(r.status, 204);
   const {events} = r.sent[0].body;
@@ -258,7 +303,9 @@ test('a report that is not exactly right is refused, and not passed on', async (
     ['an empty group', group({units: 0}), 'groups'],
     ['more through a cloud than there are', group({cloud_units: 7}), 'groups'],
     ['a brand that is no id', group({brand: 'Daikin Industries'}), 'groups'],
-    ['the same group twice', {...report(), units: 12, groups: [report().groups[0], report().groups[0]]}, 'groups'],
+    ['the same group twice', {...report(), units: 2, groups: [report().groups[0], report().groups[0]]}, 'groups'],
+    ['models out of order', {...report(), units: 5, groups: [report().groups[2], report().groups[1]]}, 'groups'],
+    ['a group without a model', group({model: undefined}), 'groups'],
     ['groups out of order', {...report(), groups: report().groups.reverse()}, 'groups'],
     ['an id that starts with 0', {...report(), id: '0123.456'}, 'id'],
     ['an id in one part', {...report(), id: '1804289383'}, 'id'],
@@ -273,12 +320,12 @@ test('a report that is not exactly right is refused, and not passed on', async (
     assert.deepEqual(r.body, {error: 'bad_report', field}, what);
     assert.equal(r.sent.length, 0, what);
   }
-  const many = Array.from({length: 25}, (_, i) => ({brand: `b${String(i).padStart(2, '0')}`, kind: 'fan', units: 1, cloud_units: 0}));
+  const many = Array.from({length: 25}, (_, i) => ({...groupsOf(`b${String(i).padStart(2, '0')}`)[0]}));
   assert.equal((await send({...report(), units: 25, groups: many})).body.field, 'groups');
 });
 
 test('formats it does not know', async () => {
-  for (const schema of [2, '1', undefined]) {
+  for (const schema of [0, 3, '1', '2', undefined]) {
     const r = await send({...report(), schema});
     assert.equal(r.status, 400);
     assert.deepEqual(r.body, {error: 'schema'});
@@ -308,7 +355,7 @@ test('requests that are not a report', async () => {
   assert.equal(del.headers.get('Allow'), 'GET, POST');
   const hello = await send(null, {method: 'GET'});
   assert.equal(hello.status, 200);
-  assert.deepEqual(hello.body, {schemas: [1]});
+  assert.deepEqual(hello.body, {schemas: [1, 2]});
   assert.equal(hello.headers.get('Access-Control-Allow-Origin'), null);
 });
 
@@ -330,7 +377,7 @@ function integrations() {
   return [...read('../../config/user_config.h').matchAll(/^#define KB_INT_(\w+)/gm)].map((m) => m[1].toLowerCase());
 }
 
-test('every integration has a manufacturer, every kind and build a name', async () => {
+test('every integration has a manufacturer, every kind, protocol and build a name', async () => {
   const ids = integrations();
   assert.ok(ids.length >= 13);
   for (const id of ids) {
@@ -342,8 +389,22 @@ test('every integration has a manufacturer, every kind and build a name', async 
   const kinds = [...names.matchAll(/"(\w+)"/g)].map((m) => m[1]).filter((k) => k !== 'unknown');
   assert.ok(kinds.length >= 5);
   for (const kind of kinds) {
-    const groups = [{brand: 'daikin', kind, units: 1, cloud_units: 0}];
+    const groups = [{...groupsOf('daikin')[0], kind}];
     assert.equal((await send({...report(), units: 1, groups})).sent[0].body.events[2].params.kind, kind);
+  }
+  // The names the pages show for how a unit is reached: constants of the
+  // integrations, two in Panasonic's code and Daikin's list.
+  const dir = new URL('../../components/', import.meta.url);
+  const sources = readdirSync(dir, {recursive: true}).filter((f) => /^kb_int_\w+\/src\/\w+\.[ch]$/.test(f)).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const protocols = [
+    ...[...sources.matchAll(/^#define \w+_PROTOCOL\w* "([^"]+)"/gm)].map((m) => m[1]),
+    ...[...sources.matchAll(/\? "([^"]+)" : "([^"]+)", sizeof\(c->protocol\)/g)].flatMap((m) => [m[1], m[2]]),
+    ...[...sources.match(/PROTO_LABELS\[\] = \{([^}]*)\}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]),
+  ];
+  assert.ok(protocols.length >= 23, 'protocols in the integrations');
+  for (const protocol of protocols) {
+    const groups = [{...groupsOf('daikin')[0], protocol}];
+    assert.equal((await send({...report(), units: 1, groups})).sent[0].body.events[2].params.unit_protocol, protocol);
   }
   const builds = [...read('../../tools/build.sh').matchAll(/^\s*(esp32[a-z0-9-]*)\)/gm)].map((m) => m[1]);
   assert.ok(builds.length >= 4, 'builds in tools/build.sh');
