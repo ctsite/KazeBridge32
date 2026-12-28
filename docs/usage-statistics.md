@@ -7,8 +7,8 @@ What visitors of the project's site and owners of a bridge are told is on the [p
 ## Principles
 
 - **Nothing is sent before somebody chooses Share.** The question is never answered in advance, closing it is no answer, and "Don't Share" is as easy to reach as "Share".
-- **Neutral words.** The question says what the numbers are for and what they are, and doesn't praise a yes (user's decision, 2026-12-26).
-- **What is asked for is what is sent.** The question shows this bridge's own numbers, and **What Is Sent** the whole report as the bridge would send it now.
+- **Honest words that invite a yes.** The question starts from what the statistics help with, and a yes is thanked for (user's decision, 2026-12-28, replacing the neutral words of 2026-12-26). Every sentence is true and found here or on the privacy page: no promise about a model or a fix, no hurry, no blame for a no.
+- **What is asked for is what is sent.** The question names what a report tells in broad terms, who gets it and what is never in it. **Details** opens **What Is Sent**: this bridge's own numbers and the whole report as the bridge would send it now.
 - **No secret on the bridge.** Google Analytics takes reports from anyone who has its API secret. The bridge has none: it posts to a relay on the project's own host, and only the relay has the secret.
 - **Every build asks.** A build of one's own asks the same question and needs the same yes, and its reports say that it isn't an official one (user's decision, 2026-12-26).
 - **Asked once per question, not per version.** The answer is on the bridge and outlives every change of firmware. Only when a report comes to tell more than people were asked about is everybody asked again, whatever they answered before, and nothing is sent until they choose Share (user's decision, 2026-12-28).

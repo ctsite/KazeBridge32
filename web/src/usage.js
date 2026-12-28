@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Usage statistics (docs/usage-statistics.md): the question on the first
-// visit, the card that keeps it, the switch on Bridge information and what
-// a report holds. The bridge sends the reports; this page only asks it.
+// visit, the sheet behind it with what a report holds, the card that keeps
+// the question and the switch on Bridge information. The bridge sends the
+// reports; this page only asks it.
 
 // The choice, when this page may show anything about it: an image with the
 // feature, after setup, from the home network.
@@ -31,52 +32,45 @@ function usAuto() {
     }, 10000);
   }
   u = usInfo();
-  if (!u || u.share !== null || u.seen || S.busy.usAsk) return;
-  S.busy.usAsk = true;
-  api('GET', '/api/usage').then(function (r) {
-    S.busy.usAsk = false;
-    // Never over something the person opened meanwhile, nor over an update.
-    if (!r.ok || usInfo() !== u || S.sheet || S.wait || !SET[S.scr] || fwBusy()) return;
-    S.sheet = {k: 'usAsk', d: r.data};
-    u.seen = true;
-    api('PUT', '/api/usage', {seen: true}, {quiet: 1});
-    R();
-  });
+  // Never over something the person opened, nor over an update, which the
+  // Firmware page tells of only once it has read it.
+  if (!u || u.share !== null || u.seen || S.sheet || S.wait || !SET[S.scr] || fwBusy() || S.scr === 'fw' && !S.fw) return;
+  A.usAsk();
+  u.seen = true;
+  api('PUT', '/api/usage', {seen: true}, {quiet: 1});
+  R();
 }
 
-// Opens a sheet that shows the report, and reads it.
-function usOpen(k) {
-  var sh = S.sheet = {k: k};
-  api('GET', '/api/usage').then(function (r) {
-    if (r.ok) sh.d = r.data; else sh.err = errText(r);
-    R();
-  });
-}
 function usPrivacy() {
   var u = SITE + ((LANGS[S.lang] || {}).site || '') + 'privacy/';
   return outLink(t('usPriv'), u + '#statistics', u);
 }
 
-A.usAsk = function () { usOpen('usAsk'); };
+// The question says in a few lines what the statistics are for and what
+// nobody should learn only after agreeing. It needs nothing from the bridge,
+// so it can be answered at once; the numbers are behind Details.
+A.usAsk = function () { S.sheet = usHold({k: 'usAsk'}); };
 SHEETS.usAsk = function (sh) {
-  var r = sh.d && sh.d.report, by = {}, wait = !r && !sh.err, off = S.busy.us || wait, rows = '';
-  if (r) {
-    r.groups.forEach(function (g) { by[g.brand] = (by[g.brand] || 0) + g.units; });
-    var names = Object.keys(by).map(function (id) { return (integration(id) || {brand: id}).brand + ' ' + by[id]; });
-    var models = r.groups.map(function (g) { return g.model; }).filter(function (m, i, all) { return m && all.indexOf(m) === i; });
-    rows = row(t('usDev'), r.units) + (names.length ? row(t('usBrands'), names.join(t('listSep'))) : '') +
-      (models.length ? row(t('usModels'), models.join(t('listSep'))) : '') +
-      row(t('usFw'), r.firmware + t('listSep') + S.info.chip) + row(t('bk.up'), t('usHours', {n: r.uptime_h})) +
-      row(t('usRst'), t('usRstNow')) + link(t('usWhole'), 'usWhat');
-  }
-  return sheetHead(t('usTitle'), t(S.info.usage.again ? 'usLeadAgain' : 'usLead')) + hd(t('usSends')) + card((wait ? skel(t('loading'), 2) : rows) + usPrivacy(), 't0') +
-    '<p class="note">' + T('usNote') + '</p>' + errLine(sh.err) +
+  var off = S.busy.us;
+  return sheetHead(t('usTitle'), t(S.info.usage.again ? 'usLeadAgain' : 'usLead')) + usTips(tl('usPoints')) +
+    card('<button type="button" class="r" id="us-more" data-a="usWhat"><span class="tx">' + T('usMore') + '</span>' + CHEV + '</button>') +
+    errLine(sh.err) +
     '<div class="row2 sbar">' + btn(t('usNo'), 'usNo', {cls: 'b2', off: off}) + btn(t('usYes'), 'usYes', {off: off}) + '</div>';
 };
+function usTips(l) {
+  return '<div class="tips">' + l.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div>';
+}
+// The answers come up where something else was just tapped, such as Back: the
+// second tap of a double tap is no answer.
+function usHold(sh) {
+  sh.hold = Date.now() + 400;
+  return sh;
+}
 // Only these two answer. Closing the sheet leaves the question open: nothing
 // is sent, and the card on Status keeps it.
 function usAnswer(on) {
   var sh = S.sheet;
+  if (Date.now() < sh.hold) return;
   sh.err = null;
   usPut(on).then(function (r) {
     if (r.ok) {
@@ -102,11 +96,11 @@ function usCard() {
   var u = usInfo();
   if (!u || u.share !== null || !u.seen) return '';
   return card('<div class="r wr"><span class="tile">' + ic('info', 24) + '</span><span class="tx"><span class="t1">' + T('usTitle') + '</span><span class="t2">' +
-    T('usCardSub') + '</span></span><button type="button" class="pill" data-a="usAsk">' + T('usChoose') + '</button></div>', 'm16');
+    T(u.again ? 'usCardAgain' : 'usCardSub') + '</span></span><button type="button" class="pill" data-a="usAsk">' + T('usChoose') + '</button></div>', 'm16');
 }
 
-// On Bridge information: at once, like every switch outside a form. While
-// people are asked again it opens the question, which says what is new.
+// On Bridge information: at once, like every switch outside a form. Without
+// an answer it opens the question, which says what a yes is to.
 function usSettings() {
   var u = usInfo();
   if (!u) return '';
@@ -115,7 +109,7 @@ function usSettings() {
 }
 A.usSw = function () {
   var u = S.info.usage, was = u.share;
-  if (u.again) return A.usAsk();
+  if (u.share === null) return A.usAsk();
   u.share = !was;
   usPut(u.share).then(function (r) {
     if (!r.ok) { u.share = was; fail(r); }
@@ -123,19 +117,46 @@ A.usSw = function () {
   });
 };
 
-// The report itself, as the bridge would send it now.
+// What a report holds, from the question and from Bridge information: this
+// bridge's numbers, where they go, and the report as the bridge would send it
+// now. Read each time, so going back and in again tries once more.
 A.usWhat = function () {
-  var from = S.sheet;
-  if (from) S.sheet = {k: 'usWhat', d: from.d, back: from}; else usOpen('usWhat');
+  var from = S.sheet, sh = S.sheet = {k: 'usWhat', back: from};
+  api('GET', '/api/usage').then(function (r) {
+    if (r.ok) sh.d = r.data; else sh.err = errText(r);
+    R();
+  });
 };
-A.usBack = function () { S.sheet = S.sheet.back; };
+A.usBack = function () {
+  S.sheet = usHold(S.sheet.back);
+  S.focusId = 'us-more';
+};
+function usRows(d) {
+  var r = d.report, by = {}, sep = t('listSep');
+  // A row that would be empty is left out.
+  function list(k, l) { return l.length ? row(t(k), l.join(sep)) : ''; }
+  function each(f) {
+    return r.groups.map(function (g) { return g[f]; }).filter(function (v, i, all) { return v && all.indexOf(v) === i; });
+  }
+  // Counted from the yes on.
+  function count(n) { return d.share ? n : t('usRstNow'); }
+  r.groups.forEach(function (g) { by[g.brand] = (by[g.brand] || 0) + g.units; });
+  return row(t('usDev'), r.units) +
+    list('usBrands', Object.keys(by).map(function (id) { return (integration(id) || {brand: id}).brand + ' ' + by[id]; })) +
+    list('usModels', each('model')) + list('usProto', each('protocol')) +
+    row(t('usFw'), r.firmware + sep + S.info.chip) + row(t('bk.plat'), t(r.platform === 'none' ? 'platNone' : 'pn.' + r.platform)) +
+    row(t('tab.mqtt'), t(r.mqtt ? 'onV' : 'offV')) + row(t('bk.up'), t('usHours', {n: r.uptime_h})) +
+    row(t('usRst'), count(Object.keys(r.restarts).reduce(function (n, k) { return n + r.restarts[k]; }, 0))) +
+    row(t('usCrash'), count(r.restarts.crash + r.restarts.watchdog)) + row(t('usId'), r.id || t('usIdNone'));
+}
 SHEETS.usWhat = function (sh) {
-  var d = sh.d, h = sheetHead(t('usWhat'), t('usWhatLead'));
-  if (d) {
-    h += '<textarea class="in" readonly id="us-rep" aria-labelledby="sh-t">' +
-      esc(JSON.stringify(d.report, function (k, v) { return k === 'id' && v === null ? t('usIdNone') : v; }, 1)) + '</textarea>' +
-      '<div class="tips">' + ['usTipVia', 'usTipIp', 'usTipId'].concat(d.report.units ? 'usTipModel' : [], d.report.crash_at ? 'usTipAt' : []).map(function (k) { return '<div>' + T(k) + '</div>'; }).join('') + '</div>' +
-      card(row(t('usLast'), d.last_sent ? when(d.last_sent) : t('usNotYet')) + usPrivacy(), 'mt');
-  } else h += sh.err ? errLine(sh.err) : card(skel(t('loading'), 3), 't0');
-  return h + '<div class="row2">' + (sh.back ? btn(t('back'), 'usBack', {cls: 'b2'}) : btn(t('closeBtn'), 'close', {cls: 'b2'})) + '</div>';
+  var d = sh.d, r = d && d.report;
+  return sheetHead(t('usWhat'), t('usWhatLead')) +
+    (sh.err ? errLine(sh.err) : hd(t('usSends')) + card(d ? usRows(d) : skel(t('loading'), 3), 't0')) +
+    usTips([t('usTipVia'), t('usTipIp'), t('usTipId')]) +
+    (d ? hd(t('usRaw')) + '<textarea class="in" readonly id="us-rep" aria-label="' + T('usRaw') + '">' +
+      esc(JSON.stringify(r, function (k, v) { return k === 'id' && v === null ? t('usIdNone') : v; }, 1)) + '</textarea>' +
+      (r.units ? '<p class="note">' + T('usTipModel') + '</p>' : '') + (r.crash_at ? '<p class="note">' + T('usTipAt') + '</p>' : '') : '') +
+    card((d ? row(t('usLast'), d.last_sent ? when(d.last_sent) : t('usNotYet')) : '') + usPrivacy()) +
+    '<div class="row2 sbar">' + (sh.back ? btn(t('back'), 'usBack', {cls: 'b2'}) : btn(t('closeBtn'), 'close', {cls: 'b2'})) + '</div>';
 };

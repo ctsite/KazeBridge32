@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto'];
+const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'tl', 'esc', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -1048,6 +1048,9 @@ async function usage() {
   const puts = (p) => p.calls.filter((c) => c[0] === 'PUT /api/usage').map((c) => c[1]);
   const answers = (p) => puts(p).filter((b) => 'share' in b);
   const asks = (p) => !!p.S.sheet && p.S.sheet.k === 'usAsk';
+  const reads = (p) => p.calls.filter((c) => c[0] === 'GET /api/usage').length;
+  // An answer once the moment after the question came up is over.
+  const answer = (p, a) => { p.S.sheet.hold = 0; p.A[a](); };
 
   // The first visit.
   let p = await at({share: null, seen: false});
@@ -1055,11 +1058,14 @@ async function usage() {
   ok(asks(p) && h.includes(p.T('usTitle')), 'the first visit asks');
   ok(h.includes(p.T('usLead')) && !h.includes(p.T('usLeadAgain')), 'the first question says nothing of an earlier one');
   ok(JSON.stringify(puts(p)) === '[{"seen":true}]', 'and notes that it did, without an answer');
-  ok(h.includes('Daikin 2, Panasonic 2') && h.includes('FTX00XX, F-P00X<') && h.includes('1.0.3, ESP32-S3') && h.includes(p.T('usHours', {n: 52})) && h.includes(p.T('usRstNow')),
-    'with what this bridge would send');
+  ok(!reads(p) && !h.includes('<span class="k">' + p.T('usDev') + '<') && !/<textarea/.test(h) && !h.includes('/privacy/#statistics'), 'in a few lines: no numbers, nothing read for it');
+  ok(p.tl('usPoints').length === 2 && p.tl('usPoints').every((x) => h.includes(p.esc(x))), 'what is left out, where it goes and where to turn it off');
+  ok(new RegExp('data-a="usWhat"><span class="tx">' + p.T('usMore') + '<').test(h), 'Details leads to what is sent');
   const row2 = h.slice(h.indexOf('row2 sbar'));
-  ok(row2.indexOf('data-a="usNo"') > 0 && row2.indexOf('data-a="usYes"') > 0 && !/ disabled/.test(row2), 'both answers stand side by side');
-  ok(/href="https:\/\/kazebridge32\.ctsite\.cc\/privacy\/#statistics" target="_blank" rel="noopener"/.test(h), 'the privacy page opens beside it');
+  ok(row2.indexOf('data-a="usNo"') > 0 && row2.indexOf('data-a="usYes"') > row2.indexOf('data-a="usNo"') && !/ disabled/.test(row2), 'both answers stand side by side, ready');
+  p.A.usYes();
+  p.A.usNo();
+  ok(asks(p) && !answers(p).length, 'a tap that was meant for what was there before is no answer');
 
   // Closing it is no answer.
   p.A.close();
@@ -1071,16 +1077,15 @@ async function usage() {
   ok(!p.S.sheet && !answers(p).length, 'closed: nothing is answered, and it does not ask again');
   ok(buttons(h).includes('usAsk') && h.includes(p.T('usCardSub')), 'the card on Status keeps the question');
   p.A.usAsk();
-  ok(asks(p) && / disabled/.test(p.view().slice(p.view().indexOf('row2 sbar'))), 'Choose asks again; the answers wait for the numbers');
-  await settle();
-  p.A.usYes();
+  ok(asks(p) && !reads(p) && !/ disabled/.test(p.view().slice(p.view().indexOf('row2 sbar'))), 'Choose asks again, ready at once');
+  answer(p, 'usYes');
   ok(p.view().match(/<button[^>]*data-a="us(Yes|No)"[^>]* disabled/g).length === 2, 'both answers wait while one is saved');
   await settle();
   ok(JSON.stringify(answers(p)) === '[{"share":true}]' && !p.S.sheet && p.S.info.usage.share === true, 'Share is saved and closes it');
   ok(p.S.toast === p.t('usOnToast') && !p.view().includes(p.T('usCardSub')), 'and the card goes');
 
   p = await at({share: null, seen: false});
-  p.A.usNo();
+  answer(p, 'usNo');
   await settle();
   ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.sheet && p.S.info.usage.share === false, "so is Don't Share");
 
@@ -1089,29 +1094,34 @@ async function usage() {
   h = p.view();
   ok(asks(p) && h.includes(p.T('usLeadAgain')) && !h.includes(p.T('usLead')), 'an earlier answer: asked again, with the reason');
   p.A.close();
-  ok(p.view().includes(p.T('usCardSub')), 'closed: the card keeps it');
+  ok(p.view().includes(p.T('usCardAgain')) && !p.view().includes(p.T('usCardSub')), 'closed: the card keeps it, and says why it is back');
   // The switch must not agree to something it doesn't say.
   p.A.usSw();
   await settle();
   ok(!answers(p).length && p.S.info.usage.share === null && p.S.sheet.k === 'usAsk' && p.view().includes(p.T('usLeadAgain')),
     'asked again: the switch opens the question and answers nothing');
-  p.A.usNo();
+  answer(p, 'usNo');
   await settle();
-  ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.info.usage.again && !p.view().includes(p.T('usCardSub')), 'answered: it is over');
+  ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.info.usage.again && !p.view().includes(p.T('usCardAgain')), 'answered: it is over');
+  p = await at({share: null, seen: true});
+  p.A.usSw();
+  await settle();
+  ok(asks(p) && !answers(p).length && p.S.info.usage.share === null, 'never answered: the switch opens the question too');
 
   // No device that says its model: no empty row.
   p = await at({share: null, seen: false}, {routes: {'GET /api/usage': {share: null, seen: false, host: 'x', last_sent: null,
     report: Object.assign({}, REPORT, {groups: [REPORT.groups[0]]})}}});
-  ok(asks(p) && !p.view().includes(p.T('usModels') + '<'), 'no model known: no row for it');
+  p.A.usWhat();
+  await settle();
+  ok(p.view().includes(p.T('usBrands') + '<') && !p.view().includes(p.T('usModels') + '<'), 'no model known: no row for it');
 
   // Not saved: nothing counts as agreed.
   p = await at({share: null, seen: true}, {routes: {'PUT /api/usage': [500, {error: 'storage'}]}});
   ok(!p.S.sheet && !puts(p).length && p.view().includes(p.T('usCardSub')), 'asked before: only the card');
   p.A.usAsk();
+  answer(p, 'usYes');
   await settle();
-  p.A.usYes();
-  await settle();
-  ok(asks(p) && p.S.info.usage.share === null && p.view().includes(p.T('e.storage')), 'an answer that was not saved says so and stays open');
+  ok(asks(p) && !/ disabled/.test(p.view().slice(p.view().indexOf('row2 sbar'))) && p.S.info.usage.share === null && p.view().includes(p.T('e.storage')), 'an answer that was not saved says so and stays open');
 
   // Where there is nothing to ask.
   for (const [what, u, o] of [['answered yes', {share: true, seen: true}], ['answered no', {share: false, seen: true}], ['an image without it', undefined],
@@ -1136,6 +1146,10 @@ async function usage() {
   p.usAuto();
   await settle();
   ok(!p.S.sheet && !puts(p).length, 'nor while an update runs');
+  p.S.fw = null;
+  p.S.scr = 'fw';
+  p.usAuto();
+  ok(!p.S.sheet && !puts(p).length, 'nor before the Firmware page knows whether one does');
 
   // Right after a start the bridge doesn't know yet.
   let u = {ready: false};
@@ -1169,16 +1183,47 @@ async function usage() {
   h = p.view();
   ok(JSON.stringify(shown(h)) === JSON.stringify(Object.assign({}, REPORT, {id: p.t('usIdNone')})), 'the report is shown as it is, and says when it has no number yet');
   ok(h.includes(p.T('usNotYet')) && buttons(h).includes('close') && !buttons(h).includes('usBack'), 'opened from the switch, it closes');
+  // From the question it goes back to it, and never answers.
   p = await at({share: null, seen: false});
   p.A.usWhat();
   h = p.view();
-  ok(shown(h).units === 4 && buttons(h).includes('usBack'), 'opened from the question, it goes back');
-  ok(!h.includes(p.T('usTipAt')), 'nothing is said about a crash there was none of');
+  ok(reads(p) === 1 && /role="status"/.test(h) && h.includes(p.T('usTipVia')) && !/<textarea/.test(h) && buttons(h).includes('usBack'), 'opened from the question: read now, and it can go back meanwhile');
+  await settle();
+  h = p.view();
+  const val = (k) => (new RegExp('<span class="k">' + p.T(k).replace(/[()]/g, '\\$&') + '</span><span class="v">([^<]*)<').exec(p.view().slice(p.view().indexOf('class="scrim"'))) || [])[1];
+  ok(val('usDev') === '4' && val('usBrands') === 'Daikin 2, Panasonic 2' && val('usModels') === 'FTX00XX, F-P00X' && val('usProto') === 'DSIOT, TaiSEIA, Smart App' &&
+    val('usFw') === '1.0.3, ESP32-S3' && val('bk.plat') === p.T('pn.matter') && val('tab.mqtt') === p.T('offV') && val('bk.up') === p.T('usHours', {n: 52}), 'with the numbers of this bridge');
+  ok(val('usRst') === p.T('usRstNow') && val('usCrash') === p.T('usRstNow') && val('usId') === p.T('usIdNone'), 'nothing is counted and no number made before a yes');
+  ok(shown(h).units === 4 && !buttons(h).includes('usYes') && !buttons(h).includes('usNo') && !buttons(h).includes('close'), 'the answers are on the question alone');
+  ok(/href="https:\/\/kazebridge32\.ctsite\.cc\/privacy\/#statistics" target="_blank" rel="noopener"/.test(h), 'the privacy page opens beside it');
+  ok(h.includes(p.T('usTipModel')) && !h.includes(p.T('usTipAt')), 'nothing is said about a crash there was none of');
   p.S.sheet.d.report.crash_at = '4201848e 42018a10';
   ok(p.view().includes(p.T('usTipAt')), 'the place of a crash is explained');
   p.S.sheet.d.report.crash_at = null;
   p.A.usBack();
-  ok(asks(p) && !answers(p).length, 'to the question');
+  ok(asks(p) && p.S.focusId === 'us-more', 'back at the question, where it was left');
+  p.A.usYes();
+  ok(asks(p) && !answers(p).length, 'and a second tap on Back does not answer it');
+  answer(p, 'usYes');
+  await settle();
+  ok(JSON.stringify(answers(p)) === '[{"share":true}]', 'a tap a moment later does');
+
+  // Sharing, with something to tell.
+  const told = Object.assign({}, REPORT, {id: '1.2', restarts: Object.assign({}, REPORT.restarts, {planned: 1, crash: 1, watchdog: 1})});
+  p = await at({share: true, seen: true}, {routes: {'GET /api/usage': {share: true, seen: true, host: 'x', last_sent: 1798272953, report: told}}});
+  p.A.usWhat();
+  await settle();
+  ok(val('usRst') === '3' && val('usCrash') === '2' && val('usId') === '1.2' && !p.view().includes(p.T('usNotYet')), 'while it shares: the restarts, the crashes among them and the number');
+
+  // The bridge doesn't answer: said there, and tried again the next time.
+  p = await at({share: null, seen: false}, {routes: {'GET /api/usage': [500, {error: 'storage'}]}});
+  p.A.usWhat();
+  await settle();
+  h = p.view();
+  ok(h.includes(p.T('e.storage')) && !h.includes(p.T('usSends')) && !/<textarea/.test(h) && buttons(h).includes('usBack'), 'a report that cannot be read says so');
+  p.A.usBack();
+  p.A.usWhat();
+  ok(reads(p) === 2 && !p.S.sheet.err, 'and is read again');
 
   // Neither the reports nor Analytics are this page's own business.
   ok(!/googletagmanager|google-analytics\.com|gtag\(|\/usage\/v1/.test(page), 'the page itself talks to nobody but the bridge');
