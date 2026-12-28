@@ -1,0 +1,37 @@
+{
+	"systems": [{
+		"data": [{
+			"systemID": 1,
+			"zoneID": 1,
+			"name": "",
+			"on": 1,
+			"double_sp": 0,
+			"coolsetpoint": 6553.5,
+			"coolmaxtemp": 30,
+			"coolmintemp": 18,
+			"heatsetpoint": 6553.5,
+			"heatmaxtemp": 30,
+			"heatmintemp": 16,
+			"maxTemp": 30,
+			"minTemp": 18,
+			"setpoint": 24.5,
+			"roomTemp": 26.299999237060547,
+			"sleep": 0,
+			"temp_step": 0.5,
+			"modes": [7, 4, 2, 3, 5],
+			"mode": 2,
+			"speed_values": [0, 1, 2, 3, 4],
+			"speeds": 4,
+			"speed_type": 0,
+			"speed": 3,
+			"humidity": 0,
+			"units": 0,
+			"errors": [],
+			"air_demand": 1,
+			"cold_demand": 1,
+			"heat_demand": 0,
+			"ext_temp": 31.5,
+			"master_zoneID": 1
+		}]
+	}]
+}

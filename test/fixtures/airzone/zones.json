@@ -1,0 +1,26 @@
+{
+  "systems": [
+    {
+      "data": [
+        {"systemID": 1, "zoneID": 1, "name": "Salon", "on": 1, "maxTemp": 30, "minTemp": 15, "setpoint": 21.5,
+         "roomTemp": 20.4, "modes": [1, 2, 3, 4, 5], "mode": 3, "speeds": 3, "speed": 0, "coldStages": 1,
+         "coldStage": 1, "heatStages": 3, "heatStage": 3, "humidity": 44, "units": 0, "errors": [],
+         "air_demand": 0, "floor_demand": 1, "slats_vswing": 0, "slats_vertical": 2},
+        {"systemID": 1, "zoneID": 2, "name": "Habitación 2", "on": 0, "maxTemp": 30, "minTemp": 15, "setpoint": 19,
+         "roomTemp": 18.9, "mode": 3, "humidity": 47, "units": 0, "errors": [{"Zone": "Error 8"}],
+         "air_demand": 0, "floor_demand": 0},
+        {"systemID": 1, "zoneID": 3, "name": "Estudio", "on": 1, "maxTemp": 30, "minTemp": 15, "setpoint": 20,
+         "roomTemp": 0, "mode": 3, "humidity": 0, "units": 0, "errors": [{}],
+         "air_demand": 0, "floor_demand": 0}
+      ]
+    },
+    {
+      "data": [
+        {"systemID": 2, "zoneID": 1, "name": "Loft", "on": 1, "maxtemp": 28, "mintemp": 18, "setpoint": 25,
+         "roomtemp": 25.2, "modes": [1, 2, 4], "mode": 1, "units": 0, "errors": [], "master_zoneID": 1},
+        {"systemID": 2, "zoneID": 2, "name": "Atelier", "on": 1, "maxtemp": 28, "mintemp": 18, "setpoint": 24,
+         "roomtemp": 25.9, "mode": 1, "units": 0, "errors": [], "master_zoneID": 1}
+      ]
+    }
+  ]
+}

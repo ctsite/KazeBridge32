@@ -44,6 +44,7 @@ const BRANDS = new Map([
   ['mhi', 'mhi'],
   ['airmon', 'mhi'],
   ['echonet', 'echonet'],
+  ['airzone', 'airzone'],
   ['dyson', 'dyson'],
   ['melectw', 'melec'],
   ['melec', 'melec'],
@@ -53,8 +54,8 @@ const KINDS = new Set(['climate', 'dehumidifier', 'air_purifier', 'ventilator', 
 // How a bridge talks to a unit, by the names its page shows.
 const PROTOCOLS = new Set([
   'DSIOT', 'BRP069', 'AIRBASE', 'BRP072C', 'SKYFI', 'Onecta', 'SkyportHome', 'TaiSEIA', 'Smart App', 'Comfort Cloud',
-  'AirCloud Home', 'airCloud', 'Exosite', 'WF-RAC', 'AIRMON', 'ECHONET Lite', 'Dyson', 'IoT Module', 'Wi-Fi Interface',
-  'MELCloud Home', 'Kumo', 'Comfort', 'kumo cloud',
+  'AirCloud Home', 'airCloud', 'Exosite', 'WF-RAC', 'AIRMON', 'ECHONET Lite', 'Local API', 'Dyson', 'IoT Module',
+  'Wi-Fi Interface', 'MELCloud Home', 'Kumo', 'Comfort', 'kumo cloud',
 ]);
 const BUILDS = new Set(['esp32', 'esp32-4mb', 'esp32s3', 'esp32c6']);
 const CAUSES = ['power', 'planned', 'rollback', 'low_voltage', 'crash', 'watchdog', 'other'];

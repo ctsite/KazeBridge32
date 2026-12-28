@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Airzone"
+
+    config KB_INT_AIRZONE
+        bool "Airzone (Aidoo Pro controllers and zone systems)"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Air conditioners of any make with an Airzone Aidoo Pro, and the
+            zones of an Airzone system, over the devices' Local API on the
+            home network. Official images include every integration. Turn
+            this off only in a custom build, for example to save flash.
+
+endmenu

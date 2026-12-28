@@ -1,0 +1,9 @@
+{"systems": [{"data": [
+  {"systemID": 1, "zoneID": 1, "name": "Radiators", "on": 1, "double_sp": 0, "coolsetpoint": 7, "coolmaxtemp": 25,
+   "coolmintemp": 5, "heatsetpoint": 45, "heatmaxtemp": 65, "heatmintemp": 25, "maxTemp": 65, "minTemp": 25,
+   "setpoint": 45, "roomTemp": 21, "temp_step": 1, "modes": [2, 3], "mode": 3, "units": 0},
+  {"systemID": 2, "zoneID": 1, "name": "Ventilation", "on": 1, "erv_power": 1, "erv_modes": [1, 2, 3], "erv_mode": 3,
+   "erv_speed": 3, "erv_speed_values": [1, 3, 5], "units": 0},
+  {"systemID": 40, "zoneID": 1, "name": "Out of range"},
+  {"systemID": 3, "zoneID": 0, "name": "Every zone"}
+]}]}

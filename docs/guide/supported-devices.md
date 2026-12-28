@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters, Mitsubishi Electric (every app), Daikin Onecta, Daikin SkyportHome, Panasonic Comfort Cloud, Hitachi airCloud Go and ECHONET Lite are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters, Mitsubishi Electric (every app), Daikin Onecta, Daikin SkyportHome, Panasonic Comfort Cloud, Hitachi airCloud Go, ECHONET Lite and Airzone are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -114,6 +114,20 @@ ECHONET Lite is Japan's standard for home appliances on the home network, made f
 - What the standard doesn't cover, such as nanoeX or the maker's own drying modes, stays in the maker's app.
 - An air conditioner that the bridge can also control through its maker's own connection, such as Daikin's, is listed under its maker only, since that connection offers more. To add it through ECHONET Lite all the same, enter its IP address under **ECHONET Lite**.
 
+## Airzone
+
+| Device | Works | Notes |
+|---|---|---|
+| **Aidoo Pro** Wi-Fi controller | On your network, untested | For whichever make of air conditioner it is wired to: Airzone builds one for most of them, Fujitsu, Hitachi and LG among them |
+| **Airzone systems with zones** (Flexa, Easyzone and others) with a web server | On your network, untested | Each room is a device of its own |
+| **Aidoo** Wi-Fi without "Pro" | No | It talks only to Airzone's cloud |
+
+Airzone makes controllers for other makers' air conditioners. They answer on your network, without an account or the internet, so with one of them the bridge reaches an air conditioner whose own maker offers no way in. The bridge finds them on your network, or you enter an address; both are under **Airzone**. New in 1.0.3 and built without a device: if you have one, please [report](https://github.com/ctsite/KazeBridge32/issues) how it works.
+
+- **The mode belongs to the main zone.** In a system with zones, all rooms cool or all rooms heat, and only the main zone's thermostat chooses which. The bridge keeps to that: on another room's device you turn the room on or off and set its temperature, and its page says which room sets the mode. A home app or MQTT may still offer the modes there; a change to one the system isn't in is refused.
+- Ventilation with heat recovery, air-to-water heat pumps and hot water are listed, but can't be added yet.
+- Other programs may use the device at the same time, Airzone's app and Home Assistant included.
+
 ## Dyson
 
 | App | Where | Works | Notes |
@@ -133,7 +147,7 @@ If a device gets another address:
 
 | Devices | What happens |
 |---|---|
-| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson, ECHONET Lite | The bridge finds the device at its new address by itself, usually within a few minutes, sometimes after about ten |
+| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson, ECHONET Lite, Airzone | The bridge finds the device at its new address by itself, usually within a few minutes, sometimes after about ten |
 | Mitsubishi Electric's Wi-Fi interfaces, and kumo cloud adapters added by address | Enter the new address under **Enter IP Address**. The device stays the same one in the home app |
 | **Daikin SkyFi** | Remove the unit and add it again at its new address. The home app then sees a new accessory, so choose its room and set its automations again. The bridge's own pairing and the other devices aren't affected |
 | Devices reached through a cloud | Nothing: their address doesn't matter |

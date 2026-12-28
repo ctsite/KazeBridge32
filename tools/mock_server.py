@@ -260,6 +260,7 @@ class Bridge:
                 {"id": "exosite", "brand": "Exosite", "probe": False, "account": "email", "cloud": True},
                 {"id": "mhi", "brand": "Mitsubishi Heavy Industries", "probe": True, "account": None},
                 {"id": "echonet", "brand": "ECHONET Lite", "probe": True, "account": None},
+                {"id": "airzone", "brand": "Airzone", "probe": True, "account": None},
                 {"id": "airmon", "brand": "AIRMON", "probe": False, "account": "email", "cloud": True},
                 # Sign-in takes a code Dyson emails (account.code).
                 # Its password isn't kept (account.keeps_password).
@@ -414,6 +415,15 @@ class Bridge:
                 ("echonet:428da1d70f16e892-3501", "Sharp 0002", "ECHONET Lite", "192.0.2.76",
                  "unsupported", None, False),
             ],
+            # The zones of one device, by their names; one without a name gets
+            # the end of the MAC address. What moves no cooled or heated air
+            # is listed, not supported.
+            "airzone": [
+                ("airzone:020000f10001-1-1", "Aidoo Pro 0001", "Local API", "192.0.2.77", "ready", None, False),
+                ("airzone:020000f20002-1-1", "Living Room", "Local API", "192.0.2.78", "ready", None, False),
+                ("airzone:020000f20002-1-2", "Study", "Local API", "192.0.2.78", "ready", None, False),
+                ("airzone:020000f20002-2-1", "Fresh Air", "Local API", "192.0.2.78", "unsupported", None, False),
+            ],
             "airmon": [
                 ("airmon:020000c10001", "Master Bedroom", "AIRMON", None, "ready", None, True),
             ],
@@ -444,10 +454,11 @@ class Bridge:
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
                  "00000000000000000000000000000002": "unknown",
                  "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier",
-                 "428da1d70f16e892-3501": "air_purifier"}
+                 "428da1d70f16e892-3501": "air_purifier", "020000f20002-2-1": "ventilator"}
         brand = {"daikin": "Daikin", "onecta": "Daikin Onecta", "skyporthome": "Daikin SkyportHome",
                  "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
-                 "mhi": "Mitsubishi Heavy Industries", "echonet": "ECHONET Lite", "airmon": "AIRMON", "dyson": "Dyson",
+                 "mhi": "Mitsubishi Heavy Industries", "echonet": "ECHONET Lite", "airzone": "Airzone",
+                 "airmon": "AIRMON", "dyson": "Dyson",
                  "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric",
                  "comfortcloud": "Panasonic Comfort Cloud", "aircloud": "Hitachi airCloud Go",
                  "kumo": "Mitsubishi Electric US/Canada"}[integration]
@@ -460,7 +471,7 @@ class Bridge:
                 "status": status, "credential": cred, "credential_ok": False,
                 "reason": None if status != "unsupported" else "offline" if name == "DaikinAP00000" else
                 {"daikin": "cloud_only", "onecta": "unsupported_type", "skyporthome": "unsupported_type",
-                 "melec": "unsupported_type"}.get(integration),
+                 "melec": "unsupported_type", "airzone": "unsupported_type"}.get(integration),
                 "cloud": cloud, "added": False,
             })
             if self.reduced() and integration == "daikin" and proto and proto != "DSIOT":
@@ -533,6 +544,8 @@ class Bridge:
             "firmware": None if c["integration"] == "echonet" else ["3.12.3", "1.14.48", "3.3.6"][n % 3],
             "resp_ms": 150 + n * 60, "last_error": None, "last_error_at": None,
             "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug),
+            # A zone whose mode the main zone sets.
+            "mode_by": "Living Room" if c["id"] == "airzone:020000f20002-1-2" else None,
         }
 
     def summary(self, u):
@@ -551,7 +564,7 @@ class Bridge:
         d = self.summary(u)
         d.update({
             "ip": u.get("ip"), "mac": u.get("mac"), "firmware": u.get("firmware"),
-            "model": u.get("model") or "",
+            "model": u.get("model") or "", "mode_by": u.get("mode_by"),
             "integration": u.get("integration"), "updated_at": int(u["last_ok"]) if u.get("last_ok") else None,
             "resp_ms": u.get("resp_ms") if u.get("health") != "offline" else None,
             "last_error": u.get("last_error"), "last_error_s": 3600 if u.get("last_error") else None,
@@ -879,10 +892,12 @@ KIND_CAPS = {
             "swing_v": False, "swing_h": True, "room": False, "outdoor": False, "features": ["nanoe"]},
 }
 # What a brand's climate units offer instead: Eolia's fan levels, whole
-# degrees and no horizontal swing.
+# degrees and no horizontal swing; an Airzone zone's three speeds.
 INTEG_CAPS = {
     "echonet": {"fan": ["auto", "quiet", "1", "2", "3", "4"], "swing_h": False, "humidity": True,
                 "setpoint_min": 16, "setpoint_max": 30, "setpoint_step": 1},
+    "airzone": {"fan": ["auto", "1", "2", "3"], "swing_v": False, "swing_h": False, "outdoor": False,
+                "humidity": True, "features": [], "setpoint_min": 15, "setpoint_max": 30},
 }
 ACTIVITY = {"cool": "cooling", "heat": "heating", "auto": "cooling", "dry": "drying", "fan": "fan"}
 
@@ -1393,6 +1408,11 @@ class Handler(BaseHTTPRequestHandler):
                         c.update(id="echonet:0b1c%s-3001" % mac, integration="echonet",
                                  brand=g["brand"], name="Panasonic " + mac[-4:].upper(), protocol="ECHONET Lite",
                                  status="ready", credential=None)
+                    elif g["id"] == "airzone":
+                        mac = "020000f3%04d" % n
+                        c.update(id="airzone:%s-1-1" % mac, integration="airzone", brand=g["brand"],
+                                 name="Aidoo Pro " + mac[-4:].upper(), protocol="Local API", status="ready",
+                                 credential=None)
                     elif g["id"] == "melec":
                         # An interface has no name: the brand and the MAC's end.
                         mac = "020000b3%04d" % n

@@ -1,0 +1,6 @@
+{"systems": [
+  {"systemID": 1, "power": 0, "mc_connected": 0, "system_firmware": "3.58", "system_type": 1, "errors": []},
+  {"systemID": 2, "mc_connected": 0, "system_firmware": "9.12", "system_type": 2, "system_technology": 1,
+   "manufacturer": "Fujitsu 3 wires", "errors": [{}]},
+  {"systemID": 3, "system_type": 2, "system_technology": 2, "manufacturer": " Mitsubishi Electric 3 wires "}
+]}

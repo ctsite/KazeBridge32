@@ -469,6 +469,18 @@ void kb_unit_set_identity(kb_unit_t *unit, const char *maker, const char *produc
     core_unlock();
 }
 
+void kb_unit_set_mode_by(kb_unit_t *unit, const char *local_id, const char *name)
+{
+    char id[KB_ID_LEN];
+    snprintf(id, sizeof(id), "%s:%s", unit->integ->id, local_id);
+    core_lock();
+    const kb_unit_t *by = name[0] ? core_find_unit(id) : NULL;
+    const char *s = by && by->info.name[0] ? by->info.name : name;
+    unit->info_changed |= strncmp(unit->info.mode_by, s, sizeof(unit->info.mode_by) - 1) != 0;
+    strlcpy(unit->info.mode_by, s, sizeof(unit->info.mode_by));
+    core_unlock();
+}
+
 void core_unit_brand(kb_unit_t *u)
 {
     strlcpy(u->info.brand, u->integ->brand, sizeof(u->info.brand));

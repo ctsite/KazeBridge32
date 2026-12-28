@@ -468,6 +468,11 @@ function products() {
   ok(h.includes(p.T('ck.id')) && !h.includes(p.T('ck.mac')), 'a unit without a MAC address has its device ID there');
   [p, h] = draw(Object.assign({}, ac, {mac: '02:00:00:00:00:01'}));
   ok(h.includes('02:00:00:00:00:01') && !h.includes(p.T('ck.id')), 'and one with it has that alone');
+  ok(/data-a="mode"/.test(h) && !h.includes('for the whole system'), 'a unit with a mode of its own offers its modes');
+  [p, h] = draw(Object.assign({}, ac, {mode_by: 'Living <Room>'}));
+  ok(!/data-a="mode"/.test(h) && h.includes('<b>Cool</b>') && h.includes('Living &#60;Room&#62; sets the mode for the whole system.'),
+    'a zone whose mode another one sets shows the mode and where to change it, without buttons');
+  ok(/data-a="power"/.test(h) && !/data-a="step"[^>]*disabled/.test(h), 'its power and target stay its own');
   [p, h] = draw(ac, true);
   ok(h.includes(p.T('unitsHd')) && h.includes('DSIOT'), 'and is listed as one, by its protocol');
   ok(h.includes('180 KB (60%, lowest 141 KB)'), 'free memory has its percentage');

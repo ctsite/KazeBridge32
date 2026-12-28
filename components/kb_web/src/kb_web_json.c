@@ -250,6 +250,7 @@ cJSON *json_unit_detail(const kb_unit_info_t *u)
     snprintf(topic, sizeof(topic), "%s/%s", device, u->mqtt);
     cJSON_AddStringToObject(o, "mqtt_topic", topic);
     cJSON_AddItemToObject(o, "caps", caps_json(u));
+    add_str_or_null(o, "mode_by", u->mode_by);
     // The parts the running home app shows beside the main service, among
     // those the unit has and the app can show: {"humidity": false, "air": true}.
     cJSON *show = cJSON_AddObjectToObject(o, "show");

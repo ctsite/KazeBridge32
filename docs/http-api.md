@@ -153,7 +153,7 @@ A device that two integrations found is listed once ([architecture.md](architect
 - `protocol`: the adapter's protocol, `""` when it isn't known.
 - `status`: `ready`, `needs_credential` or `unsupported`. A candidate whose credential was accepted is `ready`, with `credential_ok: true`.
 - `credential`: `{"type": "digits", "length": 13}` or `{"type": "password", "length": 64}` for a unit that takes a credential, else `null`; the page draws the matching sheet. `{"type": "account"}` for a device found on the network whose brand's account brings what it needs (a Dyson before the Dyson account is signed in, or one the sign-in didn't bring, such as a device bought later): the page offers that sign-in in its row, and after it the account lists the device as `ready`. It stays after the credential is accepted, so the page can still tell a key from a password.
-- `reason`: `cloud_only` for unsupported cloud-only adapters (where accounts of the same maker may reach them, the page names those brands), `needs_full` for a Daikin adapter other than DSIOT found by a [reduced bridge](architecture.md#full-and-reduced-bridges), `tls` for a device that answered but with which no secure connection came about, `not_on_account` for a kumo adapter found by address that isn't on the account signed in to, `offline` for a unit on an account that its cloud can't reach now and the bridge has to read before adding (Daikin SkyportHome), else `null`. A device on a vendor account that this firmware can't control, such as a washer, is `unsupported` with `reason` `null`, or `unsupported_type` from Daikin Onecta, Daikin SkyportHome, Hitachi airCloud Go and MELCloud Home; the page words both the same. Every device an account returns is listed.
+- `reason`: `cloud_only` for unsupported cloud-only adapters (where accounts of the same maker may reach them, the page names those brands), `needs_full` for a Daikin adapter other than DSIOT found by a [reduced bridge](architecture.md#full-and-reduced-bridges), `tls` for a device that answered but with which no secure connection came about, `not_on_account` for a kumo adapter found by address that isn't on the account signed in to, `offline` for a unit on an account that its cloud can't reach now and the bridge has to read before adding (Daikin SkyportHome), else `null`. A device on a vendor account that this firmware can't control, such as a washer, is `unsupported` with `reason` `null`, or `unsupported_type` from Daikin Onecta, Daikin SkyportHome, Hitachi airCloud Go, MELCloud Home and Airzone; the page words both the same. Every device an account returns is listed.
 - `cloud`: the unit is reached through a vendor cloud.
 - `added`: the unit is already on this bridge.
 
@@ -346,12 +346,14 @@ A unit summary (in `/api/status` and the `unit` event):
     "power_meter": true,
     "energy": true
   },
+  "mode_by": null,
   "show": {"outdoor": true},
   "cool_only": false
 }
 ```
 
 - `show`: the parts the running platform can show beside the unit, among those the unit has, and whether each is shown now: every part with HomeKit; with Matter only `outdoor`, `true` only once turned on ([homekit-matter.md](homekit-matter.md#matter)).
+- `mode_by`: the name of the zone that sets the mode for the whole system, for a zone that can't (Airzone; that word alone where the system doesn't say which zone it is); else `null`. The settings page then shows the mode without buttons, and a change to a mode the system isn't in is refused.
 - `cool_only`: present only for an air conditioner of an integration that offers it (Daikin); `true` while it is marked as cooling only, and `caps.modes` then lacks `heat` and `auto`.
 
 - `ip`, `mac`, `firmware`: `null` when not known; `model` is `""` then.

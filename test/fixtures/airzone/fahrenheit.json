@@ -1,0 +1,8 @@
+{"data": [
+  {"systemID": 1, "zoneID": 1, "name": "Den", "on": 1, "double_sp": 1, "coolsetpoint": 77, "coolmaxtemp": 90,
+   "coolmintemp": 64, "heatsetpoint": 71, "heatmaxtemp": 86, "heatmintemp": 60, "maxTemp": 90, "minTemp": 60,
+   "setpoint": 77, "roomTemp": 73, "temp_step": 1, "modes": [2, 3, 7], "mode": 7, "speeds": 2, "speed": 2,
+   "humidity": 0, "units": 1, "errors": [], "air_demand": 0},
+  {"systemID": 1, "zoneID": 2, "name": "Porch", "on": 1, "maxTemp": 9, "minTemp": 6, "setpoint": 73, "roomTemp": 75,
+   "mode": 7, "humidity": 0, "units": 1, "errors": [], "air_demand": 0}
+]}

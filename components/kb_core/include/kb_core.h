@@ -60,6 +60,7 @@ typedef struct {
     uint16_t aid;                // HomeKit accessory ID, stable
     uint16_t endpoint;           // Matter endpoint ID, stable
     uint16_t endpoint_outdoor;   // Matter endpoint ID of its outdoor temperature sensor, stable; 0 = none yet
+    char mode_by[KB_NAME_LEN];   // the zone that sets this one's mode, or "" when it is its own to set
     bool cool_only;              // marked as cooling only (kb_integration_t.offers_cool_only)
     bool supported;              // this firmware has the unit's integration and kind
     char unsupported[12];        // why not, when the firmware knows: "needs_full"; else ""
