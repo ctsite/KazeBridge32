@@ -344,14 +344,17 @@ static void test_others(void)
 // ---- Changes ----------------------------------------------------------------------
 
 // The bodies a change makes, one after the other.
-static const char *plan(const az_zone_t *z, const az_zone_t *m, const kb_change_t *c, az_plan_t want)
+static uint32_t s_left_out;   // by the last plan
+
+static const char *plan_as(const az_zone_t *z, const az_zone_t *m, const kb_change_t *c, bool without_mode,
+                           az_plan_t want)
 {
     static char out[256];
     kb_state_t cur;
     kb_state_init(&cur);
     cur.mode = KB_MODE_COOL;
     cJSON *put[2];
-    CHECK_INT(az_plan(z, m, &cur, c, put), want);
+    CHECK_INT(az_plan(z, m, &cur, c, without_mode, put, &s_left_out), want);
     out[0] = '\0';
     for (int i = 0; i < 2; i++) {
         char *s = put[i] ? cJSON_PrintUnformatted(put[i]) : NULL;
@@ -364,12 +367,64 @@ static const char *plan(const az_zone_t *z, const az_zone_t *m, const kb_change_
     return out;
 }
 
+static const char *plan(const az_zone_t *z, const az_zone_t *m, const kb_change_t *c, az_plan_t want)
+{
+    return plan_as(z, m, c, false, want);
+}
+
 static kb_change_t change(uint32_t mask)
 {
     kb_change_t c;
     kb_change_init(&c);
     c.mask = mask;
     return c;
+}
+
+// A mode the main zone doesn't take over: the rest of the change goes out,
+// and the target only where that mode has one of its own.
+static void test_plan_without_mode(az_zone_t *z)
+{
+    kb_change_t c = change(KB_CHG_POWER | KB_CHG_MODE | KB_CHG_SETPOINT | KB_CHG_SWING_V);
+    c.power = c.swing_v = true;
+    c.setpoint = 25;
+    c.mode = KB_MODE_COOL; // while the system heats
+    z[1].swing_v = 0;
+    const char *on = "{\"systemID\":1,\"zoneID\":2,\"on\":1,\"slats_vswing\":1}";
+    CHECK_STR(plan_as(&z[1], &z[0], &c, true, AZ_PLAN_OK), on);
+    CHECK_INT(s_left_out, KB_CHG_MODE | KB_CHG_SETPOINT);
+    CHECK_STR(plan_as(&z[1], NULL, &c, true, AZ_PLAN_OK), on);
+    c.setpoint_mode = KB_MODE_COOL; // as HomeKit says it
+    CHECK_STR(plan_as(&z[1], &z[0], &c, true, AZ_PLAN_OK), on);
+    z[1].cool = 24;
+    CHECK_STR(plan_as(&z[1], &z[0], &c, true, AZ_PLAN_OK),
+              "{\"systemID\":1,\"zoneID\":2,\"on\":1,\"slats_vswing\":1}"
+              "{\"systemID\":1,\"zoneID\":2,\"coolsetpoint\":25}");
+    CHECK_INT(s_left_out, KB_CHG_MODE);
+    z[1].cool = NAN;
+    c.setpoint_mode = KB_MODE_HEAT; // for the mode the system is in
+    CHECK_STR(plan_as(&z[1], &z[0], &c, true, AZ_PLAN_OK),
+              "{\"systemID\":1,\"zoneID\":2,\"on\":1,\"slats_vswing\":1}"
+              "{\"systemID\":1,\"zoneID\":2,\"setpoint\":25}");
+    CHECK_INT(s_left_out, KB_CHG_MODE);
+    c.setpoint_mode = -1;
+    c.mode = KB_MODE_HEAT; // the system's: nothing is left out
+    CHECK_STR(plan_as(&z[1], &z[0], &c, true, AZ_PLAN_OK),
+              "{\"systemID\":1,\"zoneID\":2,\"on\":1,\"slats_vswing\":1}"
+              "{\"systemID\":1,\"zoneID\":2,\"setpoint\":25}");
+    CHECK_INT(s_left_out, 0);
+    c = change(KB_CHG_MODE);
+    c.mode = KB_MODE_COOL; // nothing else to send
+    CHECK_STR(plan_as(&z[1], &z[0], &c, true, AZ_PLAN_OK), "");
+    CHECK_INT(s_left_out, KB_CHG_MODE);
+    // A target alone, of a mode it isn't in: 25° for cooling is not what
+    // the room is to be heated to. The main zone's neither.
+    c = change(KB_CHG_SETPOINT);
+    c.setpoint = 25;
+    c.setpoint_mode = KB_MODE_COOL;
+    for (int i = 0; i < 2; i++) {
+        CHECK_STR(plan(&z[i], &z[0], &c, AZ_PLAN_OK), "");
+        CHECK_INT(s_left_out, KB_CHG_SETPOINT);
+    }
 }
 
 static void test_plan(void)
@@ -416,9 +471,12 @@ static void test_plan(void)
     c.power = true;
     c.mode = KB_MODE_HEAT; // what the system does
     CHECK_STR(plan(&z[1], &z[0], &c, AZ_PLAN_OK), "{\"systemID\":1,\"zoneID\":2,\"on\":1}");
-    c.mode = KB_MODE_COOL; // the main zone's to choose: nothing goes out, not even the power
+    c.mode = KB_MODE_COOL; // the main zone's to choose: it may be about to
     CHECK_STR(plan(&z[1], &z[0], &c, AZ_PLAN_NOT_MASTER), "");
     CHECK_STR(plan(&z[1], NULL, &c, AZ_PLAN_NOT_MASTER), "");
+    CHECK_INT(s_left_out, 0);
+    test_plan_without_mode(z);
+    zones("zones", z, 8);
     c.mode = KB_MODE_AUTO;
     CHECK_STR(plan(&z[0], &z[0], &c, AZ_PLAN_NO_MODE), "");
     c = change(KB_CHG_SWING_V);
@@ -430,6 +488,12 @@ static void test_plan(void)
     c.power = true;
     CHECK_STR(plan(&z[3], &z[3], &c, AZ_PLAN_OK), "{\"systemID\":2,\"zoneID\":1,\"mode\":2,\"on\":1}");
     CHECK_STR(plan(&z[4], &z[3], &c, AZ_PLAN_STOPPED), "");
+    c = change(KB_CHG_POWER | KB_CHG_MODE);
+    c.power = true;
+    c.mode = KB_MODE_HEAT; // nor with a mode, which doesn't count there
+    CHECK_STR(plan_as(&z[4], &z[3], &c, true, AZ_PLAN_STOPPED), "");
+    c = change(KB_CHG_POWER);
+    c.power = true;
     z[3].modes = 1u << AZ_MODE_STOP | 1u << AZ_MODE_FAN;
     CHECK_STR(plan(&z[3], &z[3], &c, AZ_PLAN_OK), "{\"systemID\":2,\"zoneID\":1,\"mode\":4,\"on\":1}");
     c.power = false;
@@ -442,6 +506,7 @@ static void test_plan(void)
                                                   "{\"systemID\":1,\"zoneID\":2,\"setpoint\":25}");
     c.mode = KB_MODE_COOL; // another: it was meant for that one
     CHECK_STR(plan(&z[1], &z[0], &c, AZ_PLAN_OK), "{\"systemID\":1,\"zoneID\":2,\"on\":0}");
+    CHECK_INT(s_left_out, KB_CHG_MODE | KB_CHG_SETPOINT);
     c = change(KB_CHG_MODE);
     c.mode = KB_MODE_FAN; // it is off, and stays off
     CHECK_STR(plan(&z[3], &z[3], &c, AZ_PLAN_OK), "{\"systemID\":2,\"zoneID\":1,\"mode\":4,\"on\":0}");
@@ -504,7 +569,7 @@ static void test_plan_fahrenheit(void)
             c.setpoint = shown + d * 0.5f;
             kb_state_t cur = st;
             cJSON *put[2];
-            CHECK_INT(az_plan(z, z, &cur, &c, put), AZ_PLAN_OK);
+            CHECK_INT(az_plan(z, z, &cur, &c, false, put, &s_left_out), AZ_PLAN_OK);
             double got = cJSON_GetNumberValue(cJSON_GetObjectItem(put[1], "setpoint"));
             CHECK(put[0] == NULL && (d < 0 ? got == f - 1 : d > 0 ? got == f + 1 : got == f));
             cJSON_Delete(put[1]);

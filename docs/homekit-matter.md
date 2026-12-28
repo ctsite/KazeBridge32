@@ -34,7 +34,7 @@ Service mapping, following the reference plugin's `src/accessories/climate.ts`:
 | Swing | `SwingMode` (only when the unit has a swing axis); both axes together |
 | Outdoor temperature | `TemperatureSensor` service on the same accessory (only when the unit reports one), a [shown part](#shown-parts) |
 
-Modes HomeKit has no state for (dry, fan) show as auto when the unit has auto, else as cool or heat. In auto the unit's single setpoint is the middle of the two thresholds.
+Modes HomeKit has no state for (dry, fan) show as auto when the unit has auto, else as cool or heat. A zone whose mode another one sets for the whole system (Airzone) has the system's modes as its valid ones too, so the accessory doesn't change with the season; choosing one the system isn't in turns the zone on in the system's mode ([airzone-protocols.md](airzone-protocols.md#changing)). The same holds for Matter. In auto the unit's single setpoint is the middle of the two thresholds.
 
 | Other kinds | HomeKit |
 |---|---|

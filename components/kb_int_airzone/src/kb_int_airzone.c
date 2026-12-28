@@ -31,6 +31,7 @@
 #define FRESH_MS 25000           // a reading serves the device's other zones this long
 #define SETTLE_MS 1500           // a reading this soon after a change may still be the old one
 #define MAIN_ZONE_MS 3000        // how long a mode waits for the main zone to get it too
+#define LEFT_MS 1500             // a target this soon after a mode that was left out belongs to that mode
 #define CHECK_MS 45000           // a device is asked who it is at the first reading after this long,
 #define CHECKED_MS 90000         // and a change goes out only this long after its answer
 #define REQUEST_MS 10000
@@ -89,6 +90,9 @@ typedef struct az_unit {
     uint32_t look;               // what a person can set, as of then
     bool described;
     char error[AZ_TEXT_LEN];     // the zone's own error, logged when it changes
+    // Only its own task: the last mode that was left out, and when.
+    int64_t left_ms;
+    int8_t left_mode;
 } az_unit_t;
 
 static SemaphoreHandle_t s_lock; // the two lists
@@ -615,10 +619,8 @@ static void set_mode_by(az_unit_t *u, const az_zone_t *z, const az_zone_t *maste
     if (master && master != z) {
         az_local_id(u->dev->mac, master->system, master->zone, local, sizeof(local));
         zone_name(u->dev->mac, false, master->name, master->system, master->zone, name, sizeof(name));
-    } else if (!master) {
-        snprintf(name, sizeof(name), "Airzone");
     }
-    kb_unit_set_mode_by(u->unit, local, name);
+    kb_unit_set_mode_by(u->unit, local, master == z ? NULL : name);
 }
 
 static esp_err_t airzone_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_t *caps)
@@ -662,9 +664,10 @@ static esp_err_t airzone_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_
 
 // Send what a change takes. With the device's lock held. `not_mine` tells
 // that it was refused for its mode, which the main zone sets.
-static esp_err_t send_change(az_unit_t *u, const kb_state_t *current, const kb_change_t *change, bool *not_mine,
-                             char *err, size_t len)
+static esp_err_t send_change(az_unit_t *u, const kb_state_t *current, const kb_change_t *change, bool without_mode,
+                             bool *not_mine, uint32_t *left_out, char *err, size_t len)
 {
+    *left_out = 0;
     *not_mine = false;
     az_dev_t *d = u->dev;
     if (!d->seq || d->err != ESP_OK || !is_checked(d, CHECKED_MS)) {
@@ -678,7 +681,7 @@ static esp_err_t send_change(az_unit_t *u, const kb_state_t *current, const kb_c
     const az_zone_t *master = az_zone_master(d->zones, d->n_zones, z);
     const char *name = master && master->name[0] ? master->name : "the main one";
     cJSON *put[2];
-    switch (az_plan(z, master, current, change, put)) {
+    switch (az_plan(z, master, current, change, without_mode, put, left_out)) {
     case AZ_PLAN_OK:
         break;
     case AZ_PLAN_NOT_MASTER:
@@ -730,23 +733,44 @@ static esp_err_t airzone_apply(kb_unit_t *unit, void *drv, const kb_state_t *cur
     az_dev_t *d = u->dev;
     char err[KB_ERR_LEN] = "";
     bool not_mine;
+    uint32_t left_out;
+    kb_change_t c = *change;
+    if ((c.mask & KB_CHG_SETPOINT) && !(c.mask & KB_CHG_MODE) && c.setpoint_mode < 0 && u->left_ms &&
+        now_ms() - u->left_ms < LEFT_MS) {
+        c.setpoint_mode = u->left_mode; // MQTT sends the mode and its target one after the other
+    }
     xSemaphoreTake(d->lock, portMAX_DELAY);
-    esp_err_t e = send_change(u, current, change, &not_mine, err, sizeof(err));
+    esp_err_t e = send_change(u, current, &c, false, &not_mine, &left_out, err, sizeof(err));
     xSemaphoreGive(d->lock);
     if (not_mine) {
         // A scene that cools every room tells them all at once, in any
-        // order: the main zone may be about to get the same mode.
+        // order: the main zone may be about to get the same mode. If it
+        // doesn't, the rest goes out without the mode: in Matter and Home
+        // Assistant choosing a mode is the way to turn a room on.
         int64_t refused = now_ms();
         vTaskDelay(pdMS_TO_TICKS(MAIN_ZONE_MS));
         take_settled(d);
         if (d->read_ms < refused) {
             refresh(d);
         }
-        e = send_change(u, current, change, &not_mine, err, sizeof(err));
+        e = send_change(u, current, &c, true, &not_mine, &left_out, err, sizeof(err));
         xSemaphoreGive(d->lock);
     }
     if (e != ESP_OK) {
         kb_unit_set_error(unit, "%s", err);
+        return e;
+    }
+    // A target kept for another mode isn't the present one either.
+    const bool later = (left_out & KB_CHG_MODE) || c.setpoint_mode != change->setpoint_mode;
+    kb_unit_left_out(unit, left_out | (later ? KB_CHG_SETPOINT : 0));
+    if (left_out) {
+        if (left_out & KB_CHG_MODE) {
+            u->left_ms = now_ms();
+            u->left_mode = (int8_t)c.mode;
+        }
+        ESP_LOGI(TAG, "%s: not sent:%s%s", kb_unit_id(unit),
+                 left_out & KB_CHG_MODE ? " the mode (the main zone sets it)" : "",
+                 left_out & KB_CHG_SETPOINT ? " the target (another mode's)" : "");
     }
     return e;
 }

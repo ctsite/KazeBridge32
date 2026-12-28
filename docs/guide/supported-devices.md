@@ -124,7 +124,7 @@ ECHONET Lite is Japan's standard for home appliances on the home network, made f
 
 Airzone makes controllers for other makers' air conditioners. They answer on your network, without an account or the internet, so with one of them the bridge reaches an air conditioner whose own maker offers no way in. The bridge finds them on your network, or you enter an address; both are under **Airzone**. New in 1.0.3 and built without a device: if you have one, please [report](https://github.com/ctsite/KazeBridge32/issues) how it works.
 
-- **The mode belongs to the main zone.** In a system with zones, all rooms cool or all rooms heat, and only the main zone's thermostat chooses which. The bridge keeps to that: on another room's device you turn the room on or off and set its temperature, and its page says which room sets the mode. A home app or MQTT may still offer the modes there; a change to one the system isn't in is refused.
+- **The mode belongs to the main zone.** In a system with zones, all rooms cool or all rooms heat, and only the main zone's thermostat chooses which. The bridge keeps to that: on another room's device you turn the room on or off and set its temperature, and its page leads to the room that sets the mode. A home app, a voice assistant or MQTT may still offer the modes there; choosing one the system isn't in turns the room on in the system's mode and changes nothing else. For a scene that switches the whole home, include the main zone.
 - Ventilation with heat recovery, air-to-water heat pumps and hot water are listed, but can't be added yet.
 - Other programs may use the device at the same time, Airzone's app and Home Assistant included.
 

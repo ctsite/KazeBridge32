@@ -784,9 +784,10 @@ static bool add_band(cJSON *o, const az_zone_t *z, float celsius)
 }
 
 az_plan_t az_plan(const az_zone_t *z, const az_zone_t *master, const kb_state_t *current, const kb_change_t *c,
-                  cJSON *put[2])
+                  bool without_mode, cJSON *put[2], uint32_t *left_out)
 {
     put[0] = put[1] = NULL;
+    *left_out = 0;
     const uint8_t zmode = z->mode ? z->mode : master ? master->mode : 0;
     const bool stopped = zmode == AZ_MODE_STOP;
     const bool turns_on = (c->mask & KB_CHG_POWER) && c->power;
@@ -794,12 +795,25 @@ az_plan_t az_plan(const az_zone_t *z, const az_zone_t *master, const kb_state_t 
     uint8_t send = 0;                                    // the mode to send
     static const kb_change_t off = {.mask = KB_CHG_POWER, .power = false};
     if (master != z && (c->mask & KB_CHG_MODE) && c->mode != mode && (c->mask & KB_CHG_POWER) && !c->power) {
+        *left_out = c->mask & ~(uint32_t)KB_CHG_POWER;
         c = &off; // a zone can always be turned off, whatever mode comes with it
     }
-    if ((c->mask & KB_CHG_MODE) && c->mode != mode) {
-        if (!master || master != z) {
-            return stopped ? AZ_PLAN_STOPPED : AZ_PLAN_NOT_MASTER;
+    kb_change_t rest;
+    if ((c->mask & KB_CHG_MODE) && c->mode != mode && (!master || master != z)) {
+        if (stopped) {
+            return AZ_PLAN_STOPPED;
         }
+        if (!without_mode) {
+            return AZ_PLAN_NOT_MASTER;
+        }
+        // The target came for that mode, not for the one the system is in.
+        rest = *c;
+        rest.mask &= ~(uint32_t)KB_CHG_MODE;
+        rest.setpoint_mode = c->setpoint_mode >= 0 ? c->setpoint_mode : (int8_t)c->mode;
+        *left_out = KB_CHG_MODE;
+        c = &rest;
+    }
+    if ((c->mask & KB_CHG_MODE) && c->mode != mode) {
         send = mode_from_kb(z->modes, c->mode);
         if (!send) {
             return AZ_PLAN_NO_MODE;
@@ -858,16 +872,24 @@ az_plan_t az_plan(const az_zone_t *z, const az_zone_t *master, const kb_state_t 
         cJSON_Delete(o);
     }
 
-    // The target last: it belongs to the mode the zone is in by then.
+    // The target last: it belongs to the mode the zone is in by then. One
+    // for another mode goes to that mode's own, or nowhere: 20° meant for
+    // heating must not become what the zone cools to.
     if (whole && (c->mask & KB_CHG_SETPOINT) && !isnan(c->setpoint)) {
         int of = c->setpoint_mode >= 0 ? c->setpoint_mode : mode >= 0 ? mode : current->mode;
-        o = body(z);
-        if (!o) {
+        bool other = of != mode;
+        bool own = (of == KB_MODE_COOL && !isnan(z->cool)) || (of == KB_MODE_HEAT && !isnan(z->heat)) ||
+                   (of == KB_MODE_AUTO && z->double_sp);
+        bool told = send || (zmode && !stopped); // what the zone is in is known
+        bool skip = other && !own && (told || (*left_out & KB_CHG_MODE));
+        o = skip ? NULL : body(z);
+        if (skip) {
+            *left_out |= KB_CHG_SETPOINT;
+        } else if (!o) {
             whole = false;
         } else if (of == KB_MODE_AUTO && z->double_sp) {
             whole = add_band(o, z, c->setpoint);
         } else {
-            bool other = of != mode; // the target of a mode it isn't in
             const char *key = other && of == KB_MODE_COOL && !isnan(z->cool)   ? "coolsetpoint"
                               : other && of == KB_MODE_HEAT && !isnan(z->heat) ? "heatsetpoint"
                                                                                : "setpoint";

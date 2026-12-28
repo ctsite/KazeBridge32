@@ -445,7 +445,7 @@ function controls(u) {
       stepBtn(1, 'plus', 'spUp', !can || rg && sp >= c.setpoint_max) + '</div>';
   }
   var modes = (cl ? c.modes : c.mode_names) || [];
-  if (u.mode_by) h += modeByRow(u, s);
+  if (u.mode_by != null) h += modeByRow(u, s);
   else if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', modeKey(u, x)); });
   if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on, cl && run);
   if (c.swing_v || c.swing_h) h += swingRow(c, s, !on, k === 'fan' || k === 'air_purifier');
@@ -455,10 +455,12 @@ function controls(u) {
   return card(h, 'ctl');
 }
 // A zone whose mode another one sets for the whole system: the mode, and
-// where to change it, instead of buttons the system would refuse.
+// where to change it, instead of buttons that would do nothing. It leads
+// there when that zone is on the bridge.
 function modeByRow(u, s) {
-  return '<div class="cs"><div class="fh"><span class="cap">' + T('st.mode') + '</span><b>' + (s.mode ? esc(te('mode.', modeKey(u, s.mode))) : '—') +
-    '</b></div><p class="note">' + T('modeBy', {name: u.mode_by}) + '</p></div>';
+  var h = '<span class="tx"><span class="fh"><span class="cap">' + T('st.mode') + '</span><b>' + (s.mode ? esc(te('mode.', modeKey(u, s.mode))) : '—') +
+    '</b></span><span class="note">' + (u.mode_by ? T('modeBy', {name: u.mode_by}) : T('modeByApp', {brand: u.brand})) + '</span></span>';
+  return u.mode_by_id ? '<button type="button" class="cs go" data-a="nav" data-v="#unit/' + esc(enc(u.mode_by_id)) + '">' + h + CHEV + '</button>' : '<div class="cs">' + h + '</div>';
 }
 // The swing, one chip per axis the unit has, lit while it swings; a fan's
 // or an air purifier's is its oscillation. Like the fan, it waits while

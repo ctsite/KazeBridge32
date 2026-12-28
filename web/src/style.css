@@ -322,7 +322,8 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .cs .seg button { flex: 1 1 auto; min-width: 44px; min-height: 36px; padding: 0 4px; font-size: 14px; }
 .fh { display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .fh .cap { margin: 0; }
-.cs .note { margin: 2px 0 0; }
+.cs .note { display: block; margin: 2px 0 0; }
+.cs.go { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; text-align: left; font-size: inherit; color: inherit; }
 .fh b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
 .fi { display: flex; color: var(--sub); }
 .fi.on { color: var(--accent); }

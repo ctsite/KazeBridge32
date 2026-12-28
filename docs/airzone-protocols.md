@@ -76,9 +76,10 @@ What the bridge makes of a zone:
 
 - The mode, the power, the speed and the swing go in one request, the target in a second one after it, since the target belongs to the mode the zone is in by then.
 - With two targets, a target set in Auto moves both, as far apart as they were.
-- **The mode belongs to the main zone.** It is the same for every zone of a system, and thermostats of the others don't offer it either. So another zone's page shows the mode without buttons, and which zone sets it (`mode_by`). A home app offers the modes all the same: a change to one the system isn't in is refused as a whole, also its power and target, since they were meant for that mode, and the app returns to the real state at the next poll. A zone can always be turned off, whatever mode comes with it.
-- **A scene for every room** tells all zones at once, in any order. A zone that is told another mode than the system's therefore waits 3 s and looks once more whether the main zone has got it meanwhile.
-- A system stopped in its main zone can't be turned on from another. Turned on at the main zone, it goes back to the mode it was in.
+- **The mode belongs to the main zone.** It is the same for every zone of a system, and thermostats of the others don't offer it either. So another zone's page shows the mode without buttons, and where to change it (`mode_by`). A home app offers the modes all the same. One the system isn't in is left out, and the target that came with it, which was meant for that mode; the power, the fan and the swing go out. So choosing a mode in a home app turns the room on, in the mode the system is in, and the app returns to that mode at once.
+- **A target belongs to its mode.** One for a mode the zone isn't in goes to `coolsetpoint` or `heatsetpoint` where the zone has them, and else nowhere: 20 °C meant for heating must not become what a room is cooled to. MQTT sends a mode and its target one after the other, so a target right after a mode that was left out counts as that mode's.
+- **A scene for every room** tells all zones at once, in any order. A zone that is told another mode than the system's therefore waits 3 s and looks once more whether the main zone has got it meanwhile, before it leaves the mode out. A zone told only to turn off doesn't wait, whatever mode comes with it.
+- A system stopped in its main zone can't be turned on from another: that is refused, with the reason in the log. Turned on at the main zone, it goes back to the mode it was in.
 
 The bridge never writes names, sleep timers, air quality settings, a system's configuration or `integration`, and never asks `/iaq`: a system without an air quality sensor was reported to keep that request waiting for seconds and then close the connection.
 

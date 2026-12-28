@@ -264,10 +264,16 @@ void kb_unit_set_info(kb_unit_t *unit, const char *ip, const char *mac, const ch
 void kb_unit_set_identity(kb_unit_t *unit, const char *maker, const char *product, const char *serial);
 
 // A zone whose mode another zone sets for the whole system: that one's name,
-// or "" when the unit's mode is its own. The settings page then offers no
-// modes for the unit. The name the other has on the bridge goes first, when
-// the unit with `local_id` of the same integration is there.
+// "" when nobody knows which it is, or NULL when the unit's mode is its own.
+// The settings page then offers no modes for the unit, and leads to the other
+// when the unit with `local_id` of the same integration is on the bridge,
+// whose name there goes first.
 void kb_unit_set_mode_by(kb_unit_t *unit, const char *local_id, const char *name);
+
+// From `apply`, before it returns ESP_OK: the fields (KB_CHG_*) of the change
+// that were not sent, or don't count yet, so that nobody is shown them as
+// done.
+void kb_unit_left_out(kb_unit_t *unit, uint32_t fields);
 
 // The reason for the last failure, English, e.g. "HTTP 429, retried after 2 s".
 void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...) __attribute__((format(printf, 2, 3)));

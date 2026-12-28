@@ -544,11 +544,12 @@ class Bridge:
             "firmware": None if c["integration"] == "echonet" else ["3.12.3", "1.14.48", "3.3.6"][n % 3],
             "resp_ms": 150 + n * 60, "last_error": None, "last_error_at": None,
             "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug),
-            # A zone whose mode the main zone sets.
-            "mode_by": "Living Room" if c["id"] == "airzone:020000f20002-1-2" else None,
+            # A zone whose mode the main zone sets: by_main() fills in which.
+            "zone_of": "airzone:020000f20002-1-1" if c["id"] == "airzone:020000f20002-1-2" else None,
         }
 
     def summary(self, u):
+        self.by_main(u)
         t = now()
         last = u.get("last_ok")
         s = {k: u.get(k) for k in ("id", "name", "brand", "kind", "protocol", "cloud", "supported", "reason",
@@ -560,11 +561,20 @@ class Bridge:
             s["health"] = "errors"
         return s
 
+    def by_main(self, u):
+        """The main zone of a unit whose mode is that one's to choose, if the bridge has it."""
+        main = self.unit(u["zone_of"]) if u.get("zone_of") else None
+        if main and main.get("state") and u.get("state"):
+            u["state"]["mode"] = main["state"]["mode"]
+        return main
+
     def detail(self, u):
         d = self.summary(u)
+        main = self.by_main(u)
         d.update({
             "ip": u.get("ip"), "mac": u.get("mac"), "firmware": u.get("firmware"),
-            "model": u.get("model") or "", "mode_by": u.get("mode_by"),
+            "model": u.get("model") or "", "mode_by": (main["name"] if main else "Living Room") if u.get("zone_of") else None,
+            "mode_by_id": main["id"] if main else None,
             "integration": u.get("integration"), "updated_at": int(u["last_ok"]) if u.get("last_ok") else None,
             "resp_ms": u.get("resp_ms") if u.get("health") != "offline" else None,
             "last_error": u.get("last_error"), "last_error_s": 3600 if u.get("last_error") else None,
@@ -2013,6 +2023,11 @@ class Handler(BaseHTTPRequestHandler):
         # command=ignored the unit answers but nothing changes.
         def done():
             st = u["state"]
+            main = b.by_main(u)
+            if u.get("zone_of") and d.get("mode", st["mode"]) != st["mode"]:
+                # Another zone's to choose: the rest goes through, without the target meant for it.
+                d.pop("mode")
+                d.pop("setpoint", None)
             if b.sc["command"] == "ok":
                 st.update({k: v for k, v in d.items() if k in st and k != "features"})
                 st["features"] = dict(st.get("features") or {}, **d.get("features", {}))

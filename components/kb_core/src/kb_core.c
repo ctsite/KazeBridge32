@@ -474,11 +474,21 @@ void kb_unit_set_mode_by(kb_unit_t *unit, const char *local_id, const char *name
     char id[KB_ID_LEN];
     snprintf(id, sizeof(id), "%s:%s", unit->integ->id, local_id);
     core_lock();
-    const kb_unit_t *by = name[0] ? core_find_unit(id) : NULL;
-    const char *s = by && by->info.name[0] ? by->info.name : name;
-    unit->info_changed |= strncmp(unit->info.mode_by, s, sizeof(unit->info.mode_by) - 1) != 0;
-    strlcpy(unit->info.mode_by, s, sizeof(unit->info.mode_by));
+    const kb_unit_t *by = name && name[0] ? core_find_unit(id) : NULL;
+    const char *s = by && by->info.name[0] ? by->info.name : name ? name : "";
+    const char *by_id = by ? id : "";
+    kb_unit_info_t *i = &unit->info;
+    unit->info_changed |= i->mode_shared != (name != NULL) || strncmp(i->mode_by, s, sizeof(i->mode_by) - 1) != 0 ||
+                          strcmp(i->mode_by_id, by_id) != 0;
+    i->mode_shared = name != NULL;
+    strlcpy(i->mode_by, s, sizeof(i->mode_by));
+    strlcpy(i->mode_by_id, by_id, sizeof(i->mode_by_id));
     core_unlock();
+}
+
+void kb_unit_left_out(kb_unit_t *unit, uint32_t fields)
+{
+    unit->left_out = fields;
 }
 
 void core_unit_brand(kb_unit_t *u)
@@ -737,12 +747,16 @@ static void run_command(kb_unit_t *u)
     u->error_set = false;
     core_unlock();
 
-    char what[96];
-    describe_change(&chg, what, sizeof(what));
+    u->left_out = 0;
     int64_t t0 = core_now_ms();
     esp_err_t err = u->integ->apply(u, u->drv, &cur, &chg);
     int64_t t1 = core_now_ms();
     u->last_req_end_ms = t1;
+    if (err == ESP_OK) {
+        chg.mask &= ~u->left_out;
+    }
+    char what[96];
+    describe_change(&chg, what, sizeof(what));
 
     core_lock();
     if (err == ESP_OK) {
@@ -763,7 +777,7 @@ static void run_command(kb_unit_t *u)
     core_unlock();
 
     if (err == ESP_OK) {
-        ESP_LOGI(TAG, "%s: %s", name, what);
+        ESP_LOGI(TAG, "%s: %s", name, what[0] ? what : "nothing to change");
     } else {
         ESP_LOGW(TAG, "%s: command failed (%s): %s", name, what, error);
     }

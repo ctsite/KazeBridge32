@@ -347,13 +347,14 @@ A unit summary (in `/api/status` and the `unit` event):
     "energy": true
   },
   "mode_by": null,
+  "mode_by_id": null,
   "show": {"outdoor": true},
   "cool_only": false
 }
 ```
 
 - `show`: the parts the running platform can show beside the unit, among those the unit has, and whether each is shown now: every part with HomeKit; with Matter only `outdoor`, `true` only once turned on ([homekit-matter.md](homekit-matter.md#matter)).
-- `mode_by`: the name of the zone that sets the mode for the whole system, for a zone that can't (Airzone; that word alone where the system doesn't say which zone it is); else `null`. The settings page then shows the mode without buttons, and a change to a mode the system isn't in is refused.
+- `mode_by`: the name of the zone that sets the mode for the whole system, for a zone that can't (Airzone); `""` where the system doesn't say which zone it is; `null` when the unit's mode is its own. `mode_by_id` is that zone's unit, or `null` when it isn't on the bridge. The settings page then shows the mode without buttons. A command with a mode the system isn't in is accepted, and carried out without that mode and the target that came with it.
 - `cool_only`: present only for an air conditioner of an integration that offers it (Daikin); `true` while it is marked as cooling only, and `caps.modes` then lacks `heat` and `auto`.
 
 - `ip`, `mac`, `firmware`: `null` when not known; `model` is `""` then.

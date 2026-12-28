@@ -183,8 +183,13 @@ typedef enum {
 // The requests a change takes: the mode and the switches, then the target,
 // which belongs to the mode. `put` receives up to two objects, NULL where
 // there is nothing to send; the caller frees them.
+//
+// `without_mode`: a mode that is another zone's to choose is left out, with
+// the target meant for it, and the rest goes out; else it is
+// AZ_PLAN_NOT_MASTER. `left_out` receives the KB_CHG_* fields that don't go
+// out, a target of a mode the zone isn't in among them.
 az_plan_t az_plan(const az_zone_t *z, const az_zone_t *master, const kb_state_t *current, const kb_change_t *c,
-                  cJSON *put[2]);
+                  bool without_mode, cJSON *put[2], uint32_t *left_out);
 
 // Bring a reading up to a request the device has confirmed: the next change
 // is compared with it, and may come before the next reading.

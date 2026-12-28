@@ -138,7 +138,10 @@ A.back = function () {
   var b = S.chg && S.scr === 'wifi' ? '#net' : S.scr === 'setpw' && location.hash ? location.hash : BACK[S.scr];
   if (b === 'choose' && onePlat()) b = 'name';
   if (!b) return;
-  if (b.charAt(0) === '#') up(b);
+  var st = history.state;
+  // One device's page can lead to another's: back to the first.
+  if (S.scr === 'unit' && st && /^#unit\//.test(st.from)) history.back();
+  else if (b.charAt(0) === '#') up(b);
   else if (b === 'pw' && !S.secure) go('wifi');
   else go(b);
 };

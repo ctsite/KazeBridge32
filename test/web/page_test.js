@@ -468,10 +468,14 @@ function products() {
   ok(h.includes(p.T('ck.id')) && !h.includes(p.T('ck.mac')), 'a unit without a MAC address has its device ID there');
   [p, h] = draw(Object.assign({}, ac, {mac: '02:00:00:00:00:01'}));
   ok(h.includes('02:00:00:00:00:01') && !h.includes(p.T('ck.id')), 'and one with it has that alone');
-  ok(/data-a="mode"/.test(h) && !h.includes('for the whole system'), 'a unit with a mode of its own offers its modes');
-  [p, h] = draw(Object.assign({}, ac, {mode_by: 'Living <Room>'}));
-  ok(!/data-a="mode"/.test(h) && h.includes('<b>Cool</b>') && h.includes('Living &#60;Room&#62; sets the mode for the whole system.'),
+  ok(/data-a="mode"/.test(h) && !h.includes('whole system'), 'a unit with a mode of its own offers its modes');
+  [p, h] = draw(Object.assign({}, ac, {mode_by: 'Living <Room>', mode_by_id: null}));
+  ok(!/data-a="mode"/.test(h) && h.includes('<b>Cool</b>') && h.includes('Change it in Living &#60;Room&#62;.') && !h.includes('data-v="#unit/'),
     'a zone whose mode another one sets shows the mode and where to change it, without buttons');
+  [p, h] = draw(Object.assign({}, ac, {mode_by: '', mode_by_id: null}));
+  ok(!/data-a="mode"/.test(h) && h.includes('on the ' + ac.brand + ' thermostat or in its app'), 'and where nobody knows which zone that is, says so');
+  [p, h] = draw(Object.assign({}, ac, {mode_by: 'Living Room', mode_by_id: 'airzone:020000f20002-1-1'}));
+  ok(/<button[^>]*data-a="nav" data-v="#unit\/airzone(:|%3A)020000f20002-1-1"/.test(h) && !/data-a="mode"/.test(h), 'and leads to the zone that sets it when the bridge has it');
   ok(/data-a="power"/.test(h) && !/data-a="step"[^>]*disabled/.test(h), 'its power and target stay its own');
   [p, h] = draw(ac, true);
   ok(h.includes(p.T('unitsHd')) && h.includes('DSIOT'), 'and is listed as one, by its protocol');
@@ -847,6 +851,12 @@ function backs() {
   go('#info');
   p.A.back();
   ok(p.location.hash === '#settings', 'and so does one opened from another tab');
+  p.calls.length = 0;
+  p.history.state = {from: '#unit/airzone%3A2'};
+  go('#unit/airzone%3A1');
+  p.A.back();
+  ok(p.calls.some((c) => c[0] === 'back') && !p.calls.some((c) => c[0] === 'replace'), 'a device opened from another one goes back to that one');
+  p.history.state = {from: '#status'};
   p.location.hash = '';
   p.A.nav('#unit/daikin%3A1');
   p.heard.hashchange();
