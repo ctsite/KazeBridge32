@@ -151,8 +151,8 @@ static const kb_integration_t *listed_by(const kb_candidate_t *c)
     for (int i = 0; i < g_core.n_units; i++) {
         const kb_unit_t *u = g_core.units[i];
         const kb_unit_info_t *f = &u->info;
-        if (!u->integ) {
-            continue;
+        if (!u->integ || u->integ == in) {
+            continue; // of one integration, two at one address are two parts of a device
         }
         kb_listing_t other = {.mac = f->mac, .ip = f->ip, .yields = u->integ->yields, .cloud = f->cloud,
                               .works = f->supported && !f->unsupported[0] &&
@@ -163,7 +163,7 @@ static const kb_integration_t *listed_by(const kb_candidate_t *c)
     }
     for (int i = 0; i < d.n; i++) {
         const kb_integration_t *by = integration_of(d.items[i].id);
-        if (!by) {
+        if (!by || by == in) {
             continue;
         }
         kb_listing_t other = candidate_listing(&d.items[i], by);
