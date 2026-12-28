@@ -51,7 +51,7 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
 | Question | From | A report tells |
 |---|---|---|
 | 1 | 1.0.0 | Versions, boards, devices by brand and kind, restarts and crashes |
-| 2 | 1.0.3 | Also each device's model, and how the bridge reaches it |
+| 2 | 1.0.3 and its betas | Also each device's model, and how the bridge reaches it |
 
 - **An answer counts for its own question only.** After an update that brings a new one, the choice is open again after a yes and after a no: the question opens by itself once more, the same as for anybody else, and the card on Status keeps it. The [privacy page](https://kazebridge32.ctsite.cc/privacy/) and the release notes tell what is new. Nothing is sent meanwhile.
 - **Yes again** goes on with the bridge's number, so that it still counts as one bridge. What was counted while the question was open is cleared. **No** deletes the number, like turning sharing off.

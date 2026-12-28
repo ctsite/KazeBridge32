@@ -25,10 +25,10 @@
     "foot_issues": "Report a problem",
     "foot_roadmap": "Roadmap",
     "foot_license": "Licence",
-    "tm": "KazeBridge32 is an independent project. It is only an implementation of the Matter protocol, and neither its HomeKit nor its Matter support has been certified. It is not affiliated with or endorsed by Apple, Google, Amazon, the Connectivity Standards Alliance, Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric or the ECHONET Consortium. Matter is developed by the Connectivity Standards Alliance™. This brand, related logos, and marks are trademarks of the Alliance, all rights reserved. Apple Home, HomeKit and Siri are trademarks of Apple Inc. Google Home is a trademark of Google LLC. Alexa is a trademark of Amazon.com, Inc. or its affiliates. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Onecta, SkyportHome, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
+    "tm": "KazeBridge32 is an independent project. It is only an implementation of the Matter protocol, and neither its HomeKit nor its Matter support has been certified. It is not affiliated with or endorsed by Apple, Google, Amazon, the Connectivity Standards Alliance, Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric, Airzone or the ECHONET Consortium. Matter is developed by the Connectivity Standards Alliance™. This brand, related logos, and marks are trademarks of the Alliance, all rights reserved. Apple Home, HomeKit and Siri are trademarks of Apple Inc. Google Home is a trademark of Google LLC. Alexa is a trademark of Amazon.com, Inc. or its affiliates. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Onecta, SkyportHome, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite, Airzone, Aidoo and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
 
     "home_title": "KazeBridge32 | ESP32 AC bridge for HomeKit or Matter",
-    "home_desc": "Add HomeKit or Matter to compatible Daikin, Mitsubishi, Panasonic and Hitachi ACs and Dyson fans with one low-cost ESP32. Keep the official app.",
+    "home_desc": "Add HomeKit or Matter to compatible Daikin, Mitsubishi, Panasonic and Hitachi ACs, Airzone systems and Dyson fans with one ESP32. Keep the official app.",
     "h1": "Add HomeKit or Matter to your existing AC",
     "lede": "One low-cost ESP32 board connects your compatible Wi-Fi air conditioners from Daikin, Panasonic, Hitachi, Mitsubishi and other brands to your smart home app, along with some of their dehumidifiers, air purifiers and fans. Nothing on the AC changes: the official app and remote keep working, and your smart home app sees what they change. There’s no Homebridge server to run.",
     "cta_install": "Open installer",
@@ -136,6 +136,7 @@
       ["Mitsubishi Heavy Industries", "A separate company from Mitsubishi Electric, which is listed below. With the WF-RAC adapter, the bridge sends commands once its clock is set from the internet. Thanks to Sunicer for helping test both."],
       ["Dyson", "Hot+Cool heaters show as air conditioners in Apple Home and Matter, with heating and Dyson’s Cool (fan only) as their modes. The units keep working when Dyson’s servers don’t. Up to four units per bridge. Accounts from mainland China aren’t supported."],
       ["Mitsubishi Electric", "A separate company from Mitsubishi Heavy Industries, which is listed above. The Comfort and kumo cloud apps are supported from version 0.8.0. Support for this brand is new: if you have one of these units, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."],
+      ["Airzone", "Airzone makes controllers for other makers’ air conditioners. If the maker of yours isn’t on this page, an Aidoo Pro for it may be the way in. Needs a board with PSRAM. Support starts with version 1.0.3: if you have one of these, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."],
       ["ECHONET Lite (Japan)", "Air conditioners sold in Japan that speak ECHONET Lite, the country’s standard for home appliances on the home network. The bridge finds and controls them there, with no account and no internet connection. Panasonic’s Eolia is the first target; units of other makers that speak the standard, such as Sharp, Toshiba, Fujitsu General and Corona, should work the same way. Some need HEMS or ECHONET Lite turned on first, in the maker’s app or with the remote control. Needs a board with PSRAM. Support for these starts with version 0.9.0: if you have one, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."]
     ],
     "apps_h3": "Which app do you use today?",
@@ -181,9 +182,14 @@
         ["MELCloud, MELView", "Europe, Australia, New Zealand", "On your network", "Air conditioners with the MAC-567IF-E, MAC-577IF(2)-E, MAC-587IF-E, MAC-568IF-E, MAC-578IF-E or MAC-588IF-E Wi-Fi interface, controlled on your network with no account. Search can’t find these interfaces, so add each under Enter IP Address.", "https://apps.apple.com/gb/app/id667989366"],
         ["Comfort (earlier kumo cloud)", "United States", "Cloud account", "Air conditioners with the kumo cloud Wi-Fi adapter. On the bridge, sign in under Mitsubishi Electric US/Canada with this app’s email address and password, and choose the United States. These units go through Mitsubishi’s cloud. Accounts from before the Comfort app often still give the adapter’s password: for such a unit, also enter the adapter’s IP address under Enter IP Address, and the bridge controls it on your network, with the cloud as the fallback.", "https://apps.apple.com/us/app/id998509713"],
         ["kumo cloud Canada", "Canada", "Cloud account", "Air conditioners with the same adapter. Sign in the same way and choose Canada: the bridge lists the account’s units and reaches them through the cloud. To control one on your network instead, also enter its adapter’s IP address under Enter IP Address. That works when the account gives the adapter’s password, and the cloud then stays as the fallback.", "https://apps.apple.com/ca/app/id6738711428"]
+      ]],
+      ["Airzone", [
+        ["Airzone Cloud with an Aidoo Pro", "Europe, North America and other regions", "On your network", "Airzone’s Aidoo Pro is a Wi-Fi controller wired to an air conditioner of another make; there are versions for most makes, Fujitsu, Hitachi and LG among them. The bridge reaches it on your network the same way whatever air conditioner is behind it, with no account. It stays where it is, and this app keeps working. The search should find it; if it doesn’t, add it under Enter IP Address.", "https://apps.apple.com/app/id968067256"],
+        ["Airzone Cloud with a zone system", "Europe, North America and other regions", "On your network", "Ducted air conditioning that Airzone divides by room (Flexa, Easyzone and others), with Airzone’s web server. Each room becomes a device of its own, to turn on and off and set a temperature for. The whole system shares one mode, cooling or heating: you change it on the main zone’s device, and the other rooms follow. Heat recovery ventilation, air-to-water heat pumps and hot water are listed but can’t be added.", ""],
+        ["Airzone Cloud or Airzone Aidoo with an Aidoo Wi-Fi", "Europe, North America and other regions", "Not supported", "The Aidoo without “Pro” in its name talks only to Airzone’s cloud and has no interface on your network.", ""]
       ]]
     ],
-    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW (Panasonic Smart App)", "aircloud-home": "雲端智慧控 (airCloud Home)", "hotai-smart-home": "和泰智慧家 (HOTAI Smart Home)", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調 (Mitsubishi Electric Taiwan)", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ (Eolia)", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada"},
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW (Panasonic Smart App)", "aircloud-home": "雲端智慧控 (airCloud Home)", "hotai-smart-home": "和泰智慧家 (HOTAI Smart Home)", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調 (Mitsubishi Electric Taiwan)", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ (Eolia)", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud"},
 
     "steps_h2": "Set up in four steps",
     "steps_p": "No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome, Edge or Firefox.",
@@ -210,7 +216,7 @@
     "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in. A brand account takes any email and password, and any six digits as Dyson’s code.",
     "demo_reset": "Start over",
     "demo_frame": "Demo of the KazeBridge32 settings page",
-    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway", "Family Room", "Sunroom", "Loft", "Den", "Playroom", "Basement", "Attic", "Home Gym"],
+    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway", "Family Room", "Sunroom", "Loft", "Den", "Playroom", "Basement", "Attic", "Home Gym", "Lounge", "Nursery"],
     "demo_modes": [["Continuous", "Auto", "Laundry"], ["Auto", "Turbo", "Sleep"], ["Normal", "Natural", "Sleep"]],
     "demo_ssid": "Home Wi-Fi",
 
@@ -241,6 +247,7 @@
       ["Dyson protocols", "docs/dyson-protocols.md", "Signing in with an emailed code, and the units’ own MQTT on your network"],
       ["Mitsubishi Electric protocols", "docs/mitsubishi-electric-protocols.md", "The Taiwanese app’s cloud, the Wi-Fi interfaces on your network, and MELCloud Home"],
       ["Comfort and kumo cloud protocols", "docs/mitsubishi-comfort-protocols.md", "Mitsubishi Electric’s clouds of the United States and Canada, and the adapter on your network"],
+      ["Airzone Local API", "docs/airzone-protocols.md", "Aidoo Pro controllers and zone systems on your network, and why only the main zone sets the mode"],
       ["Architecture", "docs/architecture.md", "Components, memory and settings across versions"],
       ["Roadmap", "docs/roadmap.md", "Decisions, milestones and open questions"]
     ],
@@ -264,7 +271,7 @@
     "hw_btn": "Which board should I buy?",
     "hw_lede": "What the bridge can do depends on the board’s memory.",
     "hw_rows": [
-      ["ESP32-S3 N16R8 or N8R8", "**Recommended.** Everything: Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries, ECHONET Lite, Dyson and Mitsubishi Electric, Apple Home or Matter, and MQTT with TLS."],
+      ["ESP32-S3 N16R8 or N8R8", "**Recommended.** Everything: Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries, ECHONET Lite, Dyson, Mitsubishi Electric and Airzone, Apple Home or Matter, and MQTT with TLS."],
       ["Classic ESP32 WROVER with 8 MB of flash or more", "Everything, as above."],
       ["Boards without PSRAM the bridge can use: classic ESP32 WROOM, ESP32-C6, and ESP32-S3 with R2 (2 MB)", "Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS."],
       ["Classic ESP32 with 4 MB of flash", "Reduced, and Apple Home only."]
@@ -353,7 +360,7 @@
     "pv_title": "Privacy: what the bridge and this site send | KazeBridge32",
     "pv_desc": "What a KazeBridge32 bridge and this website send, to whom, and how to stop it. Neither sends statistics unless you agree.",
     "pv_h1": "Privacy",
-    "pv_date": "Last changed on 28 December 2026, for version 1.0.3-beta.1.",
+    "pv_date": "Last changed on 28 December 2026, for version 1.0.3.",
     "pv_lead": "KazeBridge32 is a small board in your home, and this website. This page says what each of them sends, to whom, and how to stop it. Neither sends anything for statistics unless you say yes.",
     "pv_bridge_h": "The bridge",
     "pv_bridge": [
@@ -363,24 +370,24 @@
     ],
     "pv_stats_h": "Usage statistics, only if you agree",
     "pv_stats": [
-      "From version 1.0.0 on, its beta versions included, the settings page asks whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again, unless its reports tell more than you were asked about. Version 1.0.3-beta.1 is such a case: its reports also contain the models of your devices and how the bridge reaches them. So it asks everybody once more, whatever they answered before, and sends nothing until you choose Share. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
+      "From version 1.0.0 on, its beta versions included, the settings page asks whether the bridge may share usage statistics. Until you choose Share, nothing is sent. The answer stays on the bridge, so an update or another build of the firmware doesn’t ask again, unless its reports tell more than you were asked about. Version 1.0.3, its beta versions included, is such a case: its reports also contain the models of your devices and how the bridge reaches them. So it asks everybody once more, whatever they answered before, and sends nothing until you choose Share. Your yes covers reports to this project only: a version that sends them somewhere else sends nothing until you turn sharing on there. A version you built yourself asks in the same way, unless it was built without this feature.",
       "The numbers are for making the project more stable and for knowing which brands and models to work on: they show which versions, boards and devices are in use, and where bridges restart or crash. A report contains:"
     ],
     "pv_stats_list": [
       "the firmware version, whether it is a stable or a beta version, whether it is an official one or one you built yourself, and the update channel;",
       "the build and chip of the board, whether the bridge is full or reduced, and whether it has PSRAM;",
       "HomeKit or Matter, whether a controller is paired, and whether MQTT is on;",
-      "how many devices the bridge controls, counted by brand, by kind of device and, from version 1.0.3-beta.1 on, by model and by how the bridge reaches them (such as DSIOT or Comfort Cloud); and how many of them are reached through a cloud service;",
+      "how many devices the bridge controls, counted by brand, by kind of device and, from version 1.0.3 on (its beta versions included), by model and by how the bridge reaches them (such as DSIOT or Comfort Cloud); and how many of them are reached through a cloud service;",
       "how many hours the bridge has been running; how often it restarted since the last report (at first, since you agreed) and why: power, a restart somebody asked for, an update that was rolled back, low voltage, a crash, a hang or something else; how many hours it had run before the last crash, and where in the firmware that was (program addresses, the same on every bridge with that version; a version you built yourself leaves them out);",
       "whether it is the first report, a daily one or the one after an update, and then which version the bridge was updated from;",
       "a random ID, made on the bridge when you agree and the same in every report until you turn sharing off; choosing Share when asked again keeps it. It is used for nothing else."
     ],
     "pv_stats_more": [
-      "It never contains the bridge’s log, its name or ID, MAC or IP addresses, your Wi-Fi name, the names or serial numbers of your devices, account names, or anything you typed. Versions before 1.0.3-beta.1 don’t send models either.",
+      "It never contains the bridge’s log, its name or ID, MAC or IP addresses, your Wi-Fi name, the names or serial numbers of your devices, account names, or anything you typed. Versions before 1.0.3 and its beta versions don’t send models either.",
       "**Where it goes.** Shortly after you choose Share, then about once a day and once after an update, the bridge sends the report to a small relay on kazebridge32.ctsite.cc, run on Cloudflare. Cloudflare sees the IP address the request comes from, as for any request to this site. The relay keeps no log and stores nothing. It adds the country the request came from and passes the report to Google Analytics, a service of Google. Your IP address is not passed on. No advertising features are used.",
       "**How long.** Google Analytics keeps reports that carry an ID for 14 months. After that only totals remain.",
       "**Turning it off.** On Bridge Information, turn off Share Usage Statistics. The bridge deletes its ID and sends nothing more. Erase All Settings does the same. What Is Sent, on the same page, shows the whole report.",
-      "**Removing earlier reports.** Before you turn sharing off, or choose Don’t Share when version 1.0.3-beta.1 asks again, copy the ID from What Is Sent and send it in [an issue on GitHub]({issues}). The reports with that ID will be deleted. Issues are public: the ID will stand beside your GitHub name, and it tells readers nothing.",
+      "**Removing earlier reports.** Before you turn sharing off, or choose Don’t Share when version 1.0.3 asks again, copy the ID from What Is Sent and send it in [an issue on GitHub]({issues}). The reports with that ID will be deleted. Issues are public: the ID will stand beside your GitHub name, and it tells readers nothing.",
       "[How Google uses information from sites and apps that use its services]({google})"
     ],
     "pv_site_h": "This website",
@@ -421,7 +428,7 @@
     "foot_issues": "回報問題",
     "foot_roadmap": "開發藍圖",
     "foot_license": "授權條款",
-    "tm": "KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。",
+    "tm": "KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、Airzone、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Airzone、Aidoo 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。",
 
     "home_title": "KazeBridge32｜用 ESP32 將冷氣接入 HomeKit 或 Matter",
     "home_desc": "用一片平價 ESP32 為相容的大金、三菱電機、三菱重工、Panasonic 和日立冷氣，以及 Dyson 風扇加上 HomeKit 或 Matter，和泰（HOTAI）除濕機也能加入 HomeKit。保留原廠韌體、App 和遙控器。",
@@ -532,6 +539,7 @@
       ["三菱重工", "和三菱電機是不同的公司，三菱電機列在下方。裝 WF-RAC 模組的冷氣，要等橋接器從網際網路校時後才會送出指令。感謝 Sunicer 協助測試這兩種。"],
       ["Dyson", "冷暖風扇在 Apple「家庭」和 Matter 裡顯示為冷氣，模式是暖氣和 Dyson 的涼風（只送風）。Dyson 的伺服器停擺時照樣能控制。每台橋接器最多 4 台。不支援中國大陸的帳號。"],
       ["三菱電機", "和三菱重工是不同的公司，三菱重工列在上方。Comfort 和 kumo cloud App 從 0.8.0 版開始支援。這個品牌是新加入的支援，如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"],
+      ["Airzone", "Airzone 製造的是給其他品牌冷氣用的控制器。如果這一頁沒有你家冷氣的品牌，裝上對應的 Aidoo Pro 也許就能接入。需要有 PSRAM 的開發板。這部分從 1.0.3 版開始支援；如果你有這些裝置，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"],
       ["ECHONET Lite（日本）", "在日本販售、支援 ECHONET Lite 的冷氣。ECHONET Lite 是日本的家電區網標準，橋接器會在區網裡找到並直接控制它們，不需要帳號，也不需要連上網際網路。首先以 Panasonic 的 Eolia 為對象；夏普、東芝、富士通將軍、CORONA 等其他品牌的冷氣，只要支援這個標準，應該也能用同樣的方式控制。有些機種要先在原廠 App 或用遙控器開啟 HEMS 或 ECHONET Lite。需要有 PSRAM 的開發板。這部分從 0.9.0 版開始支援；如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"]
     ],
     "apps_h3": "你現在用哪個 App？",
@@ -577,9 +585,14 @@
         ["MELCloud、MELView", "歐洲、澳洲、紐西蘭", "區網直連", "裝 MAC-567IF-E、MAC-577IF(2)-E、MAC-587IF-E、MAC-568IF-E、MAC-578IF-E 或 MAC-588IF-E Wi-Fi 介面的冷氣，在區網裡直接控制，不需要帳號。搜尋找不到這種介面，所以要用「輸入 IP 位址」逐台加入。", "https://apps.apple.com/gb/app/id667989366"],
         ["Comfort（原 kumo cloud）", "美國", "雲端帳號", "搭配 kumo cloud Wi-Fi 介面的冷氣。在橋接器上選 Mitsubishi Electric US/Canada，用這個 App 的電子郵件和密碼登入，國家選美國。這些冷氣經由三菱的雲端控制。Comfort App 推出前就建立的帳號，通常還拿得到介面的密碼：這時再用「輸入 IP 位址」加入該台的介面，橋接器就改在區網裡控制，只有介面沒有回應時才經由雲端。", "https://apps.apple.com/us/app/id998509713"],
         ["kumo cloud Canada", "加拿大", "雲端帳號", "搭配同一種介面的冷氣。登入方式相同，國家選加拿大：橋接器會列出帳號裡的冷氣，並經由雲端控制。想改在區網裡控制，再用「輸入 IP 位址」加入該台的介面；帳號有提供介面的密碼時才能這樣做，之後只有介面沒有回應時才經由雲端。", "https://apps.apple.com/ca/app/id6738711428"]
+      ]],
+      ["Airzone", [
+        ["搭配 Aidoo Pro 的 Airzone Cloud", "歐洲、北美和其他地區", "區網直連", "Airzone 的 Aidoo Pro 是接在其他品牌冷氣上的 Wi-Fi 控制器，大多數品牌都有對應的版本，包括富士通、日立和 LG。不論後面接的是哪一牌冷氣，橋接器都用同樣的方式在區網裡控制它，不需要帳號。Aidoo Pro 留在原位，這個 App 也照常能用。搜尋應該就能找到；找不到的話，用「輸入 IP 位址」加入。", "https://apps.apple.com/tw/app/id968067256"],
+        ["搭配分區系統的 Airzone Cloud", "歐洲、北美和其他地區", "區網直連", "由 Airzone 依房間分區送風的吊隱式空調（Flexa、Easyzone 等），並裝有 Airzone 的網路伺服器。每個房間都是一台獨立的裝置，可以各自開關和設定溫度。整個系統共用一個模式（冷氣或暖氣），要在主分區的那台裝置上切換，其他房間會跟著變。全熱交換器、熱泵（空氣對水）和熱水設備會列出，但無法加入。", ""],
+        ["搭配 Aidoo Wi-Fi 的 Airzone Cloud 或 Airzone Aidoo", "歐洲、北美和其他地區", "不支援", "名稱裡沒有「Pro」的 Aidoo 只和 Airzone 的雲端連線，沒有區網介面。", ""]
       ]]
     ],
-    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ（Eolia）", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada"},
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ（Eolia）", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud"},
 
     "steps_h2": "四個步驟就設定好",
     "steps_p": "不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome、Edge 或 Firefox 的電腦。",
@@ -606,7 +619,7 @@
     "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。登入廠牌帳號時，電子郵件和密碼可以隨意填，Dyson 的驗證碼輸入任意六位數字即可。",
     "demo_reset": "重新開始",
     "demo_frame": "KazeBridge32 設定頁示範",
-    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊", "起居室", "日光室", "閣樓", "起居間", "遊戲室", "地下室", "頂樓", "健身房"],
+    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊", "起居室", "日光室", "閣樓", "起居間", "遊戲室", "地下室", "頂樓", "健身房", "視聽室", "嬰兒房"],
     "demo_modes": [["連續除濕", "自動除濕", "衣物乾燥"], ["自動", "急速", "睡眠"], ["一般", "自然風", "睡眠風"]],
     "demo_ssid": "我家的 Wi-Fi",
 
@@ -637,6 +650,7 @@
       ["Dyson 通訊協定", "docs/dyson-protocols.md", "以電子郵件驗證碼登入帳號，以及裝置在區網裡的 MQTT"],
       ["三菱電機通訊協定", "docs/mitsubishi-electric-protocols.md", "台灣 App 的雲端、區網裡的 Wi-Fi 介面，以及 MELCloud Home"],
       ["Comfort 與 kumo cloud 通訊協定", "docs/mitsubishi-comfort-protocols.md", "三菱電機在美國和加拿大的雲端，以及區網裡的 Wi-Fi 介面"],
+      ["Airzone 區網介面", "docs/airzone-protocols.md", "區網裡的 Aidoo Pro 控制器和分區系統，以及為什麼只有主分區能改模式"],
       ["架構", "docs/architecture.md", "元件、記憶體，以及跨版本保留設定"],
       ["開發藍圖", "docs/roadmap.md", "已做的決定、里程碑與待解問題"]
     ],
@@ -660,7 +674,7 @@
     "hw_btn": "該買哪種開發板？",
     "hw_lede": "橋接器能做什麼，取決於開發板的記憶體。",
     "hw_rows": [
-      ["ESP32-S3 N16R8 或 N8R8", "**建議。**全部功能：大金、Panasonic、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機，Apple「家庭」或 Matter，加密的 MQTT。"],
+      ["ESP32-S3 N16R8 或 N8R8", "**建議。**全部功能：大金、Panasonic、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Airzone，Apple「家庭」或 Matter，加密的 MQTT。"],
       ["傳統 ESP32 WROVER，快閃記憶體 8 MB 以上", "全部功能，同上。"],
       ["沒有可用 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6，以及 R2（2 MB）的 ESP32-S3", "精簡版：只支援使用 DSIOT 網路卡（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。"],
       ["只有 4 MB 快閃記憶體的傳統 ESP32", "精簡版，而且只能用 Apple「家庭」。"]
@@ -749,7 +763,7 @@
     "pv_title": "隱私權：橋接器和網站送出什麼｜KazeBridge32",
     "pv_desc": "KazeBridge32 橋接器和這個網站各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會送出統計。",
     "pv_h1": "隱私權",
-    "pv_date": "最後修改：2026 年 12 月 28 日，配合 1.0.3-beta.1 版。",
+    "pv_date": "最後修改：2026 年 12 月 28 日，配合 1.0.3 版。",
     "pv_lead": "KazeBridge32 是放在你家裡的一塊小板子，加上這個網站。這一頁說明兩者各會送出什麼、送給誰，以及怎麼停止。沒有你的同意，兩者都不會為了統計送出任何東西。",
     "pv_bridge_h": "橋接器",
     "pv_bridge": [
@@ -759,24 +773,24 @@
     ],
     "pv_stats_h": "使用統計：你同意才送",
     "pv_stats": [
-      "從 1.0.0 版起（包含它的測試版），設定頁會問你，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問，除非報告的內容比當時問你的還多。1.0.3-beta.1 版就是這樣：報告多了裝置的型號，以及橋接器和裝置的連線方式。所以不論之前怎麼回答，這一版都會再問每個人一次；在你選「分享」之前，什麼都不會送。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
+      "從 1.0.0 版起（包含它的測試版），設定頁會問你，要不要讓橋接器分享使用統計。在你選「分享」之前，什麼都不會送。你的回答存在橋接器上，更新或換成別的韌體都不會再問，除非報告的內容比當時問你的還多。1.0.3 版（包含它的測試版）就是這樣：報告多了裝置的型號，以及橋接器和裝置的連線方式。所以不論之前怎麼回答，這一版都會再問每個人一次；在你選「分享」之前，什麼都不會送。你同意的只有送到本專案：如果換上的版本會把報告送到別的地方，它什麼都不會送，除非你在那裡另外開啟分享。自己編譯的版本也會照樣詢問，除非編譯時拿掉了這項功能。",
       "這些數字用來讓專案更穩定，也用來了解該優先處理哪些廠牌和型號：看得出大家使用哪些版本、開發板和裝置，以及橋接器在哪些組合上重新開機或當機。一份報告的內容："
     ],
     "pv_stats_list": [
       "韌體版本、是穩定版還是測試版、是官方版本還是自己編譯的版本，以及更新通道；",
       "韌體是給哪種開發板和晶片的版本、橋接器是完整版還是精簡版、有沒有 PSRAM；",
       "用 HomeKit 還是 Matter、有沒有配對控制器、MQTT 有沒有開；",
-      "橋接器控制幾台裝置，依廠牌和裝置種類計數，從 1.0.3-beta.1 版起也依型號和連線方式（例如 DSIOT 或 Comfort Cloud）計數；以及其中幾台透過雲端服務連線；",
+      "橋接器控制幾台裝置，依廠牌和裝置種類計數，從 1.0.3 版起（包含它的測試版）也依型號和連線方式（例如 DSIOT 或 Comfort Cloud）計數；以及其中幾台透過雲端服務連線；",
       "橋接器已經運作幾小時；上次報告之後（第一次則是你同意之後）重新開機了幾次，以及原因：接上電源、有人要求的重新開機、退回更新、電壓不足、當機、停止回應或其他原因；最近一次當機之前運作了幾小時，以及當機發生在韌體的哪個位置（程式裡的位址，同一版韌體都一樣；自己編譯的版本不送這一項）；",
       "這是第一份、每天的，還是更新後的報告；更新後的報告會寫是從哪個版本更新來的；",
       "一組隨機編號，在你同意時由橋接器產生，關閉分享之前每份報告都帶同一組；再次詢問時選「分享」也會沿用。不用在別的地方。"
     ],
     "pv_stats_more": [
-      "報告裡絕對沒有：橋接器的紀錄、名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱或序號、帳號名稱，或任何你輸入的內容。1.0.3-beta.1 之前的版本也不送型號。",
+      "報告裡絕對沒有：橋接器的紀錄、名稱或 ID、MAC 或 IP 位址、Wi-Fi 名稱、裝置的名稱或序號、帳號名稱，或任何你輸入的內容。1.0.3 和它的測試版之前的版本也不送型號。",
       "**送到哪裡。**選了「分享」後不久送第一次，之後大約每天一次，更新後另外一次。橋接器把報告送到 kazebridge32.ctsite.cc 上的一個小型轉送程式，它在 Cloudflare 上執行。Cloudflare 會看到請求來自哪個 IP 位址，和這個網站的任何請求一樣。轉送程式不留紀錄，也不儲存任何東西；它加上請求來自哪個國家，再把報告轉給 Google 的服務 Google Analytics。你的 IP 位址不會轉給 Google。沒有使用任何廣告功能。",
       "**保留多久。**帶有編號的報告，Google Analytics 保留 14 個月，之後只剩彙總的數字。",
       "**怎麼關閉。**在「橋接器資訊」關掉「分享使用統計」。橋接器會刪除它的編號，之後不再送出任何東西。「清除所有設定」也有同樣的效果。同一頁的「送出的內容」會顯示完整的報告。",
-      "**刪除已送出的報告。**關閉分享之前，或在 1.0.3-beta.1 版再次詢問時選「不分享」之前，先從「送出的內容」複製編號，[到 GitHub 開一個 issue]({issues}) 並附上它，帶有那組編號的報告就會被刪除。issue 是公開的：編號會和你的 GitHub 名稱一起出現，但別人無法從它得知任何事。",
+      "**刪除已送出的報告。**關閉分享之前，或在 1.0.3 版再次詢問時選「不分享」之前，先從「送出的內容」複製編號，[到 GitHub 開一個 issue]({issues}) 並附上它，帶有那組編號的報告就會被刪除。issue 是公開的：編號會和你的 GitHub 名稱一起出現，但別人無法從它得知任何事。",
       "[Google 如何使用來自採用其服務的網站和應用程式的資訊]({google})"
     ],
     "pv_site_h": "這個網站",
@@ -817,7 +831,7 @@
     "foot_issues": "問題を報告",
     "foot_roadmap": "ロードマップ",
     "foot_license": "ライセンス",
-    "tm": "KazeBridge32 は独立したプロジェクトです。Matter プロトコルを実装しただけのもので、HomeKit、Matter とも認証は受けていません。Apple、Google、Amazon、Connectivity Standards Alliance、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Matter は Connectivity Standards Alliance™ が開発したもので、このブランドと関連するロゴ、マークは同アライアンスの商標です。All rights reserved. Apple「ホーム」、HomeKit、Siri は Apple Inc. の商標です。Google Home は Google LLC の商標、Alexa は Amazon.com, Inc. またはその関連会社の商標です。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。",
+    "tm": "KazeBridge32 は独立したプロジェクトです。Matter プロトコルを実装しただけのもので、HomeKit、Matter とも認証は受けていません。Apple、Google、Amazon、Connectivity Standards Alliance、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、Airzone、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Matter は Connectivity Standards Alliance™ が開発したもので、このブランドと関連するロゴ、マークは同アライアンスの商標です。All rights reserved. Apple「ホーム」、HomeKit、Siri は Apple Inc. の商標です。Google Home は Google LLC の商標、Alexa は Amazon.com, Inc. またはその関連会社の商標です。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Airzone、Aidoo など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。",
 
     "home_title": "KazeBridge32｜ESP32 でエアコンを HomeKit や Matter に接続",
     "home_desc": "手頃な価格の ESP32 でダイキン、パナソニック（エオリア）、三菱電機、三菱重工、日立の対応機種や Dyson のファンを HomeKit や Matter に接続。純正アプリもリモコンもそのまま。",
@@ -928,6 +942,7 @@
       ["三菱重工", "三菱電機とは別の会社です（三菱電機は下にあります）。WF-RAC アダプターのエアコンに操作を送るのは、ブリッジがインターネットで時刻を合わせてからです。両方のテストに協力してくださった Sunicer さんに感謝します。"],
       ["Dyson", "Hot+Cool は Apple「ホーム」と Matter でエアコンとして表示され、モードは暖房と Dyson の Cool（送風のみ）です。Dyson のサーバーが止まっても操作できます。1 台のブリッジにつき 4 台まで。中国本土のアカウントには対応しません。"],
       ["三菱電機", "三菱重工とは別の会社です（三菱重工は上にあります）。Comfort アプリと kumo cloud アプリはバージョン 0.8.0 からの対応です。このメーカーへの対応は始まったばかりです。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"],
+      ["Airzone", "Airzone は、ほかのメーカーのエアコンに付けるコントローラーのメーカーです。お使いのエアコンのメーカーがこのページになくても、対応する Aidoo Pro を付ければ接続できるかもしれません。PSRAM のあるボードが必要です。バージョン 1.0.3 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"],
       ["ECHONET Lite（日本）", "日本の家電の標準規格 ECHONET Lite に対応したエアコン。ブリッジがネットワーク内で見つけて直接操作し、アカウントもインターネット接続も要りません。最初の対象はパナソニックのエオリアです。シャープ、東芝、富士通ゼネラル、コロナなど、この規格に対応したほかのメーカーのエアコンも、同じ方法で操作できるはずです。機種によっては、先にメーカーのアプリやリモコンで HEMS または ECHONET Lite を有効にする必要があります。PSRAM のあるボードが必要です。バージョン 0.9.0 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"]
     ],
     "apps_h3": "いま使っているアプリは？",
@@ -973,9 +988,14 @@
         ["MELCloud、MELView", "ヨーロッパ、オーストラリア、ニュージーランド", "ネットワーク内で直接", "MAC-567IF-E、MAC-577IF(2)-E、MAC-587IF-E、MAC-568IF-E、MAC-578IF-E、MAC-588IF-E の Wi-Fi インターフェースを付けたエアコン。自宅のネットワークで直接操作し、アカウントは要りません。インターフェースは検索では見つからないため、「IP アドレスを入力」から 1 台ずつ追加します。", "https://apps.apple.com/gb/app/id667989366"],
         ["Comfort（旧 kumo cloud）", "アメリカ", "クラウドのアカウント", "kumo cloud の Wi-Fi アダプターを付けたエアコン。ブリッジでは Mitsubishi Electric US/Canada を選び、このアプリのメールアドレスとパスワードでサインインして、国はアメリカを選びます。操作は三菱のクラウド経由です。Comfort アプリになる前からのアカウントでは、いまもアダプターのパスワードが得られることがよくあります。その場合は「IP アドレスを入力」でアダプターのアドレスも追加すると、自宅のネットワークで操作し、応答しないときだけクラウドを使います。", "https://apps.apple.com/us/app/id998509713"],
         ["kumo cloud Canada", "カナダ", "クラウドのアカウント", "同じアダプターを付けたエアコン。同じようにサインインして、国はカナダを選びます。アカウントのエアコンが一覧に出て、クラウド経由で操作します。自宅のネットワークで操作するには、「IP アドレスを入力」でアダプターのアドレスも追加します。アカウントからアダプターのパスワードが得られるときに使え、その後は応答しないときだけクラウドを使います。", "https://apps.apple.com/ca/app/id6738711428"]
+      ]],
+      ["Airzone", [
+        ["Aidoo Pro の Airzone Cloud", "ヨーロッパ、北米とその他の地域", "ネットワーク内で直接", "Airzone の Aidoo Pro は、ほかのメーカーのエアコンに配線して使う Wi-Fi コントローラーです。富士通、日立、LG など、ほとんどのメーカー向けの製品があります。つながっているエアコンがどのメーカーでも、ブリッジは自宅のネットワーク内で同じ方法で操作し、アカウントは要りません。Aidoo Pro はそのまま使い続け、このアプリもこれまでどおり使えます。検索で見つかるはずです。見つからないときは「IP アドレスを入力」から追加できます。", "https://apps.apple.com/jp/app/id968067256"],
+        ["ゾーンシステムの Airzone Cloud", "ヨーロッパ、北米とその他の地域", "ネットワーク内で直接", "ダクト式の空調を Airzone が部屋ごとに分けるシステム（Flexa、Easyzone など）で、Airzone の Web サーバーがあるもの。部屋ごとに 1 台の機器になり、それぞれ運転・停止と温度の設定ができます。運転モード（冷房か暖房か）はシステム全体で共通です。メインゾーンの機器で切り替え、ほかの部屋はそれに従います。全熱交換器、ヒートポンプ（空気対水）、給湯は一覧に出ますが、追加できません。", ""],
+        ["Aidoo Wi-Fi の Airzone Cloud または Airzone Aidoo", "ヨーロッパ、北米とその他の地域", "非対応", "名前に「Pro」が付かない Aidoo は Airzone のクラウドとしか通信せず、ネットワーク内で使えるインターフェースがありません。", ""]
       ]]
     ],
-    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada"},
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud"},
 
     "steps_h2": "4 ステップで設定",
     "steps_p": "開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome、Edge、Firefox のいずれかが使えるパソコンだけです。",
@@ -1002,7 +1022,7 @@
     "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。ブランドのアカウントは任意のメールアドレスとパスワードで、Dyson のコードは任意の 6 桁の数字でサインインできます。",
     "demo_reset": "最初からやり直す",
     "demo_frame": "KazeBridge32 設定ページのデモ",
-    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下", "ファミリールーム", "サンルーム", "ロフト", "書庫", "プレイルーム", "地下室", "屋根裏", "ジム"],
+    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下", "ファミリールーム", "サンルーム", "ロフト", "書庫", "プレイルーム", "地下室", "屋根裏", "ジム", "和室", "ベビールーム"],
     "demo_modes": [["連続除湿", "自動除湿", "衣類乾燥"], ["自動", "ターボ", "おやすみ"], ["標準", "リズム風", "おやすみ風"]],
     "demo_ssid": "自宅の Wi-Fi",
 
@@ -1033,6 +1053,7 @@
       ["Dyson の通信方式", "docs/dyson-protocols.md", "メールで届くコードでのサインインと、機器自身の MQTT"],
       ["三菱電機の通信方式", "docs/mitsubishi-electric-protocols.md", "台湾アプリのクラウド、ネットワーク内の Wi-Fi インターフェース、MELCloud Home"],
       ["Comfort と kumo cloud の通信方式", "docs/mitsubishi-comfort-protocols.md", "三菱電機のアメリカとカナダのクラウドと、ネットワーク内のアダプター"],
+      ["Airzone のローカル API", "docs/airzone-protocols.md", "ネットワーク内の Aidoo Pro とゾーンシステム、モードを変えられるのがメインゾーンだけの理由"],
       ["アーキテクチャ", "docs/architecture.md", "コンポーネント、メモリ、バージョンをまたぐ設定"],
       ["ロードマップ", "docs/roadmap.md", "決定事項、マイルストーン、未解決の課題"]
     ],
@@ -1056,7 +1077,7 @@
     "hw_btn": "どのボードを買えばいい？",
     "hw_lede": "ブリッジでできることは、ボードのメモリーで決まります。",
     "hw_rows": [
-      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
+      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Airzone、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
       ["旧来の ESP32 WROVER（フラッシュ 8 MB 以上）", "すべての機能（上と同じ）。"],
       ["使える PSRAM のないボード：旧来の ESP32 WROOM、ESP32-C6、R2（2 MB）の ESP32-S3", "機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。"],
       ["フラッシュ 4 MB の旧来の ESP32", "機能限定版で、Apple「ホーム」のみ。"]
@@ -1145,7 +1166,7 @@
     "pv_title": "プライバシー：ブリッジとサイトが送るもの｜KazeBridge32",
     "pv_desc": "KazeBridge32 のブリッジとこのウェブサイトが、何をどこへ送るのか、どうすれば止められるのか。同意がない限り、統計は送信されません。",
     "pv_h1": "プライバシー",
-    "pv_date": "最終更新：2026 年 12 月 28 日（バージョン 1.0.3-beta.1 向け）。",
+    "pv_date": "最終更新：2026 年 12 月 28 日（バージョン 1.0.3 向け）。",
     "pv_lead": "KazeBridge32 は、自宅に置く小さなボードと、このウェブサイトです。このページでは、それぞれが何をどこへ送るのか、どうすれば止められるのかを説明します。どちらも、同意がない限り、統計のために何かを送ることはありません。",
     "pv_bridge_h": "ブリッジ",
     "pv_bridge": [
@@ -1155,24 +1176,24 @@
     ],
     "pv_stats_h": "利用統計：同意した場合だけ",
     "pv_stats": [
-      "バージョン 1.0.0 以降（そのベータ版を含む）の設定ページは、ブリッジが利用統計を共有してよいかを尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。ただし、レポートの内容が、尋ねたときより増える場合は別です。バージョン 1.0.3-beta.1 がこれに当たり、機器の型番と、ブリッジと機器の接続方法がレポートに加わりました。そのため、前回の回答にかかわらず全員にもう一度尋ね、「共有する」を選ぶまで何も送信しません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
+      "バージョン 1.0.0 以降（そのベータ版を含む）の設定ページは、ブリッジが利用統計を共有してよいかを尋ねます。「共有する」を選ぶまで、何も送信されません。回答はブリッジに保存されるので、アップデートしても別のファームウェアに入れ替えても、もう一度尋ねることはありません。ただし、レポートの内容が、尋ねたときより増える場合は別です。バージョン 1.0.3（そのベータ版を含む）がこれに当たり、機器の型番と、ブリッジと機器の接続方法がレポートに加わりました。そのため、前回の回答にかかわらず全員にもう一度尋ね、「共有する」を選ぶまで何も送信しません。同意の対象は、このプロジェクトへの送信だけです。レポートを別の場所へ送るバージョンに入れ替えた場合は、そこであらためて共有をオンにするまで、何も送信されません。自分でビルドしたバージョンも同じように尋ねます（この機能を外してビルドした場合を除きます）。",
       "数字は、プロジェクトの安定性を高め、どのブランドや型番に優先して取り組むかを知るために使います。どのバージョン、ボード、機器が使われているか、どの組み合わせで再起動やクラッシュが起きているかが分かります。レポートの内容："
     ],
     "pv_stats_list": [
       "ファームウェアのバージョン、安定版かベータ版か、公式バージョンか自分でビルドしたものか、アップデートのチャンネル",
       "ボードのビルドとチップ、ブリッジが全機能版か機能限定版か、PSRAM の有無",
       "HomeKit か Matter か、コントローラーとペアリング済みか、MQTT がオンか",
-      "ブリッジが操作している機器の数（ブランド別・機器の種類別）と、そのうちクラウドサービス経由の台数。バージョン 1.0.3-beta.1 以降は、型番別・接続方法別（DSIOT、Comfort Cloud など）の内訳も",
+      "ブリッジが操作している機器の数（ブランド別・機器の種類別）と、そのうちクラウドサービス経由の台数。バージョン 1.0.3 以降（そのベータ版を含む）は、型番別・接続方法別（DSIOT、Comfort Cloud など）の内訳も",
       "ブリッジの稼働時間、前回のレポート以降（初回は同意してから）の再起動の回数とその理由（電源投入、操作による再起動、アップデートの取り消し、電圧低下、クラッシュ、応答停止、その他）、最後のクラッシュまでの稼働時間（稼働時間はいずれも時間単位）、そのクラッシュがファームウェアのどこで起きたか（プログラム内のアドレス。同じバージョンならどのブリッジでも同じで、自分でビルドしたバージョンでは送りません）",
       "最初のレポートか、毎日のものか、アップデート後のものか。アップデート後のものには、どのバージョンから更新したか",
       "ランダムな ID。同意したときにブリッジが作り、共有をオフにするまで毎回同じものを付けます（もう一度尋ねられて「共有する」を選んだときも引き継ぎます）。ほかの目的には使いません"
     ],
     "pv_stats_more": [
-      "次のものは決して含まれません：ブリッジのログ、名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・シリアル番号、アカウント名、入力した内容。1.0.3-beta.1 より前のバージョンは、型番も送りません。",
+      "次のものは決して含まれません：ブリッジのログ、名前や ID、MAC アドレスや IP アドレス、Wi-Fi の名前、機器の名前・シリアル番号、アカウント名、入力した内容。1.0.3 とそのベータ版より前のバージョンは、型番も送りません。",
       "**送信先。**「共有する」を選んだ直後に 1 回、その後は 1 日に 1 回ほど、およびアップデートの後に 1 回、ブリッジは kazebridge32.ctsite.cc 上の小さな中継プログラムにレポートを送ります。中継は Cloudflare 上で動いています。このサイトへのほかのリクエストと同じく、送信元の IP アドレスが Cloudflare に伝わります。中継はログを残さず、何も保存しません。送信元の国を加えて、Google のサービスである Google アナリティクスにレポートを渡します。IP アドレスは渡しません。広告機能は使っていません。",
       "**保存期間。**ID の付いたレポートは、Google アナリティクスに 14 か月間保存されます。その後は合計の数字だけが残ります。",
       "**オフにするには。**「ブリッジ情報」で「利用統計を共有」をオフにします。ブリッジは ID を削除し、それ以降は何も送信しません。「すべての設定を消去」でも同じです。同じページの「送信される内容」で、レポートのすべてを確認できます。",
-      "**送信済みのレポートを削除するには。**共有をオフにする前、またはバージョン 1.0.3-beta.1 がもう一度尋ねたときに「共有しない」を選ぶ前に、「送信される内容」から ID をコピーし、[GitHub の issue]({issues}) で知らせてください。その ID の付いたレポートを削除します。issue は公開されます。ID は GitHub の名前と並んで表示されますが、ID からは何も分かりません。",
+      "**送信済みのレポートを削除するには。**共有をオフにする前、またはバージョン 1.0.3 がもう一度尋ねたときに「共有しない」を選ぶ前に、「送信される内容」から ID をコピーし、[GitHub の issue]({issues}) で知らせてください。その ID の付いたレポートを削除します。issue は公開されます。ID は GitHub の名前と並んで表示されますが、ID からは何も分かりません。",
       "[Google のサービスを使用するサイトやアプリから収集した情報の Google による使用]({google})"
     ],
     "pv_site_h": "このウェブサイト",

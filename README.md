@@ -2,7 +2,7 @@
 
 **Add HomeKit or Matter to your existing Wi-Fi air conditioners with one low-cost ESP32.** Flash only the ESP32. You can keep using the original app and remote without opening the AC or changing its factory firmware.
 
-One board can bridge multiple [compatible devices](docs/guide/supported-devices.md) from Daikin, Panasonic, Hitachi, Mitsubishi Heavy Industries and Mitsubishi Electric, HOTAI dehumidifiers from Hotai, Daikin's distributor in Taiwan, through Exosite's cloud, and Dyson purifier fans and Hot+Cool heaters. It uses your local network whenever possible and needs no Homebridge server. Choose an [8 MB board](docs/guide/installation.md#boards) for HomeKit or Matter. The 4 MB build supports HomeKit only.
+One board can bridge multiple [compatible devices](docs/guide/supported-devices.md) from Daikin, Panasonic, Hitachi, Mitsubishi Heavy Industries and Mitsubishi Electric, air conditioners of any make with an Airzone Aidoo Pro controller, Airzone systems with zones, HOTAI dehumidifiers from Hotai, Daikin's distributor in Taiwan, through Exosite's cloud, and Dyson purifier fans and Hot+Cool heaters. It uses your local network whenever possible and needs no Homebridge server. Choose an [8 MB board](docs/guide/installation.md#boards) for HomeKit or Matter. The 4 MB build supports HomeKit only.
 
 > **Status: test releases.** Running on real hardware so far: Daikin adapters with DSIOT, Panasonic (Taiwan) and Hitachi (Taiwan) units, Mitsubishi Heavy Industries units with the WF-RAC adapter and with the AIRMON controller, a HOTAI dehumidifier through Exosite's cloud, and a Dyson purifier fan and Hot+Cool heater; Apple Home over HomeKit and over Matter; and MQTT with Home Assistant. The other Daikin adapters, Daikin Onecta, Daikin SkyportHome, Mitsubishi Electric, Panasonic Comfort Cloud, Hitachi airCloud Go, ECHONET Lite and Airzone are written but untested. Install it from the [website](https://kazebridge32.ctsite.cc/), or build and flash it as described under [Building](#building). Progress is tracked in the [roadmap](docs/roadmap.md).
 
@@ -40,7 +40,7 @@ All of these are written. DSIOT adapters, Panasonic, Hitachi, Mitsubishi Heavy I
 
 | Path | Contents |
 |---|---|
-| `main/`, `components/` | ESP-IDF firmware: a brand-neutral device core, one component per device integration (Daikin, Daikin Onecta, Daikin SkyportHome, Panasonic, Panasonic Comfort Cloud, Hitachi, Hitachi airCloud Go, Exosite, Mitsubishi Heavy Industries WF-RAC, AIRMON, Dyson, and Mitsubishi Electric in Taiwan, in the United States and Canada, and elsewhere), and one per platform or service ([architecture](docs/architecture.md)) |
+| `main/`, `components/` | ESP-IDF firmware: a brand-neutral device core, one component per device integration (Daikin, Daikin Onecta, Daikin SkyportHome, Panasonic, Panasonic Comfort Cloud, Hitachi, Hitachi airCloud Go, Exosite, Mitsubishi Heavy Industries WF-RAC, AIRMON, Dyson, ECHONET Lite, Airzone, and Mitsubishi Electric in Taiwan, in the United States and Canada, and elsewhere), and one per platform or service ([architecture](docs/architecture.md)) |
 | `config/` | sdkconfig defaults per build, and the build options in `user_config.h` |
 | `web/` | Source of the setup and settings UI, built into one gzipped HTML file |
 | `i18n/` | The languages and text of the UI and the website, as data ([i18n/README.md](i18n/README.md)) |

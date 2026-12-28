@@ -44,6 +44,8 @@
     aircloud: {outdoor: false, features: []},
     echonet: {setpoint_min: 16, setpoint_max: 30, setpoint_step: 1, swing_h: false, humidity: true,
       fan: ['auto', 'quiet', '1', '2', '3', '4']},
+    airzone: {setpoint_min: 16, setpoint_max: 30, swing_v: false, swing_h: false, outdoor: false, features: [],
+      fan: ['auto', '1', '2', '3']},
     kumo: {swing_h: false, outdoor: false, features: [], fan: ['auto', 'quiet', '1', '2', '3', '4']},
     melectw: {room: false, outdoor: false, features: []},
     melec: {outdoor: false, features: []}
@@ -129,6 +131,11 @@
     ['mhi:020000a10010', 'MHI 0010', 'climate', 'WF-RAC', false, climate(false, 'cool', 25, 27.5, 'auto')],
     ['echonet:35420e2093d7a0e0-3001', 'Panasonic CS-X404D2', 'climate', 'ECHONET Lite', false,
       humid(climate(false, 'cool', 27, 28, 'auto'), 55)],
+    // An Aidoo Pro, and two rooms of one system: the first is its main
+    // zone, which chooses the mode for both.
+    ['airzone:020000f10001-1-1', 'Aidoo Pro 0001', 'climate', 'Local API', false, noTemps(climate(false, 'cool', 25, 27, 'auto'), false)],
+    ['airzone:020000f20002-1-1', 20, 'climate', 'Local API', false, noTemps(climate(true, 'cool', 24, 25.5, 'auto'), false)],
+    ['airzone:020000f20002-1-2', 21, 'climate', 'Local API', false, noTemps(climate(false, 'cool', 23, 26, 'auto'), false)],
     ['airmon:020000c10001', 9, 'climate', 'AIRMON', true, climate(false, 'cool', 26, 28, 'auto')],
     ['dyson:XXX-XX-DEMO0001', 11, 'air_purifier', 'Dyson', false, dyson(true, null, null, 24.5, 'auto', {hcho: 0.004})],
     ['dyson:XXX-XX-DEMO0002', 10, 'climate', 'Dyson', false, dyson(false, 'heat', 22, 19.5, '4', {})],
@@ -154,10 +161,11 @@
     ['skyporthome:020000a10023', 19, 'climate', 'SkyportHome', true, humid(climate(true, 'cool', 24, 25.5, '3'), 52)],
     ['skyporthome:000000000000400080000000000000a2', 'One+', 'climate', 'SkyportHome', true, noTemps(climate(false, 'cool', 24, null, 'auto'), true), 'unsupported_type']
   ];
+  var MAIN_ZONE = {'airzone:020000f20002-1-2': 'airzone:020000f20002-1-1'};
   var PROBE_ONLY = {'melec:020000b30002': true};
   var KUMO_LOCAL = 'kumo:0000p000q000a001f';
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
-    mhi: 'Mitsubishi Heavy Industries', echonet: 'ECHONET Lite', airmon: 'AIRMON', dyson: 'Dyson',
+    mhi: 'Mitsubishi Heavy Industries', echonet: 'ECHONET Lite', airzone: 'Airzone', airmon: 'AIRMON', dyson: 'Dyson',
     melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric', comfortcloud: 'Panasonic Comfort Cloud',
     aircloud: 'Hitachi airCloud Go', kumo: 'Mitsubishi Electric US/Canada', onecta: 'Daikin Onecta',
     skyporthome: 'Daikin SkyportHome'};
@@ -224,9 +232,15 @@
     if (d[0] === KUMO_LOCAL && B.kumoIp) return ['Kumo', false, B.kumoIp];
     // The country picks the cloud.
     if (d[0].split(':')[0] === 'kumo') return [B.accounts.kumo.region === 'CA' ? 'kumo cloud' : 'Comfort', true, null];
-    return [d[3], d[4], d[4] ? null : '192.0.2.' + (41 + i)];
+    return [d[3], d[4], d[4] ? null : '192.0.2.' + (41 + boxOf(i))];
   }
-  function macOf(i) { return '02:00:00:a1:00:' + pad(i + 1); }
+  // The zones of one system answer at the main zone's address.
+  function boxOf(i) {
+    var main = MAIN_ZONE[DEVICES[i][0]];
+    for (var k = 0; main && k < DEVICES.length; k++) if (DEVICES[k][0] === main) return k;
+    return i;
+  }
+  function macOf(i) { return '02:00:00:a1:00:' + pad(boxOf(i) + 1); }
   // Whether a unit goes when its account is signed out. One reached at an
   // address someone entered works without the account and stays.
   function onAccount(u) { return !((u.integration === 'melec' || u.integration === 'kumo') && u.ip); }
@@ -275,7 +289,17 @@
     has.forEach(function (p) { o[p] = u.show && p in u.show ? u.show[p] : def.indexOf(p) >= 0; });
     return o;
   }
+  // The mode of a zone that isn't the main one is the main zone's.
+  function byMain(u) {
+    var main = MAIN_ZONE[u.id] ? unit(MAIN_ZONE[u.id]) : null;
+    if (main && u.state.mode !== main.state.mode) {
+      u.state.mode = main.state.mode;
+      if (u.state.power) u.state.activity = ACTIVITY[u.state.mode];
+    }
+    return main;
+  }
   function summary(u) {
+    byMain(u);
     var s = {}, ks = ['id', 'name', 'brand', 'kind', 'protocol', 'cloud', 'supported', 'reason', 'health', 'errors_today', 'state'];
     s.product = whatIs(u.integration, u.kind)[0]; s.cool_air = u.integration === 'dyson' && u.kind === 'climate';
     for (var i = 0; i < ks.length; i++) s[ks[i]] = clone(u[ks[i]]);
@@ -288,6 +312,10 @@
     d.ip = u.ip; d.mac = u.mac; d.firmware = u.firmware; d.model = whatIs(u.integration, u.kind)[1]; d.integration = u.integration;
     d.updated_at = Math.floor(u.last_ok / 1000); d.resp_ms = u.resp_ms; d.last_error = null; d.last_error_s = null;
     d.mqtt_topic = u.mqtt_topic; d.caps = caps(u); d.show = showParts(u);
+    // Without the main zone on the bridge, its name is all there is.
+    var main = byMain(u), i = MAIN_ZONE[u.id];
+    d.mode_by = main ? main.name : i ? nameOf(DEVICES.filter(function (x) { return x[0] === i; })[0]) : null;
+    d.mode_by_id = main ? main.id : null;
     if (u.integration === 'daikin' && (u.kind || 'climate') === 'climate') d.cool_only = !!u.cool_only;
     return d;
   }
@@ -319,7 +347,7 @@
 
   function info() {
     var ints = [['daikin', true], ['onecta', false], ['skyporthome', false], ['panasonic', false], ['comfortcloud', false], ['hitachi', false], ['aircloud', false],
-      ['exosite', false], ['mhi', true], ['echonet', true], ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true],
+      ['exosite', false], ['mhi', true], ['echonet', true], ['airzone', true], ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true],
       ['kumo', true]].map(function (g) {
       var a = B.accounts[g[0]], x = ACCT[g[0]] || {}, n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
@@ -525,6 +553,10 @@
     // The unit's task writes it a moment later, as on the bridge.
     later(800, function () {
       var s = u.state, what = [];
+      byMain(u);
+      // The main zone's to choose: the rest goes through, without the
+      // target meant for that mode.
+      if (MAIN_ZONE[u.id] && 'mode' in d && d.mode !== s.mode) { delete d.mode; delete d.setpoint; }
       for (var k in d) {
         if (k === 'features') { for (var f in d[k]) s.features[f] = d[k][f]; } else if (k in s) s[k] = d[k];
         what.push(k + ' ' + JSON.stringify(d[k]));
@@ -535,6 +567,7 @@
       u.last_ok = now();
       log('I', 'poll', (u.mqtt_topic.slice(u.mqtt_topic.lastIndexOf('/') + 1) + '        ').slice(0, 8) + ' ' + what.join(' '));
       emit({type: 'unit', unit: summary(u)});
+      B.units.forEach(function (z) { if (MAIN_ZONE[z.id] === u.id) emit({type: 'unit', unit: summary(z)}); });
     });
     return ok({}, 202);
   }
