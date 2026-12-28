@@ -78,7 +78,7 @@ Custom builds (a brand or Matter left out, fewer UI languages, Wi-Fi and MQTT pr
 
 ## Privacy
 
-The bridge shares anonymous usage statistics only after you agree on its settings page, and you can turn that off on Bridge Information at any time. A version you built yourself asks in the same way. What a report contains, and what the website records if you allow it, is on the [privacy page](https://kazebridge32.ctsite.cc/privacy/).
+The bridge shares usage statistics only after you agree on its settings page, and you can turn that off on Bridge Information at any time. A version you built yourself asks in the same way. What a report contains, and what the website records if you allow it, is on the [privacy page](https://kazebridge32.ctsite.cc/privacy/).
 
 ## Related projects
 

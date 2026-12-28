@@ -7,7 +7,7 @@ What visitors of the project's site and owners of a bridge are told is on the [p
 ## Principles
 
 - **Nothing is sent before somebody chooses Share.** The question is never answered in advance, closing it is no answer, and "Don't Share" is as easy to reach as "Share".
-- **Honest words that invite a yes.** The question starts from what the statistics help with, and a yes is thanked for (user's decision, 2026-12-28, replacing the neutral words of 2026-12-26). Every sentence is true and found here or on the privacy page: no promise about a model or a fix, no hurry, no blame for a no.
+- **Honest words that invite a yes.** The question starts from what the statistics help with, and a yes is thanked for (user's decision, 2026-12-28, replacing the neutral words of 2026-12-26). Every sentence is true and found here or on the privacy page: no promise about a model or a fix, no hurry, no blame for a no. They aren't called anonymous, since a report carries an ID that stays the same; the question says so instead (user's decision, 2026-12-28).
 - **What is asked for is what is sent.** The question names what a report tells in broad terms, who gets it and what is never in it. **Details** opens **What Is Sent**: this bridge's own numbers and the whole report as the bridge would send it now.
 - **No secret on the bridge.** Google Analytics takes reports from anyone who has its API secret. The bridge has none: it posts to a relay on the project's own host, and only the relay has the secret.
 - **Every build asks.** A build of one's own asks the same question and needs the same yes, and its reports say that it isn't an official one (user's decision, 2026-12-26).
@@ -53,7 +53,7 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
 | 1 | 1.0.0 | Versions, boards, devices by brand and kind, restarts and crashes |
 | 2 | 1.0.3 | Also each device's model, and how the bridge reaches it |
 
-- **An answer counts for its own question only.** After an update that brings a new one, the choice is open again after a yes and after a no: the question opens by itself once more, says why, and the card on Status keeps it. Nothing is sent meanwhile.
+- **An answer counts for its own question only.** After an update that brings a new one, the choice is open again after a yes and after a no: the question opens by itself once more, the same as for anybody else, and the card on Status keeps it. The [privacy page](https://kazebridge32.ctsite.cc/privacy/) and the release notes tell what is new. Nothing is sent meanwhile.
 - **Yes again** goes on with the bridge's number, so that it still counts as one bridge. What was counted while the question was open is cleared. **No** deletes the number, like turning sharing off.
 - **Going back** to a version with the earlier question finds the earlier answer, as long as nobody gave a new one: a yes covered what that version sends.
 - **An answer given there doesn't count here.** Older versions leave `use_answer` alone, and a yes of theirs makes another number than the one in it, so this version asks.

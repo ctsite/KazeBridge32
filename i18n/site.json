@@ -103,7 +103,7 @@
       ["Cloud only when needed", "A vendor’s cloud is used only for devices the bridge can’t reach on your network, or as a fallback when the local path fails, and the bridge marks those units clearly."],
       ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account password is sent only to that service’s own cloud, to sign in."],
       ["Signed updates", "The bridge installs only releases signed by the project, unless you allow builds of your own, and a bad update rolls itself back."],
-      ["Statistics only if you agree", "The bridge shares anonymous usage statistics, and this site records visits, only after you say yes. No external fonts."]
+      ["Statistics only if you agree", "The bridge shares usage statistics, and this site records visits, only after you say yes. No external fonts."]
     ],
 
     "feat_h2": "What it does",
@@ -499,7 +499,7 @@
       ["必要時才用雲端", "只有在橋接器無法從區網連到裝置，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
       ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
       ["簽章更新", "橋接器只安裝本專案簽章的版本，除非你允許安裝自己編譯的版本；更新出問題時會自動退回上一版。"],
-      ["統計要你同意才送", "橋接器分享匿名的使用統計、這個網站記錄造訪，都要你先同意。網站不使用外部字型。"]
+      ["統計要你同意才送", "橋接器分享使用統計、這個網站記錄造訪，都要你先同意。網站不使用外部字型。"]
     ],
 
     "feat_h2": "它能做什麼",
@@ -895,7 +895,7 @@
       ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ブリッジがローカルで操作できない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
       ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。"],
       ["署名付きアップデート", "ブリッジは、自分でビルドしたバージョンを許可しないかぎり、プロジェクトが署名したリリースだけをインストールします。問題のあるアップデートは自動で元に戻ります。"],
-      ["統計は同意したときだけ", "ブリッジが匿名の利用統計を共有するのも、このサイトが訪問を記録するのも、同意した場合だけです。外部フォントは使いません。"]
+      ["統計は同意したときだけ", "ブリッジが利用統計を共有するのも、このサイトが訪問を記録するのも、同意した場合だけです。外部フォントは使いません。"]
     ],
 
     "feat_h2": "できること",

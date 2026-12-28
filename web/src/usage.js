@@ -13,7 +13,8 @@ function usInfo() {
 }
 
 // Asks once, on the first visit to a settings page, and once more when a
-// report comes to tell more than it did (`again`), whatever the answer was.
+// report comes to tell more than it did, whatever the answer was: then the
+// bridge has no answer again, and the question is the same for everybody.
 // Right after a start, such as the one that ends an update, the bridge is
 // still finding out whether it has the feature, so the page looks again a few
 // times.
@@ -52,7 +53,7 @@ function usPrivacy() {
 A.usAsk = function () { S.sheet = usHold({k: 'usAsk'}); };
 SHEETS.usAsk = function (sh) {
   var off = S.busy.us;
-  return sheetHead(t('usTitle'), t(S.info.usage.again ? 'usLeadAgain' : 'usLead')) + usTips(tl('usPoints')) +
+  return sheetHead(t('usTitle'), t('usLead')) + usTips(tl('usPoints')) +
     card('<button type="button" class="r" id="us-more" data-a="usWhat"><span class="tx">' + T('usMore') + '</span>' + CHEV + '</button>') +
     errLine(sh.err) +
     '<div class="row2 sbar">' + btn(t('usNo'), 'usNo', {cls: 'b2', off: off}) + btn(t('usYes'), 'usYes', {off: off}) + '</div>';
@@ -96,7 +97,7 @@ function usCard() {
   var u = usInfo();
   if (!u || u.share !== null || !u.seen) return '';
   return card('<div class="r wr"><span class="tile">' + ic('info', 24) + '</span><span class="tx"><span class="t1">' + T('usTitle') + '</span><span class="t2">' +
-    T(u.again ? 'usCardAgain' : 'usCardSub') + '</span></span><button type="button" class="pill" data-a="usAsk">' + T('usChoose') + '</button></div>', 'm16');
+    T('usCardSub') + '</span></span><button type="button" class="pill" data-a="usAsk">' + T('usChoose') + '</button></div>', 'm16');
 }
 
 // On Bridge information: at once, like every switch outside a form. Without

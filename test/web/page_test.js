@@ -1056,7 +1056,7 @@ async function usage() {
   let p = await at({share: null, seen: false});
   let h = p.view();
   ok(asks(p) && h.includes(p.T('usTitle')), 'the first visit asks');
-  ok(h.includes(p.T('usLead')) && !h.includes(p.T('usLeadAgain')), 'the first question says nothing of an earlier one');
+  ok(h.includes(p.T('usLead')), 'and says what the statistics are for');
   ok(JSON.stringify(puts(p)) === '[{"seen":true}]', 'and notes that it did, without an answer');
   ok(!reads(p) && !h.includes('<span class="k">' + p.T('usDev') + '<') && !/<textarea/.test(h) && !h.includes('/privacy/#statistics'), 'in a few lines: no numbers, nothing read for it');
   ok(p.tl('usPoints').length === 2 && p.tl('usPoints').every((x) => h.includes(p.esc(x))), 'what is left out, where it goes and where to turn it off');
@@ -1089,20 +1089,21 @@ async function usage() {
   await settle();
   ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.sheet && p.S.info.usage.share === false, "so is Don't Share");
 
-  // A report tells more than when they answered: asked once more, and told why.
-  p = await at({share: null, seen: false, again: true});
+  // A report tells more than when they answered: the same question once more.
+  p = await at({share: null, seen: false});
   h = p.view();
-  ok(asks(p) && h.includes(p.T('usLeadAgain')) && !h.includes(p.T('usLead')), 'an earlier answer: asked again, with the reason');
+  p = await at({share: null, seen: false, again: true});
+  ok(asks(p) && p.view() === h, 'an earlier answer: asked like everybody else');
   p.A.close();
-  ok(p.view().includes(p.T('usCardAgain')) && !p.view().includes(p.T('usCardSub')), 'closed: the card keeps it, and says why it is back');
+  ok(p.view().includes(p.T('usCardSub')), 'closed: the card keeps it');
   // The switch must not agree to something it doesn't say.
   p.A.usSw();
   await settle();
-  ok(!answers(p).length && p.S.info.usage.share === null && p.S.sheet.k === 'usAsk' && p.view().includes(p.T('usLeadAgain')),
+  ok(!answers(p).length && p.S.info.usage.share === null && p.S.sheet.k === 'usAsk',
     'asked again: the switch opens the question and answers nothing');
   answer(p, 'usNo');
   await settle();
-  ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.info.usage.again && !p.view().includes(p.T('usCardAgain')), 'answered: it is over');
+  ok(JSON.stringify(answers(p)) === '[{"share":false}]' && !p.S.info.usage.again && !p.view().includes(p.T('usCardSub')), 'answered: it is over');
   p = await at({share: null, seen: true});
   p.A.usSw();
   await settle();

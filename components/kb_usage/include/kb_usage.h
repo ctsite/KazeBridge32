@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// kb_usage: anonymous usage statistics, sent once a day only after the
+// kb_usage: usage statistics, sent once a day only after the
 // person chose Share (docs/usage-statistics.md). Until then, and with
 // sharing off, nothing leaves the bridge and no number exists for it.
 
