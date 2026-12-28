@@ -745,8 +745,14 @@ esp_err_t kb_core_add_units(const char *const *ids, int count, int *n_added)
             core_unit_brand(u);
         }
         g_core.units[g_core.n_units++] = u;
-        if (g_core.started) {
-            core_start_unit(u);
+        if (g_core.started && core_start_unit(u) == ESP_ERR_NO_MEM) {
+            // It fitted a moment ago, but the unit added before it has
+            // begun its first poll. Kept, it would stand there without a
+            // task and never answer.
+            core_unit_undo_add(u);
+            result = ESP_ERR_NO_MEM;
+            ESP_LOGW(TAG, "%s not added", id);
+            break;
         }
         added++;
         ESP_LOGI(TAG, "Added %s \"%s\" (%s)", id, u->info.name, slug);

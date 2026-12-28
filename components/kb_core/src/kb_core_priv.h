@@ -108,6 +108,8 @@ void core_unit_brand(kb_unit_t *u); // brand and maker from its integration
 int core_integ_index(const char *id);
 kb_unit_t *core_find_unit(const char *id); // with the lock held
 esp_err_t core_start_unit(kb_unit_t *u);
+// Take back the unit registered last, which has no task. With the lock held.
+void core_unit_undo_add(kb_unit_t *u);
 // Whether internal RAM has room for one more unit of this integration,
 // next to what the network, the web UI and the platform keep.
 bool core_unit_fits(const kb_integration_t *in, const cJSON *cfg, int units_after);

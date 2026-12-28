@@ -982,6 +982,13 @@ static void unit_free(kb_unit_t *u)
     free(u);
 }
 
+void core_unit_undo_add(kb_unit_t *u)
+{
+    g_core.n_units--;
+    kb_settings_erase(u->key);
+    unit_free(u);
+}
+
 // A full bridge: one task per unit.
 static void unit_task(void *arg)
 {
@@ -1280,8 +1287,8 @@ esp_err_t core_start_unit(kb_unit_t *u)
         // Starting it would leave the network and the web UI without
         // memory. The unit stays, without a task, until a restart with
         // fewer units.
-        snprintf(u->info.health.last_error, sizeof(u->info.health.last_error), "Not enough memory");
         health_failure(u, ESP_ERR_NO_MEM);
+        snprintf(u->info.health.last_error, sizeof(u->info.health.last_error), "Not enough memory");
         u->info.health.state = KB_HEALTH_OFFLINE;
     }
     core_unlock();
