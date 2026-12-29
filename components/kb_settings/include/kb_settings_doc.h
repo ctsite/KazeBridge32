@@ -55,11 +55,13 @@ bool kb_settings_lang_valid(const char *code);
 bool kb_settings_is_unit_key(const char *key);
 
 // Build a backup. `docs` maps document keys to their stored text; keys
-// starting with "t_" are left out. A stored text that isn't valid JSON is
+// starting with "t_" are left out, and so are the devices that stay signed
+// in ("stay" in "admin"). A stored text that isn't valid JSON is
 // kept verbatim under "raw". Takes no ownership of `docs`.
 cJSON *kb_backup_build(const char *bridge_id, const char *firmware, int64_t now, const cJSON *docs_text);
 
-// Parse and validate a backup file. NULL when it isn't one.
+// Parse and validate a backup file. NULL when it isn't one. A backup made
+// by a version that didn't know "stay" in "admin" loses it here.
 cJSON *kb_backup_parse(const char *text, size_t len);
 
 // What a backup holds, as /api/restore/check reports it.

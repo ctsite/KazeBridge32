@@ -1344,6 +1344,53 @@ function support() {
   }
 }
 
+// Staying signed in on a device: offered at home only, said before it is
+// done, sent only when it was chosen, and ended everywhere from one place.
+async function staying() {
+  ok(!load({}).A.stay, 'no action is called stay: a tap on it is a tap on a sheet, which does nothing');
+  let kept = true;
+  const p = load({'POST /api/login': () => ({stay: kept}), 'POST /api/logout': {}, 'GET /api/info': Object.assign(info(), {admin: 'set', logged_in: true, mode: 'normal', via: 'home'})});
+  const fresh = (more) => { p.S.info = Object.assign(info(), {admin: 'set', admin_set: true, logged_in: false, mode: 'normal', via: 'home'}, more); p.S.scr = 'login'; p.S.v.apw = 'a password'; };
+  const sent = (k) => p.calls.filter((c) => c[0] === k).map((c) => c[1]);
+  fresh();
+  let h = p.V.login();
+  ok(/role="switch" aria-checked="false"[^>]*data-a="stayOn"/.test(h) && !h.includes(p.T('stayNote')), 'signing in offers to stay signed in, off');
+  ok(h.indexOf('id="apw"') < h.indexOf('id="stay"') && h.indexOf('id="stay"') < h.indexOf('type="submit"'), 'between the password and the button');
+  for (const more of [{via: 'hotspot'}, {mode: 'setup'}]) { fresh(more); ok(!p.V.login().includes('data-a="stayOn"'), 'not with ' + JSON.stringify(more)); }
+  fresh();
+  p.A.login();
+  await settle();
+  ok(JSON.stringify(sent('POST /api/login')[0]) === '{"password":"a password"}', 'signing in without it sends nothing about it');
+  fresh();
+  p.A.stayOn();
+  h = p.V.login();
+  ok(/aria-checked="true"[^>]*data-a="stayOn"/.test(h) && h.includes(p.T('stayNote')), 'on, it says what that means before anybody signs in');
+  p.A.login();
+  await settle();
+  ok(sent('POST /api/login')[1].stay === true && !p.S.v.stay, 'then the bridge is told, and the switch is off again for the next time');
+  ok(!p.S.toast, 'and nothing needs saying');
+  kept = false;
+  fresh();
+  p.A.stayOn();
+  p.A.login();
+  await settle();
+  ok(p.view().includes(p.T('stayFail')), 'a bridge that couldn\'t store it: the page says so');
+
+  // Name & Network: how many, and the way to end them all.
+  fresh({logged_in: true, stay: 0});
+  p.S.bi = {network: {}};
+  p.S.scr = 'net';
+  ok(!p.V.net().includes('data-a="outAsk"'), 'nobody stays signed in: nothing about it');
+  p.S.info.stay = 3;
+  h = p.V.net();
+  ok(h.replace(/<[^>]+>/g, '').includes(p.t('stayRow') + '3') && h.indexOf('data-a="outAsk"') < h.indexOf('data-a="pwRmAsk"'), 'three do: the number, and signing out before removing the password');
+  p.A.outAsk();
+  ok(p.view().includes(p.T('outLead')) && !sent('POST /api/logout').length, 'it asks first');
+  p.A[p.S.sheet.act]();
+  await settle();
+  ok(sent('POST /api/logout')[0].all === true && p.S.scr === 'login' && !p.S.sheet, 'then everybody is out, this device too');
+}
+
 // Adding the page to a home screen: who gets the mark, and whose steps.
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1';
 const DROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
@@ -1472,6 +1519,7 @@ async function homeScreen() {
   await liveTabs();
   await usage();
   support();
+  await staying();
   await homeScreen();
   callbacks();
   console.log(`page_test: ${passed} passed, ${failed} failed`);

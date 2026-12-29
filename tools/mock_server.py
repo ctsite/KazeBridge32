@@ -197,6 +197,7 @@ class Bridge:
         self.admin = sc["admin"]
         self.admin_password = ADMIN_PASSWORD
         self.sessions = {}
+        self.stay = []  # devices that stay signed in, over restarts too
         self.failed_logins = 0
         self.lang = None
         # An image with one platform reports it as chosen from the start;
@@ -678,7 +679,7 @@ class Bridge:
             "platform_parts_max": {p: 8 if p == "matter" else None
                                    for p in (["homekit", "matter"] if self.sc["platforms"] == "both" else ["homekit"])},
             "admin": self.admin, "admin_set": self.admin == "set", "logged_in": logged_in, "integrations": ints,
-            **({"update": self.update()} if logged_in else {}),
+            **({"update": self.update(), "stay": len(self.stay)} if logged_in else {}),
             "edition": "reduced" if self.reduced() else "full",
             "edition_reason": self.sc["edition"] if self.reduced() else None,
         }
@@ -1002,6 +1003,8 @@ class Handler(BaseHTTPRequestHandler):
             if k == "kb_session" and v in self.b.sessions:
                 self.b.sessions[v] = now()
                 return v
+            if k == "kb_session" and v in self.b.stay:
+                return v
         return None
 
     def session(self):
@@ -1177,7 +1180,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_api_info(self):
         self.b.auto_finish()
-        self.send(200, self.b.info(self.via(), self.session()))
+        sid = self.cookie()
+        self.send(200, self.b.info(self.via(), self.session()), headers=self.stay_cookie(sid) if sid in self.b.stay else None)
 
     def get_api_reach(self):
         b, via = self.b, self.via()
@@ -1728,13 +1732,23 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- admin -----------------------------------------------------------------
 
-    def new_session(self):
+    def new_session(self, stay=False):
         sid = base64.urlsafe_b64encode(os.urandom(18)).decode()
         b = self.b
+        old = self.cookie()
+        if old in b.stay:
+            b.stay.remove(old)
+        if stay:
+            b.stay = b.stay[-7:] + [sid]
+            return self.stay_cookie(sid)
         b.sessions[sid] = now()
         while len(b.sessions) > 4:
             del b.sessions[min(b.sessions, key=b.sessions.get)]
         return {"Set-Cookie": "kb_session=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800" % sid}
+
+    @staticmethod
+    def stay_cookie(sid):
+        return {"Set-Cookie": "kb_session=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=34560000" % sid}
 
     def post_api_admin_password(self):
         b = self.b
@@ -1775,6 +1789,7 @@ class Handler(BaseHTTPRequestHandler):
         b.admin = "declined"
         b.admin_password = None
         b.sessions.clear()
+        b.stay.clear()
         b.log("W", "http", "admin password removed")
         self.send(200, {})
 
@@ -1795,13 +1810,23 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def post_api_login(self):
-        if self.check_password(self.json_body() or {}):
-            self.send(200, {}, headers=self.new_session())
+        d = self.json_body() or {}
+        if self.check_password(d):
+            stay = d.get("stay") is True
+            self.send(200, {"stay": stay}, headers=self.new_session(stay))
 
     def post_api_logout(self):
+        if (self.json_body() or {}).get("all") is True:
+            if not self.need("admin"):
+                return
+            self.b.sessions.clear()
+            self.b.stay.clear()
+            self.b.log("W", "http", "every device signed out")
         sid = self.cookie()
         if sid:
             self.b.sessions.pop(sid, None)
+            if sid in self.b.stay:
+                self.b.stay.remove(sid)
         self.send(200, {}, headers={"Set-Cookie": "kb_session=; Max-Age=0; Path=/"})
 
     # ---- network and time zone ---------------------------------------------------
@@ -2375,7 +2400,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.parse_backup():
             return self.err(400, "not_a_backup")
         self.b.log("I", "boot", "settings restored, restarting")
-        self.b.restart("restore")
+        self.b.restart("restore", self.b.stay.clear)
         self.send(202, {})
 
     def post_api_factory_reset(self):

@@ -32,6 +32,9 @@ V.login = function () {
   var wait = S.retryAt && S.retryAt > S.now ? Math.ceil((S.retryAt - S.now) / 1000) : 0;
   return '<div class="hero">' + ic('lock', 34) + '</div><h1>' + T('loginTitle') + '</h1><p class="lead">' + T('loginLead', {name: bridgeName()}) + '</p>' +
     '<form class="col" data-f="login">' + userField() + pwField('apw', t('adminPw'), 'current-password', ' ') +
+    // What it means is said once it is on, before signing in.
+    (S.info.mode === 'normal' && S.info.via === 'home' ? card('<div class="f"><label for="stay">' + T('stay') + '</label>' + sw(S.v.stay, 'stayOn', null, null, 'stay') + '</div>') +
+      '<div role="status">' + (S.v.stay ? '<p class="note">' + T('stayNote') + '</p>' : '') + '</div>' : '') +
     // The seconds count down for the eye; they are read out once.
     (wait ? '<p class="fe" aria-hidden="true">' + T('e.too_many_attempts', {n: wait}) + '</p><p class="vh" role="alert">' + T('e.too_many_attempts', {n: S.retryS}) + '</p>' : errLine(S.err)) +
     btn(t('loginBtn'), null, {type: 'submit', cls: 'm16', off: !(S.v.apw || '').length || S.busy.login || wait}) +
@@ -42,17 +45,22 @@ function userField() {
   return '<input type="text" name="username" autocomplete="username" value="' + esc(S.info.hostname || bridgeName()) + '" hidden>';
 }
 A.create = function () { signIn('/api/admin/password'); };
-A.login = function () { signIn('/api/login'); };
-function signIn(path) {
+A.login = function () { signIn('/api/login', S.v.stay); };
+A.stayOn = function () { S.v.stay = !S.v.stay; };
+function signIn(path, stay) {
   S.busy.login = true;
   S.err = null;
-  api('POST', path, {password: S.v.apw || ''}, {quiet: 1}).then(function (r) {
+  var b = {password: S.v.apw || ''};
+  if (stay) b.stay = true;
+  api('POST', path, b, {quiet: 1}).then(function (r) {
     S.busy.login = false;
     if (r.ok) {
+      if (stay && !(r.data || {}).stay) toast(t('stayFail'));
       S.v.apw = '';
+      S.v.stay = false;
       S.info.admin_set = true;
       S.info.logged_in = true;
-      // Sessions end with a restart, after which the log numbers start over.
+      // Most sessions end with a restart, after which the log numbers start over.
       S.logsLoaded = false;
       // /api/info says more to a signed-in page (account names).
       boot();
@@ -62,11 +70,20 @@ function signIn(path) {
     R();
   });
 }
-A.logout = function () {
-  api('POST', '/api/logout', undefined, {quiet: 1}).then(function () {
-    S.info.logged_in = false;
-    wsStop();
-    go('login');
+A.logout = function () { api('POST', '/api/logout', undefined, {quiet: 1}).then(signedOut); };
+function signedOut() {
+  S.info.logged_in = false;
+  wsStop();
+  go('login');
+}
+// For a phone that is lost: every device, this one too.
+A.outAsk = function () { ask(t('outTitle'), t('outLead'), t('outBtn'), 'outAll'); };
+A.outAll = function () {
+  S.busy.ask = true;
+  api('POST', '/api/logout', {all: true}, {quiet: 1}).then(function (r) {
+    S.busy.ask = false;
+    if (r.ok) { S.sheet = null; signedOut(); } else fail(r);
+    R();
   });
 };
 
@@ -724,7 +741,7 @@ V.net = function () {
   }
   h += hd(t('sumWifi')) + card(row(w.ssid, rssiText(w.rssi, lvlOf(w.rssi))) + link(t('chgNet'), 'chgNet'), 't0');
   var pw = adm() === 'set';
-  h += hd(t('pwHd')) + card(row(t('adminPw'), t(pw ? 'onV' : 'offV')) + (pw ? link(t('pwRm'), 'pwRmAsk', null, 'bd') : link(t('setPw'), 'setPw')), 't0');
+  h += hd(t('pwHd')) + card(row(t('adminPw'), t(pw ? 'onV' : 'offV')) + (S.info.stay ? row(t('stayRow'), S.info.stay) + link(t('outAll'), 'outAsk') : '') + (pw ? link(t('pwRm'), 'pwRmAsk', null, 'bd') : link(t('setPw'), 'setPw')), 't0');
   if (z) {
     h += setCard(t('tzHd'), card('<div class="f"><label for="tza">' + T('tzAuto') + '<span class="t2">' + esc((z.name ? z.name.replace(/_/g, ' ') + ' · ' : '') +
       utc(z.offset_min || 0)) + '</span></label>' + sw(v.tza, 'tzA', null, null, 'tza') + '</div>' + (v.tza ? '' : '<div class="f"><label class="vh" for="tzz">' +

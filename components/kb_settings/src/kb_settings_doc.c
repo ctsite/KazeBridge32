@@ -217,6 +217,13 @@ bool kb_settings_is_unit_key(const char *key)
            key[3] == '\0';
 }
 
+// Who stays signed in is not a setting: a file must not let a device back
+// in that was signed out since.
+static void drop_stay(cJSON *docs)
+{
+    cJSON_DeleteItemFromObjectCaseSensitive(cJSON_GetObjectItemCaseSensitive(docs, "admin"), "stay");
+}
+
 cJSON *kb_backup_build(const char *bridge_id, const char *firmware, int64_t now, const cJSON *docs_text)
 {
     cJSON *b = cJSON_CreateObject();
@@ -246,6 +253,7 @@ cJSON *kb_backup_build(const char *bridge_id, const char *firmware, int64_t now,
             cJSON_AddStringToObject(raw, it->string, it->valuestring);
         }
     }
+    drop_stay(docs);
     return b;
 }
 
@@ -281,6 +289,7 @@ cJSON *kb_backup_parse(const char *text, size_t len)
             return NULL;
         }
     }
+    drop_stay(cJSON_GetObjectItemCaseSensitive(b, "docs"));
     return b;
 }
 

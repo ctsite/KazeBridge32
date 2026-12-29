@@ -769,7 +769,7 @@
       case 'POST /api/login':
         if (!body || !body.password) return err(403, 'wrong_password');
         B.loggedIn = true;
-        return ok();
+        return ok({stay: !!body.stay});
       case 'POST /api/logout': B.loggedIn = false; return ok();
       case 'POST /api/admin/password': B.admin = 'set'; return ok();
       case 'DELETE /api/admin/password':

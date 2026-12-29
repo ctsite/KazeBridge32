@@ -112,6 +112,7 @@ static void utf8_copy(char *out, size_t len, const char *in)
 
 static esp_err_t get_info(web_ctx_t *ctx)
 {
+    auth_renew_cookie(ctx);
     return web_json(ctx->req, 200, json_info(ctx));
 }
 
@@ -837,7 +838,7 @@ static esp_err_t post_admin_password(web_ctx_t *ctx)
         return web_error(ctx->req, 500, "storage");
     }
     ESP_LOGI(TAG, "Admin password set");
-    auth_new_session(ctx);
+    auth_new_session(ctx, false);
     return ok(ctx, 200);
 }
 
@@ -910,6 +911,7 @@ static esp_err_t post_login(web_ctx_t *ctx)
     cJSON *b = web_read_json(ctx->req);
     const char *pw = kb_json_str(b, "password", NULL);
     bool good = pw && auth_check_password(pw);
+    bool stay = kb_json_bool(b, "stay", false);
     cJSON_Delete(b);
     if (!good) {
         auth_failed(ctx->client_ip);
@@ -918,12 +920,27 @@ static esp_err_t post_login(web_ctx_t *ctx)
         return locked ? too_many(ctx, locked) : web_error(ctx->req, 403, "wrong_password");
     }
     auth_succeeded(ctx->client_ip);
-    auth_new_session(ctx);
-    return ok(ctx, 200);
+    stay = auth_new_session(ctx, stay) && stay;
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "stay", stay);
+    return web_json(ctx->req, 200, o);
 }
 
 static esp_err_t post_logout(web_ctx_t *ctx)
 {
+    cJSON *b = web_read_json(ctx->req);
+    bool all = kb_json_bool(b, "all", false);
+    cJSON_Delete(b);
+    if (all && !ctx->session) {
+        return web_error(ctx->req, 401, "login_required");
+    }
+    esp_err_t err = all ? auth_end_all() : ESP_OK;
+    if (err != ESP_OK) {
+        return web_error(ctx->req, 500, "storage");
+    }
+    if (all) {
+        ESP_LOGW(TAG, "Every device signed out");
+    }
     auth_end_session(ctx);
     return ok(ctx, 200);
 }
@@ -1370,13 +1387,17 @@ static esp_err_t post_factory_reset(web_ctx_t *ctx)
         ESP_LOGW(TAG, "Erase all settings: wrong admin password");
         locked = auth_locked_s(ctx->client_ip);
         res = locked ? too_many(ctx, locked) : web_error(ctx->req, 403, "wrong_password");
-    } else if (xTaskCreate(erase_task, "kb_erase", 3072, NULL, 5, NULL) != pdPASS) {
-        res = web_error(ctx->req, 503, "no_memory");
     } else {
         auth_succeeded(ctx->client_ip);
-        ESP_LOGW(TAG, "Every setting will be erased");
+        // Before the task exists: this may write the "admin" document, which
+        // must not come back once everything was erased.
         auth_end_all();
-        res = ok(ctx, 202);
+        if (xTaskCreate(erase_task, "kb_erase", 3072, NULL, 5, NULL) != pdPASS) {
+            res = web_error(ctx->req, 503, "no_memory");
+        } else {
+            ESP_LOGW(TAG, "Every setting will be erased");
+            res = ok(ctx, 202);
+        }
     }
     cJSON_Delete(b);
     return res;

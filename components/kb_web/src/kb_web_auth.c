@@ -2,23 +2,30 @@
 //
 // The admin password (a salted PBKDF2-SHA256 hash in the "admin"
 // document) or the choice to go without one ("declined" there), login
-// sessions in RAM, and the lockout after wrong passwords.
+// sessions in RAM, the devices that stay signed in ("stay" there, see
+// kb_web_stay.h), and the lockout after wrong passwords.
 
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_log.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "kb_settings.h"
 #include "kb_web_priv.h"
+#include "kb_web_stay.h"
 #include "kb_crypto.h"
+
+static const char *TAG = "http";
 
 #define PBKDF2_ITER 10000
 #define MAX_SESSIONS 4
 #define SESSION_MAX_US (7LL * 24 * 3600 * 1000000)
 #define SESSION_IDLE_US (30LL * 60 * 1000000)
+// As long as browsers keep a cookie; every visit to the page starts it over.
+#define STAY_COOKIE_S 34560000
 #define FREE_ATTEMPTS 5
 #define MAX_TRACKED 8
 
@@ -30,6 +37,12 @@ typedef struct {
 
 static session_t s_sessions[MAX_SESSIONS];
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
+
+// The "stay" entries, read once and kept: every request may ask. The count
+// of changes lets a reading that was overtaken by one be thrown away.
+static stay_t s_stay;
+static bool s_stay_known;
+static unsigned s_stay_changes;
 
 static struct {
     uint32_t ip;
@@ -100,6 +113,10 @@ bool auth_admin_set(void)
 void auth_admin_forget(void)
 {
     s_admin = -1;
+    taskENTER_CRITICAL(&s_mux);
+    s_stay_known = false;
+    s_stay_changes++;
+    taskEXIT_CRITICAL(&s_mux);
 }
 
 esp_err_t auth_decline(void)
@@ -112,6 +129,7 @@ esp_err_t auth_decline(void)
     cJSON_DeleteItemFromObjectCaseSensitive(doc, "hash");
     cJSON_DeleteItemFromObjectCaseSensitive(doc, "salt");
     cJSON_DeleteItemFromObjectCaseSensitive(doc, "iter");
+    stay_clear(doc);
     kb_json_set_bool(doc, "declined", true);
     esp_err_t err = kb_settings_save("admin", doc);
     cJSON_Delete(doc);
@@ -159,10 +177,100 @@ esp_err_t auth_set_password(const char *password)
     kb_json_set_num(doc, "iter", PBKDF2_ITER);
     kb_json_set_str(doc, "hash", hash_hex);
     cJSON_DeleteItemFromObjectCaseSensitive(doc, "declined");
+    stay_clear(doc);
     esp_err_t err = kb_settings_save("admin", doc);
     cJSON_Delete(doc);
     auth_admin_forget();
     return err;
+}
+
+// ---- Devices that stay signed in -------------------------------------------------
+
+static void stay_load(void)
+{
+    taskENTER_CRITICAL(&s_mux);
+    bool known = s_stay_known;
+    unsigned changes = s_stay_changes;
+    taskEXIT_CRITICAL(&s_mux);
+    if (known) {
+        return;
+    }
+    cJSON *doc = kb_settings_load("admin");
+    if (!doc && kb_settings_exists("admin")) {
+        return; // no memory to read it: nobody stays, and read again next time
+    }
+    stay_t s;
+    stay_read(doc, &s);
+    cJSON_Delete(doc);
+    taskENTER_CRITICAL(&s_mux);
+    if (s_stay_changes == changes) {
+        s_stay = s;
+        s_stay_known = true;
+    }
+    taskEXIT_CRITICAL(&s_mux);
+}
+
+static bool stay_hash(const char token[33], uint8_t h[32])
+{
+    return kb_sha256(token, 32, h);
+}
+
+static bool stay_valid(const char token[33])
+{
+    stay_load();
+    taskENTER_CRITICAL(&s_mux);
+    bool ok = s_stay_known && s_stay.n > 0;
+    taskEXIT_CRITICAL(&s_mux);
+    uint8_t h[32];
+    if (!ok || !stay_hash(token, h)) {
+        return false;
+    }
+    taskENTER_CRITICAL(&s_mux);
+    ok = s_stay_known && stay_has(&s_stay, h);
+    taskEXIT_CRITICAL(&s_mux);
+    return ok;
+}
+
+int auth_stay_count(void)
+{
+    stay_load();
+    taskENTER_CRITICAL(&s_mux);
+    int n = s_stay_known ? s_stay.n : 0;
+    taskEXIT_CRITICAL(&s_mux);
+    return n;
+}
+
+// Takes one token out and puts another in; either may be NULL. The
+// document is written only when that changes it.
+static esp_err_t stay_change(const char *drop, const char *add)
+{
+    cJSON *doc = kb_settings_load("admin");
+    if (!doc) {
+        return ESP_ERR_NO_MEM;
+    }
+    uint8_t h[32];
+    bool changed = drop && stay_hash(drop, h) && stay_drop(doc, h);
+    esp_err_t err = ESP_OK;
+    if (add) {
+        if (stay_hash(add, h) && stay_add(doc, h)) {
+            changed = true;
+        } else {
+            err = ESP_ERR_NO_MEM;
+        }
+    }
+    if (changed && err == ESP_OK) {
+        err = kb_settings_save("admin", doc);
+        auth_admin_forget();
+    }
+    cJSON_Delete(doc);
+    return err;
+}
+
+static void set_cookie(web_ctx_t *ctx, const char *token, long max_age)
+{
+    snprintf(ctx->cookie, sizeof(ctx->cookie), "kb_session=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%ld", token,
+             max_age);
+    httpd_resp_set_hdr(ctx->req, "Set-Cookie", ctx->cookie);
 }
 
 // ---- Sessions ------------------------------------------------------------------
@@ -201,15 +309,38 @@ bool auth_session_valid(httpd_req_t *req)
         break;
     }
     taskEXIT_CRITICAL(&s_mux);
-    return ok;
+    return ok || stay_valid(token);
 }
 
-void auth_new_session(web_ctx_t *ctx)
+void auth_renew_cookie(web_ctx_t *ctx)
 {
+    char token[33];
+    if (cookie_token(ctx->req, token) && stay_valid(token)) {
+        set_cookie(ctx, token, STAY_COOKIE_S);
+    }
+}
+
+bool auth_new_session(web_ctx_t *ctx, bool stay)
+{
+    // The browser forgets the cookie it had, so its entry goes.
+    char old[33];
+    bool had = cookie_token(ctx->req, old) && stay_valid(old);
     uint8_t raw[16];
     esp_fill_random(raw, sizeof(raw));
     char token[33];
     to_hex(raw, sizeof(raw), token);
+    if (stay || had) {
+        esp_err_t err = stay_change(had ? old : NULL, stay ? token : NULL);
+        if (stay && err == ESP_OK) {
+            ESP_LOGI(TAG, "A device stays signed in (%d of %d)", auth_stay_count(), STAY_MAX);
+            set_cookie(ctx, token, STAY_COOKIE_S);
+            ctx->session = true;
+            return true;
+        }
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Can't store who stays signed in: %s", esp_err_to_name(err));
+        }
+    }
     int64_t now = esp_timer_get_time();
     taskENTER_CRITICAL(&s_mux);
     int slot = 0;
@@ -226,10 +357,9 @@ void auth_new_session(web_ctx_t *ctx)
     s_sessions[slot].created_us = now;
     s_sessions[slot].used_us = now;
     taskEXIT_CRITICAL(&s_mux);
-    snprintf(ctx->cookie, sizeof(ctx->cookie), "kb_session=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800",
-             token);
-    httpd_resp_set_hdr(ctx->req, "Set-Cookie", ctx->cookie);
+    set_cookie(ctx, token, (long)(SESSION_MAX_US / 1000000));
     ctx->session = true;
+    return !stay;
 }
 
 void auth_end_session(web_ctx_t *ctx)
@@ -243,21 +373,42 @@ void auth_end_session(web_ctx_t *ctx)
             }
         }
         taskEXIT_CRITICAL(&s_mux);
+        if (stay_valid(token)) {
+            esp_err_t err = stay_change(token, NULL);
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Can't store who stays signed in: %s", esp_err_to_name(err));
+            }
+        }
     }
-    snprintf(ctx->cookie, sizeof(ctx->cookie), "kb_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
-    httpd_resp_set_hdr(ctx->req, "Set-Cookie", ctx->cookie);
+    set_cookie(ctx, "", 0);
     ctx->session = false;
     ws_close_all();
 }
 
-void auth_end_all(void)
+esp_err_t auth_end_all(void)
 {
+    // Stored first: a restart must not bring anybody back.
+    esp_err_t err = ESP_OK;
+    cJSON *doc = kb_settings_load("admin");
+    if (stay_clear(doc)) {
+        err = kb_settings_save("admin", doc);
+    } else if (!doc && kb_settings_exists("admin")) {
+        err = ESP_ERR_NO_MEM;
+    }
+    cJSON_Delete(doc);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Can't store who stays signed in: %s", esp_err_to_name(err));
+    }
     taskENTER_CRITICAL(&s_mux);
     for (int i = 0; i < MAX_SESSIONS; i++) {
         s_sessions[i].token[0] = '\0';
     }
+    s_stay.n = 0;
+    s_stay_known = true;
+    s_stay_changes++;
     taskEXIT_CRITICAL(&s_mux);
     ws_close_all();
+    return err;
 }
 
 // ---- Lockout ---------------------------------------------------------------------

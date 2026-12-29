@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 idf_component_register(
     SRCS "src/kb_web.c" "src/kb_web_api.c" "src/kb_web_auth.c" "src/kb_web_json.c" "src/kb_web_ws.c"
-         "src/kb_web_qr.c"
+         "src/kb_web_qr.c" "src/kb_web_stay.c"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES kb_core kb_settings kb_log kb_net kb_mqtt kb_ota kb_usage esp_app_format esp_http_server esp_timer esp_system
                   esp_hw_support heap mbedtls lwip log freertos spi_flash espressif__qrcode)

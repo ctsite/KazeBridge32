@@ -20,7 +20,7 @@ typedef struct {
     bool session;         // a valid admin session
     bool setup;           // setup mode
     const char *path;     // after "/api/", without the query
-    char cookie[96];      // Set-Cookie value, kept until the response is sent
+    char cookie[112];     // Set-Cookie value, kept until the response is sent
 } web_ctx_t;
 
 extern httpd_handle_t g_web;
@@ -62,9 +62,14 @@ esp_err_t auth_decline(void);  // go without a password, removing any
 bool auth_check_password(const char *password);
 esp_err_t auth_set_password(const char *password);
 bool auth_session_valid(httpd_req_t *req);
-void auth_new_session(web_ctx_t *ctx);  // fills ctx->cookie
+// Signs the client in: until its session ends, or with `stay` until it is
+// signed out (docs/http-api.md#admin). Fills ctx->cookie. False when it was
+// to stay and that couldn't be stored; it then has an ordinary session.
+bool auth_new_session(web_ctx_t *ctx, bool stay);
+void auth_renew_cookie(web_ctx_t *ctx); // for a client that stays signed in
+int auth_stay_count(void);
 void auth_end_session(web_ctx_t *ctx);  // fills ctx->cookie with an expired one
-void auth_end_all(void);
+esp_err_t auth_end_all(void); // everybody, those who stay signed in too
 int auth_locked_s(uint32_t ip);
 void auth_failed(uint32_t ip);
 void auth_succeeded(uint32_t ip);
