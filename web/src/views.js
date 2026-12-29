@@ -42,7 +42,15 @@ var ICONS = {
   eye: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/>'],
   eyeOff: [22, 1.8, '<path d="M1 11s3.6-6.5 10-6.5S21 11 21 11s-3.6 6.5-10 6.5S1 11 1 11Z"/><circle cx="11" cy="11" r="3"/><path d="M3 19 19 3"/>'],
   restart: [24, 2, '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/>'],
-  info: [24, 2, '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>']
+  info: [24, 2, '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>'],
+  // Adding the page to a home screen, and what the browsers' own marks
+  // look like: Share, the menus and the entry to tap.
+  phone: [24, 2, '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 8.5v6M9 11.5h6"/>'],
+  share: [24, 2, '<path d="M8.5 9.5H7A1.5 1.5 0 0 0 5.5 11v8A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17 9.5h-1.5M12 14.5V3M8.5 6.5 12 3l3.5 3.5"/>'],
+  add: [24, 2, '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'],
+  lines: [24, 2, '<path d="M4 7h16M4 12h16M4 17h9"/>'],
+  more: [24, 3, '<path d="M5 12h.01M12 12h.01M19 12h.01"/>'],
+  dots: [24, 3, '<path d="M12 5v.01M12 12v.01M12 19v.01"/>']
 };
 
 // An icon. With a label it is announced; without, hidden from readers.
@@ -227,8 +235,10 @@ function header(s) {
     h += '<div class="live"><span class="dot"></span>' + T('notLive') + '</div>';
   }
   h += '</div>';
+  var hs = hsBtn(s);
+  h += hs;
   // An image built with one language has nothing to choose.
-  if (Object.keys(LANGS).length < 2) return h + '<div class="sp"></div></header>';
+  if (Object.keys(LANGS).length < 2) return h + (hs ? '' : '<div class="sp"></div>') + '</header>';
   return h + '<button type="button" class="ib" id="langbtn" data-a="menu" aria-haspopup="true" aria-expanded="' + S.menu +
     '" aria-label="' + T('langTitle') + ': ' + esc(LANGS[S.lang].name) + '">' + ic('globe', 20) + '<span>' + esc(LANGS[S.lang].label) + '</span></button></header>';
 }

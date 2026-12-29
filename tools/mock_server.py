@@ -1734,7 +1734,7 @@ class Handler(BaseHTTPRequestHandler):
         b.sessions[sid] = now()
         while len(b.sessions) > 4:
             del b.sessions[min(b.sessions, key=b.sessions.get)]
-        return {"Set-Cookie": "kb_session=%s; HttpOnly; SameSite=Strict; Path=/" % sid}
+        return {"Set-Cookie": "kb_session=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800" % sid}
 
     def post_api_admin_password(self):
         b = self.b

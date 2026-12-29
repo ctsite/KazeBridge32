@@ -130,10 +130,13 @@ function platText(p, n) {
 function bridgeName() { return 'KazeBridge32 ' + (S.info.bridge_id || ''); }
 // The browser tab tells several bridges apart: by the name somebody gave,
 // or by the ID while the bridge has the name it came with. A bridge named
-// after the product doesn't say it twice.
+// after the product doesn't say it twice. On a phone's home screen there is
+// room for one of the two: the name somebody gave.
 function setTitle() {
   var p = 'KazeBridge32', id = S.info.bridge_id || '', h = String(S.info.hostname || '').replace(/\.local$/, ''), l = h.toLowerCase();
-  if (!h || l === (p + '-' + id).toLowerCase()) h = id;
+  var own = h && l !== (p + '-' + id).toLowerCase();
+  [].forEach.call(document.querySelectorAll('.hsn'), function (m) { m.content = own ? h : p; });
+  if (!own) h = id;
   document.title = p + (h && l !== p.toLowerCase() ? ' - ' + h : '');
 }
 

@@ -44,6 +44,27 @@ Under the devices, a row **Brand accounts** leads to that group on [Settings](#s
 | Free memory | 180 KB (60%, lowest 141 KB) |
 | Uptime | 2 d 4 h 13 min |
 
+### Add to Home Screen
+
+On a phone or tablet, a phone with a plus stands left of the language button on Status (user's request, 2026-12-29). It opens **Add to Home Screen**, a sheet with the steps for that phone and browser, in the words and with the marks they use themselves. A page can't do it for the person: over plain `http` no browser offers it a way to ask.
+
+It is on Status alone, since the icon keeps the address the page is open at. It isn't there on a computer, during setup, over the hotspot, in the page started from the home screen, or in browsers inside other apps (LINE, Facebook, Instagram), which can't add anything.
+
+| Where | Steps | The icon then opens |
+|---|---|---|
+| Safari on an iPhone, iOS 26 and later | The menu by the address (lines since 27, three dots before), Share, Add to Home Screen, Add | The page as an app, full screen |
+| Safari on an iPad or an older iPhone, other browsers on either | Share in the toolbar, Add to Home Screen, Add | The same |
+| Chrome on Android | The menu, Add to Home screen or Install and create shortcut, Create shortcut if asked, Add | The page in the browser |
+| Other browsers on Android | The browser's menu, then the entry that adds the page or creates a shortcut | It depends on the browser |
+
+The sheet promises no more than that: Android opens a page as an app only when it comes over `https`, which a bridge on the home network has no certificate for.
+
+**The address.** Opened at the bridge's IP address, the sheet says that the icon keeps it and would have to be added again if the router gave the bridge another one, and offers its `.local` name instead. The page looks whether the phone finds that name only when it is tapped. If so, it moves there (`/#status/add`), where the admin password is asked for once more and the steps open again; if not, it says so and the steps go on with the address in use.
+
+**In the app** the page is the same, without the mark. On iOS 27 a login made in Safari comes along when the page was added at its IP address, but not at its `.local` name, where the app asks for the password at its first start (seen on an iPhone and an iPad simulator). A backup and a link to another site open over the page, with a button to close them. A login ends there as in the browser, after 30 idle minutes.
+
+The website's demo doesn't show the mark either: it stands in a frame, and the steps would add the website.
+
 ## Settings
 
 Everything that is set up once and then left alone, in one list (user's decision, 2026-12-27; before that it was spread over Status, Bridge Information and a Firmware tab). Its rows lead to a page or ask first; nothing is typed or switched here. The groups whose length never changes come first, so that the accounts, however many there are, push only the last ones down.

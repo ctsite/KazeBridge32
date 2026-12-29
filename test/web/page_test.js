@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'tl', 'esc', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto', 'bridgeName'];
+const NAMES = ['macRow', 'setTitle', 'hsBtn', 'hashRoute', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'tl', 'esc', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto', 'bridgeName'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -29,9 +29,9 @@ function load(routes) {
     navigator: {languages: ['en-US'], language: 'en-US'},
     location: {hash: '', href: 'http://bridge/', host: 'bridge', protocol: 'http:', hostname: 'bridge', reload: () => calls.push(['reload']),
       replace: (h) => { calls.push(['replace', h]); box.location.hash = h; }},
-    history: {state: null, replaceState: (st) => { box.history.state = st; }, back: () => calls.push(['back'])},
+    history: {state: null, replaceState: (st, _, url) => { box.history.state = st; if (url) box.history.url = url; }, back: () => calls.push(['back'])},
     localStorage: {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; }},
-    document: {title: '', documentElement: {}, getElementById: () => null, addEventListener: () => {}},
+    document: {title: '', documentElement: {}, getElementById: () => null, querySelectorAll: (q) => (q === '.hsn' ? box.icons : []), addEventListener: () => {}},
     fetch: (url, init) => {
       const key = init.method + ' ' + url;
       calls.push([key, init.body ? JSON.parse(init.body) : null]);
@@ -47,12 +47,14 @@ function load(routes) {
   box.WebSocket = function () { box.sockets.push(this); this.close = () => { this.closed = true; }; };
   box.heard = {};
   box.addEventListener = (k, f) => { box.heard[k] = f; };
-  box.window = box;
+  box.window = box.top = box;
+  box.icons = [{}, {}]; // the icon's name, as iOS and Android read it
   box.requestAnimationFrame = () => 1; // drawing is asked for by the tests
   vm.runInNewContext(js.replace(end, 'window.T_ = {' + NAMES.map((n) => n + ':' + n).join(',') + '};})();'), box);
   // What start() sets up before the first screen.
   Object.assign(box.T_.S, {v: {}, show: {}, sel: {}, wifi: {}, disc: {candidates: []}});
-  return Object.assign({calls, timers, document: box.document, location: box.location, history: box.history, heard: box.heard, sockets: box.sockets}, box.T_);
+  return Object.assign({calls, timers, document: box.document, location: box.location, history: box.history, heard: box.heard, sockets: box.sockets,
+    navigator: box.navigator, icons: box.icons, window: box, fetching: (f) => { box.fetch = f; }}, box.T_);
 }
 
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
@@ -1342,6 +1344,103 @@ function support() {
   }
 }
 
+// Adding the page to a home screen: who gets the mark, and whose steps.
+const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1';
+const DROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Safari/605.1.15';
+const PC = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+async function homeScreen() {
+  const cases = [
+    // what, user agent, touch points, step keys
+    ['an iPhone', SAFARI, 5, ['hsMenu', 'hsAdd', 'hsOk']],
+    ['an iPhone before the menu', SAFARI.replace('27.3', '18.6'), 5, ['hsShare', 'hsAdd', 'hsOk']],
+    ['an iPhone\'s Chrome', SAFARI.replace('Version/27.3', 'CriOS/143.0.0.0'), 5, ['hsShare', 'hsAdd', 'hsOk']],
+    ['an iPad', MAC, 5, ['hsShare', 'hsAdd', 'hsOk']],
+    ['an Android phone', DROID, 5, ['hsAnd1', 'hsAnd2']],
+    ['an Android tablet asking for desktop pages', PC, 5, ['hsAnd1', 'hsAnd2']],
+    ['Samsung\'s browser', DROID.replace('Chrome/', 'SamsungBrowser/28.0 Chrome/'), 5, ['hsAny1', 'hsAny2']],
+    ['Firefox', 'Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0', 5, ['hsAny1', 'hsAny2']],
+    ['a Mac', MAC, 0, null],
+    ['a Linux computer', PC, 0, null],
+    ['LINE on an iPhone', SAFARI.replace('Version/27.3', '').replace('Safari/604.1', 'Safari Line/15.1'), 5, null],
+    ['Facebook on Android', DROID.replace('; K)', '; K; wv)') + ' [FB_IAB/FB4A;FBAV/500.0;]', 5, null],
+    ['an app\'s own window on an iPhone', SAFARI.replace(' Version/27.3', '').replace(' Safari/604.1', ''), 5, null]
+  ];
+  const phone = (ua, touch, o) => {
+    const p = load(Object.assign({}, o));
+    Object.assign(p.navigator, {userAgent: ua, maxTouchPoints: touch});
+    p.window.matchMedia = (q) => ({matches: q === '(hover: none)' && touch > 0});
+    p.S.info = Object.assign(info(), {via: 'home', hostname: 'kazebridge32-test.local'});
+    p.S.scr = 'status';
+    return p;
+  };
+  const text = (s) => s.replace(/<[^>]*>/g, '');
+  for (const [what, ua, touch, keys] of cases) {
+    const p = phone(ua, touch), h = p.view();
+    ok(buttons(h).includes('hs') === !!keys, `${what}: ${keys ? 'the mark' : 'no mark'}`);
+    if (!keys) continue;
+    ok(h.indexOf('id="hsbtn"') < h.indexOf('id="langbtn"'), what + ': beside the language');
+    p.A.hs();
+    const li = p.view().split('<ol class="steps">')[1].split('</ol>')[0].split('</li>').slice(0, -1).map(text);
+    const want = keys.map((k, i) => (i + 1) + p.T(k).replace(/\{\w+\}/g, ''));
+    ok(JSON.stringify(li) === JSON.stringify(want), `${what}: ${li.join(' | ')}`);
+    ok(p.view().includes(p.T(touch && /Safari\/60/.test(ua) ? 'hsLead' : 'hsLeadTab')), what + ': promises what it can do');
+    ok(!/\{\w+\}/.test(text(p.view())), what + ': every mark is drawn');
+  }
+  // Only where the icon would open, and never once it did.
+  const p = phone(SAFARI, 5);
+  for (const s of ['mqtt', 'settings', 'login', 'unit']) ok(!p.hsBtn(s), 'not on ' + s);
+  ok(p.hsBtn('status'), 'on Status');
+  p.S.scr = 'status';
+  p.S.info.via = 'hotspot';
+  ok(!buttons(p.view()).includes('hs'), 'not on the hotspot, whose address goes away');
+  p.S.info.via = 'home';
+  p.navigator.standalone = true;
+  ok(!buttons(p.view()).includes('hs'), 'not in the page started from the home screen');
+
+  // By its IP address, the page offers the name; it moves there only when
+  // the phone finds it, and goes on with the steps.
+  for (const there of [true, false]) {
+    const q = phone(SAFARI, 5, there ? {'undefined http://kazebridge32-test.local/api/reach': {via: 'home'}} : {});
+    q.fetching((url, init) => (there ? Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({via: 'home'})}) : Promise.reject(new Error('no'))));
+    q.location.hostname = '192.0.2.9';
+    q.A.hs();
+    let h = q.view();
+    ok(h.includes('192.0.2.9') && h.includes(q.T('hsUse', {host: 'kazebridge32-test.local'})), 'names both addresses');
+    q.A.hsUse();
+    h = q.view();
+    ok(/id="hsuse"[^>]*disabled/.test(h) && h.includes(q.T('hsBusy')), 'says that it looks');
+    await settle();
+    if (there) ok(q.location.href === 'http://kazebridge32-test.local/#status/add', 'moves to the address that stays');
+    else ok(q.location.href === 'http://bridge/' && q.view().includes(q.T('hsNoHost', {host: 'kazebridge32-test.local'})), 'stays, and says why');
+  }
+  p.navigator.standalone = false;
+  p.window.top = {};
+  ok(!p.hsBtn('status'), 'not in the demo, which stands in a frame of the website');
+  p.window.top = p.window;
+  ok(p.hsBtn('status'), 'and back');
+  p.location.hostname = 'KazeBridge32-Test.local'.toLowerCase();
+  p.A.hs();
+  ok(!buttons(p.view()).includes('hsUse'), 'nothing to change at the name itself');
+
+  // Arriving there: the steps are open, and the address is Status's own.
+  const r = phone(SAFARI, 5, {});
+  r.location.hash = '#status/add';
+  r.hashRoute();
+  ok(r.S.sheet && r.S.sheet.k === 'hs' && r.S.scr === 'status' && r.history.url === '#status', 'goes on with the steps');
+
+  // What a phone takes the icon and its name from.
+  const png = Buffer.from((/<link rel="apple-touch-icon" href="data:image\/png;base64,([^"]+)">/.exec(page) || [])[1] || '', 'base64');
+  ok(png.slice(1, 4).toString() === 'PNG' && png.readUInt32BE(16) === 180 && png.readUInt32BE(20) === 180, 'an icon of 180 x 180 in the page');
+  for (const n of ['apple-mobile-web-app-title', 'application-name']) ok(page.includes('<meta class="hsn" name="' + n + '" content="KazeBridge32">'), 'and a name: ' + n);
+  for (const [host, name] of [['kazebridge32-test.local', 'KazeBridge32'], ['Hall.local', 'Hall'], ['KazeBridge32.local', 'KazeBridge32']]) {
+    r.S.info.hostname = host;
+    r.S.info.bridge_id = 'TEST';
+    r.setTitle();
+    ok(r.icons.every((m) => m.content === name), `${host}: the icon is called ${name}`);
+  }
+}
+
 (async () => {
   tabIcon();
   rows();
@@ -1373,6 +1472,7 @@ function support() {
   await liveTabs();
   await usage();
   support();
+  await homeScreen();
   callbacks();
   console.log(`page_test: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

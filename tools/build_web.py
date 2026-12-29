@@ -23,6 +23,7 @@ nothing outside DIR.
 """
 
 import argparse
+import base64
 import gzip
 import json
 import os
@@ -40,13 +41,16 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "src"
 # The project's mark, the website's icon too.
 ICON = ROOT / "site" / "assets" / "icon.svg"
+# The same for a phone's home screen, drawn by tools/touch_icon.py.
+TOUCH = SRC / "touch-icon.png"
 DEFAULT_OUT = ROOT / "web" / "dist"
 
 # 128 KB gzipped (user's decision, 2026-12-17, raised from 64 KB): the page is
 # sent from flash, so its size costs no RAM, only flash and load time.
 LIMIT = 131072
 # Concatenated in this order inside one function scope.
-JS_FILES = ("core.js", "views.js", "setup.js", "settings.js", "usage.js", "main.js")
+JS_FILES = ("core.js", "views.js", "setup.js", "settings.js", "usage.js", "homescreen.js",
+            "main.js")
 
 # String lookups: t('key'), T(), tl(); tn('key', n) / Tn(), which pick
 # key0 (when present) or the plural form's key (key1, keyN, keyFew...) by
@@ -225,6 +229,11 @@ def icon_uri(svg):
     return "data:image/svg+xml," + urllib.parse.quote(svg, safe=" =:/'(),;")
 
 
+def touch_uri(png):
+    """The home screen icon, in the page too. Phones take no SVG there."""
+    return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+
+
 def build(i18n_dir=i18n.I18N_DIR, langs=None, default_lang=None):
     try:
         reg = i18n.load_registry(i18n_dir)
@@ -260,7 +269,7 @@ def build(i18n_dir=i18n.I18N_DIR, langs=None, default_lang=None):
     if html.count('<html lang="@LANG@">') != 1:
         raise BuildError('index.html must start with <html lang="@LANG@">')
     html = html.replace('<html lang="@LANG@">', '<html lang="%s">' % reg["by_code"][default]["html"])
-    for marker, body in (("@ICON@", icon_uri(read(ICON))), ("/*@CSS@*/", css), ("/*@JS@*/", js)):
+    for marker, body in (("@ICON@", icon_uri(read(ICON))), ("@TOUCH@", touch_uri(TOUCH.read_bytes())), ("/*@CSS@*/", css), ("/*@JS@*/", js)):
         if html.count(marker) != 1:
             raise BuildError("index.html must contain %s exactly once" % marker)
         html = html.replace(marker, body)

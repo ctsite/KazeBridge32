@@ -229,8 +229,13 @@ button.alert { width: 100%; border: 0; text-align: left; }
 .tips .h { font-size: 13px; color: var(--sub); padding: 8px 0 4px; }
 .tips .h::before { content: none; }
 ol.steps { margin: 18px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
-ol.steps li { display: flex; gap: 12px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+ol.steps li { display: flex; gap: 12px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
 ol.steps .num { width: 22px; height: 22px; font-size: 13px; }
+/* A browser's own mark, in the line that names it. */
+/* An address too wide for the line leaves the words around it whole. */
+#hsuse { word-break: keep-all; }
+.sheet .r .t2 { text-wrap: pretty; }
+.gl { display: inline-block; vertical-align: -4px; height: 20px; color: var(--accent); }
 
 .addr { display: block; margin-top: 20px; padding: 18px 16px; border-radius: 16px; background: var(--card); text-align: center; font-size: 26px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .addr small { display: block; margin-top: 6px; font-size: 14px; font-weight: 400; color: var(--sub); }

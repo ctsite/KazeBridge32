@@ -102,7 +102,11 @@ function hashRoute() {
   var s = SET[p[0]] ? p[0] : 'status';
   var arg = p[1] ? decodeURIComponent(p[1]) : null;
   if (s === 'unit' && !arg) s = 'status';
+  // From the bridge's other address, to go on adding it to a home screen.
+  var hs = s === 'status' && arg === 'add';
+  if (hs) { arg = null; history.replaceState(history.state, '', '#status'); }
   go(s, arg);
+  if (hs && hsKind()) A.hs();
   if (navAt) S.focusId = navAt;
   navAt = '';
   usAuto();
