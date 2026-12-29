@@ -40,7 +40,7 @@ SHEETS.hs = function (sh) {
   return sheetHead(t('hsTitle'), t(ios ? 'hsLead' : 'hsLeadTab')) +
     (host ? card('<div class="r"><span class="tx t2">' + T('hsIp', {ip: location.hostname}) + '</span></div>' +
       '<button type="button" class="r lnk" id="hsuse" data-a="hsUse"' + (sh.busy ? ' disabled' : '') + '><span class="tx">' +
-      (sh.busy ? T('hsBusy') : T('hsUse', {host: host})) + '</span></button>') + errLine(sh.err) : '') +
+      (sh.busy ? spin(16) + ' ' + T('hsBusy') : T('hsUse', {host: host})) + '</span></button>') + errLine(sh.err) : '') +
     '<ol class="steps">' + hsSteps().map(function (s, i) {
       // {share}, {add} and {menu}, the last as this browser draws it.
       var mark = function (m, n) { return '<span class="gl">' + ic(n === 'menu' ? s[1] : n, 20) + '</span>'; };
@@ -55,6 +55,7 @@ A.hsUse = function () {
   sh.busy = true;
   sh.err = null;
   reach('http://' + host).then(function (d) {
+    if (S.sheet !== sh) return; // closed meanwhile: stay here
     sh.busy = false;
     if (d) location.href = 'http://' + host + '/#status/add';
     else sh.err = t('hsNoHost', {host: host});

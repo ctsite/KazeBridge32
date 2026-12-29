@@ -494,9 +494,11 @@ function waitRestart(msg, then, url) {
   S.wait = {msg: msg, then: then || '', from: Date.now(), down: false, url: url};
   R();
 }
-// Whether the bridge answers at base (http://host), from any origin.
+// Whether the bridge answers at base (http://host), from any origin. A Mac
+// asks for the IPv6 address of a .local name too, which the bridge doesn't
+// have, and waits five seconds for it before it uses the other.
 function reach(base) {
-  return timed(fetch(base + '/api/reach', {mode: 'cors', cache: 'no-store', credentials: 'omit'}), 1800)
+  return timed(fetch(base + '/api/reach', {mode: 'cors', cache: 'no-store', credentials: 'omit'}), /\.local$/.test(base) ? 9000 : 1800)
     .then(function (r) { return r.json(); }).then(null, function () { return null; });
 }
 POLL.wait = [2000, 2000, function () {

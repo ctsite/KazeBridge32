@@ -1461,6 +1461,19 @@ async function homeScreen() {
     if (there) ok(q.location.href === 'http://kazebridge32-test.local/#status/add', 'moves to the address that stays');
     else ok(q.location.href === 'http://bridge/' && q.view().includes(q.T('hsNoHost', {host: 'kazebridge32-test.local'})), 'stays, and says why');
   }
+  // The name takes a Mac five seconds to find. (Timers of three seconds and
+  // less run out at once here.) A sheet closed meanwhile moves nobody.
+  for (const close of [false, true]) {
+    const q = phone(SAFARI, 5, {});
+    q.fetching(() => new Promise((r) => setTimeout(() => r({ok: true, status: 200, json: () => Promise.resolve({via: 'home'})}), 5)));
+    q.location.hostname = '192.0.2.9';
+    q.A.hs();
+    q.A.hsUse();
+    if (close) q.S.sheet = null;
+    await later();
+    await later();
+    ok(q.location.href === (close ? 'http://bridge/' : 'http://kazebridge32-test.local/#status/add'), close ? 'closed meanwhile, it stays' : 'waits for a slow name');
+  }
   p.navigator.standalone = false;
   p.window.top = {};
   ok(!p.hsBtn('status'), 'not in the demo, which stands in a frame of the website');

@@ -61,7 +61,7 @@ It is on Status alone, since the icon keeps the address the page is open at. It 
 
 The sheet promises no more than that: Android opens a page as an app only when it comes over `https`, which a bridge on the home network has no certificate for.
 
-**The address.** Opened at the bridge's IP address, the sheet says that the icon keeps it and would have to be added again if the router gave the bridge another one, and offers its `.local` name instead. The page looks whether the phone finds that name only when it is tapped. If so, it moves there (`/#status/add`), where the admin password is asked for once more and the steps open again; if not, it says so and the steps go on with the address in use.
+**The address.** Opened at the bridge's IP address, the sheet says that the icon keeps it and would have to be added again if the router gave the bridge another one, and offers its `.local` name instead. The page looks whether the phone finds that name only when it is tapped. If so, it moves there (`/#status/add`), where the admin password is asked for once more and the steps open again; if not, it says so and the steps go on with the address in use. It gives the name 9 seconds, because a Mac first waits 5 seconds for an IPv6 address, which the bridge doesn't have; closed meanwhile, the page stays where it is.
 
 **In the app** the page is the same, without the mark. On iOS 27 a login made in Safari comes along when the page was added at its IP address, but not at its `.local` name, where the app asks for the password at its first start (seen on an iPhone and an iPad simulator). A backup and a link to another site open over the page, with a button to close them. A login ends there as in the browser, after 30 idle minutes.
 
