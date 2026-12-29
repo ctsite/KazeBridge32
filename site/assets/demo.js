@@ -199,7 +199,7 @@
   var B;
   function reset() {
     B = {
-      started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', loggedIn: true, admin: 'set', down: 0,
+      started: now(), reason: 'power_on', boot: 7, lang: code, platform: 'homekit', last: 'homekit', loggedIn: true, stay: 0, stayHere: false, admin: 'set', down: 0,
       usage: {share: null, seen: true}, usageId: null,
       seq: 0, logs: [], units: [], cands: [], disc: false, probe: null, kumoIp: null,
       accounts: {panasonic: {state: 'connected', user: 'demo@example.com'}, hitachi: {state: 'none', user: null},
@@ -336,7 +336,7 @@
   function bootLog() {
     log('I', 'boot', 'KazeBridge32 ' + B.fw.version + ', ESP32, restart reason: ' + B.reason);
     log('I', 'wifi', 'got IP ' + IP + ', RSSI -57 dBm');
-    log('I', B.platform === 'homekit' ? 'hap' : 'matter', (B.platform === 'homekit' ? 'HomeKit' : 'Matter') + ' bridge started, 2 controllers');
+    if (B.platform !== 'off') log('I', B.platform === 'homekit' ? 'hap' : 'matter', (B.platform === 'homekit' ? 'HomeKit' : 'Matter') + ' bridge started, ' + ctl() + ' controllers');
     if (B.mqtt.enabled) log('I', 'mqtt', 'connected to ' + B.mqtt.host + ':' + B.mqtt.port);
     if (B.accounts.panasonic.state === 'connected') log('I', 'cloud', 'panasonic account signed in');
     for (var i = 0; i < B.units.length; i++) pollLog(B.units[i]);
@@ -362,7 +362,7 @@
       version: VERSION, chip: 'ESP32', mode: 'normal', setup_screen: null, wifi_ssid: L.ssid, lang: B.lang,
       platform: B.platform, platforms: ['homekit', 'matter'], platform_kinds: PLATFORM_KINDS, platform_parts_max: {homekit: null, matter: 8}, admin: B.admin, admin_set: B.admin === 'set', logged_in: B.loggedIn, integrations: ints,
       edition: 'full', edition_reason: null, usage: B.loggedIn ? B.usage : undefined,
-      update: B.loggedIn ? B.fw.update || null : undefined};
+      stay: B.loggedIn ? B.stay : undefined, update: B.loggedIn ? B.fw.update || null : undefined};
   }
   // Usage statistics, asked only through the card on Status, so that the
   // demo doesn't open with a question. The report is shown, never sent.
@@ -379,7 +379,7 @@
     return {share: B.usage.share, seen: B.usage.seen, host: 'kazebridge32.ctsite.cc', last_sent: null,
       report: {schema: 2, report: 'daily', id: B.usageId, firmware: B.fw.version, official: true, build: 'esp32',
         channel: B.fw.channel,
-        edition: 'full', psram: true, platform: B.platform || 'none', paired: ctl() > 0, mqtt: mqttState() !== 'off',
+        edition: 'full', psram: true, platform: B.platform === 'off' ? 'none' : B.platform, paired: ctl() > 0, mqtt: mqttState() !== 'off',
         uptime_h: Math.floor(uptime() / 3600),
         restarts: {power: 0, planned: 0, rollback: 0, low_voltage: 0, crash: 0, watchdog: 0, other: 0}, crash_after_h: null, crash_at: null,
         units: groups.reduce(function (n, g) { return n + g.units; }, 0), groups: groups}};
@@ -454,6 +454,7 @@
     return B.platform !== 'matter' || B.unpaired ? [] : FABRICS.filter(function (f) { return !(B.gone || {})[f.id]; });
   }
   function ctl() {
+    if (B.platform === 'off') return 0;
     if (B.platform !== 'matter') return B.unpaired ? 0 : 2;
     var fs = fabrics(), apple = fs.some(function (f) { return f.vendor_id === 0x1349; });
     return fs.filter(function (f) { return !(apple && f.vendor_id === 0x1384); }).length;
@@ -769,12 +770,21 @@
       case 'POST /api/login':
         if (!body || !body.password) return err(403, 'wrong_password');
         B.loggedIn = true;
-        return ok({stay: !!body.stay});
-      case 'POST /api/logout': B.loggedIn = false; return ok();
+        if (B.stayHere) B.stay--;
+        B.stayHere = !!body.stay;
+        if (B.stayHere) B.stay++;
+        return ok({stay: B.stayHere});
+      case 'POST /api/logout':
+        if (body && body.all) B.stay = 0;
+        else if (B.stayHere) B.stay--;
+        B.stayHere = B.loggedIn = false;
+        return ok();
       case 'POST /api/admin/password': B.admin = 'set'; return ok();
       case 'DELETE /api/admin/password':
         if (!body || !body.password) return err(403, 'wrong_password');
         B.admin = 'declined';
+        B.stay = 0;
+        B.stayHere = false;
         log('W', 'http', 'admin password removed');
         return ok();
       case 'GET /api/status': return ok({bridge: bridgeSummary(), units: B.units.map(summary)});
@@ -841,17 +851,24 @@
           return ok({}, 202);
         });
       case 'PUT /api/platform':
-        if (!body || ['homekit', 'matter'].indexOf(body.platform) < 0) return err(400, 'bad_request');
+        if (!body || ['homekit', 'matter', 'off'].indexOf(body.platform) < 0) return err(400, 'bad_request');
         if (body.platform === B.platform) return ok();
         log('I', 'boot', 'switching platform to ' + body.platform + ', restarting');
-        restart('platform_switch', function () { B.platform = body.platform; B.unpaired = false; B.gone = {}; });
+        restart('platform_switch', function () {
+          // Turned off and on again, a platform keeps its pairings.
+          if (body.platform !== 'off' && body.platform !== B.last) { B.unpaired = false; B.gone = {}; }
+          if (body.platform !== 'off') B.last = body.platform;
+          B.platform = body.platform;
+        });
         return ok({}, 202);
       case 'GET /api/pairing':
+        if (B.platform === 'off') return err(409, 'no_platform');
         var hk = B.platform === 'homekit';
         return ok({platform: B.platform, code: hk ? '111-22-333' : '1111-222-3333', setup_uri: hk ? 'X-HM://0000DEMO' + ID : null,
           qr: {size: 25, modules: fakeQr(25, hk ? 7 : 11)}, factory: false, paired: ctl() > 0, controllers: ctl(),
           pairings: hk ? undefined : fabrics()});
       case 'DELETE /api/pairing':
+        if (B.platform === 'off') return err(409, 'no_platform');
         var rs = B.platform === 'homekit', n = rs ? ctl() : fabrics().length;
         B.unpaired = true;
         log('W', rs ? 'hap' : 'matter', 'removed ' + n + ' pairings from the settings page');
