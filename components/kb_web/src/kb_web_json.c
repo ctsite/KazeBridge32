@@ -300,7 +300,7 @@ cJSON *json_bridge_status(void)
     cJSON_AddNumberToObject(o, "heap_free", esp_get_free_heap_size());
     cJSON_AddNumberToObject(o, "heap_min", esp_get_minimum_free_heap_size());
     cJSON_AddNumberToObject(o, "heap_total", heap_caps_get_total_size(MALLOC_CAP_DEFAULT));
-    add_str_or_null(o, "platform", kb_platform_chosen());
+    add_str_or_null(o, "platform", kb_platform_choice());
     cJSON_AddNumberToObject(o, "controllers", json_controllers());
     cJSON_AddStringToObject(o, "mqtt", kb_mqtt_state_name(kb_mqtt_state()));
     cJSON_AddBoolToObject(o, "hotspot", kb_net_hotspot_on());
@@ -388,7 +388,7 @@ cJSON *json_info(const web_ctx_t *ctx)
     char lang[KB_LANG_MAX + 1] = "";
     kb_settings_get_str("ui", "lang", lang, sizeof(lang));
     add_str_or_null(o, "lang", lang);
-    add_str_or_null(o, "platform", kb_platform_chosen());
+    add_str_or_null(o, "platform", kb_platform_choice());
     cJSON_AddStringToObject(o, "edition", kb_core_edition() == KB_EDITION_FULL ? "full" : "reduced");
     if (kb_core_edition_reason()) {
         cJSON_AddStringToObject(o, "edition_reason", kb_core_edition_reason());
@@ -508,7 +508,7 @@ cJSON *json_bridge_info(void)
     cJSON_AddItemToObject(o, "network", kb_net_info_json());
 
     cJSON *svc = cJSON_AddObjectToObject(o, "services");
-    add_str_or_null(svc, "platform", kb_platform_chosen());
+    add_str_or_null(svc, "platform", kb_platform_choice());
     cJSON_AddNumberToObject(svc, "controllers", json_controllers());
     cJSON_AddItemToObject(svc, "mqtt", kb_mqtt_info_json());
     cJSON_AddItemToObject(svc, "integrations", integrations_json(false, true));

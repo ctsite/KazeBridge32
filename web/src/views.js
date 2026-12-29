@@ -6,6 +6,7 @@
 
 // [viewBox size, stroke width, inner SVG]
 var ICONS = {
+  page: [24, 2, '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18"/>'],
   copy: [24, 2, '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 5V4a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 4v9A1.5 1.5 0 0 0 5 14.5"/>'],
   back: [20, 2.4, '<path d="M13 3 6 10l7 7"/>'],
   globe: [20, 1.6, '<circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c2.4 2.4 2.4 13.6 0 16M10 2c-2.4 2.4-2.4 13.6 0 16"/>'],
@@ -215,10 +216,12 @@ function header(s) {
   h += back ? '<button type="button" class="ib" data-a="back" aria-label="' + T('back') + '">' + ic('back', 20) + '</button>' : '<div class="sp"></div>';
   h += '<div class="stp">';
   if (step) {
+    // With the platform off there is no home app to add the bridge to.
     var names = tl('stepNames');
+    if (platOff()) names = names.slice(0, -1);
     h += '<div class="bar" aria-hidden="true">';
     for (var i = 1; i <= names.length; i++) h += '<i' + (i <= step ? ' class="on"' : '') + '></i>';
-    h += '</div><span>' + T('stepOf', {n: step, name: names[step - 1]}) + '</span>';
+    h += '</div><span>' + T('stepOf', {n: step, m: names.length, name: names[step - 1]}) + '</span>';
   } else if (!S.wait && s !== 'status' && TAB_OF[s] && S.wsLost && S.now - S.wsLost > 5000) {
     // Status says it beside its list; the other settings pages say it here.
     h += '<div class="live"><span class="dot"></span>' + T('notLive') + '</div>';
@@ -334,3 +337,5 @@ function putScreen(s) {
 function adm() { var i = S.info; return i.admin || (i.admin_set ? 'set' : 'unset'); }
 // An image that carries one platform has it chosen from the start.
 function onePlat() { return (S.info.platforms || []).length === 1; }
+// Turned off: no home app, only the web UI and MQTT.
+function platOff() { return (S.info || {}).platform === 'off'; }

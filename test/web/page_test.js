@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'tl', 'esc', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto'];
+const NAMES = ['macRow', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'tl', 'esc', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto', 'bridgeName'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -703,7 +703,7 @@ function settingsTab() {
   };
   const order = (h, l) => l.map((x) => h.indexOf(x)), rises = (a) => a.every((x, i) => x > (i ? a[i - 1] : 0));
   let p = at({}, {state: 'connected', user: 'user@example.com'}), h = p.V.settings();
-  const want = ['data-v="#fw"', 'data-v="#net"', 'data-v="#info"', 'data-v="#pairing"', 'data-a="platAsk"', 'data-a="acct" data-v="dyson"', 'data-a="acctPick"',
+  const want = ['data-v="#fw"', 'data-v="#net"', 'data-v="#info"', 'data-v="#pairing"', 'data-a="platAsk" data-v="homekit"', 'data-a="platAsk" data-v="off"', 'data-a="acct" data-v="dyson"', 'data-a="acctPick"',
     'data-a="bkAsk"', 'data-a="rsrPick"', 'data-a="restartAsk"', 'data-a="logout"', 'data-a="erAsk"'];
   ok(rises(order(h, want)), 'Settings has all of it, in order: ' + order(h, want));
   ok(h.includes('1.2.3') && h.includes('Hall.local') && h.includes(p.Tn('platMt', 2)), 'with the version, the name and the controllers');
@@ -738,7 +738,8 @@ function settingsTab() {
   h = at({platform: null, platforms: ['homekit']}).V.settings();
   ok(!h.includes('#pairing') && !h.includes('platAsk'), 'no code before a platform is chosen');
   h = at({platform: 'homekit', platforms: ['homekit'], integrations: [BRANDS[0]]}).V.settings();
-  ok(h.includes('#pairing') && !h.includes('platAsk') && !h.includes(p.T('acctHd')), 'one platform has no other, and brands without accounts no heading');
+  ok(h.includes('#pairing') && h.split('data-a="platAsk"').length === 2 && h.includes('data-a="platAsk" data-v="off"') && !h.includes(p.T('acctHd')),
+    'one platform can only be turned off, and brands without accounts have no heading');
 
   // What needs the person is on Status: one account opens there, several
   // lead to their rows.
@@ -763,6 +764,87 @@ function settingsTab() {
   p.A.nav('#settings');
   ok(p.S.focusId === null, 'the tab opens Settings at its top');
   ok(!at({integrations: [BRANDS[0]]}).V.status().includes('data-a="accts"'), 'a bridge without account brands has no such row');
+}
+
+// HomeKit and Matter turned off: nothing speaks of a home app or a pairing
+// code, and the way back on is on Settings.
+async function turnedOff() {
+  const KINDS = {homekit: null, matter: ['climate']};
+  const at = (platform, platforms, routes) => {
+    const p = load(routes || {});
+    p.S.info = Object.assign(info({state: 'connected', user: 'user@example.com', units: 2}), {admin: 'set', via: 'home', platform, platforms, platform_kinds: KINDS});
+    p.S.bridge = {platform, controllers: 0, mqtt: 'off', heap_free: 1, heap_min: 1, heap_total: 2, uptime_s: 1};
+    p.S.units = [{id: 'daikin:9', name: 'Dry', kind: 'dehumidifier', integration: 'daikin'}];
+    p.S.scr = 'settings';
+    return p;
+  };
+  const asks = (h) => (h.match(/data-a="platAsk" data-v="[a-z]+"/g) || []).map((x) => x.slice(25, -1)).join();
+  const BOTH = ['homekit', 'matter'];
+  ok(asks(at('homekit', BOTH).V.settings()) === 'matter,off' && asks(at('matter', BOTH).V.settings()) === 'homekit,off', 'a platform can be switched or turned off');
+  ok(asks(at('off', BOTH).V.settings()) === 'homekit,matter' && asks(at('off', ['homekit']).V.settings()) === 'homekit', 'turned off, any the image has can be turned on');
+  let p = at('off', BOTH), h = p.V.settings();
+  ok(!h.includes('#pairing') && h.includes('>' + p.T('pn.off') + '<') && h.includes(p.T('platOffNote')), 'there is no code, and it says what off means');
+  ok(p.V.status().includes('>' + p.T('pn.off') + '<') && !p.V.status().includes(p.T('platNone')), 'Status says Off, not that nothing was chosen');
+
+  // Each question says what it does, and only a platform hides devices.
+  const lead = (from, to, mqtt) => {
+    p = at(from, BOTH);
+    p.S.bridge.mqtt = mqtt || 'off';
+    p.A.platAsk(to);
+    return p.S.sheet;
+  };
+  let q = lead('homekit', 'off');
+  ok(q.title === p.t('platOffTitle', {from: p.t('pn.homekit')}) && q.label === p.t('platOffGo') && !q.red && !q.lead.includes('Dry') && !q.lead.includes(p.t('platOffMqtt')), 'turning off asks first');
+  ok(q.lead.includes(p.t('pa.homekit')) && q.lead.includes(p.bridgeName()), 'and names the app and what to remove there');
+  ok(lead('homekit', 'off', 'connected').lead.endsWith(p.t('platOffMqtt')), 'and says that MQTT goes on, when it is on');
+  q = lead('off', 'matter');
+  ok(q.title === p.t('platOnTitle', {to: 'Matter'}) && q.label === p.t('platOnGo') && q.lead.includes('Dry'), 'turning on names the devices it has no place for');
+  q = lead('homekit', 'matter');
+  ok(q.title === p.t('switchTitle', {to: 'Matter'}) && q.label === p.t('switchBtn') && q.lead.includes('Dry'), 'switching asks as before');
+
+  for (const [from, to, then] of [['matter', 'off', '#settings'], ['off', 'homekit', '#pairing']]) {
+    p = at(from, BOTH, {'PUT /api/platform': [202, {}]});
+    p.A.platAsk(to);
+    p.A.platGo();
+    await settle();
+    ok(p.calls.some((c) => c[0] === 'PUT /api/platform' && c[1].platform === to) && p.S.wait && p.S.wait.then === then, to + ' is sent, and the page comes back to ' + then);
+  }
+
+  // A bookmark of the code leads to where it can be turned on.
+  p = at('off', BOTH, {'GET /api/pairing': [409, {error: 'no_platform'}]});
+  p.location.hash = '#pairing';
+  p.go('pairing');
+  await settle();
+  ok(p.calls.some((c) => c[0] === 'replace' && c[1] === '#settings') && !p.S.toast, 'the code\'s own address leads to Settings');
+
+  // A device's page and the questions name no home app.
+  p = onUnit({});
+  p.S.info = at('off', BOTH).S.info;
+  ok(!p.V.unit().includes(p.t('presAs')), 'a device has no place in a home app to show');
+  p.A.removeAsk();
+  ok(p.S.sheet.lead === p.t('removeLead', {app: p.t('pa.off')}), 'removing one names this page');
+  p.S.sheet = {k: 'acct', id: 'dyson', out: true};
+  h = p.SHEETS.acct(p.S.sheet);
+  ok(h.includes(p.Tn('acctOutOff', 2)) && !h.includes(p.T('appHk')), 'signing out names no home app');
+
+  // Setup: chosen like the others, only stored, and the step of the home
+  // app falls away.
+  p = load({'PUT /api/platform': {}, 'PUT /api/units': {}, 'POST /api/setup/finish': {}});
+  p.S.info = Object.assign(info(), {mode: 'setup', platform: null, platforms: BOTH, admin: 'set', via: 'home'});
+  p.S.scr = 'choose';
+  h = p.view();
+  ok((h.match(/role="radio"/g) || []).length === 3 && h.includes(p.T('stepOf', {n: 3, m: 5, name: p.tl('stepNames')[2]})), 'setup offers it as a third choice');
+  p.A.plat('off');
+  p.A.platCont();
+  await settle();
+  ok(p.S.scr === 'discover' && p.S.info.platform === 'off' && p.view().includes(p.T('stepOf', {n: 4, m: 4, name: p.tl('stepNames')[3]})), 'then the devices are the last step');
+  p.S.disc = {candidates: [dev('mhi', {})]};
+  p.S.sel[p.S.disc.candidates[0].id] = true;
+  p.A.addUnits();
+  await settle();
+  ok(p.S.scr === 'done' && !p.calls.some((c) => /platform\/start|pairing/.test(c[0])), 'after which setup is done, with no code');
+  h = p.V.done();
+  ok(h.includes(p.T('doneOff')) && h.includes('>' + p.T('pn.off') + '<') && !h.includes(p.T('appHk')), 'and says where the devices are controlled');
 }
 
 // A new version shows on every page: a mark on the tab that leads to
@@ -1280,6 +1362,7 @@ function support() {
   await lateAnswers();
   await ownPage();
   settingsTab();
+  await turnedOff();
   await newVersion();
   backs();
   await names();

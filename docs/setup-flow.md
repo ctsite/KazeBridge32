@@ -40,12 +40,12 @@ A bar of five segments at the top shows the step, captioned with its name: "Step
 | `protect` | home network | 2 | none | Create the admin password, or go without one |
 | `login` | home network | 2 | none | Sign in again, when the session ended (for example after a restart) |
 | `name` | home network | 3 | none | Name the bridge: its address on the network |
-| `choose` | home network | 3 | `name` | Pick Apple Home (HomeKit) or Matter. Skipped when the image carries one platform |
+| `choose` | home network | 3 | `name` | Pick Apple Home (HomeKit), Matter, or neither. Skipped when the image carries one platform |
 | `discover` | home network | 4 | `choose` (`name` when it was skipped) | Find devices, sign in to accounts, choose what to add |
 | `key` (sheet over `discover`) | home network | 4 | `discover` | Enter an adapter's key or password |
 | `acct` (sheet over `discover`) | home network | 4 | `discover` | Sign in to a brand's account |
 | `probe` (sheet over `discover`) | home network | 4 | `discover` | Add a device by its address |
-| `pair` | home network | 5 | `discover` | Start the platform; show the pairing code and QR code |
+| `pair` | home network | 5 | `discover` | Start the platform; show the pairing code and QR code. Skipped when neither was picked |
 | `done` | home network | none | none | Summary; setup is finished |
 
 Opening the bridge's address on the home network while setup is unfinished goes to `protect` when the admin password was neither created nor declined, to `login` when there is a password and this browser has no session, and otherwise to the screen the person last reached there (`name` by default).
@@ -131,13 +131,15 @@ The settings pages' sign-in screen ([settings-page.md](settings-page.md#admin-pa
 
 Two radio cards; "Continue" is disabled until one is picked.
 
-| Apple Home (HomeKit) | Matter |
-|---|---|
-| ✓ Simplest if everyone uses iPhone, iPad or Mac | ✓ Pairs with Apple Home, Google Home and Alexa |
-| ✓ Works at home without an Apple TV or HomePod | ✓ Can be added to several apps at once |
-| ! Shows "Uncertified Accessory"; tap Add Anyway | ! Apple Home needs an Apple TV or HomePod as a home hub |
+| Apple Home (HomeKit) | Matter | Off |
+|---|---|---|
+| ✓ Simplest if everyone uses iPhone, iPad or Mac | ✓ Pairs with Apple Home, Google Home and Alexa | ✓ Nothing to pair, and more memory stays free |
+| ✓ Works at home without an Apple TV or HomePod | ✓ Can be added to several apps at once | ✓ MQTT and Home Assistant still work |
+| ! Shows "Uncertified Accessory"; tap Add Anyway | ! Apple Home needs an Apple TV or HomePod as a home hub | ! Apple Home, Google Home and Alexa can't control the devices |
 
-Lead line: the bridge supports both, and the choice can be changed later in the settings pages, followed by pairing again. Only one is active at a time (see [homekit-matter.md](homekit-matter.md)).
+Lead line: choose one; the choice can be changed later in the settings pages, followed by pairing again. At most one is active at a time (see [homekit-matter.md](homekit-matter.md)).
+
+**Off** (user's decision, 2026-12-29, from 1.0.4) means no home app: the devices are controlled on the bridge's own page ([settings-page.md](settings-page.md#without-a-home-app)). Setup then has four steps, because there is nothing to pair: the bar drops its last segment, and `discover` leads straight to `done`. An image with one platform still skips this screen; its settings can turn the platform off.
 
 The choice is stored, and the platform starts at `pair`, once the devices are on the bridge. Until then a change of mind costs nothing. Once the platform runs, coming back here and picking the other one restarts the bridge into it, because only one stack can run; the page waits for the restart and continues where it was.
 
@@ -229,7 +231,7 @@ A SkyFi adapter asks for its password instead, in a password field.
 
 Reaching `done` finishes setup (`POST /api/setup/finish`): the settings pages take over and the hotspot turns off 5 minutes later. The bridge also finishes setup by itself once the first controller pairs, if the admin password was created or declined, so a person who closes the page after pairing isn't left in setup mode.
 
-- Title "You're All Set", and "N devices can now be controlled in <app>.", counting only the devices the platform shows. Added devices it doesn't show are named in a warning: "Matter doesn't support <names>, so they won't appear in <app>. You can use them on the settings pages and over MQTT." After "Pair Later" with nothing paired, the lead says instead that the devices are on the bridge, and that its code is under Pairing Code in the settings.
+- Title "You're All Set", and "N devices can now be controlled in <app>.", counting only the devices the platform shows. Added devices it doesn't show are named in a warning: "Matter doesn't support <names>, so they won't appear in <app>. You can use them on the settings pages and over MQTT." After "Pair Later" with nothing paired, the lead says instead that the devices are on the bridge, and that its code is under Pairing Code in the settings. With the platform off, it says that the devices are controlled on the bridge's web page, at the address below, and that a home app can be turned on later in the settings.
 - Summary rows: Wi-Fi network, the names of the added devices, platform, settings page address (the bridge's `.local` name and the IP address), and "Setup hotspot: turns off in 5 minutes".
 - Note: to add units or update firmware later, open the `.local` name or the IP address in a browser on the same network. To keep the IP address the same, reserve it in the router's DHCP settings, or give the bridge a static address in its settings ([Name & Network](settings-page.md#name--network)).
 - Note for Home Assistant: turn on MQTT in the settings to add the devices there.

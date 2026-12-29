@@ -641,12 +641,11 @@ static esp_err_t put_platform(web_ctx_t *ctx)
 {
     cJSON *b = web_read_json(ctx->req);
     const char *id = kb_json_str(b, "platform", NULL);
-    const kb_platform_t *p = kb_platform_find(id);
-    if (!p) {
+    if (!id || (strcmp(id, KB_PLATFORM_OFF) != 0 && !kb_platform_find(id))) {
         cJSON_Delete(b);
         return bad(ctx);
     }
-    const char *chosen = kb_platform_chosen();
+    const char *chosen = kb_platform_choice();
     bool same = chosen && strcmp(chosen, id) == 0;
     const kb_platform_t *active = kb_platform_active();
     esp_err_t res;
@@ -662,7 +661,8 @@ static esp_err_t put_platform(web_ctx_t *ctx)
     } else if (same) {
         res = ok(ctx, 200);
     } else {
-        // The other stack runs; only a restart changes that.
+        // A stack that runs can't be stopped, and one that starts gets the
+        // memory it needs before anything else: only a restart changes it.
         ESP_LOGI(TAG, "Platform changes to %s", id);
         res = ok(ctx, 202);
         restart_later("platform_switch");

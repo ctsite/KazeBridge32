@@ -1,6 +1,6 @@
 # HomeKit and Matter
 
-The bridge exposes its air conditioners either to Apple Home over HomeKit (HAP over IP), or to any Matter controller. **Only one platform is active at a time.** The person picks it in the setup flow and can switch later, which means pairing again.
+The bridge exposes its air conditioners either to Apple Home over HomeKit (HAP over IP), or to any Matter controller. **Only one platform is active at a time.** The person picks it in the setup flow and can switch later, which means pairing again. From 1.0.4 both can be [off](#neither).
 
 On either platform the bridge appears as `KazeBridge32 XXXX`, with its [bridge ID](architecture.md#wi-fi-and-setup-kb_net), so the nearby-accessories list in the Home app can tell several bridges apart.
 
@@ -11,6 +11,10 @@ On either platform the bridge appears as `KazeBridge32 XXXX`, with its [bridge I
 - The platform choice is stored in settings and read at boot, and only the chosen stack starts. Switching saves the new choice and restarts the bridge. The other platform's pairing data is kept, so switching back may need no new pairing.
 
 Both stacks are in the 8 MB images, so flash size must allow for both (see [architecture.md](architecture.md#flash-and-memory)). The 4 MB ESP32 build, and a custom build with `KB_MATTER 0`, have HomeKit only.
+
+## Neither
+
+With the platform off (user's decision, 2026-12-29) neither stack starts: no announcement, no port, none of their memory. The devices are controlled on the bridge's page, and over MQTT while it is on. Pairing data, accessory IDs and endpoint numbers stay stored, so a home app that is still paired finds the same accessories once its platform is turned on again. A device added in the meantime has its accessory ID from the start, and appears then too.
 
 ## HomeKit
 
@@ -143,6 +147,7 @@ From the reference plugin's experience: Apple Home ignores the names of child en
 |---|---|---|
 | HomeKit | "Apple Home, N controllers" | Number of paired HAP controllers |
 | Matter | "Matter, N ecosystems" | Commissioned fabrics, Apple Home's two counted as one |
+| Neither | "Off" | The choice in the settings |
 
 ## Open questions
 

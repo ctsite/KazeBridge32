@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The smart-home platforms (HomeKit, Matter). Exactly one runs: the one
-// chosen in settings, read at boot. main registers the platforms the image
+// The smart-home platforms (HomeKit, Matter). At most one runs: the one
+// chosen in settings, read at boot, or none when the person turned them
+// off. main registers the platforms the image
 // carries; the web UI and others reach them only through this interface.
 
 #pragma once
@@ -87,11 +88,19 @@ int kb_platform_count(void);
 const kb_platform_t *kb_platform_get(int index);
 const kb_platform_t *kb_platform_find(const char *id);
 
-// The choice stored in settings, or NULL before one is made.
-// The platform chosen, or the image's only one, which counts as chosen.
+// The choice of having no platform: the units are controlled from the web
+// UI, and over MQTT when that is on. Nothing of a platform starts, and its
+// pairings stay stored for when it is turned on again.
+#define KB_PLATFORM_OFF "off"
+
+// The platform chosen, or the image's only one, which counts as chosen;
+// NULL before a choice is made and while turned off.
 const char *kb_platform_chosen(void);
+bool kb_platform_off(void);
+// The choice as the API tells it: a platform's id, "off", or NULL.
+const char *kb_platform_choice(void);
 bool kb_platform_stored(void); // the choice is in the settings, not only implied
-esp_err_t kb_platform_choose(const char *id); // NULL clears the choice
+esp_err_t kb_platform_choose(const char *id); // KB_PLATFORM_OFF too; NULL clears the choice
 
 // Start the chosen platform; does nothing when one already runs.
 esp_err_t kb_platform_start(void);

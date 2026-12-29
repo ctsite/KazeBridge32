@@ -345,6 +345,8 @@ void app_main(void)
     // During setup an image's only platform waits for `pair`, like a chosen one.
     if (kb_platform_chosen() && (done || kb_platform_stored())) {
         kb_platform_start();
+    } else if (kb_platform_off()) {
+        ESP_LOGI(TAG, "HomeKit and Matter are off");
     }
     kb_mqtt_start();
     kb_button_start(on_button_reset);

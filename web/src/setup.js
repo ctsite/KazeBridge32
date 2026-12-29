@@ -462,7 +462,7 @@ A.addUnits = function () {
     // Left before the bridge answered: the screen stays.
     if (S.scr !== scr) toast(tn('addedToast', ids.length));
     else if (scr === 'add') { up('#status'); if (ids.length) toast(tn('addedToast', ids.length)); }
-    else go('pair');
+    else go(platOff() ? 'done' : 'pair');
   };
   if (!ids.length) return next();
   S.busy.add = true;
@@ -648,10 +648,10 @@ SHEETS.acct = function (sh) {
   if ((a.state === 'connected' && !sh.busy && !sh.again) || sh.out) {
     // Signing out takes the account's devices off the bridge and the home
     // app. Opened from the picker, it says why there is no sign-in here.
-    var app = t(S.info.platform === 'matter' ? 'appMt' : 'appHk');
+    var app = t(S.info.platform === 'matter' ? 'appMt' : 'appHk'), n = (g.account && g.account.units != null ? g.account.units : g.units) || 0;
     return sheetHead(t('acctOutTitle', {brand: g.brand}), t('acctAs', {user: a.user || ''})) +
       (sh.back && !sh.out ? '<p class="note">' + T('acctOne', {brand: g.brand}) + '</p>' : '') +
-      '<p class="note">' + Tn('acctOutLead', (g.account && g.account.units != null ? g.account.units : g.units) || 0, {brand: g.brand, app: app}) + '</p>' +
+      '<p class="note">' + Tn(platOff() && n ? 'acctOutOff' : 'acctOutLead', n, {brand: g.brand, app: app}) + '</p>' +
       (sh.out || sh.back ? '<div class="row2">' + btn(t('back'), sh.out ? 'acctOutBack' : 'acctBack', {cls: 'b2'}) +
         btn(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}) + '</div>' : sheetBtns(t('acctOut'), 'acctOut', {cls: 'bred', off: sh.busy}));
   }
@@ -898,13 +898,13 @@ ENTER.choose = function () {
 };
 V.choose = function () {
   return head(t('chooseTitle'), t('chooseLead')) + '<div class="radio" role="radiogroup" aria-label="' + T('platformsAria') + '">' +
-    platOpt('homekit') + platOpt('matter') + '</div><div class="grow"></div>' +
+    platOpt('homekit') + platOpt('matter') + platOpt('off') + '</div><div class="grow"></div>' +
     btn(t('cont'), 'platCont', {off: !S.plat || S.busy.plat, cls: 'mt'});
 };
 function platOpt(p) {
-  var on = S.plat === p, x = t(p === 'matter' ? 'optMatter' : 'optHome');
+  var on = S.plat === p, x = t(p === 'matter' ? 'optMatter' : p === 'off' ? 'optOff' : 'optHome');
   var h = '<button type="button" class="opt" role="radio" aria-checked="' + on + '" data-a="plat" data-v="' + p + '">' +
-    '<span class="tile">' + ic(p === 'matter' ? 'matter' : 'home', 22) + '</span><span class="tx"><span class="t1">' + esc(x[0]) +
+    '<span class="tile">' + ic(p === 'matter' ? 'matter' : p === 'off' ? 'page' : 'home', 22) + '</span><span class="tx"><span class="t1">' + esc(x[0]) +
     '</span><span class="t2">' + esc(x[1]) + '</span><span class="fx">';
   for (var i = 2; i < x.length; i++) h += '<span><b class="' + (i < 4 ? 'ok">✓' : 'warn">!') + '</b>' + esc(x[i]) + '</span>';
   return h + '</span></span><span class="ring">' + (on ? ic('tick', 12) : '') + '</span></button>';
@@ -920,9 +920,9 @@ A.platCont = function () {
     if (!r.ok) fail(r);
     else {
       S.info.platform = p;
-      // 202: the other platform was already running, so the bridge
-      // restarts into this one. The page continues at discover afterwards.
-      if (r.status === 202) { putScreen('discover'); waitRestart(t('waitPlat', {to: t('pn.' + p)})); } else go('discover');
+      // 202: another platform was already running, so the bridge
+      // restarts into this choice. The page continues at discover afterwards.
+      if (r.status === 202) { putScreen('discover'); waitRestart(p === 'off' ? t('waitRestart') : t('waitPlat', {to: t('pn.' + p)})); } else go('discover');
     }
     R();
   });
@@ -954,7 +954,8 @@ function loadPairing() {
         S.pairNext = setTimeout(function () { S.pairNext = 0; if (S.scr === 'pair') go('done'); }, 1800);
       }
     }
-    else if (r.error === 'no_platform') { if (S.scr === 'pair') go('choose'); }
+    // Turned off, or never chosen: there is no code to show.
+    else if (r.error === 'no_platform') { if (S.scr === 'pair') go('choose'); else if (S.scr === 'pairing') up('#settings'); }
     else if (r.status && r.error !== 'not_ready') fail(r);
   });
 }
@@ -1095,13 +1096,13 @@ V.done = function () {
   // "Pair Later" leads here before any controller paired.
   var later = S.later && !(S.pairing && S.pairing.paired), app = {app: t(hk ? 'appHk' : 'appMt')};
   var h = '<div class="hero okc">' + ic('check', 40) + '</div><h1 class="big">' + T('doneTitle') + '</h1><p class="lead">' +
-    (later ? T('doneLater', app) : Tn(m ? 'doneAny' : 'done', added.length - hidden.length, app)) + '</p>';
+    (platOff() ? T('doneOff') : later ? T('doneLater', app) : Tn(m ? 'doneAny' : 'done', added.length - hidden.length, app)) + '</p>';
   if (hidden.length) {
     h += '<div class="alert w"><span class="warn">' + ic('bang', 22) + '</span><span class="tx">' + T('doneHidden', {platform: t('pn.' + i.platform),
       names: hidden.map(function (c) { return c.name; }).join(t('listSep')), app: app.app}) + '</span></div>';
   }
   h += card(row(t('sumWifi'), i.wifi_ssid) + row(t(m ? 'sumUnitsAny' : 'sumUnits'), names || t('none')) +
-    row(t('sumPlat'), t('pn.' + (hk ? 'homekit' : 'matter'))) +
+    row(t('sumPlat'), t('pn.' + (platOff() ? 'off' : hk ? 'homekit' : 'matter'))) +
     '<div class="r"><span class="k">' + T('sumPage') + '</span><span class="v">' + esc(i.hostname || '') + '<br>' + esc(i.ip || '') + '</span></div>' +
     row(t('sumHotspot'), t('hotspotOff')), 'm24');
   h += '<p class="note">' + T('mgmtNote', {host: i.hostname || '', ip: i.ip || ''}) + '</p><p class="note">' + T('haNote') + '</p><div class="grow"></div>';

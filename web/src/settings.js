@@ -253,21 +253,26 @@ V.settings = function () {
     card(navRow('fw', t('fwTitle'), '#fw', i.update ? t('fwNew', {v: i.update}) : '', 'ok', i.version) +
       navRow('wifi', t('netTitle'), '#net', pw ? join([i.hostname, i.wifi_ssid]) : t('noPwRow'), pw ? '' : 'warn') + navRow('info', t('infoLink'), '#info'), 't0');
   if (p) {
-    h += hd(t('homeHd')) + card(navRow(p === 'matter' ? 'matter' : 'home', t('pairCode'), '#pairing', b ? platText(p, b.controllers) : t('pn.' + p)) +
-      ((i.platforms || []).length > 1 ? link(t('switchTo', {to: t('pn.' + (p === 'matter' ? 'homekit' : 'matter'))}), 'platAsk') : ''), 't0');
+    var ps = i.platforms || [], off = platOff();
+    h += hd(t('homeHd')) + card((off ? row(t('bk.plat'), t('pn.off')) :
+      navRow(p === 'matter' ? 'matter' : 'home', t('pairCode'), '#pairing', b ? platText(p, b.controllers) : t('pn.' + p))) +
+      ps.filter(function (x) { return x !== p; }).map(function (x) { return link(t(off ? 'platOnBtn' : 'switchTo', {to: t('pn.' + x)}), 'platAsk', x); }).join('') +
+      (off ? '' : link(t('platOffBtn', {from: t('pn.' + p)}), 'platAsk', 'off')), 't0') + (off ? '<p class="note">' + T('platOffNote') + '</p>' : '');
   }
   h += accountRows() + hd(t('bkHd')) + card(link(t('bkBtn'), 'bkAsk') + link(t('rsrBtn'), 'rsrPick'), 't0') + '<p class="note">' + T('bkNote') + '</p>';
   if (S.rsrBad) h += '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' + T('rsrBad') + '</span></div>';
   return h + card(link(t('rstBtn'), 'restartAsk') + (pw ? link(t('signOut'), 'logout') : '')) + card(link(t('erBtn'), 'erAsk', null, 'bd'));
 };
 
-A.platAsk = function () {
-  var from = S.info.platform, to = from === 'matter' ? 'homekit' : 'matter';
-  // Devices the other platform has no place for say so before the switch.
+// From one platform to the other, off, or on again.
+A.platAsk = function (to) {
+  var from = S.info.platform, v = {to: t('pn.' + to), from: t('pn.' + from), app: t('pa.' + from), name: bridgeName()};
+  var q = to === 'off' ? ['platOffTitle', 'platOffLead', 'platOffGo'] : platOff() ? ['platOnTitle', 'platOnLead', 'platOnGo'] : ['switchTitle', 'switchLead', 'switchBtn'];
+  // Devices the platform has no place for say so before the switch.
   var hid = unitList().filter(function (u) { return u.supported !== false && platHides(u.kind, to); });
-  ask(t('switchTitle', {to: t('pn.' + to)}), t('switchLead', {to: t('pn.' + to), from: t('pn.' + from), app: t('pa.' + from), name: bridgeName()}) +
-    (hid.length ? ' ' + t('switchHidden', {to: t('pn.' + to), names: hid.map(function (u) { return u.name; }).join(t('listSep'))}) : ''),
-    t('switchBtn'), 'platGo');
+  var mqtt = to === 'off' && S.bridge && (S.bridge.mqtt || 'off') !== 'off';
+  ask(t(q[0], v), t(q[1], v) + (hid.length ? ' ' + t('switchHidden', {to: v.to, names: hid.map(function (u) { return u.name; }).join(t('listSep'))}) : '') +
+    (mqtt ? ' ' + t('platOffMqtt') : ''), t(q[2]), 'platGo');
   S.sheet.to = to;
 };
 A.platGo = function () {
@@ -275,7 +280,9 @@ A.platGo = function () {
   S.busy.ask = true;
   api('PUT', '/api/platform', {platform: to}).then(function (r) {
     S.busy.ask = false;
-    if (r.ok) waitRestart(t('waitPlat', {to: t('pn.' + to)}), '#pairing'); else fail(r);
+    if (!r.ok) fail(r);
+    else if (to === 'off') waitRestart(t('waitRestart'), '#settings');
+    else waitRestart(t('waitPlat', {to: t('pn.' + to)}), '#pairing');
     R();
   });
 };
@@ -571,7 +578,7 @@ V.unit = function () {
   if (u.supported !== false && platHides(u.kind)) html += hideNote();
   if (u.supported === false) html += '<div class="box">' + T(u.reason === 'needs_full' ? 'needsFullLong' : 'unsupLong') + '</div>';
   else html += controls(u) + '<p class="note">' + T('findHint') + '</p>' + (u.cool_only != null ? coolCard(u) : '') +
-    (platHides(u.kind) || !S.info.platform ? '' : presCard(u));
+    (platHides(u.kind) || !S.info.platform || platOff() ? '' : presCard(u));
   html += hd(t('connHd')) + card((u.product ? row(t('ck.product'), u.product) : '') + (u.model ? row(t('ck.model'), u.model) : '') + row(t('ck.proto'), u.protocol) + row(t('ck.ip'), u.ip) + (u.mac ? macRow(t('ck.mac'), u.mac) : row(t('ck.id'), u.id.slice(u.id.indexOf(':') + 1))) + row(t('ck.afw'), u.firmware) +
     row(t('ck.last'), u.updated_s != null ? ago('agoAt', u.updated_s + el) : t('never')) + row(t('ck.resp'), u.resp_ms != null ? t('u.ms', {n: u.resp_ms}) : null) +
     row(t('ck.errs'), String(u.errors_today || 0), u.errors_today ? bad || 'warn' : '') +

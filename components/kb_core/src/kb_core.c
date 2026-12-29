@@ -1237,13 +1237,17 @@ static uint32_t unit_stack(const kb_integration_t *in, const cJSON *cfg)
 }
 
 // What the platform still needs once `units` units are registered: one
-// more accessory or endpoint when it runs, otherwise all of it. Before a
-// platform is chosen, the largest of those the image carries.
+// more accessory or endpoint when it runs, otherwise all of it, and
+// nothing while platforms are off. Before a platform is chosen, the
+// largest of those the image carries.
 static uint32_t platform_room(int units)
 {
     const kb_platform_t *p = kb_platform_active();
     if (p) {
         return p->mem_per_unit;
+    }
+    if (kb_platform_off()) {
+        return 0;
     }
     p = kb_platform_find(kb_platform_chosen());
     if (p) {

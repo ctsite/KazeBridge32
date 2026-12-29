@@ -5,7 +5,7 @@
 | Decision | Choice | Why |
 |---|---|---|
 | Firmware framework | ESP-IDF with `esp-matter` and `esp-homekit-sdk` | Matter needs ESP-IDF. Signed OTA and app rollback are built in |
-| Platforms | HomeKit **or** Matter, one active at a time | RAM, and no duplicate accessories ([homekit-matter.md](homekit-matter.md)) |
+| Platforms | HomeKit **or** Matter, one active at a time, or neither ([1.0.4](#104)) | RAM, and no duplicate accessories ([homekit-matter.md](homekit-matter.md)) |
 | Web UI | One HTML file, gzip ≤ 128 KB (user's decision, 2026-12-17, raised from 64 KB when 0.2's features filled it), no CDN, system fonts | Works offline in captive portals and fits in flash; sent from flash, so its size costs no RAM ([web-ui.md](web-ui.md)) |
 | UI languages | English (default), 繁體中文, 日本語 | Detected from the phone, overridable on the bridge |
 | Languages as data | Every language, its names, detection rules, fonts, plural forms and site folder live in `i18n/languages.json`; strings in `i18n/ui/` and `i18n/site.json`. No code names a language (`tools/i18n.py check`), the firmware stores any well-formed code, and CI adds a machine-made language to prove a new one needs no code change (decided 2026-12-15) | Adding a language must never mean editing code in several places ([i18n/README.md](../i18n/README.md)) |
@@ -341,6 +341,15 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Airzone's other devices | Heat recovery ventilation, air-to-water heat pumps and hot water are listed as not supported | They need a device kind of their own, or a unit to try the ventilator kind on |
 | Zones and memory | Each zone is a unit with a task of its own, about 7 KB of internal RAM on an ESP32-S3 with HomeKit; a bridge that has no room for all of them adds those that fit and says so | Measured with stand-in devices (2026-12-28): 13 units in all, eight of them of other brands. One task per device would save most of it, since its zones take turns anyway; worth doing if larger systems turn up |
 | One device, several rows | Two entries of one integration never stand for each other in the list | The rule for ECHONET Lite went by MAC and IP address, which the zones of one Airzone device share |
+
+## 1.0.4
+
+| Topic | Decision | Why |
+|---|---|---|
+| Without a home app | HomeKit and Matter can both be off, chosen in setup or on Settings; the devices are then controlled on the bridge's page ([settings-page.md](settings-page.md#without-a-home-app)) | Asked for by the user (2026-12-29): not everybody uses a home app, and the memory of a stack nobody uses is better left free. On an ESP32-S3 with eight units it is about 50 KB of internal RAM |
+| MQTT while off | It stays as it is, on or off by its own switch (proposed default) | It has a tab and a setting of its own, and people who use Home Assistant over MQTT are the most likely to need neither HomeKit nor Matter |
+| How off is stored | `off` in the `plat` document names the platform it was turned off from, and `platform` stays; it counts only while the two are the same ([architecture.md](architecture.md#settings-kb_settings)) | An older version doesn't know the value "off": it would show no platform, and no way to choose one. This way it starts the platform that ran before, and the other one chosen there counts after the next update too. The price: somebody who goes back to such a version and leaves its platform as it is finds it off again after updating |
+| Setup's last step | It falls away: four steps, and `done` says where the devices are controlled ([setup-flow.md](setup-flow.md#choose)) | There is nothing to pair |
 
 ## Open questions
 

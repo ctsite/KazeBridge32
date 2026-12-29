@@ -38,7 +38,7 @@ Under the devices, a row **Brand accounts** leads to that group on [Settings](#s
 
 | Row | Example |
 |---|---|
-| Platform | Apple Home, 2 controllers / Matter, 2 ecosystems |
+| Platform | Apple Home, 2 controllers / Matter, 2 ecosystems / Off |
 | MQTT | Connected / Connecting… / Off |
 | Wi-Fi signal | -58 dBm, good |
 | Free memory | 180 KB (60%, lowest 141 KB) |
@@ -58,6 +58,7 @@ Everything that is set up once and then left alone, in one list (user's decision
 
 - **Pairing Code**, with the platform and the number of controllers under it: [Pairing code](#pairing-code).
 - **Switch to Matter…** (or **Switch to Apple Home…**), only when the image has both: [Switching platform](#switching-platform).
+- **Turn Off Apple Home (HomeKit)…** (or **Turn Off Matter…**), from 1.0.4: [Without a home app](#without-a-home-app). While off, the group has the platform, "Off", in place of the pairing code, and **Turn On …** for each platform the image has.
 
 **Brand accounts**, when the bridge runs an integration that signs in (never on a [reduced bridge](architecture.md#full-and-reduced-bridges)): one row per account in use, with its mark, the brand, and "Signed in as <user>", "Signing in…" or "Sign-in failed.", then one row for the rest, however many brands the image has (user's request, 2026-12-21): "Sign In to a Brand Account…" while none is signed in, "Sign In to Another Brand Account…" once one is (user's wording, 2026-12-21), which open the app picker ([discover](setup-flow.md#discover)); in an image with a single account brand, "Sign In to <brand>…". A row opens the same sheet as in setup ([acct](setup-flow.md#acct-bottom-sheet)): sign in, after which the sheet lists the account's devices to add, or sign out after a confirmation that says how many of its devices go with it: signing out removes the account's devices from the bridge, and so from the home app (with their rooms and automations there) and MQTT (user's decision, 2026-12-19).
 
@@ -135,7 +136,7 @@ The report is read each time. While it loads, or when it can't be read, the line
 | Hardware | Chip: model, revision, cores and clock (`ESP32-S3 rev 0.2, 2 cores, 240 MHz`). Flash size. PSRAM size, or None. Edition: "Full", or "Reduced (no PSRAM)" or "Reduced (4 MB flash)", with a line on what a reduced bridge controls ([architecture.md](architecture.md#full-and-reduced-bridges)). MAC address (the base MAC), with the bridge ID taken from it, and a button that copies the address alone |
 | Memory | Free heap and the lowest since start, each with its share of the whole heap, and the largest free block. Free PSRAM with its share, when there is PSRAM. With PSRAM the heap is both kinds of memory together |
 | Network | Wi-Fi network, signal (dBm and level), channel, BSSID. Hostname, as the bridge actually got it. IP address, subnet mask, gateway, DNS server, and whether they are automatic (DHCP) or static. Setup hotspot: on or off |
-| Services | Platform, with controllers or ecosystems. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
+| Services | Platform, with controllers or ecosystems, or Off. MQTT: state, broker `host:port`, TLS, client ID. Integrations: each with its number of units (Daikin: 3 units) |
 
 **Last restart reason.** Power on, reset button, firmware update, rollback, platform switch, watchdog, crash, or power supply too weak (brownout). The chip reports every deliberate restart only as a software restart, so the firmware records its own reason just before restarting and shows that.
 
@@ -170,7 +171,7 @@ A unit whose kind the chosen platform doesn't show gets a warning under the head
 - **Category**: the kind of accessory the unit is there, by platform: Air conditioner, Air purifier, Dehumidifier or Fan in Apple Home; Thermostat, Air purifier or Fan in Matter. A Dyson Hot+Cool heater is an air conditioner in Apple Home, the only category with a heating target and a fan. The row was called "Shown as" before 0.8.1, which read as the name the home app gives the unit (user's correction, 2026-12-24); the name there is always the unit's own.
 - With HomeKit, one switch per [part](homekit-matter.md#shown-parts) the unit can show beside it: Outdoor temperature, Temperature sensor, Humidity sensor, Air quality sensor, Night Mode switch, Focused Airflow switch, Continuous Monitoring switch. A switch saves at once (`PATCH /api/units/{id}` with `show`); the note under the group says what's on appears beside the unit in Apple Home a moment after a change. A unit with no parts says Apple Home shows it by itself.
 - With Matter the group is titled "In Matter": Category, and for a unit that reports an outdoor temperature an Outdoor temperature switch, off until the person turns it on. The note says what's on appears in Matter as a sensor of its own, how many this bridge has room for (`platform_parts_max`), and that the other sensors and option switches appear in Apple Home when the bridge uses HomeKit; without the switch it says only the latter.
-- A unit the chosen platform doesn't show (a dehumidifier with Matter) has the warning under the header instead of this group.
+- A unit the chosen platform doesn't show (a dehumidifier with Matter) has the warning under the header instead of this group. While [no home app is used](#without-a-home-app) there is neither.
 
 Changes go through `POST /api/units/{id}/command` ([http-api.md](http-api.md#status-and-units)). The page shows a change at once, with "Sending…" in place of the readings, until the unit reports the new value (a setpoint that moved to the nearest whole degree counts). Then it shows "Confirmed by the device" for 3 s. A change the unit hasn't reported after 20 s, enough for a slow request with another queued ahead of it, is dropped, the page shows what the unit reports, and a note says the device hasn't confirmed it. A refused request (offline, unsupported) shows its error and drops the change at once. A unit this firmware doesn't support shows no controls.
 
@@ -279,3 +280,11 @@ A wrong password says so under the field and counts toward the sign-in limit. On
 ## Switching platform
 
 The setup flow promises that HomeKit and Matter can be switched later "in settings" and paired again. The page puts it on [Settings](#settings), under the pairing code: "Switch to Matter…" asks first: the bridge restarts with the other platform; remove "KazeBridge32 xxxx" from the home app first, and pair again with the code shown afterwards; devices and settings are kept. When the other platform doesn't show some of the units, the question names them: "Matter doesn't support <names>: they will stay on the bridge, but not in the app." It then calls `PUT /api/platform`, waits for the restart and opens the pairing code. A platform the image doesn't carry is not offered.
+
+### Without a home app
+
+From 1.0.4 HomeKit and Matter can both be off (user's decision, 2026-12-29): the devices are controlled on these pages, and over MQTT while that is on. Nothing of HomeKit or Matter runs then, which leaves more memory for devices ([architecture.md](architecture.md#flash-and-memory)). In setup it is the third choice ([setup-flow.md](setup-flow.md#choose)).
+
+- **Turn Off …** asks first. The bridge restarts without the platform, and the devices are controlled on this page; in the home app they stop responding until it is turned on again, and somebody who won't do that should remove "KazeBridge32 xxxx" there first. Pairings, devices and settings are kept. With MQTT on, it adds that MQTT keeps working. The page returns to Settings after the restart.
+- **Turn On …** asks too, since it restarts the bridge: an app that is still paired finds the devices again, and otherwise the code is shown after the restart, on the pairing code page. It names the devices the platform doesn't show, as switching does.
+- While off, the address of the pairing code page leads to Settings, a device's page has no group for its place in the home app, and the questions before removing a device or signing out of an account don't speak of a home app.

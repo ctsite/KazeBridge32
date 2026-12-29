@@ -1,6 +1,6 @@
 # MQTT
 
-MQTT is optional and runs alongside HomeKit or Matter. It publishes each unit's state and accepts commands, using Tasmota's topic layout so existing tools and habits carry over. Settings are on the MQTT tab ([settings-page.md](settings-page.md#mqtt)). The code is `components/kb_mqtt/src/kb_mqtt.c`.
+MQTT is optional and runs alongside HomeKit or Matter, or with both off. It publishes each unit's state and accepts commands, using Tasmota's topic layout so existing tools and habits carry over. Settings are on the MQTT tab ([settings-page.md](settings-page.md#mqtt)). The code is `components/kb_mqtt/src/kb_mqtt.c`.
 
 ## Topic names
 

@@ -124,7 +124,7 @@ function when(at) {
 function since(rx) { return (S.now - (rx || S.now)) / 1000; }
 function rssiText(r, lvl) { return r == null ? '—' : t('rssiV', {v: r, l: t('lvl.' + (lvl || 'weak'))}); }
 function platText(p, n) {
-  if (!p) return t('platNone');
+  if (!p || p === 'off') return t(p ? 'pn.off' : 'platNone');
   return tn(p === 'matter' ? 'platMt' : 'platHk', n || 0);
 }
 function bridgeName() { return 'KazeBridge32 ' + (S.info.bridge_id || ''); }

@@ -73,6 +73,7 @@ SCENARIOS = {
     "size": (["known", "unknown"], "Install: download size known, or not (pct null, as from a server sending chunks)"),
     "platforms": (["both", "homekit"], "image with Matter, or HomeKit only (4 MB build), chosen from the start"),
     "platform": (["ok", "failed"], "starting the platform at the pairing screen"),
+    "homeapp": (["on", "off"], "after setup: a platform runs, or HomeKit and Matter are turned off"),
     "integrations": (["all", "daikin"], "every integration, as official images carry them; or Daikin only, as a custom build"),
     "edition": (["full", "no_psram", "flash"], "a full bridge, or a reduced one: no PSRAM, or the 4 MB build"),
     "accounts": (["none", "signed_in", "error"], "the cloud accounts' state at start (with integrations=all)"),
@@ -201,7 +202,9 @@ class Bridge:
         # An image with one platform reports it as chosen from the start;
         # in setup it runs only once the pairing screen starts it.
         self.platform = "homekit" if normal or sc["platforms"] == "homekit" else None
-        self.platform_running = normal
+        if normal and sc["homeapp"] == "off":
+            self.platform = "off"
+        self.platform_running = normal and self.platform != "off"
         # When the fake controllers "pair": at once after setup, a few seconds
         # after a platform is chosen during setup.
         self.paired_at = 0 if normal else None
@@ -630,7 +633,7 @@ class Bridge:
             "schema": 2, "report": "daily", "id": self.usage_id, "firmware": self.version,
             "official": self.sc["build"] == "official", "build": "esp32",
             "channel": self.channel, "edition": "reduced" if self.reduced() else "full", "psram": not self.reduced(),
-            "platform": self.platform or "none", "paired": self.controllers() > 0, "mqtt": self.mqtt["state"] != "off",
+            "platform": self.home_app() or "none", "paired": self.controllers() > 0, "mqtt": self.mqtt["state"] != "off",
             "uptime_h": int(now() - self.started) // 3600,
             "restarts": {"power": 0, "planned": 1 if self.usage["share"] else 0, "rollback": 0, "low_voltage": 0,
                          "crash": 1 if self.usage["share"] else 0, "watchdog": 0, "other": 0},
@@ -705,6 +708,10 @@ class Bridge:
 
     def paired_yet(self):
         return not (self.unpaired or not self.platform_running or self.paired_at is None or now() < self.paired_at)
+
+    # The platform chosen, or None before a choice and while turned off.
+    def home_app(self):
+        return None if self.platform == "off" else self.platform
 
     def fabrics(self):
         if self.platform != "matter" or not self.paired_yet():
@@ -789,7 +796,7 @@ class Bridge:
                 if then:
                     then()
                 # A chosen platform starts at boot, before anything else.
-                self.platform_running = bool(self.platform)
+                self.platform_running = bool(self.home_app())
             self.log("I", "boot", "KazeBridge32 %s (mock), ESP32, restart reason: %s" % (self.version, reason))
         threading.Thread(target=run, daemon=True).start()
 
@@ -1156,7 +1163,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "choices": {k: v[0] for k, v in SCENARIOS.items()}})
         with b.lock:
             b.sc.update(changes)
-            if {"mode", "admin", "integrations", "platforms"} & set(changes):
+            if {"mode", "admin", "integrations", "platforms", "homeapp"} & set(changes):
                 b.reset()
             elif "usage" in changes:
                 b.usage_reset()
@@ -1616,12 +1623,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         d = self.json_body() or {}
         p = d.get("platform")
-        if p not in b.info("home", True)["platforms"]:
+        if p not in b.info("home", True)["platforms"] + ["off"]:
             return self.err(400, "bad_request")
         if p == b.platform:
             return self.send(200, {})
         if b.mode == "setup" and not b.platform_running:
-            # Only stored: the pairing screen starts it.
+            # Only stored: the pairing screen starts it. Nothing starts for "off".
             b.platform = p
             b.log("I", "boot", "platform %s chosen" % p)
             return self.send(200, {})
@@ -1639,7 +1646,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.need("setup_or_admin"):
             return
         b = self.b
-        if not b.platform:
+        if not b.home_app():
             return self.err(409, "no_platform")
         if b.platform_running:
             return self.send(200, {})
@@ -1656,7 +1663,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.need("setup_or_admin"):
             return
         b = self.b
-        if not b.platform:
+        if not b.home_app():
             return self.err(409, "no_platform")
         if not b.platform_running:
             return self.err(503, "not_ready")
@@ -1676,7 +1683,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.need("admin"):
             return
         b = self.b
-        if not b.platform:
+        if not b.home_app():
             return self.err(409, "no_platform")
         if not b.platform_running:
             return self.err(503, "not_ready")
@@ -1692,7 +1699,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.need("admin"):
             return
         b = self.b
-        if not b.platform:
+        if not b.home_app():
             return self.err(409, "no_platform")
         if b.platform != "matter":
             return self.err(409, "unsupported")

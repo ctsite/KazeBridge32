@@ -145,7 +145,7 @@ function usRows(d) {
   return row(t('usDev'), r.units) +
     list('usBrands', Object.keys(by).map(function (id) { return (integration(id) || {brand: id}).brand + ' ' + by[id]; })) +
     list('usModels', each('model')) + list('usProto', each('protocol')) +
-    row(t('usFw'), r.firmware + sep + S.info.chip) + row(t('bk.plat'), t(r.platform === 'none' ? 'platNone' : 'pn.' + r.platform)) +
+    row(t('usFw'), r.firmware + sep + S.info.chip) + row(t('bk.plat'), t(r.platform !== 'none' ? 'pn.' + r.platform : platOff() ? 'pn.off' : 'platNone')) +
     row(t('tab.mqtt'), t(r.mqtt ? 'onV' : 'offV')) + row(t('bk.up'), t('usHours', {n: r.uptime_h})) +
     row(t('usRst'), count(Object.keys(r.restarts).reduce(function (n, k) { return n + r.restarts[k]; }, 0))) +
     row(t('usCrash'), count(r.restarts.crash + r.restarts.watchdog)) + row(t('usId'), r.id || t('usIdNone'));

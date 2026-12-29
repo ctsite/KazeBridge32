@@ -113,7 +113,7 @@ Where it is asked and changed is in [settings-page.md](settings-page.md#usage-st
 | `official` | Whether the running image carries the project's signature. The bridge says so itself; the relay can't check it |
 | `build`, `channel` | The build, as in a release file's name (a name of one's own from `KB_OTA_BUILD` is reported as the chip), and the update channel |
 | `edition`, `psram` | [Full or reduced](architecture.md#full-and-reduced-bridges), and whether there is PSRAM |
-| `platform`, `paired` | `homekit`, `matter` or `none`, and whether at least one controller is paired |
+| `platform`, `paired` | `homekit`, `matter` or `none` (not chosen yet, or off), and whether at least one controller is paired |
 | `mqtt` | Whether MQTT is on |
 | `uptime_h` | Whole hours since the last start |
 | `restarts` | How often the bridge restarted since the last `first` or `daily` report, by cause; at most 999 each |
