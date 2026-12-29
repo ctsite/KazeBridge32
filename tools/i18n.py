@@ -76,10 +76,19 @@ class I18nError(Exception):
     pass
 
 
+# A key written twice would quietly replace the first string by the second.
+def once(pairs):
+    d = dict(pairs)
+    if len(d) != len(pairs):
+        keys = [k for k, _ in pairs]
+        raise ValueError("written twice: " + ", ".join(sorted({k for k in keys if keys.count(k) > 1})))
+    return d
+
+
 def read_json(path):
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            return json.load(f, object_pairs_hook=once)
     except OSError as e:
         raise I18nError("%s: %s" % (path, e.strerror))
     except ValueError as e:
