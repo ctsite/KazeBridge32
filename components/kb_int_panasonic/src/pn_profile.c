@@ -38,6 +38,7 @@
 // generator (nanoe) at 0x06. Without a command list only power is known.
 
 #include <ctype.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -163,6 +164,22 @@ bool pn_gwid_mac(const char *gwid, char mac12[13])
         return false;
     }
     return true;
+}
+
+void pn_local_id(const char *gwid, char out[PN_LOCAL_ID_LEN])
+{
+    char mac[13];
+    if (pn_gwid_mac(gwid, mac)) {
+        memcpy(out, mac, sizeof(mac));
+        return;
+    }
+    // The GWID as the cloud spells it: its letters' case counts.
+    uint64_t h = 0xcbf29ce484222325ull; // FNV-1a, 64 bits
+    for (const unsigned char *p = (const unsigned char *)(gwid ? gwid : ""); *p; p++) {
+        h ^= *p;
+        h *= 0x100000001b3ull;
+    }
+    snprintf(out, PN_LOCAL_ID_LEN, "gw%016" PRIx64, h);
 }
 
 void pn_mac_colons(const char *mac12, char out[18])

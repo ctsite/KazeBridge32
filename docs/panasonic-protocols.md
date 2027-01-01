@@ -3,7 +3,7 @@
 Panasonic Taiwan appliances registered in the **Panasonic Smart App** reach the bridge two ways, and `kb_int_panasonic` uses both:
 
 - **The cloud** (`ems2.panasonic.com.tw`) lists the account's devices with their names, and each model's **command list**: which codes the model has, their value ranges and value names. The appliance's local module reports none of that.
-- **The local network.** The appliance's CZ-T006/T007 Wi-Fi module answers TaiSEIA requests over HTTP on TCP 57223. Under the local-first rule, status and commands go there first, and to the cloud only when the module can't be reached or refuses a request ([architecture.md](architecture.md#integrations)).
+- **The local network.** The appliance's CZ-T006/T007 Wi-Fi module answers TaiSEIA requests over HTTP on TCP 57223. Under the local-first rule, status and commands go there first, and to the cloud only when the module can't be reached or refuses a request ([architecture.md](architecture.md#integrations)). Models with built-in Wi-Fi whose GWID is not a MAC address are reached through the cloud only ([Unit IDs](#unit-ids)).
 
 Behaviour is ported from [homebridge-panasonic-smart-app](https://github.com/tasict/homebridge-panasonic-smart-app) (same author, TypeScript): `src/smart-app.ts` (cloud) and `src/token-store.ts` (session), `src/taiseia.ts` (local protocol), `src/local-discovery.ts` (SSDP and `/device.xml`), and the accessories under `src/accessories/` (the mapping per device type). It runs against real devices, so port its behaviour rather than re-deriving it.
 
@@ -21,7 +21,19 @@ The code is split like the other integrations. `src/pn_proto.h` declares everyth
 
 The bridge supports these types only. Discovery still **lists every device on the account** (owner's decision, 2026-12-15): other types (refrigerators, washers, dryers, smart switches and so on) appear as unsupported rows that can't be added, so the person sees the bridge found them and why they can't be added. Each one is also logged (`Panasonic: a device of type 6 is not supported`).
 
-Unit IDs are `panasonic:<GWID>`, where the GWID is the module's MAC address as 12 lowercase hex digits. The cloud writes it with or without separators and in either case; the firmware normalizes it. Some models with built-in Wi-Fi have a GWID that is not a MAC address (base64-like text). They have no ID rule yet, so discovery lists them as unsupported, under a candidate ID that is never stored (`panasonic:gw` and an FNV-1a hash of the GWID; see [Open points](#open-points)).
+### Unit IDs
+
+A unit's ID never changes. It comes from the GWID (`pn_local_id` in `pn_profile.c`):
+
+| GWID | Unit ID | Reached |
+|---|---|---|
+| The module's MAC address, with or without separators and in either case | `panasonic:` and the MAC address as 12 lowercase hex digits | On the local network, and through the cloud |
+| Anything else: some models with built-in Wi-Fi have base64-like text with `+`, `/` and `=` | `panasonic:gw` and 16 hex digits, the 64-bit FNV-1a hash of the GWID as the cloud writes it (from 1.0.5; owner's decision, 2027-01-01) | Through the cloud only |
+
+- The hash keeps the characters an ID can't have out of it, and the ID within the 32 characters of Matter's `UniqueID`. The unit document keeps the GWID as it came, because the cloud takes it back in the `gwid` header.
+- Such a GWID doesn't say which module on the network is the unit's, and whether these models answer there at all is unknown ([Open points](#open-points)). So the bridge doesn't look for one. Each is logged when it is listed, with its module's name and the GWID's length but not the GWID (`Panasonic: a device of type 1 (module …) has an id of 44 characters that is not a MAC address, reached through the cloud`).
+- Up to 1.0.4 these devices were listed as unsupported ([issue 35](https://github.com/ctsite/KazeBridge32/issues/35)).
+- A GWID longer than 95 characters, or an `Auth` longer than 191, doesn't fit the unit document. Cut short it would be useless to the cloud, so such a device is listed as unsupported and logged. Up to 1.0.4 the limits were 47 and 95, so after going back to one of those a unit with a longer one can't be controlled.
 
 ## Cloud
 
@@ -229,6 +241,6 @@ One `kb_core` change can become several codes. They are sent in this order: powe
 ## Open points
 
 - **Unverified against real devices**: climate fan, louvre, nanoe X and powerful codes; the dehumidifier humidity setter; the purifier's current codes; everything about heat exchangers (the reference has no captured command list for one, so the tests use lists synthesized from its accessory); everything about fans (no public command list exists, so the codes are TaiSEIA's fan registers and the tests use synthesized lists); the words and value rules for models whose lists nobody has seen (a new wording is logged, and needs words in `vocab.json`; a model breaking the value rules with unknown names needs a `MODEL_RULES` entry); RefreshToken1; the reply to a wrong password; and whether SSDP answers reach the bridge on every network.
-- **Non-MAC GWIDs** (built-in Wi-Fi models) need an ID rule, for example a hash of the GWID, before they can be added. They have no local module, so they would be cloud-only units.
+- **Models with a GWID that is not a MAC address** haven't run on a bridge yet. Unknown are how long their GWID and `Auth` get, whether the GWID stays the same when the unit is registered in the app again (a new one makes a new unit), whether the cloud has a command list for every model (without one the default codes apply: power, mode and target temperature), and whether any of them answers on TCP 57223. If one does, a later version can find it without changing its ID: the cloud's `/UserGetGWIP` returns the address a gateway last had on the home network, and the module's `/device.xml` there its MAC address.
 - **Profiles after a firmware update**: a unit keeps the profile resolved when it was added. A later discovery could refresh it, which needs a way for an integration to update an added unit's document.
 - **Local units after sign-out**: they keep working without the account. Signing out could instead stop them; that needs a decision.

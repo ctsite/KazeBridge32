@@ -240,6 +240,12 @@ static void copy_str(char *dst, size_t cap, const cJSON *obj, const char *key)
     }
 }
 
+static bool fits(const cJSON *obj, const char *key, size_t cap)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(obj, key);
+    return !cJSON_IsString(it) || strlen(it->valuestring) < cap;
+}
+
 static void add_device(pn_devlist_t *d, const cJSON *o)
 {
     if (d->n_dev >= MAX_DEVICES) {
@@ -263,6 +269,7 @@ static void add_device(pn_devlist_t *d, const cJSON *o)
     char type[8];
     copy_str(type, sizeof(type), o, "DeviceType");
     dev->type = atoi(type);
+    dev->cut = !fits(o, "GWID", sizeof(dev->gwid)) || !fits(o, "Auth", sizeof(dev->auth));
     if (dev->gwid[0]) {
         d->n_dev++;
     }

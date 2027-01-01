@@ -22,8 +22,9 @@ extern "C" {
 #define PN_NONE 0xFF            // no command code (codes are 0x00..0x7F)
 #define PN_MAX_STEPS 8          // fan speeds kept per command, slowest first
 #define PN_MAX_HUM 8            // dehumidifier target humidity steps
-#define PN_GWID_LEN 48
-#define PN_AUTH_LEN 96
+#define PN_GWID_LEN 96          // room for the longer ids of built-in Wi-Fi models
+#define PN_AUTH_LEN 192
+#define PN_LOCAL_ID_LEN 19      // a unit ID without "panasonic:"
 #define PN_NAME_LEN 64
 #define PN_MTYPE_LEN 24
 #define PN_MODEL_LEN 32
@@ -55,6 +56,11 @@ void pn_copy_utf8(char *dst, const char *src, size_t cap);
 // The GWID as 12 lowercase hex digits when it is a MAC address (with or
 // without ':' or '-'); false for the base64-like ids of built-in Wi-Fi models.
 bool pn_gwid_mac(const char *gwid, char mac12[13]);
+
+// The unit ID without "panasonic:": the MAC address as pn_gwid_mac writes it
+// or, for a GWID that is none, "gw" and 16 hex digits of a hash of it. Unit
+// IDs never change, so neither may this rule.
+void pn_local_id(const char *gwid, char out[PN_LOCAL_ID_LEN]);
 
 // "00000000ab01" -> "00:00:00:00:ab:01"
 void pn_mac_colons(const char *mac12, char out[18]);
@@ -408,6 +414,7 @@ typedef struct {
     char model[PN_MODEL_LEN];
     char module[PN_MODULE_LEN];
     int type;
+    bool cut;                   // gwid or auth didn't fit, so the cloud wouldn't know them
 } pn_device_t;
 
 typedef struct pn_devlist pn_devlist_t;

@@ -40,12 +40,12 @@ Units of Daikin's other cloud apps (Daikin Comfort Control, and those of Japan a
 
 | App | Where | Works | Notes |
 |---|---|---|---|
-| [Panasonic IoT TW](https://apps.apple.com/tw/app/id904484053) (Panasonic Smart App) | Taiwan | Account and your network | Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module |
+| [Panasonic IoT TW](https://apps.apple.com/tw/app/id904484053) (Panasonic Smart App) | Taiwan | Account and your network | Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module. Models with built-in Wi-Fi through the cloud, untested; new in 1.0.5 |
 | [Panasonic Comfort Cloud](https://apps.apple.com/app/id1348640525) | Most countries outside Taiwan and Japan | Cloud account, untested | Air conditioners, ducted ones included (their zones aren't controlled); new in 0.8.0 |
 | [エオリア アプリ](https://apps.apple.com/jp/app/id1261216665) (Eolia) | Japan | On your network, untested | Room air conditioners with built-in wireless LAN, or with a CF-TA9, CF-TA10 or CF-TA11 adapter, through [ECHONET Lite](#echonet-lite-japan); new in 0.9.0 |
 | Panasonic's other apps | Japan and other regions | No | Other cloud services and modules, which the bridge doesn't speak |
 
-**Panasonic IoT TW.** Sign in on the bridge under **Panasonic** with the app's account, on the Devices step of setup or under Settings (on the Status page before 1.0.2). The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. Every device on the account is listed, including washers and other appliances it can't control.
+**Panasonic IoT TW.** Sign in on the bridge under **Panasonic** with the app's account, on the Devices step of setup or under Settings (on the Status page before 1.0.2). The account gives the bridge the device list and names; the bridge then controls the devices on your network and turns to Panasonic's cloud only when that fails. The bridge reaches some models with built-in Wi-Fi through the cloud only, and marks them so. Every device on the account is listed, including washers and other appliances it can't control.
 
 Signing the bridge in with the same account as your phone may sign the phone's app out. A second account that your main account shares its devices with avoids that.
 

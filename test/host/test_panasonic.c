@@ -79,6 +79,15 @@ static void test_strings(void)
     pn_mac_colons("00000000ab01", col);
     CHECK_STR(col, "00:00:00:00:ab:01");
 
+    // Unit IDs never change: these are in people's settings.
+    char id[PN_LOCAL_ID_LEN];
+    pn_local_id("00-00-00-00-AB-03", id);
+    CHECK_STR(id, "00000000ab03");
+    pn_local_id("Ab0+Cd1/Ef2=", id);
+    CHECK_STR(id, "gw175605fa1627c5fe");
+    pn_local_id("aB0+Cd1/Ef2=", id); // another device: the case counts
+    CHECK_STR(id, "gw60b091d477ebf1be");
+
     CHECK_INT(pn_kind_for_type(1), KB_KIND_CLIMATE);
     CHECK_INT(pn_kind_for_type(4), KB_KIND_DEHUMIDIFIER);
     CHECK_INT(pn_kind_for_type(8), KB_KIND_AIR_PURIFIER);
@@ -601,6 +610,47 @@ static void test_profile_json(void)
     j = cJSON_Parse("{\"type\":4}");
     CHECK(!pn_unit_cfg_read(j, &v));
     cJSON_Delete(j);
+
+    // A model with built-in Wi-Fi: no MAC address, so no local module, and
+    // its GWID goes back to the cloud exactly as it came.
+    strcpy(u.gwid, "Ab0+Cd1/Ef2=");
+    u.ip[0] = '\0';
+    u.type = PN_TYPE_CLIMATE;
+    profile_of("fixtures/panasonic/devices.json", "Ab0+Cd1/Ef2=", &u.prof, NULL);
+    j = pn_unit_cfg_json(&u);
+    CHECK(pn_unit_cfg_read(j, &v));
+    CHECK_STR(v.gwid, "Ab0+Cd1/Ef2=");
+    CHECK_STR(v.mac, "");
+    CHECK_INT(pn_kind_for_type(v.type), KB_KIND_CLIMATE);
+    cJSON_Delete(j);
+}
+
+// A GWID or Auth that doesn't fit is marked: cut short, the cloud wouldn't know it.
+static void test_long_ids(void)
+{
+    char gwid[PN_GWID_LEN + 1], auth[PN_AUTH_LEN + 1], json[1024];
+    for (int i = 0; i < 4; i++) {
+        size_t gl = PN_GWID_LEN - 1 + (i & 1), al = PN_AUTH_LEN - 1 + (i >> 1);
+        memset(gwid, 'g', gl);
+        gwid[gl] = '\0';
+        memset(auth, 'a', al);
+        auth[al] = '\0';
+        int n = snprintf(json, sizeof(json),
+                         "{\"State\":\"success\",\"GwList\":[{\"GWID\":\"%s\",\"Auth\":\"%s\",\"DeviceType\":\"1\"}],"
+                         "\"CommandList\":[]}",
+                         gwid, auth);
+        pn_devlist_t *d = pn_devlist_new();
+        pn_devlist_feed(d, json, (size_t)n);
+        CHECK(pn_devlist_ok(d));
+        CHECK_INT(pn_devlist_count(d), 1);
+        const pn_device_t *dev = pn_devlist_get(d, 0);
+        CHECK(dev && dev->cut == (i != 0));
+        if (i == 0) {
+            CHECK_STR(dev->gwid, gwid);
+            CHECK_STR(dev->auth, auth);
+        }
+        pn_devlist_free(d);
+    }
 }
 
 // ---- Kinds ------------------------------------------------------------------------------------
@@ -1404,6 +1454,7 @@ int main(void)
     test_devlist();
     test_fan_order();
     test_profile_json();
+    test_long_ids();
     test_climate();
     test_dehumidifier();
     test_purifier();
