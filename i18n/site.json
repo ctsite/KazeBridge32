@@ -155,7 +155,7 @@
         ["Daikin Airbase, Daikin SkyFi", "Australia", "On your network", "Ducted systems with an AirBase (BRP15B61) or SkyFi adapter. SkyFi units are added by IP address, with their password. Reserve that address in your router: if it changes, the unit has to be added again.", ""]
       ]],
       ["Panasonic", [
-        ["Panasonic IoT TW (Panasonic Smart App)", "Taiwan", "Account + network", "Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans with the CZ-T006 or CZ-T007 Wi-Fi module. On the bridge, sign in under Panasonic with this app’s account: the bridge then controls them on your network and turns to the cloud only when that fails. Tip: sign the bridge in with a second account that your main account shares its devices with, so the app on your phone stays signed in.", "https://apps.apple.com/tw/app/id904484053"],
+        ["Panasonic IoT TW (Panasonic Smart App)", "Taiwan", "Account + network", "Air conditioners, dehumidifiers, air purifiers, heat exchangers and fans. On the bridge, sign in under Panasonic with this app’s account. With the CZ-T006 or CZ-T007 Wi-Fi module, the bridge controls them on your network and turns to the cloud only when that fails. Some models with built-in Wi-Fi are controlled through the cloud only, and the bridge marks them. They are supported from 1.0.5 on, and nobody has tried one yet: please tell us how it goes. Tip: sign the bridge in with a second account that your main account shares its devices with, so the app on your phone stays signed in.", "https://apps.apple.com/tw/app/id904484053"],
         ["Panasonic Comfort Cloud", "Most countries outside Taiwan and Japan", "Cloud account", "Air conditioners, ducted ones included, without control of their zones. On the bridge, sign in under Panasonic Comfort Cloud with this app’s Panasonic ID, and enter the code if Panasonic asks for one (from an authenticator app or a text message). No local interface is known, so these units are marked as reached through the cloud. The cloud limits how often it may be asked, so a change made with the remote can take 5 to 15 minutes to show, and longer when Panasonic’s cloud itself is behind or the bridge has more than three of the account’s units.", "https://apps.apple.com/app/id1348640525"],
         ["エオリア アプリ (Eolia)", "Japan", "On your network", "Room air conditioners with built-in wireless LAN (from 2018 on), or with a CF-TA9 (with its gateway), CF-TA10 or CF-TA11 adapter. No account needed: the bridge controls them on your network through ECHONET Lite, Japan’s standard for home appliances. On models from 2026 on, first turn HEMS on with the remote control. Panasonic says its air conditioners don’t support more than one such controller at a time, so use either the bridge or an AiSEG.", "https://apps.apple.com/jp/app/id1261216665"],
         ["Panasonic’s other apps", "Japan and other regions", "Not supported", "They use other cloud services and modules, which the bridge doesn’t speak.", ""]
@@ -196,7 +196,7 @@
     "steps": [
       ["Install", "Connect the board to your computer by USB and press Connect on the install page."],
       ["Join Wi-Fi", "Enter your Wi-Fi in the installer. Or join the `KazeBridge32-XXXX` hotspot from your phone and pick your 2.4 GHz network there."],
-      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account to list theirs. Choose the ones to add."],
+      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account to list theirs. Choose the ones to add, or add them later."],
       ["Pair", "Choose Apple Home or Matter, then enter or scan the code the page shows. Your devices appear in the app."]
     ],
     "steps_cta": "Go to the installer",
@@ -559,7 +559,7 @@
         ["Daikin Airbase、Daikin SkyFi", "澳洲", "區網直連", "搭配 AirBase（BRP15B61）或 SkyFi 網路卡的吊隱式系統。SkyFi 要用 IP 位址加入，並輸入它的密碼。請在路由器上固定這個位址：位址一變，這一台就要重新加入。", ""]
       ]],
       ["Panasonic", [
-        ["Panasonic IoT TW（Panasonic Smart App）", "台灣", "帳號＋區網", "搭載 CZ-T006 或 CZ-T007 Wi-Fi 模組的冷氣、除濕機、空氣清淨機、全熱交換器和電扇。在橋接器上選 Panasonic，用這個 App 的帳號登入後，橋接器會在區網內直接控制它們，區網不通時才改走雲端。小提醒：橋接器改用另一個由主帳號分享裝置的帳號登入，手機上的 App 就不會被登出。", "https://apps.apple.com/tw/app/id904484053"],
+        ["Panasonic IoT TW（Panasonic Smart App）", "台灣", "帳號＋區網", "冷氣、除濕機、空氣清淨機、全熱交換器和電扇。在橋接器上選 Panasonic，用這個 App 的帳號登入。搭載 CZ-T006 或 CZ-T007 Wi-Fi 模組的，橋接器會在區網內直接控制，區網不通時才改走雲端。部分內建 Wi-Fi 的機型只經由雲端控制，橋接器上會標示出來；這類機型從 1.0.5 起支援，還沒有人用實機試過，歡迎告訴我們使用狀況。小提醒：橋接器改用另一個由主帳號分享裝置的帳號登入，手機上的 App 就不會被登出。", "https://apps.apple.com/tw/app/id904484053"],
         ["Panasonic Comfort Cloud", "台灣和日本以外的多數國家", "雲端帳號", "冷氣，包含吊隱式（不控制分區）。在橋接器上選 Panasonic Comfort Cloud，用這個 App 的 Panasonic ID 登入；Panasonic 要求驗證碼時，再輸入驗證 App 或簡訊裡的驗證碼。目前沒有已知的區網介面，所以橋接器會標示這些冷氣是經由雲端控制。這個雲端限制查詢次數，用遙控器做的變更可能要過 5 到 15 分鐘才會顯示；Panasonic 雲端本身的資料較舊，或橋接器加入這個帳號超過三台冷氣時，還會更久。", "https://apps.apple.com/app/id1348640525"],
         ["エオリア アプリ（Eolia）", "日本", "區網直連", "內建 Wi-Fi 的家用冷氣（2018 年以後的機種），或搭配 CF-TA9（含其閘道器）、CF-TA10、CF-TA11 網路卡的冷氣。不需要帳號，橋接器透過日本的家電標準 ECHONET Lite 在區網內直接控制。2026 年以後的機種，要先用遙控器開啟 HEMS。Panasonic 表示自家冷氣不支援同時使用多個這類控制器，所以橋接器和 AiSEG 請擇一使用。", "https://apps.apple.com/jp/app/id1261216665"],
         ["Panasonic 的其他 App", "日本和其他地區", "不支援", "它們使用其他的雲端服務和模組，橋接器無法與之溝通。", ""]
@@ -600,7 +600,7 @@
     "steps": [
       ["安裝", "用 USB 把開發板接上電腦，在安裝頁按「連線」。"],
       ["連上 Wi-Fi", "在安裝程式裡輸入 Wi-Fi；或用手機連上 `KazeBridge32-XXXX` 熱點，在那裡選擇 2.4 GHz 網路。"],
-      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，就會列出帳號裡的裝置。勾選要加入的即可。"],
+      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，就會列出帳號裡的裝置。勾選要加入的即可，也可以稍後再加入。"],
       ["配對", "選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。"]
     ],
     "steps_cta": "前往安裝頁",
@@ -963,7 +963,7 @@
         ["Daikin Airbase、Daikin SkyFi", "オーストラリア", "ネットワーク内で直接", "AirBase（BRP15B61）または SkyFi アダプターのダクト式システム。SkyFi は IP アドレスとパスワードで追加します。アドレスが変わると、その機器は追加し直しになるため、ルーターで固定しておいてください。", ""]
       ]],
       ["パナソニック", [
-        ["Panasonic IoT TW（Panasonic Smart App）", "台湾", "アカウント＋ネットワーク", "CZ-T006 または CZ-T007 Wi-Fi モジュール搭載のエアコン、除湿機、空気清浄機、全熱交換器、扇風機。ブリッジでは Panasonic を選び、このアプリのアカウントでサインインすると、ブリッジはネットワーク内で直接操作し、うまくいかないときだけクラウドを使います。ヒント：メインのアカウントから機器を共有した別のアカウントでブリッジにサインインすれば、スマートフォンのアプリはサインアウトされません。", "https://apps.apple.com/tw/app/id904484053"],
+        ["Panasonic IoT TW（Panasonic Smart App）", "台湾", "アカウント＋ネットワーク", "エアコン、除湿機、空気清浄機、全熱交換器、扇風機。ブリッジでは Panasonic を選び、このアプリのアカウントでサインインします。CZ-T006 または CZ-T007 Wi-Fi モジュール搭載の機器は、ブリッジがネットワーク内で直接操作し、うまくいかないときだけクラウドを使います。Wi-Fi 内蔵の一部の機種はクラウド経由だけで操作し、ブリッジの画面にそう表示されます。1.0.5 から対応していますが、実機で試した人はまだいません。使えたかどうか、ぜひお知らせください。ヒント：メインのアカウントから機器を共有した別のアカウントでブリッジにサインインすれば、スマートフォンのアプリはサインアウトされません。", "https://apps.apple.com/tw/app/id904484053"],
         ["Panasonic Comfort Cloud", "台湾と日本を除く多くの国", "クラウドのアカウント", "エアコン。ダクト式も含みますが、ゾーンは操作できません。ブリッジでは Panasonic Comfort Cloud を選び、このアプリの Panasonic ID でサインインします。コードを求められたら、認証アプリまたは SMS のコードを入力します。ローカルのインターフェースが知られていないため、クラウド経由であることを表示します。このクラウドは問い合わせの回数を制限しているため、リモコンでの変更が反映されるまで 5〜15 分ほどかかることがあります。Panasonic のクラウド側の情報が古いときや、このアカウントのエアコンを 4 台以上追加しているときは、さらに長くなります。", "https://apps.apple.com/app/id1348640525"],
         ["エオリア アプリ", "日本", "ネットワーク内で直接", "無線 LAN 内蔵のルームエアコン（2018 年以降の機種）、または CF-TA9（ゲートウェイ併用）、CF-TA10、CF-TA11 アダプターを付けたエアコン。アカウントは不要で、ECHONET Lite を使ってネットワーク内で直接操作します。2026 年以降の機種では、先にリモコンで HEMS を有効にしてください。パナソニックによると、同社のエアコンは複数の ECHONET Lite コントローラーの同時使用に対応していないため、ブリッジか AiSEG のどちらか一方をお使いください。", "https://apps.apple.com/jp/app/id1261216665"],
         ["パナソニックのその他のアプリ", "日本とその他の地域", "非対応", "別のクラウドサービスとモジュールを使っており、ブリッジは対応していません。", ""]
@@ -1004,7 +1004,7 @@
     "steps": [
       ["インストール", "ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。"],
       ["Wi-Fi に接続", "インストーラーで Wi-Fi を入力します。または、スマホで `KazeBridge32-XXXX` ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。"],
-      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。"],
+      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。あとで追加することもできます。"],
       ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。"]
     ],
     "steps_cta": "インストールページへ",
