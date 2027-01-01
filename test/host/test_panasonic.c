@@ -969,6 +969,77 @@ static void list_profile(const char *list, int type, pn_profile_t *p)
     pn_profile_resolve(&acc, type, p);
 }
 
+// Air conditioners list the fan speed and the louvres as a range with an
+// automatic value, "rangeA".
+#define AC_RANGE(code, name, max)                                                                                      \
+    "{'CommandType':'" code "','CommandName':'" name "','ParameterType':'rangeA','Parameters':[['Auto',0],['Min',1],"  \
+    "['Max'," max "]]}"
+
+static void test_climate_ranges(void)
+{
+    pn_profile_t p, q;
+    list_profile("[{'CommandType':'0x00','CommandName':'電源','ParameterType':'enum','Parameters':[['停止',0],['運轉',1]]},"
+                 "{'CommandType':'0x03','CommandName':'溫度設定','ParameterType':'range','Parameters':[['Min',16],['Max',30]]},"
+                 AC_RANGE("0x02", "風量", "5") "," AC_RANGE("0x0f", "上下風向", "5") "," AC_RANGE("0x11", "左右風向", "7") "]",
+                 PN_TYPE_CLIMATE, &p);
+    CHECK_INT(p.fan.code, 0x02);
+    CHECK_INT(p.fan.auto_value, 0);
+    CHECK_INT(p.fan.n, 5);
+    CHECK_INT(p.fan.steps[0], 1);
+    CHECK_INT(p.fan.steps[4], 5);
+    CHECK_INT(p.swing_v.code, 0x0F);
+    CHECK_INT(p.swing_v.auto_value, 0);
+    CHECK_INT(p.swing_v.fixed_value, 1);
+    CHECK_INT(p.swing_h.code, 0x11);
+    CHECK_INT(p.sp_min, 16);
+    CHECK_INT(p.sp_max, 30);
+    cJSON *j = pn_profile_to_json(&p); // as the unit document keeps it
+    CHECK(pn_profile_from_json(j, PN_TYPE_CLIMATE, &q));
+    cJSON_Delete(j);
+    CHECK(memcmp(&p, &q, sizeof(p)) == 0);
+
+    pn_status_t st;
+    pn_status_clear(&st);
+    pn_status_set(&st, 0x00, 1);
+    pn_status_set(&st, 0x01, 0);
+    pn_status_set(&st, 0x02, 0); // automatic
+    pn_status_set(&st, 0x0F, 0); // swinging
+    pn_status_set(&st, 0x11, 4);
+    kb_caps_t caps;
+    kb_state_t k;
+    kb_state_init(&k);
+    pn_caps(&q, &st, &caps);
+    pn_state(&q, &st, &k);
+    CHECK(caps.fan_control && caps.fan_auto);
+    CHECK_INT(caps.fan_levels, 5);
+    CHECK(caps.swing_v && caps.swing_h);
+    CHECK_INT(k.fan, KB_FAN_AUTO);
+    CHECK(k.swing_v && !k.swing_h);
+
+    kb_change_t c;
+    pn_write_t w[8];
+    kb_change_init(&c);
+    c.mask = KB_CHG_FAN | KB_CHG_SWING_V | KB_CHG_SWING_H;
+    c.fan = KB_FAN_L3;
+    c.swing_v = false;
+    c.swing_h = true;
+    CHECK_INT(pn_writes(&q, &k, &c, w, 8), 3);
+    CHECK_INT(w[0].code, 0x02);
+    CHECK_INT(w[0].value, 3);
+    CHECK_INT(w[1].code, 0x0F);
+    CHECK_INT(w[1].value, 1);
+    CHECK_INT(w[2].code, 0x11);
+    CHECK_INT(w[2].value, 0);
+
+    // Names the vocabulary lacks: the codes tell the louvres apart. A
+    // range without an automatic value only has positions.
+    list_profile("[" AC_RANGE("0x0f", "x", "5") ","
+                 "{'CommandType':'0x11','CommandName':'y','ParameterType':'range','Parameters':[['Min',1],['Max',7]]}]",
+                 PN_TYPE_CLIMATE, &p);
+    CHECK_INT(p.swing_v.code, 0x0F);
+    CHECK_INT(p.swing_h.code, PN_NONE);
+}
+
 static void erv_profile(const char *list, pn_profile_t *p)
 {
     list_profile(list, PN_TYPE_ERV, p);
@@ -1456,6 +1527,7 @@ int main(void)
     test_profile_json();
     test_long_ids();
     test_climate();
+    test_climate_ranges();
     test_dehumidifier();
     test_purifier();
     test_ventilator();

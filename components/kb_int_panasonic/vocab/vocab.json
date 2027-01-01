@@ -8,6 +8,7 @@
     "timer": {"contains": ["時", "时", "timer"]},
     "oscillation": {"contains": ["擺頭", "擺動", "摆头", "首振", "oscillat", "swing"]},
     "vertical": {"contains": ["上下"]},
+    "horizontal": {"contains": ["左右"]},
     "nanoe": {"contains": ["nanoe"]},
     "pm25": {"contains": ["pm2.5", "pm 2.5", "pm25", "pm 25"]},
     "pm25_level": {"contains": ["level"]}

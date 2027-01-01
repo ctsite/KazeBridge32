@@ -349,13 +349,17 @@ static int kept_step(int i, int k, int n)
     return k > 1 ? (int)((long)i * (n - 1) * 2 / (k - 1) + 1) / 2 : 0;
 }
 
-// The Min and Max of a range command.
-static bool range_of(const cJSON *command, int *lo, int *hi)
+// The Min and Max of a range command, and the value its Auto row names, or
+// -1. Air conditioners list the fan speed and the louvres as "rangeA": a
+// range with such a row.
+static bool range_of(const cJSON *command, int *lo, int *hi, int *auto_value)
 {
-    if (strcmp(str_of(command, "ParameterType"), "range") != 0) {
+    const char *type = str_of(command, "ParameterType");
+    if (strcmp(type, "range") != 0 && strcmp(type, "rangeA") != 0) {
         return false;
     }
     *lo = *hi = -1000;
+    *auto_value = -1;
     const cJSON *pair;
     cJSON_ArrayForEach(pair, params_of(command))
     {
@@ -366,6 +370,8 @@ static bool range_of(const cJSON *command, int *lo, int *hi)
                 *lo = value;
             } else if (strcasecmp(pname, "Max") == 0) {
                 *hi = value;
+            } else if (pn_names(pname, PN_W_AUTO)) {
+                *auto_value = value;
             }
         }
     }
@@ -373,11 +379,11 @@ static bool range_of(const cJSON *command, int *lo, int *hi)
 }
 
 // A speed listed as a range: every whole step from Min, but at least 1
-// (0 would be off), to Max.
+// (0 would be off, or automatic), to Max.
 static bool fan_from_range(const cJSON *command, pn_fan_t *out)
 {
-    int lo, hi;
-    if (!range_of(command, &lo, &hi)) {
+    int lo, hi, auto_value;
+    if (!range_of(command, &lo, &hi, &auto_value)) {
         return false;
     }
     lo = lo < 1 ? 1 : lo;
@@ -385,8 +391,9 @@ static bool fan_from_range(const cJSON *command, pn_fan_t *out)
         return false;
     }
     int n = hi - lo + 1;
+    memset(out, 0, sizeof(*out));
     out->code = code_of(command);
-    out->auto_value = -1;
+    out->auto_value = (int16_t)auto_value;
     out->n = (uint8_t)(n < PN_MAX_STEPS ? n : PN_MAX_STEPS);
     for (int i = 0; i < out->n; i++) {
         out->steps[i] = (int16_t)(lo + kept_step(i, out->n, n));
@@ -462,9 +469,21 @@ bool pn_fan_from_command(const cJSON *command, pn_fan_t *out)
 // A climate louvre: it swings at the value named auto or swinging (else at
 // 0), and the first other value is the fixed position written to stop
 // swinging. A louvre without such a value only has positions: no swing.
+// Listed as a range, it swings at the Auto row's value, and Min is the
+// first position.
 static void swing_from_command(const cJSON *command, pn_swing_t *out)
 {
     out->code = PN_NONE;
+    int lo, hi, range_auto;
+    if (range_of(command, &lo, &hi, &range_auto)) {
+        int first = lo == range_auto ? lo + 1 : lo;
+        if (range_auto >= 0 && first >= 0 && first <= hi) {
+            out->code = code_of(command);
+            out->auto_value = (int16_t)range_auto;
+            out->fixed_value = (int16_t)first;
+        }
+        return;
+    }
     if (!is_enum(command)) {
         return;
     }
@@ -764,8 +783,8 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
         }
         acc->modes_ok = acc->mode_n > 0;
     }
-    int lo, hi;
-    if (code == 0x03 && range_of(command, &lo, &hi)) {
+    int lo, hi, range_auto;
+    if (code == 0x03 && range_of(command, &lo, &hi, &range_auto)) {
         if (lo >= 8 && hi <= 40 && lo < hi) {
             acc->sp_ok = true;
             acc->sp_min = (int8_t)lo;
@@ -795,11 +814,16 @@ void pn_acc_add(pn_model_acc_t *acc, const cJSON *command)
             }
         }
     }
-    if (code == 0x11 && acc->swv.code == PN_NONE) {
-        swing_from_command(command, &acc->swv);
-    }
-    if (code == 0x0F && acc->swh.code == PN_NONE) {
-        swing_from_command(command, &acc->swh);
+    if (code == 0x0F || code == 0x11) {
+        // By name, else as every known model and TaiSEIA have them: 0x0F
+        // up and down, 0x11 left and right.
+        bool vertical = pn_names(name, PN_W_VERTICAL)     ? true
+                        : pn_names(name, PN_W_HORIZONTAL) ? false
+                                                          : code == 0x0F;
+        pn_swing_t *louvre = vertical ? &acc->swv : &acc->swh;
+        if (louvre->code == PN_NONE) {
+            swing_from_command(command, louvre);
+        }
     }
 }
 
@@ -1025,6 +1049,8 @@ void pn_profile_resolve(const pn_model_acc_t *acc, int type, pn_profile_t *p)
         }
         if (acc->fan02_ok) {
             p->fan = acc->fan02;
+        } else if (acc->fanr_ok && acc->fanr.code == 0x02) {
+            p->fan = acc->fanr;
         }
         if (acc->sp_ok) {
             p->sp_min = acc->sp_min;

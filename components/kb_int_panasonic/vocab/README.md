@@ -14,7 +14,7 @@ The build turns the file into a C table (`pn_vocab.h`, in the build directory) w
 }
 ```
 
-- **`commands`**: roles a command's name can have (`CommandName`), such as `fan_speed`, `mode`, `temperature`, `indoor`, `outdoor`, `timer` (also matched against `ParameterUnit`), `oscillation`, `vertical`, `nanoe`, `pm25` and `pm25_level`.
+- **`commands`**: roles a command's name can have (`CommandName`), such as `fan_speed`, `mode`, `temperature`, `indoor`, `outdoor`, `timer` (also matched against `ParameterUnit`), `oscillation`, `vertical`, `horizontal`, `nanoe`, `pm25` and `pm25_level`.
 - **`values`**: roles an enum value's name can have: `auto`, `swinging`, `off` and `on`.
 - **`contains`** words match anywhere in a name, and **`exact`** words only the whole name. ASCII letters match in any case.
 - **`speeds`**: whole value names of fan speeds, ranked from slow (1) to fast (255). A speed enum is ordered by these ranks when every manual value has one. A plain number ranks as itself.

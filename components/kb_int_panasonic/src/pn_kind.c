@@ -8,7 +8,7 @@
 //   every kind      0x00 power (1 on)
 //   climate         0x01 mode (0 cool, 1 dry, 2 fan, 3 auto, 4 heat), 0x02 fan,
 //                   0x03 setpoint, 0x04 room temperature, 0x21 outdoor,
-//                   0x11 vertical and 0x0F horizontal louvre, 0x08 nanoeX,
+//                   0x0F vertical and 0x11 horizontal louvre, 0x08 nanoeX,
 //                   0x1A powerful, 0x37 PM2.5
 //   dehumidifier    0x01 mode, 0x04 target humidity, 0x07 humidity, 0x0A tank,
 //                   0x0E fan, 0x18 buzzer (0 on), 0x0D nanoe

@@ -99,6 +99,7 @@ typedef enum {
     PN_W_TIMER,
     PN_W_OSCILLATION,
     PN_W_VERTICAL,
+    PN_W_HORIZONTAL,
     PN_W_NANOE,
     PN_W_PM25,
     PN_W_PM25_LEVEL,

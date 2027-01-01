@@ -142,7 +142,8 @@ Codes differ between models, so the reference reads each model's command list. D
   - The speeds are ordered by their speed words (`speeds` in the vocabulary: quiet ranks below standard, standard below strong) when every manual value has one. Plain numbers rank as themselves.
   - Otherwise the values order them: `0` is automatic unless a value is named automatic, and the others go from slow to fast by value, as TaiSEIA's own levels do.
   - When every speed is named, `0` is a speed like the others.
-- **Louvre enum** (`0x0F`, `0x11`): it swings at the value named automatic or swinging, else at `0`. The first other value is the fixed position written to stop it. A louvre enum without such a value only has positions, so it has no swing.
+- **Louvre** (`0x0F` up and down, `0x11` left and right, unless its name says the other): an enum swings at the value named automatic or swinging, else at `0`. The first other value is the fixed position written to stop it. An enum without such a value only has positions, so it has no swing.
+- **Ranges with an automatic value** (`ParameterType` `rangeA`: `[["Auto", 0], ["Min", 1], ["Max", 5]]`): the fan speed has one step per value from Min to Max, and is automatic at Auto. A louvre swings at Auto, and Min is the fixed position written to stop it.
 - **Fan oscillation enum**: off at the value named off, stop or fixed, else `0`. On at the first value named on, else the first other value.
 - **Dehumidifier buzzer** (`0x18`): it is inverted when its value named on is `0`. Without such a name, it is inverted, as the reference assumes.
 
@@ -150,7 +151,7 @@ Codes differ between models, so the reference reads each model's command list. D
 
 **Fan scale.** `kb_core`'s fan scale has 5 levels, so a fan with more steps spreads them over the 5 levels. Quiet maps to the slowest step (proposed).
 
-**Evidence.** Only one list was captured from a real device: the GXW dehumidifier. The words come from the reference, which runs on real devices. The other lists in the tests are synthesized.
+**Evidence.** Only one list was captured from a real device: the GXW dehumidifier. The words come from the reference, which runs on real devices. The other lists in the tests are synthesized. The app's lists for 17 air conditioner models (GX, J, LJ, LX, PX, QX, UJ, UX, VX and others), as other open-source clients carry them, all give the fan speed (Auto, 1 to 5) and the louvres (Auto, 1 to 5 up and down, 1 to 7 left and right) as `rangeA`, with `0x0F` named 上下風向 and `0x11` named 左右風向. An independent TaiSEIA client ([taixia](https://github.com/tsunglung/taixia)) has the same two codes for the vertical and horizontal angle. The reference names them the other way round. Up to 1.0.4 the bridge read neither `rangeA` nor these two codes that way, so Taiwanese air conditioners had no fan speed and no swing.
 
 **Names for separate parts.** The profile keeps the command list's names (`names`: `fan`, `in`, `out`, `pm25`) for the fan speed command and the temperature and PM2.5 readings it uses, whatever the vocabulary knows of them. They become `kb_core`'s part names, which Home and Home Assistant use for the services and entities they list separately, such as an outdoor temperature sensor named 室外溫度. A profile stored before they were kept has none, and the platforms use their own names.
 
@@ -160,11 +161,11 @@ Codes differ between models, so the reference reads each model's command list. D
 |---|---|
 | `0x00` | Power (0 off, 1 on) |
 | `0x01` | Mode: 0 cool, 1 dry, 2 fan, 3 auto, 4 heat. The list's values say which modes the model has |
-| `0x02` | Fan speed (from the list; no fan control without one) |
+| `0x02` | Fan speed (from the list, an enum or a range; no fan control without one) |
 | `0x03` | Setpoint, whole °C. Range from the list's `Min`/`Max`, else 16 to 30. One setpoint shared by every mode |
 | `0x04` | Room temperature |
 | `0x21` | Outdoor temperature, when listed |
-| `0x11`, `0x0F` | Vertical and horizontal louvres, when listed with a swing value |
+| `0x0F`, `0x11` | Louvres up and down, and left and right, when listed with a swing value |
 | `0x08` | nanoe X, when listed; else an enum named nanoe |
 | `0x1A` | Powerful (turbo), when listed |
 | `0x37` | PM2.5, when listed as a reading; else a reading named PM2.5 (not its level) |
@@ -242,5 +243,5 @@ One `kb_core` change can become several codes. They are sent in this order: powe
 
 - **Unverified against real devices**: climate fan, louvre, nanoe X and powerful codes; the dehumidifier humidity setter; the purifier's current codes; everything about heat exchangers (the reference has no captured command list for one, so the tests use lists synthesized from its accessory); everything about fans (no public command list exists, so the codes are TaiSEIA's fan registers and the tests use synthesized lists); the words and value rules for models whose lists nobody has seen (a new wording is logged, and needs words in `vocab.json`; a model breaking the value rules with unknown names needs a `MODEL_RULES` entry); RefreshToken1; the reply to a wrong password; and whether SSDP answers reach the bridge on every network.
 - **Models with a GWID that is not a MAC address** haven't run on a bridge yet. Unknown are how long their GWID and `Auth` get, whether the GWID stays the same when the unit is registered in the app again (a new one makes a new unit), whether the cloud has a command list for every model (without one the default codes apply: power, mode and target temperature), and whether any of them answers on TCP 57223. If one does, a later version can find it without changing its ID: the cloud's `/UserGetGWIP` returns the address a gateway last had on the home network, and the module's `/device.xml` there its MAC address.
-- **Profiles after a firmware update**: a unit keeps the profile resolved when it was added. A later discovery could refresh it, which needs a way for an integration to update an added unit's document.
+- **Profiles after a firmware update**: a unit keeps the profile resolved when it was added. So an air conditioner added before 1.0.5 gets its fan speed and swing only when it is removed and added again. A later discovery could refresh it, which needs a way for an integration to update an added unit's document.
 - **Local units after sign-out**: they keep working without the account. Signing out could instead stop them; that needs a decision.

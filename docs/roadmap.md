@@ -361,6 +361,7 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Topic | Decision | Why |
 |---|---|---|
 | Panasonic models with built-in Wi-Fi | Those whose GWID is not a MAC address can be added, as cloud units. Their unit ID is a hash of the GWID ([panasonic-protocols.md](panasonic-protocols.md#unit-ids)) (owner's decision, 2027-01-01) | Asked for in [issue 35](https://github.com/ctsite/KazeBridge32/issues/35) for three UX air conditioners. The reference plugin reaches such devices through the cloud |
+| Panasonic fan speed and swing | Air conditioners list both as a range with an automatic value (`rangeA`), which the bridge now reads; `0x0F` is up and down and `0x11` left and right, not the other way round ([panasonic-protocols.md](panasonic-protocols.md#command-list-profiles)) | Found while checking the UX command list for issue 35: every known Taiwanese model lists them this way, so none had a fan speed or a swing on the bridge. Units added before keep what they were added with |
 
 ## Open questions
 
