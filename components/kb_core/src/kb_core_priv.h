@@ -45,7 +45,7 @@ struct kb_unit {
     int failures;
     int day_key;
     bool logged_offline;
-    bool error_set;               // the driver gave last_error its text during this request (core lock)
+    char error[KB_ERR_LEN];       // why the request running now failed, from the driver; "" = none given (core lock)
     uint32_t left_out;            // KB_CHG_* the driver didn't send of the change it applies (its task only)
     bool info_changed;            // connection or device details changed since the last good poll (core lock)
     kb_meter_t meter;             // the energy meter's total (kb_unit_set_energy); the unit's task

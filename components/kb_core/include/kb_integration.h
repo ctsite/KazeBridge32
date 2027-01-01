@@ -275,7 +275,8 @@ void kb_unit_set_mode_by(kb_unit_t *unit, const char *local_id, const char *name
 // done.
 void kb_unit_left_out(kb_unit_t *unit, uint32_t fields);
 
-// The reason for the last failure, English, e.g. "HTTP 429, retried after 2 s".
+// Why the request being made fails, English, e.g. "HTTP 429, retried after 2 s".
+// It becomes the unit's last error when the request returns a failure.
 void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
 // Override the integration's default gap or poll interval for this unit.

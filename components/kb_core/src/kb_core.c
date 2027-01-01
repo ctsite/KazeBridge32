@@ -524,14 +524,13 @@ uint32_t kb_identity_hash(const kb_identity_t *id)
 
 void kb_unit_set_error(kb_unit_t *unit, const char *fmt, ...)
 {
-    char buf[KB_ERR_LEN];
+    char buf[KB_ERR_LEN + 4]; // longer than what is kept, so that the cut below sees a whole character
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     core_lock();
-    strlcpy(unit->info.health.last_error, buf, sizeof(unit->info.health.last_error));
-    unit->error_set = true;
+    kb_utf8_cut(unit->error, sizeof(unit->error), buf);
     core_unlock();
 }
 
@@ -656,10 +655,15 @@ static void health_success(kb_unit_t *u, uint32_t resp_ms)
         h->answered_locally = true;
     }
     u->failures = 0;
-    if (!u->error_set) {
-        h->last_error[0] = '\0';
-    }
+    // The last error stays, with its time: a unit that failed now and then
+    // would otherwise show a count of errors and never a reason.
     h->state = (h->last_error_ms && now - h->last_error_ms < ERRORS_WINDOW_MS) ? KB_HEALTH_ERRORS : KB_HEALTH_ONLINE;
+}
+
+// Why the request that just ended failed: the driver's words, else the code's name.
+static const char *request_error(const kb_unit_t *u, esp_err_t err)
+{
+    return u->error[0] ? u->error : esp_err_to_name(err);
 }
 
 static void health_failure(kb_unit_t *u, esp_err_t err)
@@ -674,9 +678,7 @@ static void health_failure(kb_unit_t *u, esp_err_t err)
     h->errors_today++;
     h->last_try_ms = now;
     h->last_error_ms = now;
-    if (!u->error_set || !h->last_error[0]) {
-        strlcpy(h->last_error, esp_err_to_name(err), sizeof(h->last_error));
-    }
+    strlcpy(h->last_error, request_error(u, err), sizeof(h->last_error));
     u->failures++;
     uint32_t limit = u->poll_ms * 3 > OFFLINE_AFTER_MS ? u->poll_ms * 3 : OFFLINE_AFTER_MS;
     bool offline = h->last_ok_ms == 0 ? u->failures >= 2 : (now - h->last_ok_ms > (int64_t)limit || u->failures >= 3);
@@ -743,8 +745,7 @@ static void run_command(kb_unit_t *u)
     memcpy(waiters, u->waiters, sizeof(waiters[0]) * (size_t)nw);
     u->n_waiters = 0;
     kb_state_t cur = u->info.state;
-    u->info.health.last_error[0] = '\0';
-    u->error_set = false;
+    u->error[0] = '\0';
     core_unlock();
 
     u->left_out = 0;
@@ -772,7 +773,7 @@ static void run_command(kb_unit_t *u)
     bool quiet = u->has_pending; // a newer change waits: it reports when it is done (run_poll)
     char name[KB_NAME_LEN], error[KB_ERR_LEN], id[KB_ID_LEN];
     strlcpy(name, u->info.name, sizeof(name));
-    strlcpy(error, u->info.health.last_error, sizeof(error));
+    strlcpy(error, request_error(u, err), sizeof(error));
     strlcpy(id, u->info.id, sizeof(id));
     core_unlock();
 
@@ -800,7 +801,7 @@ static void run_poll(kb_unit_t *u)
     bool manual = u->poll_now;
     u->poll_now = false;
     kb_health_state_t before = u->info.health.state;
-    u->error_set = false; // the last text stays until this poll knows better
+    u->error[0] = '\0';
     core_unlock();
 
     wait_gap(u);
@@ -852,7 +853,7 @@ static void run_poll(kb_unit_t *u)
     }
     char name[KB_NAME_LEN], error[KB_ERR_LEN], id[KB_ID_LEN];
     strlcpy(name, u->info.name, sizeof(name));
-    strlcpy(error, u->info.health.last_error, sizeof(error));
+    strlcpy(error, request_error(u, err), sizeof(error));
     strlcpy(id, u->info.id, sizeof(id));
     uint32_t resp = (uint32_t)(t1 - t0);
     // A change is waiting: what the unit said is about to be out of date, and
@@ -926,6 +927,7 @@ static void unit_open(kb_unit_t *u, int64_t now)
     if (!u->cfg) {
         u->cfg = cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(u->doc, "cfg"), true);
     }
+    u->error[0] = '\0';
     core_unlock();
     esp_err_t err = u->cfg ? u->integ->open(u, u->cfg, &u->drv) : ESP_ERR_NO_MEM;
     if (err == ESP_OK) {
@@ -941,8 +943,8 @@ static void unit_open(kb_unit_t *u, int64_t now)
         return; // the integration marked it; nothing failed
     }
     core_lock();
-    if (!u->info.health.last_error[0]) {
-        snprintf(u->info.health.last_error, sizeof(u->info.health.last_error), "Open failed: %s", esp_err_to_name(err));
+    if (!u->error[0]) {
+        snprintf(u->error, sizeof(u->error), "Open failed: %s", esp_err_to_name(err));
     }
     health_failure(u, err);
     u->open_at = now + OPEN_RETRY_MS;
