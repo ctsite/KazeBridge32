@@ -849,6 +849,52 @@ async function turnedOff() {
   ok(h.includes(p.T('doneOff')) && h.includes('>' + p.T('pn.off') + '<') && !h.includes(p.T('appHk')), 'and says where the devices are controlled');
 }
 
+// Setup doesn't need a device: when none can be chosen, or the person wants
+// to add them another day, it ends without one and without pairing.
+async function setupWithoutDevices() {
+  const unsup = {id: 'panasonic:x', integration: 'mhi', name: 'X', kind: 'climate', status: 'unsupported'};
+  const at = (platform, api) => {
+    const p = load(Object.assign({'PUT /api/units': {}, 'POST /api/setup/finish': {}, 'POST /api/platform/start': {}}, api));
+    p.S.info = Object.assign(info(), {mode: 'setup', platform, platforms: ['homekit', 'matter'], admin: 'set', via: 'home'});
+    p.S.scr = 'discover';
+    p.S.disc = {candidates: [unsup]};
+    return p;
+  };
+  const went = (p) => p.calls.map((c) => c[0]).filter((c) => /units$|finish|start|pairing/.test(c));
+  let p = at('homekit');
+  let h = p.view();
+  ok(/<button[^>]*disabled[^>]*data-a="addUnits"|data-a="addUnits"[^>]*disabled/.test(h) && /class="b b3"[^>]*data-a="addLater"|data-a="addLater"[^>]*class="b b3"/.test(h) && h.includes(p.T('addLater')), 'with nothing to choose, there is a way on');
+  p.A.addLater();
+  await settle();
+  ok(p.S.scr === 'done' && went(p).join() === 'POST /api/setup/finish,POST /api/platform/start', 'it ends setup, then starts the platform, and adds and pairs nothing');
+  ok(p.S.info.mode === 'normal', 'Settings are open from then on');
+  h = p.V.done();
+  ok(h.includes(p.T('doneNone', {app: p.t('appHk')})) && !h.includes(p.Tn('doneAny', 0, {app: p.t('appHk')})), 'the last page says what is left to do');
+  ok(!h.includes('data-a="restartGo"'), 'and nothing of a failure');
+
+  p = at('matter', {'POST /api/platform/start': [500, {error: 'platform_failed'}]});
+  p.A.addLater();
+  await settle();
+  h = p.V.done();
+  ok(h.includes(p.T('platFail', {p: p.t('pn.matter')})) && h.includes('data-a="restartGo"'), 'a platform that fails to start is said there, with the restart');
+
+  p = at('off');
+  p.A.addLater();
+  await settle();
+  h = p.V.done();
+  ok(went(p).join() === 'POST /api/setup/finish' && h.includes(p.T('doneNoneOff')) && !h.includes(p.T('appHk')), 'off, nothing starts and no home app is named');
+
+  // Once a device is on the bridge, Continue is the way on; Add Devices on
+  // the settings pages has its tabs.
+  p = at('homekit');
+  p.S.disc = {candidates: [Object.assign({}, unsup, {status: 'ready', added: true})]};
+  ok(!p.view().includes('data-a="addLater"') && p.view().includes(p.T('cont')), 'not once one was added');
+  p = at('homekit');
+  p.S.info.mode = 'normal';
+  p.S.scr = 'add';
+  ok(!p.view().includes('data-a="addLater"'), 'nor on Add Devices');
+}
+
 // A new version shows on every page: a mark on the tab that leads to
 // Firmware, and its number on the row there. The bridge looks for it; the
 // page asks nobody.
@@ -1522,6 +1568,7 @@ async function homeScreen() {
   await ownPage();
   settingsTab();
   await turnedOff();
+  await setupWithoutDevices();
   await newVersion();
   backs();
   await names();

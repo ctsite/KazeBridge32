@@ -415,7 +415,10 @@ V.discover = V.add = function () {
   if (!c.length && !run) h += '<p class="note">' + T(m ? 'noneFoundAny' : 'noneFound') + '</p>';
   var n = c.filter(isSel).length, anyAdded = c.some(function (x) { return x.added; });
   var label = n ? tn(m ? 'addAny' : 'add', n) : anyAdded && !adding ? t('cont') : t('pickOne');
-  return h + '<div class="grow"></div><div class="dock">' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add}) + '</div>';
+  // Setup never depends on a device: one may be off, unsupported or not
+  // there yet, and Settings, updates included, open only after setup.
+  return h + '<div class="grow"></div><div class="dock">' + btn(label, 'addUnits', {off: (!n && (adding || !anyAdded)) || S.busy.add}) +
+    (adding || anyAdded ? '' : btn(t('addLater'), 'addLater', {cls: 'b3', off: S.busy.add})) + '</div>';
 };
 
 // A device without a local interface. The accounts of the same maker that
@@ -456,6 +459,8 @@ A.sel = function (id) {
   if (c) S.sel[id] = !isSel(c);
 };
 A.disc = function () { startDisc(); };
+// Without a device there is nothing to control, so nothing to pair yet.
+A.addLater = function () { S.noDev = true; go('done'); };
 A.addUnits = function () {
   var ids = cands().filter(isSel).map(function (c) { return c.id; }), scr = S.scr;
   var next = function () {
@@ -936,14 +941,24 @@ ENTER.pair = ENTER.pairing = function () {
   S.pairing = S.pfail = null;
   if (S.scr !== 'pair') return loadPairing();
   putScreen('pair');
+  startPlat().then(function () { if (!S.pfail) loadPairing(); });
+};
+// Starts the chosen platform, unless it runs already.
+function startPlat() {
+  S.pfail = null;
   S.pstart = 1;
-  api('POST', '/api/platform/start', undefined, {timeout: 60000}).then(function (r) {
+  return api('POST', '/api/platform/start', undefined, {timeout: 60000}).then(function (r) {
     S.pstart = 0;
     // No answer: the stack may still be starting, which pairing shows.
-    if (r.ok || r.error === 'no_platform' || !r.status) loadPairing(); else S.pfail = r;
+    if (!r.ok && r.error !== 'no_platform' && r.status) S.pfail = r;
     R();
   });
-};
+}
+function platAlert(f) {
+  return '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' +
+    esc(f.error === 'platform_failed' ? t('platFail', {p: t('pn.' + S.info.platform)}) : errText(f)) + '</span></div>' +
+    btn(t('restart'), 'restartGo', {cls: 'mt', off: S.busy.ask});
+}
 function loadPairing() {
   return api('GET', '/api/pairing').then(function (r) {
     if (r.ok) {
@@ -989,8 +1004,7 @@ V.pair = V.pairing = function () {
   var p = S.pairing, setup = S.scr === 'pair', f = S.pfail, pl = S.info.platform;
   // The title comes first, so focus lands on it while the code loads.
   if (!p) {
-    return head(t(!setup ? 'pairCode' : pl === 'matter' ? 'pairTitleMt' : 'pairTitleHk')) + (f ? '<div class="alert" role="alert"><span class="bad">' + ic('bang', 22) + '</span><span>' +
-      esc(f.error === 'platform_failed' ? t('platFail', {p: t('pn.' + pl)}) : errText(f)) + '</span></div>' + btn(t('restart'), 'restartGo', {cls: 'mt', off: S.busy.ask}) :
+    return head(t(!setup ? 'pairCode' : pl === 'matter' ? 'pairTitleMt' : 'pairTitleHk')) + (f ? platAlert(f) :
       '<div class="card mid sk" role="status" aria-label="' + T('loading') + '"><i></i><i></i></div>');
   }
   var hk = p.platform !== 'matter', name = bridgeName();
@@ -1085,7 +1099,11 @@ A.pairLater = function () { S.later = true; go('done'); };
 ENTER.done = function () {
   putScreen('done');
   loadDisc().then(R);
-  finishSetup().then(refreshInfo);
+  finishSetup().then(function () {
+    // The pairing step, which starts the platform, was passed over.
+    if (S.noDev && !platOff()) startPlat();
+    refreshInfo();
+  });
 };
 V.done = function () {
   var i = S.info, hk = i.platform !== 'matter', m = multi();
@@ -1095,8 +1113,10 @@ V.done = function () {
   var hidden = added.filter(function (c) { return platHides(c.kind); });
   // "Pair Later" leads here before any controller paired.
   var later = S.later && !(S.pairing && S.pairing.paired), app = {app: t(hk ? 'appHk' : 'appMt')};
+  var none = S.noDev && !added.length;
   var h = '<div class="hero okc">' + ic('check', 40) + '</div><h1 class="big">' + T('doneTitle') + '</h1><p class="lead">' +
-    (platOff() ? T('doneOff') : later ? T('doneLater', app) : Tn(m ? 'doneAny' : 'done', added.length - hidden.length, app)) + '</p>';
+    (none ? T(platOff() ? 'doneNoneOff' : 'doneNone', app) : platOff() ? T('doneOff') : later ? T('doneLater', app) : Tn(m ? 'doneAny' : 'done', added.length - hidden.length, app)) + '</p>';
+  if (none && S.pfail) h += platAlert(S.pfail);
   if (hidden.length) {
     h += '<div class="alert w"><span class="warn">' + ic('bang', 22) + '</span><span class="tx">' + T('doneHidden', {platform: t('pn.' + i.platform),
       names: hidden.map(function (c) { return c.name; }).join(t('listSep')), app: app.app}) + '</span></div>';
