@@ -60,7 +60,7 @@ The device list is the largest reply: about 3 KB per model for the command lists
 
 | Reply | Meaning for the bridge |
 |---|---|
-| HTTP 417 with `StateMsg` `無法依據您的CPToken,auth取得相關資料`, `無效RefreshToken`, `此CPToken已經逾時`, or a message naming `CPToken` or `RefreshToken` | The session expired. Sign in again with the stored account and repeat the request once |
+| HTTP 417 with `StateMsg` `無法依據您的CPToken,auth取得相關資料`, `無效RefreshToken`, `此CPToken已經逾時`, or a message naming `CPToken` or `RefreshToken` | The session expired, or the device's `Auth` is stale: the cloud words both the same way. Sign in again with the stored account and repeat the request once, within the limits [below](#session-behaviour) |
 | HTTP 417 with `deviceOffline` or `deviceNoResponse` | The appliance is offline for the cloud |
 | HTTP 417 whose body is the bare message as plain text rather than JSON (the device list answers an expired session with `此CPToken已經逾時` this way, seen 2026-12-19) | Read like `StateMsg` above. A message the bridge doesn't know is put in the error, as `HTTP 417: <message>` |
 | HTTP 429 | Rate limit. Make no cloud request for 60 s |
@@ -75,7 +75,8 @@ The device list is the largest reply: about 3 KB per model for the command lists
 - After HTTP 429, **no cloud request for 60 s** (proposed). Polls in that time are skipped; commands fail at once with a clear error.
 - A **poll waits at most 6 s** for its turn. When the cloud is still busy, or paused after a 429, the poll is dropped and the unit keeps its last state (proposed). After 3 dropped polls in a row the unit reports the failure. A unit with no state yet, such as on its first poll after a start, has nothing to keep, so a dropped poll counts as a failure straight away. A command waits up to 30 s.
 - **Signing in without being asked** (no session, or one the cloud rejected) happens at most once every 10 minutes, or 1 minute after the cloud couldn't be reached. After the cloud rejects the stored password, the bridge stops signing in on its own and shows the account error until someone signs in again, so a password changed in the app can't get the account locked (proposed).
-- A 417 token error that a fresh session doesn't cure comes from a device's stale `Auth`, not from the session. The bridge then doesn't sign in again for token errors for an hour (proposed).
+- **The session in hand stays until a new one replaces it**, also while the bridge may not sign in yet: when it was one device's `Auth` that the cloud refused, the account's other devices still work with it. Only a rejected password ends it.
+- A 417 token error that a fresh session doesn't cure comes from a device's stale `Auth`, not from the session. The bridge then doesn't sign in again for that device's token errors for an hour (proposed); the other devices' still lead to a sign-in, so a session that expires meanwhile is renewed.
 
 ## Local: TaiSEIA over HTTP
 
@@ -121,7 +122,13 @@ The module's server ends header lines with a **bare LF** (`\n`). The reference h
 
 The bridge keeps the modules it found in a small table shared by all units. A scan runs at most once a minute (discovery forces one). During discovery the scan runs while the cloud task fetches the device list. The device list waits at most 4 s, half of the 8 s that `kb_core` gives discovery, for its turn at the cloud task, and discovery fails with "cloud busy" when the turn doesn't come; once it has started, the fetch itself is bounded only by the HTTP timeout.
 
-When a module stops answering at its address (DHCP may move it), the unit first asks `/device.xml` at the old address, then scans. A unit that answered locally before looks again at most every 5 minutes; one that was never seen locally, every 15 minutes. A new address is saved in the unit's document.
+A module's address may change (DHCP), and another module may get it. Modules answer status requests and commands without saying which one they are, so the address alone isn't trusted:
+
+- **Whose address it is** is asked with `/device.xml`: before the address is used for the first time after a start, every 5 minutes while it is in use, and for every address a scan gives. Another module's MAC there, or an answer that is no TaiSEIA reply from something without a `/device.xml`, starts the search below. Until the module is found, the unit is read and controlled through the cloud, never at that address.
+- **When a status request gets no answer**, the unit asks `/device.xml` at the same address. If its module is there, the request is repeated at once, and if that fails too, again with the next poll. If it isn't, the unit scans, and uses the address the module has now.
+- **How often it looks**: after a minute the first two times, then every 5 minutes; a module that gives its `/device.xml` but missed three status requests in a row rests as long, because each miss holds the poll up for seconds. A unit that was never seen locally looks every 15 minutes.
+
+A new address is saved in the unit's document.
 
 ## Command-list profiles
 
@@ -221,7 +228,9 @@ One `kb_core` change can become several codes. They are sent in this order: powe
 ## Polling
 
 - A unit reached locally is polled every 20 s with one read-all request. A unit reached through the cloud is polled every 60 s with a status request for the codes its profile uses.
-- A local reply that holds none of those codes, a refused request, or a module that can't be reached sends that poll to the cloud. The unit is then shown as reached through the cloud until the module answers again.
+- A local reply that holds none of those codes, a refused request, or a module that can't be reached sends that poll to the cloud. The unit is then shown as reached through the cloud until the module answers again. The log says why: a module that doesn't answer each time it is tried, an answer of no use once an hour for the same reason.
+- An answer of the cloud that holds none of those codes is no reading either: the poll fails, so that an old state isn't shown as a new one.
+- A poll counts as an error only when the cloud fails too. The unit's last error then gives the cloud's reason first, then as much of the module's as fits.
 - Codes the reply doesn't mention keep their last value.
 - Without a signed-in account, units with a known module keep working locally; only the cloud fallback is gone (proposed).
 

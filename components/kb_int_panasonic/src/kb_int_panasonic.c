@@ -25,21 +25,31 @@
 #define LOCAL_POLL_MS 20000
 #define CLOUD_POLL_MS 60000
 #define WRITE_GAP_MS 150
-#define LOCATE_AGAIN_US (5LL * 60 * 1000 * 1000)  // a module that answered before
+#define LOCATE_SOON_US (60LL * 1000 * 1000)       // a module that answered before, the first times
+#define LOCATE_AGAIN_US (5LL * 60 * 1000 * 1000)  // and from the MAX_MISSES-th time on
 #define LOCATE_NEVER_US (15LL * 60 * 1000 * 1000) // never seen on the network
+#define CHECK_US (5LL * 60 * 1000 * 1000) // whether the address still is the module's
+#define MAX_MISSES 3
+#define XML_MS 1500
 #define SCAN_BUDGET_MS 3500
 #define MAX_WRITES 12
 #define MAX_DROPPED 3
+#define REFUSED_LOG_US (60LL * 60 * 1000 * 1000)
 
 static const char *TAG = "poll";
 
 typedef struct {
     pn_unit_cfg_t cfg;
     cJSON *doc;          // the unit's integration object; kb_core owns it
-    bool ip_bad;         // the module stopped answering at cfg.ip
+    bool ip_ok;          // the module was found at cfg.ip since the start, and answers there
+    bool strange;        // the last answer from there was no module's
+    int64_t next_check_us;
     int64_t next_locate_us;
+    int misses;          // times in a row the module didn't answer or wasn't found
     bool have_state;
     int dropped; // polls skipped in a row because the cloud was busy
+    char refused[64]; // why the module's answer was no use, as last logged
+    int64_t refused_us;
 } drv_t;
 
 // ---- Finding the module -----------------------------------------------------------
@@ -70,6 +80,27 @@ static void show_info(kb_unit_t *unit, drv_t *d)
                      d->cfg.fw[0] ? d->cfg.fw : NULL, d->cfg.model[0] ? d->cfg.model : NULL);
 }
 
+typedef enum {
+    AT_OURS,   // the unit's own module
+    AT_OTHER,  // another module
+    AT_SILENT, // nothing, or nothing that gives a MAC
+} at_t;
+
+// Whose module has this address. Modules look alike to the requests that
+// read and control them, so only this tells two of them apart.
+static at_t who_is_at(const drv_t *d, const char *ip, pn_module_info_t *info)
+{
+    if (!pn_lan_device_xml(ip, XML_MS, info)) {
+        return AT_SILENT;
+    }
+    return strcmp(info->mac, d->cfg.mac) == 0 ? AT_OURS : AT_OTHER;
+}
+
+static int64_t locate_wait(const drv_t *d)
+{
+    return !d->cfg.ip[0] ? LOCATE_NEVER_US : d->misses < MAX_MISSES ? LOCATE_SOON_US : LOCATE_AGAIN_US;
+}
+
 // Look for the unit's module: at its last address first, then in what SSDP
 // finds. Rate-limited per unit; the SSDP scan itself at most once a minute.
 static bool locate(kb_unit_t *unit, drv_t *d)
@@ -78,15 +109,18 @@ static bool locate(kb_unit_t *unit, drv_t *d)
     if (!d->cfg.mac[0] || now < d->next_locate_us) {
         return false;
     }
-    d->next_locate_us = now + (d->cfg.ip[0] ? LOCATE_AGAIN_US : LOCATE_NEVER_US);
 
     pn_module_info_t info;
     char ip[PN_IP_LEN] = "";
-    if (d->cfg.ip[0] && pn_lan_device_xml(d->cfg.ip, 1500, &info) && strcmp(info.mac, d->cfg.mac) == 0) {
+    if (d->cfg.ip[0] && who_is_at(d, d->cfg.ip, &info) == AT_OURS) {
         strlcpy(ip, d->cfg.ip, sizeof(ip));
     } else {
         pn_lan_scan(SCAN_BUDGET_MS, false);
-        if (!pn_lan_lookup(d->cfg.mac, ip, sizeof(ip), &info)) {
+        // What the scan left may be older than the module's last move.
+        if (!pn_lan_lookup(d->cfg.mac, ip, sizeof(ip), &info) || who_is_at(d, ip, &info) != AT_OURS) {
+            d->ip_ok = false;
+            d->misses++;
+            d->next_locate_us = now + locate_wait(d);
             return false;
         }
     }
@@ -106,9 +140,40 @@ static bool locate(kb_unit_t *unit, drv_t *d)
     if (changed) {
         kb_unit_save_cfg(unit);
     }
-    d->ip_bad = false;
+    d->ip_ok = true;
+    d->strange = false;
+    d->next_check_us = esp_timer_get_time() + CHECK_US;
     show_info(unit, d);
     return true;
+}
+
+// Whether the unit's address can be used. Now and then this asks whose it
+// is: after DHCP gave it to another Panasonic module, that one would answer
+// just as well, and this unit would show and control another appliance.
+static bool address_ready(kb_unit_t *unit, drv_t *d)
+{
+    if (!d->ip_ok) {
+        return locate(unit, d);
+    }
+    int64_t now = esp_timer_get_time();
+    if (now < d->next_check_us) {
+        return true;
+    }
+    pn_module_info_t info;
+    at_t at = who_is_at(d, d->cfg.ip, &info);
+    if (at == AT_OURS) {
+        d->next_check_us = now + CHECK_US;
+        return true;
+    }
+    if (at == AT_SILENT && !d->strange) {
+        // The status request that follows tells whether the module is gone;
+        // the next poll asks this again.
+        return true;
+    }
+    ESP_LOGW(TAG, "%s: %s has the address of its Panasonic module, %s", kb_unit_id(unit),
+             at == AT_OTHER ? "another module" : "something else", d->cfg.ip);
+    d->next_locate_us = 0;
+    return locate(unit, d);
 }
 
 // ---- Units ---------------------------------------------------------------------------
@@ -139,26 +204,37 @@ static esp_err_t read_local(kb_unit_t *unit, drv_t *d, pn_status_t *st, char *wh
         snprintf(why, why_len, "no local module");
         return ESP_ERR_NOT_SUPPORTED;
     }
-    if ((!d->cfg.ip[0] || d->ip_bad) && !locate(unit, d)) {
-        snprintf(why, why_len, "module not found on the network");
+    if (!address_ready(unit, d)) {
+        snprintf(why, why_len, d->cfg.ip[0] ? "module not answering" : "module not found on the network");
         return ESP_ERR_NOT_FOUND;
     }
     pn_local_t r = pn_lan_read(d->cfg.ip, st, why, why_len);
     if (r == PN_LOCAL_TRANSPORT) {
-        // No answer: the module is off, or it moved (DHCP). Look once more.
+        // No answer: the module is off, it moved (DHCP), or it was busy.
+        // Find it, and ask it once more.
         ESP_LOGW(TAG, "%s: Panasonic module at %s not answering", kb_unit_id(unit), d->cfg.ip);
         d->next_locate_us = 0;
-        char old[PN_IP_LEN];
-        strlcpy(old, d->cfg.ip, sizeof(old));
-        if (locate(unit, d) && strcmp(old, d->cfg.ip) != 0) {
-            r = pn_lan_read(d->cfg.ip, st, why, why_len);
+        if (!locate(unit, d)) {
+            return ESP_ERR_TIMEOUT;
         }
+        vTaskDelay(pdMS_TO_TICKS(WRITE_GAP_MS));
+        r = pn_lan_read(d->cfg.ip, st, why, why_len);
     }
     if (r == PN_LOCAL_TRANSPORT) {
-        d->ip_bad = true;
+        // A module that is there is asked again with the next poll. After a
+        // few misses it rests, as each of them holds the poll up for seconds.
+        if (++d->misses >= MAX_MISSES) {
+            d->ip_ok = false;
+            d->next_locate_us = esp_timer_get_time() + locate_wait(d);
+        }
         return ESP_ERR_TIMEOUT;
     }
-    if (r == PN_LOCAL_REFUSED) {
+    d->misses = 0;
+    d->strange = r == PN_LOCAL_STRANGE;
+    if (d->strange) {
+        d->next_check_us = 0; // is that still the module?
+    }
+    if (r != PN_LOCAL_OK) {
         return ESP_ERR_INVALID_RESPONSE;
     }
     if (!pn_status_useful(&d->cfg.prof, st)) {
@@ -176,6 +252,14 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
     bool via_cloud = false;
 
     esp_err_t err = read_local(unit, d, &st, why, sizeof(why));
+    int64_t now = esp_timer_get_time();
+    if (err == ESP_ERR_INVALID_RESPONSE && (strcmp(d->refused, why) != 0 || now - d->refused_us > REFUSED_LOG_US)) {
+        // Nothing else tells while the cloud answers in its place. Once an
+        // hour: it can come with every poll, and the log is short.
+        strlcpy(d->refused, why, sizeof(d->refused));
+        d->refused_us = now;
+        ESP_LOGW(TAG, "%s: Panasonic module at %s answers, but: %s", kb_unit_id(unit), d->cfg.ip, why);
+    }
     if (err != ESP_OK) {
         if (!pn_cloud_available()) {
             kb_unit_set_error(unit, "%s, and no Panasonic account", why);
@@ -184,6 +268,11 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
         uint8_t codes[16];
         int n = pn_status_codes(&d->cfg.prof, codes, 16);
         err = pn_cloud_read(d->cfg.gwid, d->cfg.auth, codes, n, &st, true, cerr, sizeof(cerr));
+        if (err == ESP_OK && !pn_status_useful(&d->cfg.prof, &st)) {
+            // Taken for an answer, it would pass the last state off as new.
+            snprintf(cerr, sizeof(cerr), "the cloud reports none of the values");
+            err = ESP_ERR_INVALID_RESPONSE;
+        }
         if (err == ESP_ERR_NOT_FINISHED && d->have_state && ++d->dropped <= MAX_DROPPED) {
             // Dropped for a bridge-wide reason (cloud busy or rate limited),
             // not this unit's fault: keep the last known state, a few times.
@@ -192,7 +281,9 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
         }
         if (err != ESP_OK) {
             if (d->cfg.mac[0]) {
-                kb_unit_set_error(unit, "Local: %s; cloud: %s", why, cerr);
+                // The cloud's reason first: the text has room for little
+                // more than one, and the module's is in the log.
+                kb_unit_set_error(unit, "Cloud: %s; local: %s", cerr, why);
             } else {
                 kb_unit_set_error(unit, "Cloud: %s", cerr);
             }
@@ -219,7 +310,9 @@ static esp_err_t pn_apply(kb_unit_t *unit, void *drv, const kb_state_t *current,
         kb_unit_set_error(unit, "Nothing in the change this unit supports");
         return ESP_ERR_NOT_SUPPORTED;
     }
-    bool local = d->cfg.mac[0] && d->cfg.ip[0] && !d->ip_bad;
+    // Never to an address where the module wasn't found. With the cloud there
+    // is no need to look for it now; the next poll does.
+    bool local = d->ip_ok || (!pn_cloud_available() && locate(unit, d));
     char why[64] = "", cerr[64] = "";
     for (int i = 0; i < n; i++) {
         if (i) {
@@ -233,9 +326,13 @@ static esp_err_t pn_apply(kb_unit_t *unit, void *drv, const kb_state_t *current,
             if (r == PN_LOCAL_TRANSPORT) {
                 ESP_LOGW(TAG, "%s: Panasonic module at %s not answering", kb_unit_id(unit), d->cfg.ip);
                 local = false;
-                d->ip_bad = true;
+                d->ip_ok = false;
                 d->next_locate_us = 0;
             } else {
+                if (r == PN_LOCAL_STRANGE) {
+                    d->strange = true;
+                    d->next_check_us = 0;
+                }
                 ESP_LOGI(TAG, "%s: 0x%02X refused locally (%s), trying the cloud", kb_unit_id(unit), w[i].code, why);
             }
         }

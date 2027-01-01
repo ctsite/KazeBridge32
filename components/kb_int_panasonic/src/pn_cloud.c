@@ -14,7 +14,10 @@
 // token document. An expired session (HTTP 417 with a token message) signs
 // in again with the stored account and repeats the request once. Signing in
 // on its own is rate-limited, and stops after the cloud rejects the stored
-// password, so a changed password can't get the account locked.
+// password, so a changed password can't get the account locked. The session
+// in hand stays until a new one replaces it: the cloud words an expired
+// session and a device's stale Auth the same way, and the other devices of
+// the account may still need it.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +49,7 @@
 #define AUTO_LOGIN_GAP_US (10LL * 60 * 1000 * 1000)
 #define AUTO_RETRY_US (60LL * 1000 * 1000)
 #define FUTILE_US (60LL * 60 * 1000 * 1000)
+#define FUTILE_DEVICES 8
 #define RESP_CAP 2048
 #define TOKEN_CAP 512
 #define TOKEN_MAX_AGE_S (7LL * 24 * 3600)
@@ -88,7 +92,11 @@ static struct {
     // token error a fresh session didn't cure (a device's stale Auth).
     bool login_rejected;
     int64_t next_auto_login_us;
-    int64_t relogin_futile_until_us;
+    // Devices that a new session didn't help, and until when they ask for none.
+    struct {
+        uint32_t device;
+        int64_t until_us;
+    } futile[FUTILE_DEVICES];
     bool started, stopped, doc_checked, has_doc;
     kb_account_state_t reported;
 } g;
@@ -358,6 +366,46 @@ static esp_err_t do_login(const char *user, const char *password, bool own, char
     return e;
 }
 
+// Whether the bridge may sign in on its own now.
+static bool may_sign_in(void)
+{
+    lock();
+    bool ok = !g.login_rejected && esp_timer_get_time() >= g.next_auto_login_us;
+    unlock();
+    return ok;
+}
+
+static uint32_t device_key(const char *gwid)
+{
+    uint32_t h = 2166136261u; // FNV-1a
+    for (const unsigned char *p = (const unsigned char *)(gwid ? gwid : ""); *p; p++) {
+        h = (h ^ *p) * 16777619u;
+    }
+    return h;
+}
+
+static bool is_futile(uint32_t device, int64_t now)
+{
+    for (int i = 0; i < FUTILE_DEVICES; i++) {
+        if (g.futile[i].device == device && now < g.futile[i].until_us) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void set_futile(uint32_t device, int64_t now)
+{
+    int slot = 0; // the one that ends first, or has ended
+    for (int i = 1; i < FUTILE_DEVICES; i++) {
+        if (g.futile[i].until_us < g.futile[slot].until_us) {
+            slot = i;
+        }
+    }
+    g.futile[slot].device = device;
+    g.futile[slot].until_us = now + FUTILE_US;
+}
+
 // Sign in again with the stored account.
 static esp_err_t login_stored(char *err, size_t err_len)
 {
@@ -545,19 +593,27 @@ static esp_err_t device_request(job_t *job)
         }
         free(r.buf);
         int64_t now = esp_timer_get_time();
-        if (m == PN_MSG_TOKEN && attempt == 0 && now >= g.relogin_futile_until_us) {
+        uint32_t device = device_key(job->gwid);
+        if (m == PN_MSG_TOKEN && attempt == 0 && !is_futile(device, now) && may_sign_in()) {
             ESP_LOGI(TAG, "Panasonic: the cloud session expired");
-            lock();
-            free_tokens();
-            g.tokens_loaded = true; // don't reuse the stored, expired ones
-            unlock();
-            continue;
+            e = login_stored(job->err, sizeof(job->err));
+            if (e == ESP_OK) {
+                continue;
+            }
+            if (e == ESP_ERR_INVALID_ARG) {
+                // Nobody but the person can sign in now: stop asking with
+                // a session the cloud refuses.
+                lock();
+                free_tokens();
+                unlock();
+            }
+            break;
         }
         if (m == PN_MSG_TOKEN) {
             if (attempt == 1) {
                 // A new session didn't help: the device's Auth is stale,
                 // not the session. Don't sign in again for it for a while.
-                g.relogin_futile_until_us = now + FUTILE_US;
+                set_futile(device, now);
                 ESP_LOGW(TAG, "Panasonic: the cloud refused a device's credentials with a new session");
             }
             snprintf(job->err, sizeof(job->err), "the cloud refused the session or device credentials");
@@ -698,7 +754,7 @@ esp_err_t pn_cloud_sign_in(const char *user, const char *password, char *err, si
         lock();
         g.login_rejected = false;
         g.next_auto_login_us = 0;
-        g.relogin_futile_until_us = 0;
+        memset(g.futile, 0, sizeof(g.futile));
         unlock();
     }
     if (err_len) {
@@ -753,7 +809,7 @@ void pn_cloud_start(void)
     g.reported = KB_ACCOUNT_CONNECTING;
     g.login_rejected = false;
     g.next_auto_login_us = 0;
-    g.relogin_futile_until_us = 0;
+    memset(g.futile, 0, sizeof(g.futile));
     bool have = g.cp != NULL;
     unlock();
     if (!have) {

@@ -20,6 +20,7 @@ typedef enum {
     PN_LOCAL_OK = 0,
     PN_LOCAL_TRANSPORT,          // no answer: the module is off or moved
     PN_LOCAL_REFUSED,            // it answered but refused or didn't understand
+    PN_LOCAL_STRANGE,            // something answered, without a TaiSEIA reply
 } pn_local_t;
 
 void pn_lan_init(void);

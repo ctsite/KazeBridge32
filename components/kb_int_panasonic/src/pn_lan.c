@@ -196,7 +196,7 @@ static pn_local_t saanet(const char *ip, const uint8_t pdu[PN_PDU_LEN], uint8_t 
             break;
         default:
             snprintf(why, why_len, "HTTP %d without a TaiSEIA reply", resp.status);
-            res = PN_LOCAL_REFUSED;
+            res = PN_LOCAL_STRANGE;
             break;
         }
     }
@@ -241,24 +241,25 @@ bool pn_lan_device_xml(const char *ip, uint32_t timeout_ms, pn_module_info_t *ou
 
 // ---- SSDP and the module table --------------------------------------------------------
 
+static void table_drop(int i)
+{
+    s_n_table--;
+    memmove(&s_table[i], &s_table[i + 1], sizeof(s_table[0]) * (size_t)(s_n_table - i));
+}
+
 static void table_put(const char *ip, const pn_module_info_t *info)
 {
-    int slot = -1;
-    for (int i = 0; i < s_n_table; i++) {
+    // One address a module and one module an address: DHCP may have given
+    // either to another.
+    for (int i = s_n_table - 1; i >= 0; i--) {
         if (strcmp(s_table[i].mac, info->mac) == 0 || strcmp(s_table[i].ip, ip) == 0) {
-            slot = i;
-            break;
+            table_drop(i);
         }
     }
-    if (slot < 0) {
-        if (s_n_table < TABLE_SIZE) {
-            slot = s_n_table++;
-        } else {
-            memmove(&s_table[0], &s_table[1], sizeof(s_table[0]) * (TABLE_SIZE - 1));
-            slot = TABLE_SIZE - 1;
-        }
+    if (s_n_table == TABLE_SIZE) {
+        table_drop(0);
     }
-    found_t *f = &s_table[slot];
+    found_t *f = &s_table[s_n_table++];
     strlcpy(f->mac, info->mac, sizeof(f->mac));
     strlcpy(f->ip, ip, sizeof(f->ip));
     strlcpy(f->model, info->model, sizeof(f->model));

@@ -364,6 +364,15 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Panasonic fan speed and swing | Air conditioners list both as a range with an automatic value (`rangeA`), which the bridge now reads; `0x0F` is up and down and `0x11` left and right, not the other way round ([panasonic-protocols.md](panasonic-protocols.md#command-list-profiles)) | Found while checking the UX command list for issue 35: every known Taiwanese model lists them this way, so none had a fan speed or a swing on the bridge. Units added before keep what they were added with |
 | Setup without a device | The Devices step offers "Add Later", which ends setup without a device and without pairing ([setup-flow.md](setup-flow.md#discover)) (user's decision, 2027-01-01) | The reporter of issue 35 was stuck there: nothing could be chosen, and the Firmware page, with the version that fixes it, opens only after setup |
 
+## 1.0.6
+
+| Topic | Decision | Why |
+|---|---|---|
+| Reason of the last error | `last_error` stays until the next failure; before, the next good poll cleared it and left only its time ([http-api.md](http-api.md)) | A heat exchanger's owner sent the details of a unit with 51 errors in a day and no reason |
+| Panasonic modules that miss a request | Asked again at once, and with the next polls; before, one lost answer left the unit to the cloud for 5 minutes ([panasonic-protocols.md](panasonic-protocols.md#discovery-and-matching)) | Found in a review after that report. Whether it is that owner's cause isn't known yet |
+| Panasonic modules' addresses | The MAC at an address is checked before it is used and every 5 minutes, and an address that something else has leads to a search | Found in the same review: after the router swapped two modules' addresses, each unit showed and controlled the other one |
+| Panasonic account | A device the cloud refuses no longer ends the session of the others, and an answer without values is an error ([panasonic-protocols.md](panasonic-protocols.md#session-behaviour)) | Found in the same review |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.
