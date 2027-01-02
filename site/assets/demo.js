@@ -48,7 +48,10 @@
       fan: ['auto', '1', '2', '3']},
     kumo: {swing_h: false, outdoor: false, features: [], fan: ['auto', 'quiet', '1', '2', '3', '4']},
     melectw: {room: false, outdoor: false, features: []},
-    melec: {outdoor: false, features: []}
+    melec: {outdoor: false, features: []},
+    // A bathroom heater, a climate unit whose modes the page names its way.
+    mihome: {modes: ['cool', 'heat', 'dry', 'fan'], fan: ['1', '2'], swing_h: false, outdoor: false, setpoint_min: 25, setpoint_max: 45,
+      setpoint_step: 1, features: []}
   };
   var KIND_CAPS = {
     dehumidifier: {modes: [], mode_names: L.modes[0], fan: [], swing_v: false, room: false, outdoor: false,
@@ -139,6 +142,9 @@
     ['airmon:020000c10001', 9, 'climate', 'AIRMON', true, climate(false, 'cool', 26, 28, 'auto')],
     ['dyson:XXX-XX-DEMO0001', 11, 'air_purifier', 'Dyson', false, dyson(true, null, null, 24.5, 'auto', {hcho: 0.004})],
     ['dyson:XXX-XX-DEMO0002', 10, 'climate', 'Dyson', false, dyson(false, 'heat', 22, 19.5, '4', {})],
+    // One answers on the network, the other through Xiaomi's cloud only.
+    ['mihome:100000001', 22, 'climate', 'MIoT', false, noTemps(climate(false, 'heat', 35, 24, '1'), false)],
+    ['mihome:100000002', 23, 'fan', 'MIoT', true, other(true, L.modes[2][0], {fan: '2', swing_h: true})],
     // Mitsubishi Electric Taiwan's cloud reports no room or outdoor
     // temperature; a MELCloud Home unit no outdoor temperature.
     ['melectw:020000d10001', 12, 'climate', 'IoT Module', true, noTemps(climate(false, 'cool', 26, null, 'auto'), true)],
@@ -166,6 +172,7 @@
   var KUMO_LOCAL = 'kumo:0000p000q000a001f';
   var BRAND = {daikin: 'Daikin', panasonic: 'Panasonic', hitachi: 'Hitachi', exosite: 'Exosite',
     mhi: 'Mitsubishi Heavy Industries', echonet: 'ECHONET Lite', airzone: 'Airzone', airmon: 'AIRMON', dyson: 'Dyson',
+    mihome: 'Xiaomi Home',
     melectw: 'Mitsubishi Electric Taiwan', melec: 'Mitsubishi Electric', comfortcloud: 'Panasonic Comfort Cloud',
     aircloud: 'Hitachi airCloud Go', kumo: 'Mitsubishi Electric US/Canada', onecta: 'Daikin Onecta',
     skyporthome: 'Daikin SkyportHome'};
@@ -174,8 +181,12 @@
     dyson: {code: true, token: true, regions: DYSON_REGIONS}, melectw: {label: 'email_phone', cloud: true},
     hitachi: {cloud: true}, exosite: {cloud: true}, airmon: {cloud: true}, comfortcloud: {cloud: true, token: true},
     aircloud: {label: 'email_phone', cloud: true, token: true}, kumo: {regions: ['US', 'CA']},
-    onecta: {cloud: true}, skyporthome: {cloud: true}
+    onecta: {cloud: true}, skyporthome: {cloud: true},
+    mihome: {label: 'account', link: true, token: true, regions: ['TW', 'CN', 'SG', 'EU', 'US', 'IN', 'RU']}
   };
+  // Xiaomi's sign-in page, which the demo never opens: the button that
+  // would open it signs in.
+  var LINK_URL = 'https://account.example/demo';
   function nameOf(d) {
     return typeof d[1] === 'string' ? d[1] : L.names[d[1]] || BRAND[d[0].split(':')[0]];
   }
@@ -206,7 +217,8 @@
         exosite: {state: 'none', user: null}, airmon: {state: 'none', user: null}, dyson: {state: 'none', user: null},
         melectw: {state: 'none', user: null}, melec: {state: 'none', user: null}, comfortcloud: {state: 'none', user: null},
         aircloud: {state: 'none', user: null}, kumo: {state: 'none', user: null}, onecta: {state: 'none', user: null},
-        skyporthome: {state: 'none', user: null}},
+        skyporthome: {state: 'none', user: null}, mihome: {state: 'none', user: null}},
+      link: {state: 'none'},
       mqtt: {enabled: true, host: BROKER, port: 1883, tls: false, user: 'kaze', password_set: true, topic: null,
         telemetry_s: 60, ha_discovery: true, state: 'connected', error: null},
       fw: {version: VERSION, previous: null, slot: 'ota_0', channel: 'stable', ota: {phase: 'idle', pct: null, error: null, version: null}}
@@ -298,10 +310,11 @@
     }
     return main;
   }
+  function isBath(u) { return u.integration === 'mihome' && u.kind === 'climate'; }
   function summary(u) {
     byMain(u);
     var s = {}, ks = ['id', 'name', 'brand', 'kind', 'protocol', 'cloud', 'supported', 'reason', 'health', 'errors_today', 'state'];
-    s.product = whatIs(u.integration, u.kind)[0]; s.cool_air = u.integration === 'dyson' && u.kind === 'climate';
+    s.product = whatIs(u.integration, u.kind)[0]; s.cool_air = (u.integration === 'dyson' || isBath(u)) && u.kind === 'climate'; s.bath = isBath(u);
     for (var i = 0; i < ks.length; i++) s[ks[i]] = clone(u[ks[i]]);
     s.updated_s = Math.max(0, Math.round((now() - u.last_ok) / 1000));
     s.silent_s = null;
@@ -347,11 +360,11 @@
 
   function info() {
     var ints = [['daikin', true], ['onecta', false], ['skyporthome', false], ['panasonic', false], ['comfortcloud', false], ['hitachi', false], ['aircloud', false],
-      ['exosite', false], ['mhi', true], ['echonet', true], ['airzone', true], ['airmon', false], ['dyson', false], ['melectw', false], ['melec', true],
+      ['exosite', false], ['mhi', true], ['echonet', true], ['airzone', true], ['airmon', false], ['dyson', false], ['mihome', false], ['melectw', false], ['melec', true],
       ['kumo', true]].map(function (g) {
       var a = B.accounts[g[0]], x = ACCT[g[0]] || {}, n = B.units.filter(function (u) { return u.integration === g[0]; }).length;
       return {id: g[0], brand: BRAND[g[0]], probe: g[1], units: n,
-        account: a ? {user_label: x.label || 'email', state: a.state, user: B.loggedIn ? a.user : null, code: !!x.code,
+        account: a ? {user_label: x.label || 'email', state: a.state, user: B.loggedIn ? a.user : null, code: !!x.code, link: !!x.link,
           keeps_password: !x.token, cloud: !!x.cloud,
           units: B.units.filter(function (u) { return u.integration === g[0] && onAccount(u); }).length, regions: x.regions,
           region: x.regions ? a.region || null : undefined} : null};
@@ -583,7 +596,7 @@
     var found = [];
     DEVICES.forEach(function (d, i) {
       var gid = d[0].split(':')[0], a = B.accounts[gid];
-      if (!PROBE_ONLY[d[0]] && (!a || gid === 'dyson' || a.state === 'connected')) found.push(i);
+      if (!PROBE_ONLY[d[0]] && (!a || gid === 'dyson' || a.state === 'connected') && inRegion(gid)) found.push(i);
     });
     B.cands = [];
     emit({type: 'discovery', running: true});
@@ -627,11 +640,69 @@
     emit({type: 'discovery', running: false});
   }
 
+  // Signing in on the service's own page (docs/http-api.md).
+  function link(method, gid, d) {
+    var k = B.link;
+    if (!(ACCT[gid] || {}).link) return err(404, 'not_found');
+    if (method === 'DELETE') { B.link = {state: 'none'}; return ok(); }
+    if (method === 'POST') {
+      if (k.state === 'waiting') k.region = d && d.region || '';
+      else {
+        k = B.link = {state: 'opening', region: d && d.region || ''};
+        later(1200, function () { if (B.link === k) { k.state = 'waiting'; k.until = now() + 300000; } });
+      }
+    }
+    if (k.state !== 'waiting') return ok({state: k.state}, method === 'POST' ? 202 : 200);
+    return ok({state: 'waiting', url: LINK_URL, left_s: Math.max(0, Math.round((k.until - now()) / 1000)),
+      qr: {size: 45, modules: fakeQr(45, 4242)}}, method === 'POST' ? 202 : 200);
+  }
+  document.addEventListener('click', function (e) {
+    var at = e.target.closest ? e.target.closest('a[href="' + LINK_URL + '"]') : null;
+    if (!at) return;
+    e.preventDefault();
+    if (B.link.state !== 'waiting') return;
+    var a = B.accounts.mihome;
+    B.link.state = 'done';
+    a.state = 'connected'; a.user = '1000000001';
+    // Left to the bridge, the region is the one with the devices.
+    a.region = B.link.region || 'TW';
+    log('I', 'cloud', 'mihome account signed in');
+    accountDevices('mihome');
+  }, true);
+  // As the bridge does after a sign-in: that brand alone looks for the
+  // account's devices, which arrive a moment later.
+  function accountDevices(gid) {
+    var ours = !B.disc;
+    B.disc = true;
+    B.cands = B.cands.filter(function (c) { return c.integration !== gid || c.status === 'ready'; });
+    later(1600, function () {
+      DEVICES.forEach(function (x, i) {
+        if (x[0].split(':')[0] === gid && !PROBE_ONLY[x[0]] && !B.cands.some(function (c) { return c.id === x[0]; }) && inRegion(gid)) B.cands.push(candFrom(i));
+      });
+      if (ours) B.disc = false;
+      emit({type: 'discovery', running: B.disc});
+    });
+    emit({type: 'account', integration: gid, state: 'connected'});
+    emit({type: 'discovery', running: true});
+  }
+  // The demo's Xiaomi Home devices are in one region, as a real account's.
+  function inRegion(gid) { return gid !== 'mihome' || B.accounts.mihome.region === 'TW'; }
+
   function account(method, gid, d) {
     var a = B.accounts[gid];
     if (!a) return err(404, 'not_found');
+    if (method === 'PUT' && (ACCT[gid] || {}).link) {
+      // Another region: its devices instead of those listed.
+      if (a.state !== 'connected') return err(404, 'not_found');
+      if (!d || (d.region && ACCT[gid].regions.indexOf(d.region) < 0)) return err(400, 'bad_request');
+      a.region = d.region || 'TW';
+      B.cands = B.cands.filter(function (c) { return c.integration !== gid; });
+      accountDevices(gid);
+      return ok();
+    }
     if (method === 'DELETE') {
       a.state = 'none'; a.user = null;
+      if (B.link.state === 'done') B.link = {state: 'none'};
       // The account's devices go with it.
       var gone = B.units.filter(function (u) { return u.integration === gid && onAccount(u); });
       B.units = B.units.filter(function (u) { return gone.indexOf(u) < 0; });
@@ -664,20 +735,7 @@
         a.user = (d && d.user) || 'demo@example.com';
         if (x.regions) a.region = d.region;
         log('I', 'cloud', gid + ' account signed in');
-        // As the bridge does: that brand alone looks for the account's
-        // devices, which arrive a moment after the sign-in answered.
-        var ours = !B.disc;
-        B.disc = true;
-        B.cands = B.cands.filter(function (c) { return c.integration !== gid || c.status === 'ready'; });
-        later(1600, function () {
-          DEVICES.forEach(function (x, i) {
-            if (x[0].split(':')[0] === gid && !PROBE_ONLY[x[0]] && !B.cands.some(function (c) { return c.id === x[0]; })) B.cands.push(candFrom(i));
-          });
-          if (ours) B.disc = false;
-          emit({type: 'discovery', running: B.disc});
-        });
-        emit({type: 'account', integration: gid, state: 'connected'});
-        emit({type: 'discovery', running: true});
+        accountDevices(gid);
         done(ok());
       });
     });
@@ -926,7 +984,8 @@
       log('W', 'matter', 'removed 1 of 1 fabrics from the settings page; ' + fabrics().length + ' left');
       return ok({removed: 1, restart: false});
     }
-    if ((mm = /^(POST|DELETE) \/api\/accounts\/([a-z0-9_]+)$/.exec(key))) return account(method, mm[2], body);
+    if ((mm = /^(POST|GET|DELETE) \/api\/accounts\/([a-z0-9_]+)\/link$/.exec(key))) return link(method, mm[2], body);
+    if ((mm = /^(POST|PUT|DELETE) \/api\/accounts\/([a-z0-9_]+)$/.exec(key))) return account(method, mm[2], body);
     if ((mm = /^(GET|DELETE|PATCH|POST) \/api\/units\/([^/]+)(\/(command|poll|debug|credential))?$/.exec(key))) {
       var id = decodeURIComponent(mm[2]), what = mm[4] || '';
       if (what === 'credential') return ok();

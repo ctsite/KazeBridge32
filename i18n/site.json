@@ -25,10 +25,10 @@
     "foot_issues": "Report a problem",
     "foot_roadmap": "Roadmap",
     "foot_license": "Licence",
-    "tm": "KazeBridge32 is an independent project. It is only an implementation of the Matter protocol, and neither its HomeKit nor its Matter support has been certified. It is not affiliated with or endorsed by Apple, Google, Amazon, the Connectivity Standards Alliance, Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric, Airzone or the ECHONET Consortium. Matter is developed by the Connectivity Standards Alliance™. This brand, related logos, and marks are trademarks of the Alliance, all rights reserved. Apple Home, HomeKit and Siri are trademarks of Apple Inc. Google Home is a trademark of Google LLC. Alexa is a trademark of Amazon.com, Inc. or its affiliates. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Onecta, SkyportHome, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite, Airzone, Aidoo and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
+    "tm": "KazeBridge32 is an independent project. It is only an implementation of the Matter protocol, and neither its HomeKit nor its Matter support has been certified. It is not affiliated with or endorsed by Apple, Google, Amazon, the Connectivity Standards Alliance, Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, Up Young, Dyson, Mitsubishi Electric, Airzone, Xiaomi or the ECHONET Consortium. Matter is developed by the Connectivity Standards Alliance™. This brand, related logos, and marks are trademarks of the Alliance, all rights reserved. Apple Home, HomeKit and Siri are trademarks of Apple Inc. Google Home is a trademark of Google LLC. Alexa is a trademark of Amazon.com, Inc. or its affiliates. Daikin, Panasonic, Hitachi, Exosite, Hotai, Mitsubishi Heavy Industries, AIRMON, Smart M-Air, Onecta, SkyportHome, Dyson, MyDyson, Mitsubishi Electric, MELCloud, MELView, ECHONET Lite, Airzone, Aidoo, Xiaomi, Mi Home and the other names on this page are trademarks of their respective owners. The app icons and logos on this page also belong to their respective owners, and are shown only to identify the apps whose devices the bridge works with.",
 
     "home_title": "KazeBridge32 | ESP32 AC bridge for HomeKit or Matter",
-    "home_desc": "Add HomeKit or Matter to compatible Daikin, Mitsubishi, Panasonic and Hitachi ACs, Airzone systems and Dyson fans with one ESP32. Keep the official app.",
+    "home_desc": "Add HomeKit or Matter to compatible Daikin, Mitsubishi, Panasonic and Hitachi ACs, Airzone, Xiaomi Home and Dyson devices with one ESP32. Keep the official app.",
     "h1": "Add HomeKit or Matter to your existing AC",
     "lede": "One low-cost ESP32 board connects your compatible Wi-Fi air conditioners from Daikin, Panasonic, Hitachi, Mitsubishi and other brands to your smart home app, along with some of their dehumidifiers, air purifiers and fans. Nothing on the AC changes: the official app and remote keep working, and your smart home app sees what they change. There’s no Homebridge server to run.",
     "cta_install": "Open installer",
@@ -101,7 +101,7 @@
     "flow_links": ["HomeKit or Matter", "Local network"],
     "privacy": [
       ["Cloud only when needed", "A vendor’s cloud is used only for devices the bridge can’t reach on your network, or as a fallback when the local path fails, and the bridge marks those units clearly."],
-      ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account password is sent only to that service’s own cloud, to sign in."],
+      ["Your passwords stay home", "The Wi-Fi password and adapter keys stay on the bridge. A Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account password is sent only to that service’s own cloud, to sign in. For Xiaomi Home you type it on Xiaomi’s own page, so the bridge never has it: it keeps only the sign-in Xiaomi gives it."],
       ["Signed updates", "The bridge installs only releases signed by the project, unless you allow builds of your own, and a bad update rolls itself back."],
       ["Statistics only if you agree", "The bridge shares usage statistics, and this site records visits, only after you say yes. No external fonts."]
     ],
@@ -110,7 +110,7 @@
     "feat_p": "One small board replaces a Homebridge server for your air conditioners, and sets itself up from your phone.",
     "feats": [
       ["Install from your browser", "Plug the board into a computer and install the firmware from this site. The installer can hand over your Wi-Fi details in the same step."],
-      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. Then, on your home network, protect the bridge with a password, choose from the devices it finds or sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account, and pair with the code shown. In English, 繁體中文 or 日本語."],
+      ["Set up from your phone", "Join the bridge’s `KazeBridge32-XXXX` hotspot and pick your 2.4 GHz Wi-Fi. Then, on your home network, protect the bridge with a password, choose from the devices it finds or sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson, Xiaomi Home or Mitsubishi Electric account, and pair with the code shown. In English, 繁體中文 or 日本語."],
       ["HomeKit or Matter", "Add the units to Apple Home directly, or over Matter to Apple Home, Google Home or Alexa. You can switch later and pair again, or turn both off and use the bridge’s own page and MQTT."],
       ["Settings pages", "Live status of every unit and of the bridge, a Tasmota-style information page and a live log at `kazebridge32-xxxx.local`, behind an admin password. Each unit’s page also chooses which of its sensors and switches Apple Home (HomeKit) shows beside it. Opened on a phone, the page shows how to add it to the home screen."],
       ["MQTT", "Tasmota-style topics and Home Assistant discovery, next to HomeKit or Matter, or on its own."],
@@ -137,6 +137,7 @@
       ["Dyson", "Hot+Cool heaters show as air conditioners in Apple Home and Matter, with heating and Dyson’s Cool (fan only) as their modes. The units keep working when Dyson’s servers don’t. Up to four units per bridge. Accounts from mainland China aren’t supported."],
       ["Mitsubishi Electric", "A separate company from Mitsubishi Heavy Industries, which is listed above. The Comfort and kumo cloud apps are supported from version 0.8.0. Support for this brand is new: if you have one of these units, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."],
       ["Airzone", "Airzone makes controllers for other makers’ air conditioners. If the maker of yours isn’t on this page, an Aidoo Pro for it may be the way in. Needs a board with PSRAM. Support starts with version 1.0.3: if you have one of these, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."],
+      ["Xiaomi Home", "The bridge reads what each device can do from its public specification, so it doesn’t depend on a list of models. A device whose specification has nothing the bridge can switch is listed as not supported. Bathroom and room heaters show as air conditioners in Apple Home and Matter. Dehumidifiers appear only in Apple Home (HomeKit) and over MQTT: Matter has no device type for them. Support starts with version 1.1.0: if you have one of these devices, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."],
       ["ECHONET Lite (Japan)", "Air conditioners sold in Japan that speak ECHONET Lite, the country’s standard for home appliances on the home network. The bridge finds and controls them there, with no account and no internet connection. Panasonic’s Eolia is the first target; units of other makers that speak the standard, such as Sharp, Toshiba, Fujitsu General and Corona, should work the same way. Some need HEMS or ECHONET Lite turned on first, in the maker’s app or with the remote control. Needs a board with PSRAM. Support for these starts with version 0.9.0: if you have one, please [tell us how it works](https://github.com/ctsite/KazeBridge32/issues)."]
     ],
     "apps_h3": "Which app do you use today?",
@@ -187,16 +188,19 @@
         ["Airzone Cloud with an Aidoo Pro", "Europe, North America and other regions", "On your network", "Airzone’s Aidoo Pro is a Wi-Fi controller wired to an air conditioner of another make; there are versions for most makes, Fujitsu, Hitachi and LG among them. The bridge reaches it on your network the same way whatever air conditioner is behind it, with no account. It stays where it is, and this app keeps working. The search should find it; if it doesn’t, add it under Enter IP Address.", "https://apps.apple.com/app/id968067256"],
         ["Airzone Cloud with a zone system", "Europe, North America and other regions", "On your network", "Ducted air conditioning that Airzone divides by room (Flexa, Easyzone and others), with Airzone’s web server. Each room becomes a device of its own, to turn on and off and set a temperature for. The whole system shares one mode, cooling or heating: you change it on the main zone’s device, and the other rooms follow. Heat recovery ventilation, air-to-water heat pumps and hot water are listed but can’t be added.", ""],
         ["Airzone Cloud or Airzone Aidoo with an Aidoo Wi-Fi", "Europe, North America and other regions", "Not supported", "The Aidoo without “Pro” in its name talks only to Airzone’s cloud and has no interface on your network.", ""]
+      ]],
+      ["Xiaomi Home", [
+        ["Xiaomi Home (Mi Home, 米家)", "Every region of the app", "Account + network", "The devices on your account that treat the air, of Xiaomi and of other makers in the app: air conditioners, bathroom and room heaters, dehumidifiers, fans, air purifiers and ventilation. You sign in on Xiaomi’s own page, so the bridge never sees your password. Devices that answer on your network are controlled there. Many newer ones can be reached through Xiaomi’s cloud only, and the bridge marks them. Lamps, cameras, plugs and humidifiers aren’t listed, and appliances the app controls through an infrared remote can’t be added. Needs a board with PSRAM.", "https://apps.apple.com/app/id957323480"]
       ]]
     ],
-    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW (Panasonic Smart App)", "aircloud-home": "雲端智慧控 (airCloud Home)", "hotai-smart-home": "和泰智慧家 (HOTAI Smart Home)", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調 (Mitsubishi Electric Taiwan)", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ (Eolia)", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud"},
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW (Panasonic Smart App)", "aircloud-home": "雲端智慧控 (airCloud Home)", "hotai-smart-home": "和泰智慧家 (HOTAI Smart Home)", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調 (Mitsubishi Electric Taiwan)", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ (Eolia)", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud", "xiaomi-home": "Xiaomi Home (Mi Home)"},
 
     "steps_h2": "Set up in four steps",
     "steps_p": "No toolchain, no app to install. All you need is an ESP32 board, a USB cable and a computer with Chrome, Edge or Firefox.",
     "steps": [
       ["Install", "Connect the board to your computer by USB and press Connect on the install page."],
       ["Join Wi-Fi", "Enter your Wi-Fi in the installer. Or join the `KazeBridge32-XXXX` hotspot from your phone and pick your 2.4 GHz network there."],
-      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson or Mitsubishi Electric account to list theirs. Choose the ones to add, or add them later."],
+      ["Add devices", "Open the bridge’s address on your home network and give it an admin password. It lists the devices it finds; sign in to your Daikin, Panasonic, Hitachi, Exosite (HOTAI Smart Home), AIRMON, Dyson, Xiaomi Home or Mitsubishi Electric account to list theirs. Choose the ones to add, or add them later."],
       ["Pair", "Choose Apple Home or Matter, then enter or scan the code the page shows. Your devices appear in the app."]
     ],
     "steps_cta": "Go to the installer",
@@ -213,10 +217,10 @@
       ["Look around", "**{mqtt}**, **{settings}** and **{logs}** are in the tabs at the bottom. **{fw}** and **{info}** are under **{settings}**."],
       ["Add a Dyson", "On **{settings}**, tap **{acct}** and pick Dyson. Any email, password and six-digit code sign you in, and the sheet then lists two devices to add. Add them, then open one on **{status}** to choose what Apple Home shows beside it."]
     ],
-    "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in. A brand account takes any email and password, and any six digits as Dyson’s code.",
+    "demo_note": "Everything is simulated in your browser, and nothing is sent to any device or server. If you sign out, any password signs you back in. A brand account takes any email and password, and any six digits as Dyson’s code. For Xiaomi Home, Open Page signs you in at once; Xiaomi’s page isn’t opened.",
     "demo_reset": "Start over",
     "demo_frame": "Demo of the KazeBridge32 settings page",
-    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway", "Family Room", "Sunroom", "Loft", "Den", "Playroom", "Basement", "Attic", "Home Gym", "Lounge", "Nursery"],
+    "demo_names": ["Living Room", "Bedroom", "Study", "Dehumidifier", "Air Purifier", "Fan", "Guest Room", "Kids’ Room", "Storeroom", "Dining Room", "Office", "Hallway", "Family Room", "Sunroom", "Loft", "Den", "Playroom", "Basement", "Attic", "Home Gym", "Lounge", "Nursery", "Bathroom Heater", "Air Circulator"],
     "demo_modes": [["Continuous", "Auto", "Laundry"], ["Auto", "Turbo", "Sleep"], ["Normal", "Natural", "Sleep"]],
     "demo_ssid": "Home Wi-Fi",
 
@@ -248,6 +252,7 @@
       ["Mitsubishi Electric protocols", "docs/mitsubishi-electric-protocols.md", "The Taiwanese app’s cloud, the Wi-Fi interfaces on your network, and MELCloud Home"],
       ["Comfort and kumo cloud protocols", "docs/mitsubishi-comfort-protocols.md", "Mitsubishi Electric’s clouds of the United States and Canada, and the adapter on your network"],
       ["Airzone Local API", "docs/airzone-protocols.md", "Aidoo Pro controllers and zone systems on your network, and why only the main zone sets the mode"],
+      ["Xiaomi Home protocols", "docs/mihome-protocols.md", "Signing in on Xiaomi’s own page, its cloud, and the devices on your network"],
       ["Architecture", "docs/architecture.md", "Components, memory and settings across versions"],
       ["Roadmap", "docs/roadmap.md", "Decisions, milestones and open questions"]
     ],
@@ -271,7 +276,7 @@
     "hw_btn": "Which board should I buy?",
     "hw_lede": "What the bridge can do depends on the board’s memory.",
     "hw_rows": [
-      ["ESP32-S3 N16R8 or N8R8", "**Recommended.** Everything: Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries, ECHONET Lite, Dyson, Mitsubishi Electric and Airzone, Apple Home or Matter, and MQTT with TLS."],
+      ["ESP32-S3 N16R8 or N8R8", "**Recommended.** Everything: Daikin, Panasonic, Hitachi, Exosite, Mitsubishi Heavy Industries, ECHONET Lite, Dyson, Mitsubishi Electric, Airzone and Xiaomi Home, Apple Home or Matter, and MQTT with TLS."],
       ["Classic ESP32 WROVER with 8 MB of flash or more", "Everything, as above."],
       ["Boards without PSRAM the bridge can use: classic ESP32 WROOM, ESP32-C6, and ESP32-S3 with R2 (2 MB)", "Reduced: Daikin air conditioners with a DSIOT adapter (firmware 2.8.0 or later) only, and MQTT without TLS."],
       ["Classic ESP32 with 4 MB of flash", "Reduced, and Apple Home only."]
@@ -429,10 +434,10 @@
     "foot_issues": "回報問題",
     "foot_roadmap": "開發藍圖",
     "foot_license": "授權條款",
-    "tm": "KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、Airzone、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Airzone、Aidoo 及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。",
+    "tm": "KazeBridge32 是獨立專案，只是實作 Matter 通訊協定，HomeKit 與 Matter 均未經過認證。本專案與 Apple、Google、Amazon、Connectivity Standards Alliance（連接標準聯盟）、大金、Panasonic、日立、Exosite、和泰、三菱重工、上洋、Dyson、三菱電機、Airzone、小米、ECHONET Consortium 均無關聯，也未經其認可。Matter 由 Connectivity Standards Alliance™ 開發，此品牌及相關標誌、標章均為該聯盟的商標，保留一切權利。Apple「家庭」、HomeKit 和 Siri 是 Apple Inc. 的商標，Google Home 是 Google LLC 的商標，Alexa 是 Amazon.com, Inc. 或其關係企業的商標。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Airzone、Aidoo、Xiaomi、米家及本頁提到的其他名稱，均為各自所有者的商標。本頁的 App 圖示與標誌也屬於各自的所有者，僅用來標示橋接器支援哪些 App 的裝置。",
 
     "home_title": "KazeBridge32｜用 ESP32 將冷氣接入 HomeKit 或 Matter",
-    "home_desc": "用一片平價 ESP32 為相容的大金、三菱電機、三菱重工、Panasonic 和日立冷氣，以及 Dyson 風扇加上 HomeKit 或 Matter，和泰（HOTAI）除濕機也能加入 HomeKit。保留原廠韌體、App 和遙控器。",
+    "home_desc": "用一片平價 ESP32 為相容的大金、三菱電機、三菱重工、Panasonic、日立冷氣，以及米家的空調類裝置和 Dyson 風扇加上 HomeKit 或 Matter，和泰（HOTAI）除濕機也能加入 HomeKit。保留原廠韌體、App 和遙控器。",
     "h1": "不用改機，讓冷氣支援 HomeKit 或 Matter",
     "lede": "一片平價的 ESP32 開發板，就能把大金、Panasonic、日立、三菱等品牌的多台相容 Wi-Fi 冷氣接上智慧家庭 App，部分除濕機、空氣清淨機和風扇也可以。冷氣本身完全不動，原廠 App 和遙控器照常使用，用它們做的變更，智慧家庭 App 也看得到。不用架 Homebridge 伺服器。",
     "cta_install": "前往安裝頁",
@@ -505,7 +510,7 @@
     "flow_links": ["HomeKit 或 Matter", "區網"],
     "privacy": [
       ["必要時才用雲端", "只有在橋接器無法從區網連到裝置，或區網連線失敗時，才會改用廠商雲端；透過雲端連線的空調會清楚標示。"],
-      ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機的帳號密碼只會傳給該服務自己的雲端，用來登入。"],
+      ["密碼只留在家裡", "Wi-Fi 密碼和網路卡金鑰只存在橋接器裡。大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機的帳號密碼只會傳給該服務自己的雲端，用來登入。小米帳號的密碼是在小米的網頁輸入，橋接器不會拿到，只保存小米核發的登入憑證。"],
       ["簽章更新", "橋接器只安裝本專案簽章的版本，除非你允許安裝自己編譯的版本；更新出問題時會自動退回上一版。"],
       ["統計要你同意才送", "橋接器分享使用統計、這個網站記錄造訪，都要你先同意。網站不使用外部字型。"]
     ],
@@ -514,7 +519,7 @@
     "feat_p": "一片小小的開發板，就能取代為空調架設的 Homebridge 伺服器，而且用手機就能設定好。",
     "feats": [
       ["用瀏覽器安裝", "把開發板接上電腦，直接在這個網站安裝韌體。安裝程式還能順便把 Wi-Fi 設定傳給橋接器。"],
-      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
+      ["用手機設定", "連上橋接器的 `KazeBridge32-XXXX` 熱點，選擇家裡的 2.4 GHz Wi-Fi。接著在家裡的網路為橋接器設一組密碼，從找到的裝置裡挑選，或登入你的大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson、米家或三菱電機帳號，再用畫面上的代碼配對。介面有 English、繁體中文和日本語。"],
       ["HomeKit 或 Matter", "直接加入 Apple「家庭」，或透過 Matter 加入 Apple「家庭」、Google Home 或 Alexa。之後也能切換，再配對一次即可；兩種都不需要時可以關閉，改用橋接器自己的網頁和 MQTT 控制。"],
       ["設定頁", "在 `kazebridge32-xxxx.local` 即時查看每台空調和橋接器的狀態，還有 Tasmota 風格的資訊頁和即時紀錄，並以管理密碼保護。每台裝置的頁面還能選擇要在 Apple「家庭」（HomeKit）裡一併顯示哪些感測器和開關。用手機打開時，頁面會說明怎麼加入主畫面。"],
       ["MQTT", "Tasmota 風格的主題，以及 Home Assistant 自動探索，可以和 HomeKit 或 Matter 同時使用，也可以單獨使用。"],
@@ -541,6 +546,7 @@
       ["Dyson", "冷暖風扇在 Apple「家庭」和 Matter 裡顯示為冷氣，模式是暖氣和 Dyson 的涼風（只送風）。Dyson 的伺服器停擺時照樣能控制。每台橋接器最多 4 台。不支援中國大陸的帳號。"],
       ["三菱電機", "和三菱重工是不同的公司，三菱重工列在上方。Comfort 和 kumo cloud App 從 0.8.0 版開始支援。這個品牌是新加入的支援，如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"],
       ["Airzone", "Airzone 製造的是給其他品牌冷氣用的控制器。如果這一頁沒有你家冷氣的品牌，裝上對應的 Aidoo Pro 也許就能接入。需要有 PSRAM 的開發板。這部分從 1.0.3 版開始支援；如果你有這些裝置，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"],
+      ["米家（Xiaomi Home）", "每台裝置能做什麼，橋接器是從它的公開規格讀取的，不需要等我們逐一加入型號。規格裡沒有橋接器能控制的項目時，裝置會列為不支援。浴室暖風機和電暖器在 Apple「家庭」和 Matter 裡顯示為冷氣。除濕機只能加入 Apple「家庭」（HomeKit）和 MQTT：Matter 沒有除濕機這種裝置類型。這部分從 1.1.0 版開始支援；如果你有這些裝置，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"],
       ["ECHONET Lite（日本）", "在日本販售、支援 ECHONET Lite 的冷氣。ECHONET Lite 是日本的家電區網標準，橋接器會在區網裡找到並直接控制它們，不需要帳號，也不需要連上網際網路。首先以 Panasonic 的 Eolia 為對象；夏普、東芝、富士通將軍、CORONA 等其他品牌的冷氣，只要支援這個標準，應該也能用同樣的方式控制。有些機種要先在原廠 App 或用遙控器開啟 HEMS 或 ECHONET Lite。需要有 PSRAM 的開發板。這部分從 0.9.0 版開始支援；如果你有這些冷氣，歡迎[告訴我們使用狀況](https://github.com/ctsite/KazeBridge32/issues)。"]
     ],
     "apps_h3": "你現在用哪個 App？",
@@ -591,16 +597,19 @@
         ["搭配 Aidoo Pro 的 Airzone Cloud", "歐洲、北美和其他地區", "區網直連", "Airzone 的 Aidoo Pro 是接在其他品牌冷氣上的 Wi-Fi 控制器，大多數品牌都有對應的版本，包括富士通、日立和 LG。不論後面接的是哪一牌冷氣，橋接器都用同樣的方式在區網裡控制它，不需要帳號。Aidoo Pro 留在原位，這個 App 也照常能用。搜尋應該就能找到；找不到的話，用「輸入 IP 位址」加入。", "https://apps.apple.com/tw/app/id968067256"],
         ["搭配分區系統的 Airzone Cloud", "歐洲、北美和其他地區", "區網直連", "由 Airzone 依房間分區送風的吊隱式空調（Flexa、Easyzone 等），並裝有 Airzone 的網路伺服器。每個房間都是一台獨立的裝置，可以各自開關和設定溫度。整個系統共用一個模式（冷氣或暖氣），要在主分區的那台裝置上切換，其他房間會跟著變。全熱交換器、熱泵（空氣對水）和熱水設備會列出，但無法加入。", ""],
         ["搭配 Aidoo Wi-Fi 的 Airzone Cloud 或 Airzone Aidoo", "歐洲、北美和其他地區", "不支援", "名稱裡沒有「Pro」的 Aidoo 只和 Airzone 的雲端連線，沒有區網介面。", ""]
+      ]],
+      ["米家（Xiaomi Home）", [
+        ["米家", "App 的所有地區", "帳號＋區網", "帳號裡的空調類裝置，包括小米和 App 裡其他品牌的：冷氣、浴室暖風機、電暖器、除濕機、風扇、空氣清淨機和新風機。在小米的網頁登入，橋接器不會看到你的密碼。能在區網裡回應的裝置，就在區網裡控制；許多較新的機種只能透過小米的雲端，橋接器會標示出來。燈、攝影機、插座和加濕器不會列出；在 App 裡靠紅外線遙控器控制的家電無法加入。需要有 PSRAM 的開發板。", "https://apps.apple.com/tw/app/id957323480"]
       ]]
     ],
-    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ（Eolia）", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud"},
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ（Eolia）", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud", "xiaomi-home": "米家（Xiaomi Home）"},
 
     "steps_h2": "四個步驟就設定好",
     "steps_p": "不用裝開發工具，也不用裝 App。只需要一片 ESP32 開發板、一條 USB 傳輸線，和一台裝有 Chrome、Edge 或 Firefox 的電腦。",
     "steps": [
       ["安裝", "用 USB 把開發板接上電腦，在安裝頁按「連線」。"],
       ["連上 Wi-Fi", "在安裝程式裡輸入 Wi-Fi；或用手機連上 `KazeBridge32-XXXX` 熱點，在那裡選擇 2.4 GHz 網路。"],
-      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson 或三菱電機帳號，就會列出帳號裡的裝置。勾選要加入的即可，也可以稍後再加入。"],
+      ["加入裝置", "在家裡的網路打開橋接器的位址，設定管理密碼。它會列出找到的裝置；登入大金、Panasonic、日立、Exosite（和泰智慧家）、AIRMON、Dyson、米家或三菱電機帳號，就會列出帳號裡的裝置。勾選要加入的即可，也可以稍後再加入。"],
       ["配對", "選擇 Apple「家庭」或 Matter，再輸入或掃描頁面上的代碼，裝置就會出現在 App 裡。"]
     ],
     "steps_cta": "前往安裝頁",
@@ -617,10 +626,10 @@
       ["到處看看", "下方的分頁還有「{mqtt}」「{settings}」「{logs}」；「{fw}」和「{info}」都在「{settings}」裡。"],
       ["加一台 Dyson", "在「{settings}」點「{acct}」，選 Dyson。電子郵件、密碼和六位數驗證碼都可以隨意填，登入後會列出兩台裝置讓你加入。加入後回到「{status}」打開其中一台，就能選擇要在 Apple「家庭」裡一併顯示哪些項目。"]
     ],
-    "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。登入廠牌帳號時，電子郵件和密碼可以隨意填，Dyson 的驗證碼輸入任意六位數字即可。",
+    "demo_note": "全部都在你的瀏覽器裡模擬，不會傳送任何資料到裝置或伺服器。登出之後，輸入任何密碼都能再登入。登入廠牌帳號時，電子郵件和密碼可以隨意填，Dyson 的驗證碼輸入任意六位數字即可。米家的「開啟登入頁」按下就算登入，不會打開小米的網頁。",
     "demo_reset": "重新開始",
     "demo_frame": "KazeBridge32 設定頁示範",
-    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊", "起居室", "日光室", "閣樓", "起居間", "遊戲室", "地下室", "頂樓", "健身房", "視聽室", "嬰兒房"],
+    "demo_names": ["客廳", "主臥室", "書房", "除濕機", "空氣清淨機", "電風扇", "客房", "兒童房", "儲藏室", "餐廳", "工作室", "走廊", "起居室", "日光室", "閣樓", "起居間", "遊戲室", "地下室", "頂樓", "健身房", "視聽室", "嬰兒房", "浴室暖風機", "空氣循環扇"],
     "demo_modes": [["連續除濕", "自動除濕", "衣物乾燥"], ["自動", "急速", "睡眠"], ["一般", "自然風", "睡眠風"]],
     "demo_ssid": "我家的 Wi-Fi",
 
@@ -652,6 +661,7 @@
       ["三菱電機通訊協定", "docs/mitsubishi-electric-protocols.md", "台灣 App 的雲端、區網裡的 Wi-Fi 介面，以及 MELCloud Home"],
       ["Comfort 與 kumo cloud 通訊協定", "docs/mitsubishi-comfort-protocols.md", "三菱電機在美國和加拿大的雲端，以及區網裡的 Wi-Fi 介面"],
       ["Airzone 區網介面", "docs/airzone-protocols.md", "區網裡的 Aidoo Pro 控制器和分區系統，以及為什麼只有主分區能改模式"],
+      ["米家通訊協定", "docs/mihome-protocols.md", "在小米自己的頁面登入、小米的雲端，以及區網裡的裝置"],
       ["架構", "docs/architecture.md", "元件、記憶體，以及跨版本保留設定"],
       ["開發藍圖", "docs/roadmap.md", "已做的決定、里程碑與待解問題"]
     ],
@@ -675,7 +685,7 @@
     "hw_btn": "該買哪種開發板？",
     "hw_lede": "橋接器能做什麼，取決於開發板的記憶體。",
     "hw_rows": [
-      ["ESP32-S3 N16R8 或 N8R8", "**建議。**全部功能：大金、Panasonic、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Airzone，Apple「家庭」或 Matter，加密的 MQTT。"],
+      ["ESP32-S3 N16R8 或 N8R8", "**建議。**全部功能：大金、Panasonic、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Airzone、米家，Apple「家庭」或 Matter，加密的 MQTT。"],
       ["傳統 ESP32 WROVER，快閃記憶體 8 MB 以上", "全部功能，同上。"],
       ["沒有可用 PSRAM 的開發板：傳統 ESP32 WROOM、ESP32-C6，以及 R2（2 MB）的 ESP32-S3", "精簡版：只支援使用 DSIOT 網路卡（韌體 2.8.0 以上）的大金冷氣，MQTT 不加密。"],
       ["只有 4 MB 快閃記憶體的傳統 ESP32", "精簡版，而且只能用 Apple「家庭」。"]
@@ -833,10 +843,10 @@
     "foot_issues": "問題を報告",
     "foot_roadmap": "ロードマップ",
     "foot_license": "ライセンス",
-    "tm": "KazeBridge32 は独立したプロジェクトです。Matter プロトコルを実装しただけのもので、HomeKit、Matter とも認証は受けていません。Apple、Google、Amazon、Connectivity Standards Alliance、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、Airzone、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Matter は Connectivity Standards Alliance™ が開発したもので、このブランドと関連するロゴ、マークは同アライアンスの商標です。All rights reserved. Apple「ホーム」、HomeKit、Siri は Apple Inc. の商標です。Google Home は Google LLC の商標、Alexa は Amazon.com, Inc. またはその関連会社の商標です。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Airzone、Aidoo など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。",
+    "tm": "KazeBridge32 は独立したプロジェクトです。Matter プロトコルを実装しただけのもので、HomeKit、Matter とも認証は受けていません。Apple、Google、Amazon、Connectivity Standards Alliance、ダイキン、パナソニック、日立、Exosite、和泰、三菱重工、上洋（Up Young）、Dyson、三菱電機、Airzone、Xiaomi、エコーネットコンソーシアムとは関係がなく、承認も受けていません。Matter は Connectivity Standards Alliance™ が開発したもので、このブランドと関連するロゴ、マークは同アライアンスの商標です。All rights reserved. Apple「ホーム」、HomeKit、Siri は Apple Inc. の商標です。Google Home は Google LLC の商標、Alexa は Amazon.com, Inc. またはその関連会社の商標です。Daikin、Panasonic、Hitachi、Exosite、HOTAI、Mitsubishi Heavy Industries、AIRMON、Smart M-Air、Onecta、SkyportHome、Dyson、MyDyson、Mitsubishi Electric、MELCloud、MELView、ECHONET Lite、Airzone、Aidoo、Xiaomi、Mi Home など、このページに記載の名称は各所有者の商標です。このページのアプリのアイコンやロゴも各所有者に帰属し、ブリッジが対応する機器のアプリを示すためにのみ掲載しています。",
 
     "home_title": "KazeBridge32｜ESP32 でエアコンを HomeKit や Matter に接続",
-    "home_desc": "手頃な価格の ESP32 でダイキン、パナソニック（エオリア）、三菱電機、三菱重工、日立の対応機種や Dyson のファンを HomeKit や Matter に接続。純正アプリもリモコンもそのまま。",
+    "home_desc": "ESP32 ひとつで HomeKit や Matter に接続：ダイキン、パナソニック（エオリア）、三菱電機、三菱重工、日立の対応機種、Xiaomi Home の空調機器、Dyson のファン。純正アプリもリモコンもそのまま。",
     "h1": "エアコンを改造せずに HomeKit や Matter に対応",
     "lede": "手頃な ESP32 ボード 1 枚で、ダイキン、パナソニック、日立、三菱重工などの対応 Wi-Fi エアコンを複数台、スマートホームのアプリにつなげます。一部の除湿機、空気清浄機、ファンも追加できます。エアコンには手を加えないので、純正アプリもリモコンもそのまま。リモコンや純正アプリで変えた設定も、スマートホームのアプリに反映されます。Homebridge サーバーは要りません。",
     "cta_install": "インストールページへ",
@@ -909,7 +919,7 @@
     "flow_links": ["HomeKit か Matter", "ローカルネットワーク"],
     "privacy": [
       ["クラウドは必要なときだけ", "メーカーのクラウドを使うのは、ブリッジがローカルで操作できない機器と、ローカル通信に失敗したときだけです。クラウド経由のエアコンははっきり表示されます。"],
-      ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。"],
+      ["パスワードは家の中に", "Wi-Fi パスワードやアダプターのキーはブリッジ内にだけ保存されます。ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントのパスワードは、サインインのためにそのサービスのクラウドにだけ送信されます。Xiaomi アカウントのパスワードは Xiaomi のページで入力するので、ブリッジには渡りません。ブリッジが保存するのは、Xiaomi が発行するサインイン情報だけです。"],
       ["署名付きアップデート", "ブリッジは、自分でビルドしたバージョンを許可しないかぎり、プロジェクトが署名したリリースだけをインストールします。問題のあるアップデートは自動で元に戻ります。"],
       ["統計は同意したときだけ", "ブリッジが利用統計を共有するのも、このサイトが訪問を記録するのも、同意した場合だけです。外部フォントは使いません。"]
     ],
@@ -918,7 +928,7 @@
     "feat_p": "小さなボード 1 枚が、エアコンのための Homebridge サーバーの代わりになります。設定はスマホだけで完了します。",
     "feats": [
       ["ブラウザーからインストール", "ボードをパソコンにつなぎ、このサイトからファームウェアをインストールします。Wi-Fi の設定も同時にブリッジへ渡せます。"],
-      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
+      ["スマホで設定", "ブリッジの `KazeBridge32-XXXX` ホットスポットに接続し、2.4 GHz の Wi-Fi を選びます。続いて自宅のネットワークでブリッジにパスワードを設定し、見つかった機器を選ぶか、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、Xiaomi Home、三菱電機のアカウントでサインインして、表示されたコードでペアリングします。English、繁體中文、日本語に対応。"],
       ["HomeKit か Matter", "Apple「ホーム」に直接、または Matter で Apple「ホーム」、Google Home、Alexa に追加できます。あとから切り替えて、ペアリングし直すこともできます。どちらもオフにして、ブリッジのページと MQTT だけで操作することもできます。"],
       ["設定ページ", "`kazebridge32-xxxx.local` で、各エアコンとブリッジの状態、Tasmota 風の情報ページ、リアルタイムのログを確認できます。管理者パスワードで保護されています。各機器のページでは、Apple「ホーム」（HomeKit）に一緒に表示するセンサーやスイッチも選べます。スマホで開くと、ホーム画面に追加する手順を確認できます。"],
       ["MQTT", "Tasmota 風のトピックと Home Assistant の自動検出。HomeKit や Matter と同時にも、MQTT だけでも使えます。"],
@@ -945,6 +955,7 @@
       ["Dyson", "Hot+Cool は Apple「ホーム」と Matter でエアコンとして表示され、モードは暖房と Dyson の Cool（送風のみ）です。Dyson のサーバーが止まっても操作できます。1 台のブリッジにつき 4 台まで。中国本土のアカウントには対応しません。"],
       ["三菱電機", "三菱重工とは別の会社です（三菱重工は上にあります）。Comfort アプリと kumo cloud アプリはバージョン 0.8.0 からの対応です。このメーカーへの対応は始まったばかりです。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"],
       ["Airzone", "Airzone は、ほかのメーカーのエアコンに付けるコントローラーのメーカーです。お使いのエアコンのメーカーがこのページになくても、対応する Aidoo Pro を付ければ接続できるかもしれません。PSRAM のあるボードが必要です。バージョン 1.0.3 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"],
+      ["Xiaomi Home", "各機器でできることは、公開されている仕様から読み取ります。機種の一覧には頼りません。仕様に操作できる項目がない機器は、非対応として表示されます。浴室暖房機とヒーターは、Apple「ホーム」と Matter でエアコンとして表示されます。除湿機は Apple「ホーム」（HomeKit）と MQTT で使えますが、Matter には除湿機の機器タイプがないため Matter では使えません。バージョン 1.1.0 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"],
       ["ECHONET Lite（日本）", "日本の家電の標準規格 ECHONET Lite に対応したエアコン。ブリッジがネットワーク内で見つけて直接操作し、アカウントもインターネット接続も要りません。最初の対象はパナソニックのエオリアです。シャープ、東芝、富士通ゼネラル、コロナなど、この規格に対応したほかのメーカーのエアコンも、同じ方法で操作できるはずです。機種によっては、先にメーカーのアプリやリモコンで HEMS または ECHONET Lite を有効にする必要があります。PSRAM のあるボードが必要です。バージョン 0.9.0 からの対応です。お持ちの方は[使ってみた結果をお知らせください](https://github.com/ctsite/KazeBridge32/issues)。"]
     ],
     "apps_h3": "いま使っているアプリは？",
@@ -995,16 +1006,19 @@
         ["Aidoo Pro の Airzone Cloud", "ヨーロッパ、北米とその他の地域", "ネットワーク内で直接", "Airzone の Aidoo Pro は、ほかのメーカーのエアコンに配線して使う Wi-Fi コントローラーです。富士通、日立、LG など、ほとんどのメーカー向けの製品があります。つながっているエアコンがどのメーカーでも、ブリッジは自宅のネットワーク内で同じ方法で操作し、アカウントは要りません。Aidoo Pro はそのまま使い続け、このアプリもこれまでどおり使えます。検索で見つかるはずです。見つからないときは「IP アドレスを入力」から追加できます。", "https://apps.apple.com/jp/app/id968067256"],
         ["ゾーンシステムの Airzone Cloud", "ヨーロッパ、北米とその他の地域", "ネットワーク内で直接", "ダクト式の空調を Airzone が部屋ごとに分けるシステム（Flexa、Easyzone など）で、Airzone の Web サーバーがあるもの。部屋ごとに 1 台の機器になり、それぞれ運転・停止と温度の設定ができます。運転モード（冷房か暖房か）はシステム全体で共通です。メインゾーンの機器で切り替え、ほかの部屋はそれに従います。全熱交換器、ヒートポンプ（空気対水）、給湯は一覧に出ますが、追加できません。", ""],
         ["Aidoo Wi-Fi の Airzone Cloud または Airzone Aidoo", "ヨーロッパ、北米とその他の地域", "非対応", "名前に「Pro」が付かない Aidoo は Airzone のクラウドとしか通信せず、ネットワーク内で使えるインターフェースがありません。", ""]
+      ]],
+      ["Xiaomi Home", [
+        ["Xiaomi Home（Mi Home、米家）", "アプリのすべての地域", "アカウント＋ネットワーク", "アカウントにある空調機器が対象です。Xiaomi のほか、アプリに登録できるほかのメーカーのものも含みます：エアコン、浴室暖房機、ヒーター、除湿機、扇風機、空気清浄機、換気機器。Xiaomi のページでサインインするので、ブリッジがパスワードを知ることはありません。ネットワーク内で応答する機器は、そこで操作します。新しい機種の多くは Xiaomi のクラウド経由でしか操作できず、ブリッジがそのことを表示します。照明、カメラ、プラグ、加湿器は一覧に出ません。アプリで赤外線リモコン経由で操作している家電は追加できません。PSRAM のあるボードが必要です。", "https://apps.apple.com/jp/app/id957323480"]
       ]]
     ],
-    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud"},
+    "app_alt": {"daikin-mobile-controller": "DAIKIN Mobile Controller", "onecta": "Onecta", "skyporthome": "SkyportHome", "daikin-comfort-control": "Daikin Comfort Control", "daikin-airbase": "Daikin Airbase", "daikin-skyfi": "Daikin SkyFi", "panasonic-smart-app": "Panasonic IoT TW（Panasonic Smart App）", "aircloud-home": "雲端智慧控（airCloud Home）", "hotai-smart-home": "和泰智慧家（HOTAI Smart Home）", "airmon-iliving": "AIRMON iLIVING", "smart-m-air": "Smart M-Air", "mydyson": "MyDyson", "mitsubishi-electric-tw": "三菱電機空調", "melcloud-home": "MELCloud Home", "melcloud": "MELCloud", "panasonic-comfort-cloud": "Panasonic Comfort Cloud", "eolia": "エオリア アプリ", "aircloud-go": "airCloud Go", "shirokuma-kun": "白くまくんアプリ", "mitsubishi-comfort": "Comfort by Mitsubishi Electric", "kumo-cloud-canada": "kumo cloud Canada", "airzone-cloud": "Airzone Cloud", "xiaomi-home": "Xiaomi Home（Mi Home）"},
 
     "steps_h2": "4 ステップで設定",
     "steps_p": "開発ツールもアプリのインストールも不要です。必要なのは ESP32 ボード、USB ケーブル、Chrome、Edge、Firefox のいずれかが使えるパソコンだけです。",
     "steps": [
       ["インストール", "ボードを USB でパソコンにつなぎ、インストールページで「接続」を押します。"],
       ["Wi-Fi に接続", "インストーラーで Wi-Fi を入力します。または、スマホで `KazeBridge32-XXXX` ホットスポットに接続し、そこで 2.4 GHz のネットワークを選びます。"],
-      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、三菱電機のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。あとで追加することもできます。"],
+      ["機器を追加", "自宅のネットワークでブリッジのアドレスを開き、管理者パスワードを設定します。見つかった機器が一覧で表示され、ダイキン、パナソニック、日立、Exosite（和泰智慧家）、AIRMON、Dyson、Xiaomi Home、三菱電機のアカウントでサインインすると、その機器も表示されます。追加するものを選びます。あとで追加することもできます。"],
       ["ペアリング", "Apple「ホーム」か Matter を選び、ページに表示されたコードを入力するか読み取ると、機器がアプリに表示されます。"]
     ],
     "steps_cta": "インストールページへ",
@@ -1021,10 +1035,10 @@
       ["見て回る", "下のタブには「{mqtt}」「{settings}」「{logs}」もあります。「{fw}」と「{info}」は「{settings}」の中です。"],
       ["Dyson を追加", "「{settings}」で「{acct}」をタップして Dyson を選びます。メールアドレス、パスワード、6 桁のコードは何でもかまいません。サインインすると追加できる機器が 2 台表示されます。追加してから「{status}」でその機器を開くと、Apple「ホーム」に一緒に表示する項目を選べます。"]
     ],
-    "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。ブランドのアカウントは任意のメールアドレスとパスワードで、Dyson のコードは任意の 6 桁の数字でサインインできます。",
+    "demo_note": "すべてブラウザーの中の模擬で、機器やサーバーには何も送信されません。サインアウトしても、どのパスワードでもサインインし直せます。ブランドのアカウントは任意のメールアドレスとパスワードで、Dyson のコードは任意の 6 桁の数字でサインインできます。Xiaomi Home の「サインインへ」を押すとそのままサインインし、Xiaomi のページは開きません。",
     "demo_reset": "最初からやり直す",
     "demo_frame": "KazeBridge32 設定ページのデモ",
-    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下", "ファミリールーム", "サンルーム", "ロフト", "書庫", "プレイルーム", "地下室", "屋根裏", "ジム", "和室", "ベビールーム"],
+    "demo_names": ["リビング", "寝室", "書斎", "除湿機", "空気清浄機", "扇風機", "客間", "子ども部屋", "納戸", "ダイニング", "ワークスペース", "廊下", "ファミリールーム", "サンルーム", "ロフト", "書庫", "プレイルーム", "地下室", "屋根裏", "ジム", "和室", "ベビールーム", "浴室暖房機", "サーキュレーター"],
     "demo_modes": [["連続除湿", "自動除湿", "衣類乾燥"], ["自動", "ターボ", "おやすみ"], ["標準", "リズム風", "おやすみ風"]],
     "demo_ssid": "自宅の Wi-Fi",
 
@@ -1056,6 +1070,7 @@
       ["三菱電機の通信方式", "docs/mitsubishi-electric-protocols.md", "台湾アプリのクラウド、ネットワーク内の Wi-Fi インターフェース、MELCloud Home"],
       ["Comfort と kumo cloud の通信方式", "docs/mitsubishi-comfort-protocols.md", "三菱電機のアメリカとカナダのクラウドと、ネットワーク内のアダプター"],
       ["Airzone のローカル API", "docs/airzone-protocols.md", "ネットワーク内の Aidoo Pro とゾーンシステム、モードを変えられるのがメインゾーンだけの理由"],
+      ["Xiaomi Home の通信方式", "docs/mihome-protocols.md", "Xiaomi のページでのサインイン、クラウド、ネットワーク内の機器"],
       ["アーキテクチャ", "docs/architecture.md", "コンポーネント、メモリ、バージョンをまたぐ設定"],
       ["ロードマップ", "docs/roadmap.md", "決定事項、マイルストーン、未解決の課題"]
     ],
@@ -1079,7 +1094,7 @@
     "hw_btn": "どのボードを買えばいい？",
     "hw_lede": "ブリッジでできることは、ボードのメモリーで決まります。",
     "hw_rows": [
-      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Airzone、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
+      ["ESP32-S3 N16R8 または N8R8", "**おすすめ。**すべての機能：ダイキン、パナソニック、日立、Exosite、三菱重工、ECHONET Lite、Dyson、三菱電機、Airzone、Xiaomi Home、Apple「ホーム」または Matter、TLS 付きの MQTT。"],
       ["旧来の ESP32 WROVER（フラッシュ 8 MB 以上）", "すべての機能（上と同じ）。"],
       ["使える PSRAM のないボード：旧来の ESP32 WROOM、ESP32-C6、R2（2 MB）の ESP32-S3", "機能限定版：DSIOT アダプター（ファームウェア 2.8.0 以降）のダイキンエアコンのみ、MQTT は TLS なし。"],
       ["フラッシュ 4 MB の旧来の ESP32", "機能限定版で、Apple「ホーム」のみ。"]

@@ -524,6 +524,7 @@ APP_KINDS = (
     ("account",),
     ("cloud", "cloud", "yes", "cloud", "cloud"),
     ("yes", "yes", "no"),
+    ("account",),
 )
 
 # The App Store icons of each row's apps, in the same shape: files in
@@ -538,6 +539,7 @@ APP_ICONS = (
     (("mydyson",),),
     (("mitsubishi-electric-tw",), ("melcloud-home",), ("melcloud",), ("mitsubishi-comfort",), ("kumo-cloud-canada",)),
     (("airzone-cloud",), ("airzone-cloud",), ()),
+    (("xiaomi-home",),),
 )
 ICON_PX = 144
 

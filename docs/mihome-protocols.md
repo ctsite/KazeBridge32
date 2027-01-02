@@ -4,7 +4,7 @@
 
 The account gives the device list, each device's key and its type. The type's public specification says what it can do. Status and commands then go over the home network where the device takes them there, and through Xiaomi's cloud otherwise.
 
-**No account and no device has been tried.** Without an account, only three things were asked of Xiaomi's servers: an address to sign in at, whether the cloud's hosts answer, and the public specifications of about 2,100 device models, which the specification reader was run over. Everything else was read from other people's programs ([Sources](#sources)). Reports from people with these devices decide what is right ([Not verified](#not-verified)).
+**No device has been tried, and one account only.** Its owner signed in to it from a bridge, and it had no device that treats the air. Besides that, only three things were asked of Xiaomi's servers: an address to sign in at, whether the cloud's hosts answer, and the public specifications of about 2,100 device models, which the specification reader was run over. Everything else was read from other people's programs ([Sources](#sources)). Reports from people with these devices decide what is right ([Not verified](#not-verified)).
 
 | | |
 |---|---|
