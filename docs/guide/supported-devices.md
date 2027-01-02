@@ -153,7 +153,7 @@ Hot+Cool heaters appear in Apple Home and Matter as air conditioners, with heat 
 | Dehumidifiers | In Apple Home through HomeKit, and over MQTT; not over Matter, which has no dehumidifier type |
 | Fans, ceiling fans, air purifiers, ventilation | On, off, speed and modes |
 
-Sign in under **Xiaomi Home**. The bridge opens Xiaomi's own sign-in page, or shows a QR code for your phone, so it never sees your password. It keeps the sign-in Xiaomi gives it until you sign out. New in 1.1.0 and built without an account or a device: if you have one, please [report](https://github.com/ctsite/KazeBridge32/issues) how it works.
+Sign in under **Xiaomi Home**. The bridge opens Xiaomi's own sign-in page, or shows a QR code for your phone, so it never sees your password. It keeps the sign-in Xiaomi gives it until you sign out. New in 1.1.0. Signing in has worked with a real account, but nobody has tried a device yet: if you have one, please [report](https://github.com/ctsite/KazeBridge32/issues) how it works.
 
 - **The region.** The app keeps a list of devices for each region. The bridge finds yours by itself. If a device is missing, choose the region that is set in the app's settings.
 - **Only devices that treat the air are listed.** Lamps, cameras, plugs and the rest of the account stay out of it, humidifiers too.

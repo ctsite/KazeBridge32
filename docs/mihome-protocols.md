@@ -182,10 +182,12 @@ Every 30 s, or every 60 s for a unit that only the cloud can reach. The cloud ma
 
 ## Not verified
 
-To find out first, with a real account and real devices:
+A real account was signed in to from an ESP32-S3 on 2027-01-02: Xiaomi's page, the session, and the list of the account's devices in region TW, read again later and after a restart without a new sign-in. It had no device that treats the air, so nothing below the list has met a real device.
 
-- whether the sign-in works from a bridge, and how long a `passToken` stays good;
-- whether the cloud takes the bridge's requests as they are, and how often it may be asked;
+To find out first:
+
+- how long a `passToken` stays good, and whether a session is renewed with it;
+- how often the cloud may be asked;
 - whether homes that others share are listed: the programs above ask for them in two ways, and the bridge uses one;
 - which region's server holds the devices of accounts opened in Taiwan;
 - which models answer on the home network, and which say that they don't;
