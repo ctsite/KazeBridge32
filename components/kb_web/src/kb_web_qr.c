@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_log.h"
 #include "kb_web_priv.h"
 #include "kb_crypto.h"
 #include "qrcode.h"
@@ -44,6 +45,9 @@ cJSON *qr_json(const char *text)
     if (!text || !text[0]) {
         return NULL;
     }
+    // The library logs the text it is given, and logs are passed on when
+    // somebody asks for help: no pairing code or sign-in address in them.
+    esp_log_level_set("QRCODE", ESP_LOG_WARN);
     // Runs on the web server task only, so the static result is safe.
     s_result = NULL;
     esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
