@@ -59,6 +59,9 @@ SCENARIOS = {
     "credential": (["ok", "rejected", "unreachable", "tls_failed", "busy"], "adapter key check (13 equal digits are always rejected)"),
     "account": (["ok", "rejected", "unreachable", "no_memory", "code_expired", "locked", "terms",
                  "code_app", "code_sms"], "cloud account sign-in"),
+    "link": (["ok", "expired", "rejected", "unreachable", "slow", "elsewhere"],
+             "signing in on the service's own page (Xiaomi Home): a made-up page with a button, one that expires after 15 s, another account, "
+             "no answer, 6 s to get the page, or devices in a region other than the one chosen"),
     "devlist": (["ok", "empty", "failed", "missing"], "an account's device list, read after sign-in and at each search: devices, none, unreadable, or without a Dyson that is on the network"),
     "room": (["many", "one"], "how many more devices fit on the bridge, so a larger choice is added in part"),
     "netsearch": (["ok", "failed"], "Daikin's search on the network"),
@@ -270,6 +273,9 @@ class Bridge:
                 # Its password isn't kept (account.keeps_password).
                 {"id": "dyson", "brand": "Dyson", "probe": False, "account": "email", "code": True,
                  "token_only": True, "regions": DYSON_REGIONS},
+                # Signs in on Xiaomi's own page; its devices are in one region.
+                {"id": "mihome", "brand": "Xiaomi Home", "probe": False, "account": "user", "link": True,
+                 "token_only": True, "regions": ["TW", "CN", "SG", "EU", "US", "IN", "RU"]},
                 # Mitsubishi Electric Taiwan signs in with an email address
                 # or a mobile number; Mitsubishi Electric adds interfaces
                 # by address, or lists a MELCloud Home account's units.
@@ -288,6 +294,7 @@ class Bridge:
         self.mqtt = {"enabled": normal, "host": "192.0.2.10", "port": 1883, "tls": False, "user": "mock",
                      "password_set": True, "topic": None, "telemetry_s": 60, "ha_discovery": True,
                      "state": "connected" if normal else "off", "error": None}
+        self.link = {"state": "none"}   # a sign-in on a service's own page
         self.units = []
         if normal:
             for c in self.all_candidates("daikin")[:3]:
@@ -443,6 +450,13 @@ class Bridge:
                 ("dyson:mock-tp-0001", "Dyson TP04", "Dyson", "192.0.2.81", "needs_credential", {"type": "account"}, False),
                 ("dyson:mock-hp-0002", "Dyson HP04", "Dyson", "192.0.2.82", "needs_credential", {"type": "account"}, False),
             ],
+            "mihome": [
+                ("mihome:mock-mi-ac-01", "客廳空調", "MIoT", "192.0.2.91", "ready", None, False),
+                ("mihome:mock-mi-bath-01", "浴室暖風機", "MIoT", "192.0.2.93", "ready", None, False),
+                ("mihome:mock-mi-fan-01", "Standing Fan", "MIoT", "192.0.2.92", "ready", None, False),
+                ("mihome:mock-mi-dh-01", "Dehumidifier", "MIoT", None, "ready", None, True),
+                ("mihome:mock-mi-ap-01", "Bedroom Air Purifier", "MIoT", None, "unsupported", None, True),
+            ],
             "melectw": [
                 ("melectw:mock-ac-01", "Dining Room", "IoT Module", None, "ready", None, True),
             ],
@@ -456,13 +470,14 @@ class Bridge:
         kinds = {"020000a10006": "air_purifier", "020000a10007": "unknown",
                  "000000000000400080000000000000a2": "unknown", "mock-dh-01": "dehumidifier", "mock-ap-01": "air_purifier", "mock-erv-01": "ventilator",
                  "mock-fan-01": "fan", "mock-wm-01": "unknown", "mock-dh-02": "dehumidifier",
+                 "mock-mi-fan-01": "fan", "mock-mi-dh-01": "dehumidifier", "mock-mi-ap-01": "air_purifier",
                  "00000000000000000000000000000002": "unknown",
                  "02000000e0010000000000aa": "dehumidifier", "mock-tp-0001": "air_purifier",
                  "428da1d70f16e892-3501": "air_purifier", "020000f20002-2-1": "ventilator"}
         brand = {"daikin": "Daikin", "onecta": "Daikin Onecta", "skyporthome": "Daikin SkyportHome",
                  "panasonic": "Panasonic", "hitachi": "Hitachi", "exosite": "Exosite",
                  "mhi": "Mitsubishi Heavy Industries", "echonet": "ECHONET Lite", "airzone": "Airzone",
-                 "airmon": "AIRMON", "dyson": "Dyson",
+                 "airmon": "AIRMON", "dyson": "Dyson", "mihome": "Xiaomi Home",
                  "melectw": "Mitsubishi Electric Taiwan", "melec": "Mitsubishi Electric",
                  "comfortcloud": "Panasonic Comfort Cloud", "aircloud": "Hitachi airCloud Go",
                  "kumo": "Mitsubishi Electric US/Canada"}[integration]
@@ -473,7 +488,7 @@ class Bridge:
                 "kind": kinds.get(cid.split(":")[1], "climate"), "name": name, "protocol": proto, "ip": ip,
                 "product": DYSON.get(cid, {}).get("product"),
                 "status": status, "credential": cred, "credential_ok": False,
-                "reason": None if status != "unsupported" else "offline" if name == "DaikinAP00000" else
+                "reason": None if status != "unsupported" else "offline" if name == "DaikinAP00000" or integration == "mihome" else
                 {"daikin": "cloud_only", "onecta": "unsupported_type", "skyporthome": "unsupported_type",
                  "melec": "unsupported_type", "airzone": "unsupported_type"}.get(integration),
                 "cloud": cloud, "added": False,
@@ -528,6 +543,13 @@ class Bridge:
                 # energy per day and month.
                 state.update(power_w=820 if state["power"] else 0, energy_wh=1834600 + n * 250000,
                              energy_today_wh=2300 if state["power"] else 0, energy_month_wh=48600 - n * 9000)
+        bath = c["id"].startswith("mihome:mock-mi-bath")
+        mi = MIHOME_CAPS.get("bath" if bath else kind) if c["integration"] == "mihome" else None
+        if bath:
+            state.update(power=True, mode="heat", setpoint=40, room=24, outdoor=None, humidity=71, fan="2",
+                         activity="heating", features={"buzzer": True})
+        elif mi:
+            state.update(mode_name=mi["mode_names"][0], features={})
         slug = "".join(ch if ch.isalnum() else "_" for ch in c["name"].lower()) if c["name"].isascii() else "unit%d" % (n + 1)
         if c.get("reason") == "needs_full":
             # A stored unit a reduced bridge doesn't run: kept, not polled.
@@ -537,9 +559,9 @@ class Bridge:
                     "ip": c["ip"], "mac": None, "firmware": None, "last_error": None,
                     "mqtt_topic": "%s/%s" % (self.mqtt_topic(), slug)}
         return {
-            "caps": caps if dyson else INTEG_CAPS.get(c["integration"]), "show": {},
+            "caps": caps if dyson else mi or INTEG_CAPS.get(c["integration"]), "show": {},
             "product": dyson["product"] if dyson else None, "model": dyson["model"] if dyson else MODELS.get(kind, ""),
-            "cool_air": bool(dyson) and kind == "climate",
+            "cool_air": bath or bool(dyson) and kind == "climate", "bath": bath,
             "id": c["id"], "integration": c["integration"], "name": c["name"], "brand": c["brand"], "kind": kind,
             "protocol": c["protocol"], "cloud": c["cloud"], "supported": True, "reason": None, "health": "online",
             "last_ok": now() - 5 - n * 3, "errors_today": 0, "state": state,
@@ -559,6 +581,7 @@ class Bridge:
         s = {k: u.get(k) for k in ("id", "name", "brand", "kind", "protocol", "cloud", "supported", "reason",
                                    "health", "errors_today", "state", "product")}
         s["cool_air"] = bool(u.get("cool_air"))
+        s["bath"] = bool(u.get("bath"))
         s["updated_s"] = int(t - last) if last else None
         s["silent_s"] = int(t - (last or self.started)) if u.get("health") == "offline" else None
         if s["errors_today"] and s["health"] == "online":
@@ -653,7 +676,7 @@ class Bridge:
             if g["account"]:
                 a = self.accounts[g["id"]]
                 # The user name only goes to a signed-in page, as on the bridge.
-                acct = {"user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
+                acct = {"link": bool(g.get("link")), "user_label": g["account"], "state": a["state"], "user": a["user"] if logged_in else None,
                         "code": bool(g.get("code")), "keeps_password": not g.get("token_only"),
                         "cloud": bool(g.get("cloud")),
                         "units": sum(1 for u in self.units if u["integration"] == g["id"] and self.on_account(u))}
@@ -917,6 +940,15 @@ INTEG_CAPS = {
     "airzone": {"fan": ["auto", "1", "2", "3"], "swing_v": False, "swing_h": False, "outdoor": False,
                 "humidity": True, "features": [], "setpoint_min": 15, "setpoint_max": 30},
 }
+# Xiaomi Home's kinds name their modes in English, as the specifications do.
+MIHOME_CAPS = {
+    # A bathroom heater: "cool" moves air, "dry" dries the room, "fan" draws its air out.
+    "bath": {"modes": ["cool", "heat", "dry", "fan"], "fan": ["1", "2"], "swing_v": True, "swing_h": False,
+             "room": True, "outdoor": False, "humidity": True, "setpoint_min": 25, "setpoint_max": 45,
+             "setpoint_step": 1, "features": ["buzzer"]},
+    "fan": {"mode_names": ["Straight Wind", "Natural Wind", "Sleep"], "fan": ["1", "2", "3", "4"], "features": []},
+    "dehumidifier": {"mode_names": ["Smart", "Sleep", "Clothes Drying"]},
+}
 ACTIVITY = {"cool": "cooling", "heat": "heating", "auto": "cooling", "dry": "drying", "fan": "fan"}
 
 # The countries Dyson's sign-in offers, as kb_int_dyson declares them.
@@ -1089,6 +1121,8 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 pass
             return
+        if path == "/mock-sign-in":
+            return self.sign_in_page(url.query)
         if not path.startswith("/api/"):
             return self.page()
         if path.startswith("/api/mock"):
@@ -1097,7 +1131,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(403, "csrf")
         if path.startswith("/api/pairing/") and method == "DELETE":
             return self.delete_pairing_one(unquote(path[len("/api/pairing/"):]))
-        if path.startswith("/api/accounts/") and method in ("POST", "DELETE"):
+        if path.startswith("/api/accounts/") and path.endswith("/link"):
+            return self.account_link(method, unquote(path[len("/api/accounts/"):-len("/link")]))
+        if path.startswith("/api/accounts/") and method in ("POST", "PUT", "DELETE"):
             return self.account(method, unquote(path[len("/api/accounts/"):]))
         parts = [unquote(p) for p in path[len("/api/"):].split("/")]
         name = "api_" + "_".join(p for p in parts if p and ":" not in p).replace("-", "_")
@@ -1547,6 +1583,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"removed": len(gone)})
         d = self.json_body() or {}
         regions = next((g.get("regions") for g in b.integrations if g["id"] == gid), None)
+        if method == "PUT" or gid == "mihome":
+            # The region of an account signed in to on the service's page.
+            if method != "PUT" or gid != "mihome" or d.get("region") not in regions + [""]:
+                return self.err(400, "bad_request")
+            if a["state"] == "none":
+                return self.err(404, "not_found")
+            a["region"] = d["region"] or None
+            self.list_account(gid)
+            return self.send(200, {})
         if (d.get("region") not in regions) if regions else d.get("region"):
             return self.err(400, "bad_request")
         # One account per brand: another one waits until this is signed out.
@@ -1595,11 +1640,26 @@ class Handler(BaseHTTPRequestHandler):
         if regions:
             a["region"] = d["region"]
         b.log("I", "http", "%s account signed in" % gid)
+        self.list_account(gid)
+        b.emit({"type": "account", "integration": gid, "state": "connected"})
+        self.send(200, {})
 
-        # As the bridge does: that brand alone looks for the account's
-        # devices, which arrive a moment after the sign-in answered.
+    # As the bridge does: that brand alone looks for the account's devices,
+    # which arrive a moment after the sign-in answered.
+    def list_account(self, gid):
+        b = self.b
+
         def listed(ours):
             with b.lock:
+                a = b.accounts[gid]
+                home = "SG" if b.sc["link"] == "elsewhere" else "TW"
+                if gid == "mihome" and b.sc["devlist"] == "ok" and not a.get("region"):
+                    a["region"] = home
+                if gid == "mihome" and a.get("region") != home:
+                    if ours:
+                        b.disc_running = False
+                    b.emit({"type": "discovery", "running": b.disc_running})
+                    return
                 if b.sc["devlist"] == "failed":
                     b.disc_failed.add(gid)
                 if b.sc["devlist"] in ("ok", "missing"):
@@ -1615,9 +1675,58 @@ class Handler(BaseHTTPRequestHandler):
             b.candidates = [c for c in b.candidates if c["integration"] != gid]
             b.disc_failed.discard(gid)
         later(2.0, lambda: listed(ours))
-        b.emit({"type": "account", "integration": gid, "state": "connected"})
         b.emit({"type": "discovery", "running": True})
-        self.send(200, {})
+
+    # Signing in on the service's own page: POST starts it, GET says how it
+    # goes, DELETE leaves it. The page here is made up, with one button.
+    def account_link(self, method, gid):
+        if not self.need("setup_or_admin"):
+            return
+        b = self.b
+        if not any(g["id"] == gid and g.get("link") for g in b.integrations):
+            return self.err(404, "not_found")
+        k = b.link
+        if method == "DELETE":
+            b.link = {"state": "none"}
+            return self.send(200, {})
+        if method == "POST":
+            region = (self.json_body() or {}).get("region", "")
+            if k["state"] in ("opening", "waiting"):
+                k["region"] = region
+            else:
+                k = b.link = {"state": "opening", "region": region, "at": now(), "n": k.get("n", 0) + 1}
+        t = now() - k.get("at", 0)
+        if k["state"] == "opening" and t > (6 if b.sc["link"] == "slow" else 1):
+            if b.sc["link"] == "unreachable":
+                k.update(state="failed", error="unreachable")
+            else:
+                k["state"] = "waiting"
+        if k["state"] == "waiting" and t > (15 if b.sc["link"] == "expired" else 300):
+            k.update(state="failed", error="code_expired")
+        out = {"state": k["state"]}
+        if k["state"] == "failed":
+            out["error"] = k["error"]
+        if k["state"] == "waiting":
+            out.update(url="http://%s/mock-sign-in?n=%d" % (self.headers.get("Host"), k["n"]), left_s=int(300 - t),
+                       qr={"size": 49, "modules": fake_qr(49, k["n"])})
+        self.send(202 if method == "POST" else 200, out)
+
+    def sign_in_page(self, query):
+        b = self.b
+        k = b.link
+        done = ""
+        if "done=1" in query and k["state"] == "waiting":
+            if b.sc["link"] == "rejected":
+                k.update(state="failed", error="other_account")
+            else:
+                k["state"] = "done"
+                b.accounts["mihome"].update(state="connected", user="1000000001", region=k["region"] or None)
+                self.list_account("mihome")
+                b.emit({"type": "account", "integration": "mihome", "state": "connected"})
+            done = "<p>Done. Go back to the bridge's page.</p>"
+        self.send(200, ("<!doctype html><meta name=viewport content='width=device-width'><title>Mock sign-in</title>"
+                        "<body style='font:17px system-ui;padding:2em'><h1>A made-up sign-in page</h1>"
+                        + (done or "<p><a href='?done=1'>Sign in</a></p>")).encode(), "text/html")
 
     # ---- platform and pairing ------------------------------------------------
 

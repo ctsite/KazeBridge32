@@ -462,7 +462,7 @@ static cJSON *state_json(const kb_unit_info_t *u)
     if (u->kind == KB_KIND_CLIMATE) {
         cJSON_AddStringToObject(o, "Mode", kb_mode_name((kb_mode_t)st->mode));
         cJSON_AddStringToObject(o, "HAMode", ha_mode(u));
-        add_num(o, "SetTemp", kb_state_setpoint(st));
+        add_num(o, "SetTemp", c->no_target ? NAN : kb_state_setpoint(st));
     } else if (st->mode < c->modes && st->mode < KB_MAX_MODES) {
         cJSON_AddStringToObject(o, "ModeName", c->mode_names[st->mode]);
     }
@@ -709,9 +709,11 @@ static void ha_climate(const kb_unit_info_t *u, const char *dt, const char *uid,
     topic_into(o, "mode_command_topic", "cmnd", dt, "HAMode");
     topic_into(o, "mode_state_topic", "tele", dt, "STATE");
     cJSON_AddStringToObject(o, "mode_state_template", "{{ value_json.HAMode }}");
-    topic_into(o, "temperature_command_topic", "cmnd", dt, "SetTemp");
-    topic_into(o, "temperature_state_topic", "tele", dt, "STATE");
-    cJSON_AddStringToObject(o, "temperature_state_template", "{{ value_json.SetTemp }}");
+    if (!c->no_target) {
+        topic_into(o, "temperature_command_topic", "cmnd", dt, "SetTemp");
+        topic_into(o, "temperature_state_topic", "tele", dt, "STATE");
+        cJSON_AddStringToObject(o, "temperature_state_template", "{{ value_json.SetTemp }}");
+    }
     if (c->room_temp) {
         topic_into(o, "current_temperature_topic", "tele", dt, "STATE");
         cJSON_AddStringToObject(o, "current_temperature_template", "{{ value_json.Temp }}");
@@ -847,7 +849,7 @@ static uint32_t disc_caps_of(const kb_unit_info_t *u)
     uint32_t v[] = {c->modes,
                     (uint32_t)c->room_temp | (uint32_t)c->humidity << 1 | (uint32_t)c->fan_control << 2 |
                         (uint32_t)c->fan_auto << 3 | (uint32_t)c->fan_quiet << 4 | (uint32_t)c->swing_v << 5 |
-                        (uint32_t)c->swing_h << 6 | (uint32_t)c->fan_levels << 8,
+                        (uint32_t)c->swing_h << 6 | (uint32_t)c->no_target << 7 | (uint32_t)c->fan_levels << 8,
                     (uint32_t)lroundf(c->setpoint_min * 10), (uint32_t)lroundf(c->setpoint_max * 10),
                     (uint32_t)lroundf(c->setpoint_step * 10)};
     uint32_t h = 2166136261u;
@@ -1009,7 +1011,7 @@ static void handle_command(const char *dt, const char *cmd, const char *val)
     } else if (!strcasecmp(cmd, "SetTemp")) {
         char *end;
         float f = strtof(val, &end);
-        if (end == val || u->kind != KB_KIND_CLIMATE) {
+        if (end == val || u->kind != KB_KIND_CLIMATE || caps->no_target) {
             bad = "bad_value";
         } else {
             c.mask = KB_CHG_SETPOINT;

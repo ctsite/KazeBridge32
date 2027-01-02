@@ -9,7 +9,7 @@
 #include "freertos/task.h"
 #include "kb_core.h"
 
-#define KB_MAX_INTEGRATIONS 16
+#define KB_MAX_INTEGRATIONS 24 // one bit each in kb_discovery.c's uint32_t; tools/kb_config.py selftest counts them
 #define KB_MAX_WAITERS 6
 #define KB_MAX_SUBSCRIBERS 10
 
@@ -124,6 +124,9 @@ bool core_unit_exists(const char *id);
 // it). The result alone doesn't tell: fn may answer ESP_ERR_TIMEOUT itself.
 esp_err_t core_run_in_worker(esp_err_t (*fn)(void *arg), void (*drop)(void *arg), void *arg, uint32_t stack,
                              uint32_t timeout_ms, bool *abandoned);
+
+// Stores the document of an account just signed in and starts its session.
+esp_err_t core_account_keep(const kb_integration_t *in, cJSON *doc);
 
 void core_discovery_init(void);
 // Drops what discovery found for an integration (its account signed out).

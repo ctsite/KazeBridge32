@@ -43,6 +43,7 @@
 #define KB_INT_AIRZONE 1         // Airzone: Aidoo Pro on any make of air conditioner, and zone systems, on the local network
 #define KB_INT_AIRMON 1          // Mitsubishi Heavy Industries (Taiwan): AIRMON cloud account
 #define KB_INT_DYSON 1           // Dyson fans, purifiers and Hot+Cool heaters (account once, then local)
+#define KB_INT_MIHOME 1          // Xiaomi Home account: air conditioners, heaters, dehumidifiers, fans, purifiers; local where they allow it
 #define KB_INT_MELECTW 1         // Mitsubishi Electric (Taiwan): cloud account of Mitsubishi Electric Taiwan's app
 #define KB_INT_MELEC 1           // Mitsubishi Electric: the local Wi-Fi interface (MAC-5x7, MAC-5x8) and MELCloud Home
 #define KB_INT_KUMO 1            // Mitsubishi Electric (US, Canada): Comfort or kumo cloud account, local where it allows

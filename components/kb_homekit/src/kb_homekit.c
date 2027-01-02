@@ -185,7 +185,7 @@ static uint8_t target_state(const kb_unit_info_t *u)
     if (has_mode(&u->caps, known, KB_MODE_AUTO)) {
         return 0;
     }
-    return has_mode(&u->caps, known, KB_MODE_COOL) ? 2 : 1;
+    return has_mode(&u->caps, known, KB_MODE_COOL) ? 2 : has_mode(&u->caps, known, KB_MODE_HEAT) ? 1 : 0;
 }
 
 static uint8_t current_state(const kb_unit_info_t *u)
@@ -422,6 +422,9 @@ static int write_climate(hap_write_data_t w[], int count, void *serv_priv, void 
                 c.swing_h = on;
             }
         }
+    }
+    if (u->caps_known && kb_caps_air_only(&u->caps)) {
+        c.mask &= ~KB_CHG_MODE;
     }
     kb_mode_t mode = (c.mask & KB_CHG_MODE) ? (kb_mode_t)c.mode : (kb_mode_t)u->state.mode;
     if (!isnan(cool) || !isnan(heat)) {
@@ -713,9 +716,7 @@ static void build_climate(hk_unit_t *h, const kb_unit_info_t *u)
     size_t n = 0;
     bool aut = has_mode(c, known, KB_MODE_AUTO), heat = has_mode(c, known, KB_MODE_HEAT),
          cool = has_mode(c, known, KB_MODE_COOL);
-    if (!aut && !heat && !cool) {
-        aut = heat = cool = true;
-    }
+    aut = aut || (!heat && !cool);       // kb_caps_air_only: one is the least HomeKit takes
     if (aut) {
         vals[n++] = 0;
     }

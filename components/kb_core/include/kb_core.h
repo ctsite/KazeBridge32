@@ -265,6 +265,34 @@ bool kb_core_account_region_ok(const char *integration, const char *region);
 esp_err_t kb_core_account_sign_out(const char *integration, int *removed);
 kb_account_state_t kb_core_account_state(const char *integration, char *user, size_t user_len);
 
+// An account the person signs in to on the service's own page (the
+// declaration's `link`). The bridge goes on by itself once they have, whether
+// or not the settings page is still open; one such sign-in runs at a time.
+typedef enum {
+    KB_LINK_NONE = 0,
+    KB_LINK_OPENING,         // asking the service for the page's address
+    KB_LINK_WAITING,         // for the person to sign in there
+    KB_LINK_DONE,
+    KB_LINK_FAILED,          // `err` says why
+} kb_link_state_t;
+
+typedef struct {
+    kb_link_state_t state;
+    char *url;               // the page while waiting, else NULL; the caller frees it
+    int left_s;              // how long the page is still good for
+    esp_err_t err;
+} kb_link_info_t;
+
+const char *kb_link_state_name(kb_link_state_t s); // "none", "opening", "waiting", "done", "failed"
+// Starts one, or goes on with the one running for that integration, from
+// now on for `region`: one declared, or "" (the integration looks for it).
+// One that is done counts as running until kb_core_account_link_info has
+// said so.
+// ESP_ERR_INVALID_STATE: one of another brand runs.
+esp_err_t kb_core_account_link_start(const char *integration, const char *region);
+void kb_core_account_link_info(const char *integration, kb_link_info_t *out);
+void kb_core_account_link_stop(const char *integration);
+
 // For integrations: report the account session's state.
 void kb_core_account_set_state(const char *integration, kb_account_state_t state, const char *error);
 

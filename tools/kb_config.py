@@ -76,6 +76,7 @@ OPTIONS = {
     "KB_INT_AIRZONE": ("bool", "CONFIG_KB_INT_AIRZONE", None),
     "KB_INT_AIRMON": ("bool", "CONFIG_KB_INT_AIRMON", None),
     "KB_INT_DYSON": ("bool", "CONFIG_KB_INT_DYSON", None),
+    "KB_INT_MIHOME": ("bool", "CONFIG_KB_INT_MIHOME", None),
     "KB_INT_MELECTW": ("bool", "CONFIG_KB_INT_MELECTW", None),
     "KB_INT_MELEC": ("bool", "CONFIG_KB_INT_MELEC", None),
     "KB_INT_KUMO": ("bool", "CONFIG_KB_INT_KUMO", None),
@@ -563,6 +564,10 @@ def selftest():
     """Parse the tracked defaults, then edge cases of the override format."""
     v, files = load()
     assert v["KB_INT_DAIKIN"] == 1 and v["KB_UI_LANGUAGES"] == "", "user_config.h must keep the official defaults"
+    brands = sum(k.startswith("KB_INT_") for k in OPTIONS)
+    header = (ROOT / "components/kb_core/src/kb_core_priv.h").read_text(encoding="utf-8")
+    room = int(re.search(r"#define KB_MAX_INTEGRATIONS (\d+)", header).group(1))
+    assert brands <= room, "%d integrations, and kb_core registers %d: the last ones would be missing" % (brands, room)
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         ov = d / "user_config_override.h"

@@ -75,7 +75,7 @@ static cJSON *state_json(const kb_unit_info_t *u)
         cJSON_AddNullToObject(o, "mode");
         add_str_or_null(o, "mode_name", st->mode < caps->modes && st->mode < KB_MAX_MODES ? caps->mode_names[st->mode] : NULL);
     }
-    add_num(o, "setpoint", u->kind == KB_KIND_CLIMATE ? kb_state_setpoint(st) : NAN);
+    add_num(o, "setpoint", u->kind == KB_KIND_CLIMATE && !u->caps.no_target ? kb_state_setpoint(st) : NAN);
     add_num(o, "room", caps->room_temp ? st->room_temp : NAN);
     add_num(o, "outdoor", caps->outdoor_temp ? st->outdoor_temp : NAN);
     add_num(o, "humidity", caps->humidity ? st->humidity : NAN);
@@ -154,6 +154,7 @@ cJSON *json_unit_summary(const kb_unit_info_t *u)
         cJSON_AddNullToObject(o, "silent_s");
     }
     cJSON_AddBoolToObject(o, "cool_air", u->caps.cool_air);
+    cJSON_AddBoolToObject(o, "bath", u->caps.bath);
     if (u->supported && u->state_valid) {
         cJSON_AddItemToObject(o, "state", state_json(u));
     } else {
@@ -196,6 +197,7 @@ static cJSON *caps_json(const kb_unit_info_t *u)
     cJSON_AddBoolToObject(o, "room", c->room_temp);
     cJSON_AddBoolToObject(o, "outdoor", c->outdoor_temp);
     cJSON_AddBoolToObject(o, "humidity", c->humidity);
+    cJSON_AddBoolToObject(o, "target", !c->no_target);
     cJSON_AddNumberToObject(o, "setpoint_min", c->setpoint_min);
     cJSON_AddNumberToObject(o, "setpoint_max", c->setpoint_max);
     cJSON_AddNumberToObject(o, "setpoint_step", c->setpoint_step);
@@ -320,6 +322,7 @@ cJSON *json_account(const kb_integration_t *in, bool with_user)
     cJSON_AddStringToObject(a, "user_label", in->account->user_label ? in->account->user_label : "email");
     cJSON_AddStringToObject(a, "state", kb_account_state_name(st));
     cJSON_AddBoolToObject(a, "code", in->account->code_step);
+    cJSON_AddBoolToObject(a, "link", in->account->link);
     cJSON_AddBoolToObject(a, "keeps_password", !in->account->token_only);
     cJSON_AddBoolToObject(a, "cloud", in->account->cloud_only);
     cJSON_AddNumberToObject(a, "units", kb_core_account_units(in->id));

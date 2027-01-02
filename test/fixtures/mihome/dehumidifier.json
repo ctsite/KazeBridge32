@@ -1,0 +1,222 @@
+{
+ "type": "urn:miot-spec-v2:device:dehumidifier:0000A02D:example-a1:1",
+ "description": "Dehumidifier",
+ "services": [
+  {
+   "iid": 2,
+   "type": "urn:miot-spec-v2:service:dehumidifier:00007841:example-a1:1",
+   "description": "Dehumidifier",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:on:00000006:example-a1:1",
+     "description": "Switch Status",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    },
+    {
+     "iid": 2,
+     "type": "urn:miot-spec-v2:property:fault:00000009:example-a1:1",
+     "description": "Device Fault",
+     "format": "uint8",
+     "access": [
+      "read",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 0,
+       "description": "No Faults"
+      },
+      {
+       "value": 1,
+       "description": "Water Full"
+      },
+      {
+       "value": 2,
+       "description": "Sensor Fault1"
+      },
+      {
+       "value": 3,
+       "description": "Sensor Fault2"
+      },
+      {
+       "value": 4,
+       "description": "Communication Fault1"
+      },
+      {
+       "value": 5,
+       "description": "Filter Clean"
+      },
+      {
+       "value": 6,
+       "description": "Defrost"
+      },
+      {
+       "value": 7,
+       "description": "Fan Motor"
+      },
+      {
+       "value": 8,
+       "description": "Overload"
+      },
+      {
+       "value": 9,
+       "description": "Lack Of Refrigerant"
+      }
+     ],
+     "gatt-access": []
+    },
+    {
+     "iid": 3,
+     "type": "urn:miot-spec-v2:property:mode:00000008:example-a1:1",
+     "description": "Mode",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 0,
+       "description": "Smart"
+      },
+      {
+       "value": 1,
+       "description": "Sleep"
+      },
+      {
+       "value": 2,
+       "description": "Clothes Drying"
+      }
+     ],
+     "gatt-access": []
+    },
+    {
+     "iid": 5,
+     "type": "urn:miot-spec-v2:property:target-humidity:00000022:example-a1:1",
+     "description": "Target Humidity",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "unit": "percentage",
+     "value-range": [
+      30,
+      70,
+      1
+     ],
+     "gatt-access": []
+    }
+   ]
+  },
+  {
+   "iid": 3,
+   "type": "urn:miot-spec-v2:service:environment:0000780A:example-a1:1",
+   "description": "Environment",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:relative-humidity:0000000C:example-a1:1",
+     "description": "Relative Humidity",
+     "format": "uint8",
+     "access": [
+      "read",
+      "notify"
+     ],
+     "unit": "percentage",
+     "value-range": [
+      0,
+      100,
+      1
+     ]
+    },
+    {
+     "iid": 2,
+     "type": "urn:miot-spec-v2:property:temperature:00000020:example-a1:1",
+     "description": "Temperature",
+     "format": "float",
+     "access": [
+      "read",
+      "notify"
+     ],
+     "unit": "celsius",
+     "value-range": [
+      -30,
+      100,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 4,
+   "type": "urn:miot-spec-v2:service:alarm:00007804:example-a1:1",
+   "description": "Alarm",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:alarm:00000012:example-a1:1",
+     "description": "Alarm",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 5,
+   "type": "urn:miot-spec-v2:service:indicator-light:00007803:example-a1:1",
+   "description": "Indicator Light",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:on:00000006:example-a1:1",
+     "description": "Switch Status",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    },
+    {
+     "iid": 2,
+     "type": "urn:miot-spec-v2:property:mode:00000008:example-a1:1",
+     "description": "Mode",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 0,
+       "description": "Close"
+      },
+      {
+       "value": 1,
+       "description": "Half"
+      },
+      {
+       "value": 2,
+       "description": "Full"
+      }
+     ],
+     "gatt-access": []
+    }
+   ]
+  }
+ ]
+}

@@ -34,6 +34,7 @@ static struct {
     // By integration index: being searched, waiting its turn (or wanted
     // once more after the search running now), and the last search failed.
     uint32_t busy, wanted, failed;
+    uint32_t stale;                 // what the search running now still finds no longer counts
     bool has_probe;
     char probe_integ[16];
     char probe_address[64];
@@ -103,8 +104,10 @@ static void drop_integration(const char *integration)
 
 void core_discovery_forget(const char *integration)
 {
+    int i = core_integ_index(integration);
     core_lock();
     drop_integration(integration);
+    d.stale |= i >= 0 ? d.busy & (1u << i) : 0;
     core_unlock();
     core_emit(KB_EV_DISCOVERY, NULL);
 }
@@ -183,7 +186,16 @@ static void on_found(kb_candidate_t *c, void *ctx)
         }
         return;
     }
+    const kb_integration_t *in = integration_of(c->id);
+    int of = in ? core_integ_index(in->id) : -1;
     core_lock();
+    if (!c->asked && of >= 0 && (d.stale & d.busy & (1u << of))) {
+        // Found with an account that is signed out by now, or in a region
+        // the person has left.
+        core_unlock();
+        cJSON_Delete(c->cfg);
+        return;
+    }
     kb_candidate_t *slot = find_candidate(c->id);
     if (slot) {
         // A later report replaces the earlier one, but a verified
@@ -263,6 +275,7 @@ static void discover_task(void *arg)
         uint32_t bit = 1u << i;
         const kb_integration_t *in = g_core.integ[i];
         d.wanted &= ~bit;
+        d.stale &= ~bit;
         d.busy |= bit;
         core_unlock();
         esp_err_t err = in->discover(DISCOVER_TIMEOUT_MS, on_found, (void *)in);
@@ -335,9 +348,13 @@ esp_err_t kb_core_discover_integration(const char *integration)
     uint32_t bit = 1u << i;
     core_lock();
     if (d.busy & bit) {
-        // Its search may have begun before the sign-in: once more after it.
+        // Its search may have begun before the sign-in, or in another
+        // region: once more after it, and without what it finds.
+        drop_integration(in->id);
+        d.stale |= bit;
         d.wanted |= bit;
         core_unlock();
+        core_emit(KB_EV_DISCOVERY, NULL);
         return ESP_OK;
     }
     // What another account of this brand listed goes.

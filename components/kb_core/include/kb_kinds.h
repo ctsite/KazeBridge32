@@ -171,6 +171,10 @@ typedef struct {
     // Hot+Cool): the page calls it air rather than cooling, and shows no
     // target for it.
     bool cool_air;
+    // A bathroom heater: a climate unit whose dry mode dries the room with
+    // warm air and whose fan mode draws its air out. The page names them so.
+    bool bath;
+    bool no_target;                   // a climate unit without a target temperature
     // The parts a platform shows until the person chooses (kb_show_t);
     // show_default_set false keeps the parts shown before there was a
     // choice: the outdoor temperature and the air quality.
@@ -264,6 +268,12 @@ kb_activity_t kb_activity(kb_kind_t kind, const kb_state_t *st);
 
 // Snap a setpoint into the unit's range and step.
 float kb_caps_clamp_setpoint(const kb_caps_t *caps, float value);
+
+// A climate unit that neither heats, cools nor chooses by itself: a
+// bathroom heater that only ventilates and dries. HomeKit and Matter have
+// to offer one of these for it all the same, and choosing it only switches
+// the unit on.
+bool kb_caps_air_only(const kb_caps_t *caps);
 
 // An energy meter made into a total that only grows. A reading below half
 // the one before means the meter started again (it rolled over, or counts

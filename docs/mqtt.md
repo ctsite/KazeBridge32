@@ -50,7 +50,7 @@ Every other command is answered on `stat/<topic>/<unit>/RESULT`:
 | Command | Payload | Kinds |
 |---|---|---|
 | `Power` | `ON`, `OFF`, `TOGGLE` | all |
-| `SetTemp` | °C, rounded to the unit's step and clamped to its limits | climate |
+| `SetTemp` | °C, rounded to the unit's step and clamped to its limits | climate units with a target temperature |
 | `Mode` | `auto`, `cool`, `heat`, `dry`, `fan` (or `fan_only`), any case. `off` switches the unit off, for every kind | climate |
 | `HAMode` | the same values, as Home Assistant sends them (`off`, `auto`, `cool`, `heat`, `dry`, `fan_only`); anything but `off` also switches the unit on. A zone whose mode [another zone sets](airzone-protocols.md#changing) turns on in the system's mode | climate |
 | `ModeName` | one of the unit's mode names, exactly as `STATE` shows them | dehumidifier, air purifier, ventilator, fan |

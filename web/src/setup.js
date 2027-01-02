@@ -624,7 +624,8 @@ A.acct = function (id, el) {
   // again: a device that needs a new sign-in opened it, so it shows the
   // form even while the account counts as connected (Dyson's always does).
   S.sheet = {k: 'acct', id: id, back: has('data-from'), again: has('data-again')};
-  if (a.state !== 'connected' || S.sheet.again) S.focusId = S.v.acu ? 'acp' : 'acu';
+  if (a.link) lkOpen(S.sheet, a);
+  else if (a.state !== 'connected' || S.sheet.again) S.focusId = S.v.acu ? 'acp' : 'acu';
   // The count of devices a sign-out removes comes with /api/info, which
   // adding or removing units doesn't refresh.
   else refreshInfo();
@@ -641,6 +642,7 @@ SHEETS.acct = function (sh) {
   var g = integration(sh.id) || {account: {}}, a = g.account || {}, ul = a.user_label, tip = 'acctTip.' + sh.id;
   var kept = a.state && a.state !== 'none' && a.user;
   if (sh.step === 'devs') return devsView(sh, g);
+  if (a.link && !sh.out) return lkView(sh, g);
   if (a.state === 'connected' && a.keeps_password === false && !sh.busy && !sh.again && !sh.out) {
     // An account that keeps no password can't renew by itself what its
     // devices need (a new device, a changed password): it offers a new
@@ -688,6 +690,11 @@ SHEETS.acct = function (sh) {
 function acctChanged() {
   refreshInfo().then(function () { return S.scr === 'discover' || S.scr === 'add' ? loadDisc() : null; }).then(R);
 }
+// Why a sign-in failed, apart from what was typed.
+function acctErr(r, g) {
+  var k = {unreachable: 'acctUnreach', account_terms: 'acctTerms', account_locked: 'acctLocked', too_many_codes: 'codeTooMany', other_account: 'acctOther'}[r.error];
+  return k ? t(k, {brand: g.brand, user: (g.account || {}).user || ''}) : errText(r);
+}
 A.acctResend = function () { var sh = S.sheet; sh.step = null; S.v.acc = ''; A.acctIn(); };
 A.acctIn = function () {
   var sh = S.sheet, g = integration(sh.id), code = sh.step === 'code' ? (S.v.acc || '').replace(/\s+/g, '') : '';
@@ -724,10 +731,8 @@ A.acctIn = function () {
     } else {
       // Only a rejected account marks the fields: the other errors aren't about what was typed.
       sh.bad = r.error === 'account_rejected';
-      sh.err = sh.bad ? t(!code ? (body.region ? 'acctRejectedRegion' : 'acctRejected') : (g.account || {}).code ? 'codeRejected' : 'codeWrong', {brand: g.brand}) : r.error === 'unreachable' ? t('acctUnreach', {brand: g.brand}) :
-        r.error === 'code_expired' ? t(sh.from === 'app' ? 'codeStale' : 'codeExpired') :
-        r.error === 'account_terms' ? t('acctTerms', {brand: g.brand}) : r.error === 'account_locked' ? t('acctLocked', {brand: g.brand}) : r.error === 'too_many_codes' ? t('codeTooMany', {brand: g.brand}) :
-        r.error === 'other_account' ? t('acctOther', {brand: g.brand, user: (g.account || {}).user || ''}) : errText(r);
+      sh.err = sh.bad ? t(!code ? (body.region ? 'acctRejectedRegion' : 'acctRejected') : (g.account || {}).code ? 'codeRejected' : 'codeWrong', {brand: g.brand}) :
+        r.error === 'code_expired' ? t(sh.from === 'app' ? 'codeStale' : 'codeExpired') : acctErr(r, g);
     }
     R();
   });
@@ -761,10 +766,12 @@ function devsPoll(sh) {
     if (r.ok) { S.disc = r.data; sh.loaded = true; }
     R();
     if (!sh.loaded || S.disc.running) setTimeout(function () { devsPoll(sh); }, 1500);
+    // The region the bridge found the devices in.
+    else if (S.v.lkr === '') refreshInfo().then(function () { S.v.lkr = ((integration(sh.id) || {}).account || {}).region || ''; R(); });
   });
 }
 function devsView(sh, g) {
-  var list = acctDevs(sh.id), run = !sh.loaded || !!S.disc.running, v = {brand: g.brand, user: sh.user || (g.account || {}).user || ''};
+  var a = g.account || {}, list = acctDevs(sh.id), run = !sh.loaded || !!S.disc.running, v = {brand: g.brand, user: sh.user || a.user || ''};
   var failed = !run && (S.disc.failed || []).indexOf(sh.id) >= 0, n = list.filter(isSel).length;
   var can = list.some(selectable), added = list.some(function (c) { return c.added; });
   var lead = can ? 'acctDevsL' : run ? 'acctDevsWait' : added ? 'acctDevsAll' : 'acctDevsIn';
@@ -772,15 +779,20 @@ function devsView(sh, g) {
   if (run) rows += skel(t('acctDevsWait', v), list.length ? 1 : 2);
   else if (!list.length) {
     rows += failed ? '<div class="r"><span class="tx bad">' + T('acctListFail', v) + '</span>' +
-      '<button type="button" class="pill" data-a="devsAgain">' + T('searchAgain') + '</button></div>' : noteRow(acctNone(sh.id));
+      '<button type="button" class="pill" data-a="devsAgain">' + T('searchAgain') + '</button></div>' :
+      noteRow(acctNone(sh.id));
   }
   // Something to add, or still looking: "Not Now" and "Add". Otherwise
   // the sheet has said all it can, and one button ends it.
   var bar = can || run ? btn(t('notNow'), 'close', {cls: 'b2'}) +
-    btn(n ? tn('addAny', n) : t(can ? 'pickOne' : 'addDevices'), 'acctAdd', {off: !n || sh.busy}) : btn(t('doneBtn'), 'close');
+    btn(n ? tn('addAny', n) : t(can ? 'pickOne' : 'addDevices'), 'acctAdd', {off: !n || sh.busy}) :
+    // Another region, or a device just added in the app: look once more.
+    a.link && !list.length ? btn(t('closeBtn'), 'close', {cls: 'b2'}) + btn(t('searchAgain'), 'devsAgain') : btn(t('doneBtn'), 'close');
   return '<div class="okm" aria-hidden="true">' + mono(g.brand) + '<span class="okb">' + ic('tick', 12) + '</span></div>' +
     '<h2 id="sh-t">' + T('acctDevsT', v) + '</h2><p class="lead" aria-live="polite">' + T(lead, v) + '</p>' +
-    card(rows, 't0 mt') + errLine(sh.err) + '<div class="row2 sbar">' + bar + '</div>';
+    (a.link && a.regions ? lkRow(a, run) : '') + card(rows, 't0 mt') +
+    (('acctOnly.' + sh.id) in BASE ? '<p class="note">' + T('acctOnly.' + sh.id) + '</p>' : '') +
+    errLine(sh.err) + '<div class="row2 sbar">' + bar + '</div>';
 }
 A.devsAgain = function () {
   var sh = S.sheet;

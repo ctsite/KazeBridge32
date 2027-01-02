@@ -1,6 +1,6 @@
 # Supported devices
 
-One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters, Mitsubishi Electric (every app), Daikin Onecta, Daikin SkyportHome, Panasonic Comfort Cloud, Hitachi airCloud Go, ECHONET Lite and Airzone are written in the firmware but untested.
+One bridge serves every brand below at once; nothing is chosen when installing. That takes a board with PSRAM: a bridge without it, or on a 4 MB board, runs reduced and controls Daikin air conditioners with a DSIOT adapter only ([boards](installation.md#boards)). Daikin adapters with DSIOT, Panasonic, Hitachi, Mitsubishi Heavy Industries (WF-RAC and AIRMON), a HOTAI dehumidifier through Exosite's cloud and Dyson run on real devices; the other Daikin adapters, Mitsubishi Electric (every app), Daikin Onecta, Daikin SkyportHome, Panasonic Comfort Cloud, Hitachi airCloud Go, ECHONET Lite, Airzone and Xiaomi Home are written in the firmware but untested.
 
 The quickest way to tell whether a device can work is the app it was set up with. The app says how the device talks to the world, and so how the bridge can reach it. Whatever the app, setup searches your network, lists every device it finds, and says why when one can't be added.
 
@@ -139,6 +139,29 @@ Each Dyson unit with Wi-Fi answers on your network, but only with a password tha
 
 Hot+Cool heaters appear in Apple Home and Matter as air conditioners, with heat and Dyson's Cool mode, which only moves air. Turning one on from the home app leaves heating off unless you choose heat, as the Dyson app does. On each unit's page you choose which of its sensors (temperature, humidity, air quality) and switches (night mode, focused airflow, continuous monitoring) appear beside it in Apple Home. A bridge runs up to four Dyson units, on boards with PSRAM. Humidifier settings, oscillation angles and filter life aren't offered yet.
 
+## Xiaomi Home
+
+| App | Where | Works | Notes |
+|---|---|---|---|
+| Xiaomi Home (米家, Mi Home) | Every region of the app | Account, then your network where the device allows it, else the cloud; untested | The devices that treat the air, of Xiaomi and of other makers in the app |
+
+| Device | In the bridge |
+|---|---|
+| Air conditioners | Mode, target, fan, swing, readings |
+| Bathroom heaters (浴霸) | Heat, dry, cool air and vent, as far as the model has them |
+| Heaters, fan heaters among them | On, off and the target temperature |
+| Dehumidifiers | In Apple Home through HomeKit, and over MQTT; not over Matter, which has no dehumidifier type |
+| Fans, ceiling fans, air purifiers, ventilation | On, off, speed and modes |
+
+Sign in under **Xiaomi Home**. The bridge opens Xiaomi's own sign-in page, or shows a QR code for your phone, so it never sees your password. It keeps the sign-in Xiaomi gives it until you sign out. New in 1.1.0 and built without an account or a device: if you have one, please [report](https://github.com/ctsite/KazeBridge32/issues) how it works.
+
+- **The region.** The app keeps a list of devices for each region. The bridge finds yours by itself. If a device is missing, choose the region that is set in the app's settings.
+- **Only devices that treat the air are listed.** Lamps, cameras, plugs and the rest of the account stay out of it, humidifiers too.
+- **A device that is offline in the app** is listed, but can be added only once it is back.
+- **Devices set up under an infrared remote** can't be added: nobody can ask them whether they are on.
+- **Bathroom heaters** turn on in the mode they ran last. Choosing a mode while one is off starts nothing. Its light stays in the app.
+- Many newer models take no commands on your network, so the bridge reaches them through Xiaomi's cloud and marks them so. That takes the internet.
+
 ## When your router restarts
 
 You don't have to pair again. The home app knows the bridge and its devices by IDs that don't depend on a name or an IP address, so a restarted router, a new address, a new name or a firmware update leaves the pairing, rooms and automations as they are.
@@ -147,7 +170,7 @@ If a device gets another address:
 
 | Devices | What happens |
 |---|---|
-| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson, ECHONET Lite, Airzone | The bridge finds the device at its new address by itself, usually within a few minutes, sometimes after about ten |
+| Most devices reached on your network: Daikin (except SkyFi), Panasonic, Mitsubishi Heavy Industries (WF-RAC), Dyson, ECHONET Lite, Airzone, Xiaomi Home | The bridge finds the device at its new address by itself, usually within a few minutes, sometimes after about ten |
 | Mitsubishi Electric's Wi-Fi interfaces, and kumo cloud adapters added by address | Enter the new address under **Enter IP Address**. The device stays the same one in the home app |
 | **Daikin SkyFi** | Remove the unit and add it again at its new address. The home app then sees a new accessory, so choose its room and set its automations again. The bridge's own pairing and the other devices aren't affected |
 | Devices reached through a cloud | Nothing: their address doesn't matter |

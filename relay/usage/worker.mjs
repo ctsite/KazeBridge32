@@ -45,6 +45,7 @@ const BRANDS = new Map([
   ['airmon', 'mhi'],
   ['echonet', 'echonet'],
   ['airzone', 'airzone'],
+  ['mihome', 'mihome'],
   ['dyson', 'dyson'],
   ['melectw', 'melec'],
   ['melec', 'melec'],
@@ -55,7 +56,7 @@ const KINDS = new Set(['climate', 'dehumidifier', 'air_purifier', 'ventilator', 
 const PROTOCOLS = new Set([
   'DSIOT', 'BRP069', 'AIRBASE', 'BRP072C', 'SKYFI', 'Onecta', 'SkyportHome', 'TaiSEIA', 'Smart App', 'Comfort Cloud',
   'AirCloud Home', 'airCloud', 'Exosite', 'WF-RAC', 'AIRMON', 'ECHONET Lite', 'Local API', 'Dyson', 'IoT Module',
-  'Wi-Fi Interface', 'MELCloud Home', 'Kumo', 'Comfort', 'kumo cloud',
+  'Wi-Fi Interface', 'MELCloud Home', 'Kumo', 'Comfort', 'kumo cloud', 'MIoT',
 ]);
 const BUILDS = new Set(['esp32', 'esp32-4mb', 'esp32s3', 'esp32c6']);
 const CAUSES = ['power', 'planned', 'rollback', 'low_voltage', 'crash', 'watchdog', 'other'];

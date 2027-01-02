@@ -34,5 +34,6 @@ What the product does, screen by screen and behaviour by behaviour.
 - [Mitsubishi Electric protocols](mitsubishi-electric-protocols.md): the Taiwan cloud of Mitsubishi Electric Taiwan's app, the Wi-Fi interfaces' local `/smart` interface, and MELCloud Home's cloud
 - [Comfort and kumo cloud protocols](mitsubishi-comfort-protocols.md): the clouds of the United States and Canada, and the adapter's local interface
 - [Dyson protocol](dyson-protocols.md): the account sign-in with an emailed code, and the units' own MQTT broker
+- [Xiaomi Home protocols](mihome-protocols.md): the sign-in on Xiaomi's own page, its cloud, the public device specifications, and the devices' local protocol
 - [HTTP API (draft)](http-api.md)
 - [Roadmap](roadmap.md): decisions, milestones, open questions

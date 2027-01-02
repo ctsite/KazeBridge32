@@ -296,7 +296,8 @@ static cJSON *caps_to_json(const kb_caps_t *c)
     int flags = (c->fan_control << 0) | (c->fan_auto << 1) | (c->fan_quiet << 2) | (c->swing_v << 3) |
                 (c->swing_h << 4) | (c->room_temp << 5) | (c->outdoor_temp << 6) | (c->humidity << 7) |
                 (c->pm25 << 8) | (c->power_meter << 9) | (c->pm10 << 10) | (c->voc << 11) | (c->no2 << 12) |
-                (c->hcho << 13) | (c->energy << 14) | (c->cool_air << 15);
+                (c->hcho << 13) | (c->energy << 14) | (c->cool_air << 15) | (c->bath << 16) |
+                (c->no_target << 17);
     cJSON_AddNumberToObject(o, "flags", flags);
     if (c->show_default_set) {
         cJSON_AddNumberToObject(o, "show_def", c->show_default);
@@ -363,6 +364,8 @@ static bool caps_from_json(const cJSON *o, kb_caps_t *c)
     c->hcho = (f >> 13) & 1;
     c->energy = (f >> 14) & 1;
     c->cool_air = (f >> 15) & 1;
+    c->bath = (f >> 16) & 1;
+    c->no_target = (f >> 17) & 1;
     const cJSON *sd = cJSON_GetObjectItemCaseSensitive(o, "show_def");
     if (cJSON_IsNumber(sd)) {
         c->show_default_set = true;
@@ -1960,6 +1963,25 @@ static void sign_in_drop(void *arg)
     free(job);
 }
 
+// Stores the document of an account just signed in and starts its session.
+esp_err_t core_account_keep(const kb_integration_t *in, cJSON *doc)
+{
+    char key[16];
+    snprintf(key, sizeof(key), "a_%s", in->id);
+    esp_err_t err = kb_settings_save(key, doc);
+    if (err == ESP_OK && in->account_start) {
+        if (in->account_stop) {
+            in->account_stop();
+        }
+        int i = core_integ_index(in->id);
+        if (i >= 0) {
+            g_core.acct[i].state = KB_ACCOUNT_CONNECTING;
+        }
+        in->account_start(doc);
+    }
+    return err;
+}
+
 static esp_err_t sign_in_work(void *arg)
 {
     sign_in_job_t *job = arg;
@@ -1975,19 +1997,7 @@ static esp_err_t sign_in_work(void *arg)
         }
         // A token-only account keeps the key, empty, as older versions did.
         kb_json_set_str(doc, "pass", job->integ->account->token_only ? "" : job->password);
-        char key[16];
-        snprintf(key, sizeof(key), "a_%s", job->integ->id);
-        err = kb_settings_save(key, doc);
-    }
-    if (err == ESP_OK && job->integ->account_start) {
-        if (job->integ->account_stop) {
-            job->integ->account_stop();
-        }
-        int i = core_integ_index(job->integ->id);
-        if (i >= 0) {
-            g_core.acct[i].state = KB_ACCOUNT_CONNECTING;
-        }
-        job->integ->account_start(doc);
+        err = core_account_keep(job->integ, doc);
     }
     cJSON_Delete(doc);
     return err;
@@ -1997,7 +2007,7 @@ bool kb_core_account_region_ok(const char *integration, const char *region)
 {
     const kb_integration_t *in = kb_core_integration_find(integration);
     const char *list = in && in->account ? in->account->regions : NULL;
-    if (!list) {
+    if (!list || (in->account->link && region && !region[0])) {
         return !region || !region[0];
     }
     if (!region || strlen(region) != 2) {
@@ -2016,6 +2026,53 @@ bool kb_core_account_region_ok(const char *integration, const char *region)
     return false;
 }
 
+bool kb_core_account_is_other(const char *integration, const char *user)
+{
+    cJSON *had = kb_core_account_doc(integration);
+    const char *had_user = had ? cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(had, "user")) : NULL;
+    bool other = had_user && had_user[0] && strcasecmp(had_user, user ? user : "") != 0;
+    cJSON_Delete(had);
+    return other;
+}
+
+static esp_err_t set_region(const char *integration, const char *region, bool only_first)
+{
+    region = region ? region : "";
+    if (!kb_core_account_region_ok(integration, region)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    core_lock();
+    cJSON *doc = kb_core_account_doc(integration);
+    if (!doc) {
+        core_unlock();
+        return ESP_ERR_NOT_FOUND;
+    }
+    esp_err_t err = ESP_OK;
+    const char *now = kb_json_str(doc, "region", "");
+    if (strcmp(now, region) != 0 && !(only_first && now[0])) {
+        char key[16];
+        snprintf(key, sizeof(key), "a_%s", integration);
+        kb_json_set_str(doc, "region", region);
+        err = kb_settings_save(key, doc);
+    }
+    core_unlock();
+    cJSON_Delete(doc);
+    if (err == ESP_OK) {
+        core_emit(KB_EV_ACCOUNT, NULL);
+    }
+    return err;
+}
+
+esp_err_t kb_core_account_set_region(const char *integration, const char *region)
+{
+    return set_region(integration, region, false);
+}
+
+esp_err_t kb_core_account_found_region(const char *integration, const char *region)
+{
+    return set_region(integration, region, true);
+}
+
 esp_err_t kb_core_account_sign_in(const char *integration, const char *user, const char *password, const char *code,
                                   const char *region, char *err, size_t err_len)
 {
@@ -2027,11 +2084,7 @@ esp_err_t kb_core_account_sign_in(const char *integration, const char *user, con
     // devices and session cost memory, so another account of the same
     // brand waits until the first is signed out. The same account may
     // sign in again (after its password changed).
-    cJSON *had = kb_core_account_doc(in->id);
-    const char *had_user = had ? cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(had, "user")) : NULL;
-    bool other = had_user && had_user[0] && strcasecmp(had_user, user ? user : "") != 0;
-    cJSON_Delete(had);
-    if (other) {
+    if (kb_core_account_is_other(in->id, user)) {
         ESP_LOGW("cloud", "%s account: another account is signed in; sign it out first", in->brand);
         if (err_len) {
             strlcpy(err, "another account", err_len);
@@ -2118,6 +2171,7 @@ esp_err_t kb_core_account_sign_out(const char *integration, int *removed)
         return ESP_ERR_NOT_FOUND;
     }
     const kb_integration_t *in = g_core.integ[i];
+    kb_core_account_link_stop(in->id);
     if (in->account_stop) {
         in->account_stop();
     }

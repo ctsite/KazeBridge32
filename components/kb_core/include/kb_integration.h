@@ -117,6 +117,13 @@ typedef struct {
     // language; the chosen one reaches account_sign_in as "region" in
     // `doc`, and stays in the account document.
     const char *regions;
+    // The person signs in on the service's own page, which the settings page
+    // opens, and the bridge never sees the password: account_link runs
+    // instead of account_sign_in. With `regions` the region is then a
+    // choice of its own: none means that the integration looks for the one
+    // that has the account's devices (kb_core_account_found_region), and the
+    // person may change it at any time.
+    bool link;
 } kb_account_decl_t;
 
 // account_sign_in answers: the code is on its way (code_step), or the
@@ -244,6 +251,16 @@ typedef struct kb_integration {
     // start/stop run the account session around a sign-in.
     esp_err_t (*account_sign_in)(const char *user, const char *password, const char *code, cJSON *doc, char *err,
                                  size_t err_len);
+    // With `link` declared: get the address of the service's sign-in page,
+    // hand it over with kb_core_account_link_page, and wait until the person
+    // has signed in there or kb_core_account_link_stopped says to give up.
+    // Then `doc` gets "user" and "tokens", an object that kb_core stores as
+    // kb_core_account_tokens_save does, once nobody can leave any more. Return
+    // KB_ACCOUNT_OTHER, with nothing stored, when it is another account than
+    // the one signed in (kb_core_account_is_other), and
+    // KB_ACCOUNT_CODE_EXPIRED when nobody signed in in time. Runs in a task
+    // of its own, with sign_in_stack.
+    esp_err_t (*account_link)(cJSON *doc, char *err, size_t err_len);
     esp_err_t (*account_start)(cJSON *doc);
     void (*account_stop)(void);
 } kb_integration_t;
@@ -357,6 +374,20 @@ esp_err_t kb_core_account_tokens_save(const char *integration, const cJSON *toke
 // The stored account document (user, password and what sign_in kept), a
 // copy the caller frees, or NULL when not signed in.
 cJSON *kb_core_account_doc(const char *integration);
+// Whether an account other than `user` is signed in: a brand has one at a
+// time.
+bool kb_core_account_is_other(const char *integration, const char *user);
+// The region whose devices the account lists: one of those declared, or ""
+// for none chosen. Kept in the account document.
+esp_err_t kb_core_account_set_region(const char *integration, const char *region);
+// The same from the integration, which looked for the region itself: nothing
+// when the person has chosen one meanwhile.
+esp_err_t kb_core_account_found_region(const char *integration, const char *region);
+
+// For account_link: the page to sign in on and how long it is good for, and
+// whether the person has left.
+void kb_core_account_link_page(const char *integration, const char *url, int valid_s);
+bool kb_core_account_link_stopped(const char *integration);
 
 #ifdef __cplusplus
 }

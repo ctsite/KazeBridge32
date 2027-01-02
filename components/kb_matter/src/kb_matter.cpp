@@ -488,6 +488,13 @@ static esp_err_t on_attribute(attribute::callback_type_t type, uint16_t endpoint
                     c.mode = (uint8_t)e.mode;
                 }
             }
+            if (sm == 1 || sm == 3 || sm == 4) {
+                kb_unit_info_t *u = static_cast<kb_unit_info_t *>(malloc(sizeof(kb_unit_info_t)));
+                if (u && kb_core_unit_find(m->id, u) && u->caps_known && kb_caps_air_only(&u->caps)) {
+                    c.mask &= ~KB_CHG_MODE;
+                }
+                free(u);
+            }
             break;
         }
         case Thermostat::Attributes::OccupiedCoolingSetpoint::Id:
@@ -645,7 +652,10 @@ static endpoint_t *new_endpoint(mt_unit_t *m, const kb_unit_info_t *u, uint16_t 
         const kb_caps_t *c = &u->caps;
         bool heat = has_mode(u, KB_MODE_HEAT), cool = has_mode(u, KB_MODE_COOL), aut = has_mode(u, KB_MODE_AUTO);
         if (!heat && !cool) {
-            heat = cool = true;
+            // A thermostat has to do one of them. A unit that only moves air
+            // (kb_caps_air_only) never offers heat.
+            cool = true;
+            heat = aut;
         }
         endpoint::thermostat::config_t tc;
         tc.thermostat.local_temperature =

@@ -15,6 +15,7 @@
   - `comfortcloud/`: pages of the Panasonic ID sign-in, the device list, status and error replies, written the same way ([comfort-cloud-protocols.md](../docs/comfort-cloud-protocols.md));
   - `kumo/`: replies of the Comfort and KUMO Cloud services and of the adapter, written the same way, with invented secrets ([mitsubishi-comfort-protocols.md](../docs/mitsubishi-comfort-protocols.md));
   - `airzone/`: an Aidoo Pro, a system with zones, one in Fahrenheit, one of each other kind, the list of systems and the web server's reply, in the shape of Airzone's description and with made-up values ([airzone-protocols.md](../docs/airzone-protocols.md));
+  - `mihome/`: specifications of made-up devices in the shape of the published ones: an air conditioner, a bathroom heater, a dehumidifier, a fan and an air purifier ([mihome-protocols.md](../docs/mihome-protocols.md));
   - `usage/`: the usage reports of a made-up bridge, read by the firmware's tests and the relay's, so both sides agree on the format; those of the first format (`-1`), which the relay still takes; and what counts as a model;
   - `settings/<version>/`: the settings documents each release writes (`0.1.0` for the first one), which every later version must still read ([compatibility](../docs/architecture.md#compatibility-across-versions)).
 

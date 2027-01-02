@@ -1,0 +1,61 @@
+{
+  "modes": {
+    "cool": ["cool", "cold", "setcoolmode", "airconditioncool", "制冷", "制冷模式"],
+    "heat": ["heat", "hot", "setheatmode", "airconditionheat", "制热", "制热模式"],
+    "dry": ["dry", "wet", "dehumidify", "dehumidification", "setdehumidificationmode", "除湿", "除湿模式"],
+    "fan": ["fan", "wind", "ventilate", "ventilation", "air-supply", "setairsupplymode", "送风", "送风模式"],
+    "auto": ["auto", "smart", "intelligence", "auto-ai", "ai", "自动", "自动模式", "智能"],
+    "sleep": ["sleep", "setsleepmode", "睡眠", "睡眠模式"],
+    "manual": ["none", "manual", "non", "no", "no-mode", "手动", "手动模式", "无模式"],
+    "off": ["off", "close", "关"]
+  },
+  "bath": {
+    "heat": ["heat", "heating", "heating mode", "warm", "warmstrong", "strong warmth", "strongheat", "strong", "high", "heat1", "quick heat", "rapidwarm", "smart heating", "smartheat", "warmweak", "waemweak", "weak warmth", "soft warmth", "weak heat", "weakwarm", "mildly warm", "weakly warm", "weak warm", "weak warm air", "cozy warm", "lowheat", "low", "weak", "heat2", "warmup", "shower", "shower mode", "bath", "working", "取暖", "暖风", "制热", "强暖", "弱暖", "速热"],
+    "air": ["fan", "blow", "blow high", "gentle wind", "blow low", "wind", "cooling mode", "吹风", "凉风"],
+    "dry": ["dry", "drying", "drying mode", "hot drying", "hotdry", "hot dry", "intelligent drying", "cool dry", "cooldry", "cold dry", "clod dry", "cool-drying", "dehumidify", "dehumidification", "dry2", "干燥", "热干燥", "冷干燥"],
+    "vent": ["ventilate", "ventilation", "high ventilation", "inventilation", "ventilate2", "vertilate2", "s-ventilation", "low ventilation", "low noise ventilation", "low noise ventilate", "cruise ventilation", "换气", "通风"],
+    "auto": ["auto", "constant temperature", "intelligent constant temperature", "smart constant temperature", "constant temperature heating", "ai constant temperature", "constant warmth", "smart", "自动", "恒温"],
+    "off": ["idle", "off", "close", "closed", "none", "stop", "standby", "待机", "关闭", "关"]
+  },
+  "speeds": {
+    "auto": ["auto", "auto_fan", "自动"],
+    "quiet": ["quiet", "quite", "mute", "silent", "sleep", "静音"],
+    "skip": ["off", "close", "none", "favorite", "关"]
+  },
+  "ranks": {
+    "ultra-low": 10,
+    "gentle": 15,
+    "low": 20,
+    "lowspeed": 20,
+    "最小": 20,
+    "低": 20,
+    "低档": 20,
+    "低风": 20,
+    "mid low": 35,
+    "medium": 50,
+    "midium": 50,
+    "mid": 50,
+    "middle": 50,
+    "middlespeed": 50,
+    "中": 50,
+    "中档": 50,
+    "中风": 50,
+    "mid high": 65,
+    "high": 80,
+    "highspeed": 80,
+    "高": 80,
+    "高档": 80,
+    "高风": 80,
+    "最大": 90,
+    "strength": 90,
+    "power": 95,
+    "strong": 95,
+    "turbo": 100,
+    "max": 100,
+    "super": 100,
+    "强劲": 100
+  },
+  "faults": {
+    "tank_full": ["water full", "tank full", "full of water", "水满"]
+  }
+}

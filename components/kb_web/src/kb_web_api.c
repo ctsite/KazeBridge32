@@ -380,7 +380,7 @@ static cmd_result_t parse_command(const cJSON *b, const kb_unit_info_t *u, kb_ch
         if (!cJSON_IsNumber(v)) {
             return CMD_BAD;
         }
-        if (u->kind != KB_KIND_CLIMATE) {
+        if (u->kind != KB_KIND_CLIMATE || u->caps.no_target) {
             return CMD_UNSUPPORTED;
         }
         c->mask |= KB_CHG_SETPOINT;
@@ -574,9 +574,114 @@ static esp_err_t units_path(web_ctx_t *ctx)
 
 // ---- Accounts ------------------------------------------------------------------------
 
+// What the page is told when a sign-in failed.
+static const char *sign_in_error(esp_err_t err, int *status)
+{
+    static const struct {
+        esp_err_t err;
+        int status;
+        const char *code;
+    } ERRORS[] = {
+        {KB_ACCOUNT_TOO_MANY, 429, "too_many_codes"},
+        {KB_ACCOUNT_CODE_EXPIRED, 410, "code_expired"},
+        {KB_ACCOUNT_LOCKED, 423, "account_locked"},
+        {KB_ACCOUNT_TERMS, 409, "account_terms"},
+        {KB_ACCOUNT_OTHER, 409, "other_account"},
+        {ESP_ERR_INVALID_ARG, 403, "account_rejected"},
+        {ESP_ERR_NOT_FOUND, 404, "not_found"},
+        {ESP_ERR_NO_MEM, 503, "no_memory"},
+        {ESP_ERR_NOT_ALLOWED, 409, "connection_limit"},
+    };
+    for (size_t i = 0; i < sizeof(ERRORS) / sizeof(ERRORS[0]); i++) {
+        if (ERRORS[i].err == err) {
+            *status = ERRORS[i].status;
+            return ERRORS[i].code;
+        }
+    }
+    *status = 504;
+    return "unreachable";
+}
+
+// Signing in on the service's own page: POST starts it, GET says how it
+// goes, DELETE leaves it.
+static esp_err_t account_link(web_ctx_t *ctx, const char *integ)
+{
+    const kb_integration_t *in = kb_core_integration_find(integ);
+    if (!in || !in->account || !in->account->link) {
+        return web_error(ctx->req, 404, "not_found");
+    }
+    int m = ctx->req->method;
+    if (m == HTTP_DELETE) {
+        kb_core_account_link_stop(integ);
+        return ok(ctx, 200);
+    }
+    if (m == HTTP_POST) {
+        cJSON *b = web_read_json(ctx->req);
+        esp_err_t err = b ? kb_core_account_link_start(integ, kb_json_str(b, "region", "")) : ESP_ERR_INVALID_ARG;
+        cJSON_Delete(b);
+        if (err == ESP_ERR_INVALID_ARG) {
+            return bad(ctx);
+        }
+        if (err != ESP_OK) {
+            return err == ESP_ERR_INVALID_STATE ? web_error(ctx->req, 409, "busy") : web_error(ctx->req, 503, "no_memory");
+        }
+    } else if (m != HTTP_GET) {
+        return web_error(ctx->req, 405, "bad_method");
+    }
+    kb_link_info_t l;
+    kb_core_account_link_info(integ, &l);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "state", kb_link_state_name(l.state));
+    if (l.url) {
+        cJSON_AddStringToObject(o, "url", l.url);
+        cJSON_AddNumberToObject(o, "left_s", l.left_s);
+        cJSON *qr = qr_json(l.url);
+        if (qr) {
+            cJSON_AddItemToObject(o, "qr", qr);
+        }
+        free(l.url);
+    }
+    if (l.state == KB_LINK_FAILED) {
+        int status;
+        cJSON_AddStringToObject(o, "error", sign_in_error(l.err, &status));
+    }
+    return web_json(ctx->req, m == HTTP_POST ? 202 : 200, o);
+}
+
+// The region whose devices the account lists, once it is signed in.
+static esp_err_t account_region(web_ctx_t *ctx, const char *integ)
+{
+    cJSON *b = web_read_json(ctx->req);
+    const char *region = kb_json_str(b, "region", NULL);
+    const kb_integration_t *in = kb_core_integration_find(integ);
+    esp_err_t err = region && in && in->account && in->account->link ? kb_core_account_set_region(integ, region)
+                                                                     : ESP_ERR_INVALID_ARG;
+    cJSON_Delete(b);
+    if (err == ESP_OK) {
+        kb_core_discover_integration(integ);
+        return ok(ctx, 200);
+    }
+    return err == ESP_ERR_INVALID_ARG ? bad(ctx)
+           : err == ESP_ERR_NOT_FOUND ? web_error(ctx->req, 404, "not_found")
+                                      : web_error(ctx->req, 500, "storage");
+}
+
 static esp_err_t accounts_path(web_ctx_t *ctx)
 {
-    const char *integ = ctx->path + 9;
+    char integ[KB_INTEG_ID_MAX + 1];
+    const char *p = ctx->path + 9, *slash = strchr(p, '/');
+    size_t n = slash ? (size_t)(slash - p) : strlen(p);
+    if (n >= sizeof(integ) || (slash && strcmp(slash, "/link") != 0)) {
+        return web_error(ctx->req, 404, "not_found");
+    }
+    memcpy(integ, p, n);
+    integ[n] = '\0';
+    if (slash) {
+        return account_link(ctx, integ);
+    }
+    if (ctx->req->method == HTTP_PUT) {
+        return account_region(ctx, integ);
+    }
     if (ctx->req->method == HTTP_DELETE) {
         int removed = 0;
         if (kb_core_account_sign_out(integ, &removed) != ESP_OK) {
@@ -613,26 +718,11 @@ static esp_err_t accounts_path(web_ctx_t *ctx)
         cJSON_AddStringToObject(o, "from", err == KB_ACCOUNT_CODE_APP ? "app" : err == KB_ACCOUNT_CODE_SMS ? "sms" : "email");
         return web_json(ctx->req, 202, o);
     }
-    case KB_ACCOUNT_TOO_MANY:
-        return web_error(ctx->req, 429, "too_many_codes");
-    case KB_ACCOUNT_CODE_EXPIRED:
-        return web_error(ctx->req, 410, "code_expired");
-    case KB_ACCOUNT_LOCKED:
-        return web_error(ctx->req, 423, "account_locked");
-    case KB_ACCOUNT_TERMS:
-        return web_error(ctx->req, 409, "account_terms");
-    case KB_ACCOUNT_OTHER:
-        return web_error(ctx->req, 409, "other_account");
-    case ESP_ERR_INVALID_ARG:
-        return web_error(ctx->req, 403, "account_rejected");
-    case ESP_ERR_NOT_FOUND:
-        return web_error(ctx->req, 404, "not_found");
-    case ESP_ERR_NO_MEM:
-        return web_error(ctx->req, 503, "no_memory");
-    case ESP_ERR_NOT_ALLOWED:
-        return web_error(ctx->req, 409, "connection_limit");
-    default:
-        return web_error(ctx->req, 504, "unreachable");
+    default: {
+        int status;
+        const char *e = sign_in_error(err, &status);
+        return web_error(ctx->req, status, e);
+    }
     }
 }
 

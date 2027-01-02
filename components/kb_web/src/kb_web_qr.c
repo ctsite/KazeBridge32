@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The pairing QR code as a module bitmap: row by row, one bit per module,
+// A QR code (pairing, or a sign-in address) as a module bitmap: row by row, one bit per module,
 // most significant bit first, rows padded to whole bytes, base64.
 
 #include <stdlib.h>
@@ -48,7 +48,7 @@ cJSON *qr_json(const char *text)
     s_result = NULL;
     esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
     cfg.display_func = capture;
-    cfg.max_qrcode_version = 6;
+    cfg.max_qrcode_version = 10; // the smallest that holds the text is used
     cfg.qrcode_ecc_level = ESP_QRCODE_ECC_MED;
     esp_qrcode_generate(&cfg, text);
     cJSON *r = s_result;

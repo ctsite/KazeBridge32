@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// kb_crypto.h's SHA-256 and HMAC-SHA256 (FIPS 180-4, RFC 2104) in plain C,
-// for the host tests. The firmware runs them on mbedTLS instead
+// kb_crypto.h's SHA-256, HMAC-SHA256, SHA-1 and MD5 (FIPS 180-4, RFC 2104,
+// RFC 1321) in plain C, for the host tests. The firmware runs them on mbedTLS instead
 // (components/kb_core/src/kb_crypto.c).
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -167,4 +168,123 @@ bool kb_hmac_sha256_run(kb_hmac_t *h, const void *msg, size_t len, uint8_t out[K
 void kb_hmac_sha256_free(kb_hmac_t *h)
 {
     free(h);
+}
+
+// ---- SHA-1 and MD5: the same 64-byte blocks, one digest over a whole message ----
+
+// The message's last block or two: what is left of it, 0x80, zeros and the
+// length in bits. Returns how many bytes of `tail` count, 64 or 128.
+static size_t tail_of(const uint8_t *data, size_t len, bool big_endian, uint8_t tail[128])
+{
+    size_t rest = len % 64, n = rest < 56 ? 64 : 128;
+    memset(tail, 0, 128);
+    if (rest) {
+        memcpy(tail, data + (len - rest), rest);
+    }
+    tail[rest] = 0x80;
+    uint64_t bits = (uint64_t)len * 8;
+    for (int i = 0; i < 8; i++) {
+        tail[n - 8 + (size_t)i] = (uint8_t)(bits >> (big_endian ? 56 - 8 * i : 8 * i));
+    }
+    return n;
+}
+
+#define ROL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
+
+static void sha1_block(uint32_t h[5], const uint8_t *p)
+{
+    uint32_t w[80];
+    for (int i = 0; i < 16; i++) {
+        w[i] = (uint32_t)p[4 * i] << 24 | (uint32_t)p[4 * i + 1] << 16 | (uint32_t)p[4 * i + 2] << 8 | p[4 * i + 3];
+    }
+    for (int i = 16; i < 80; i++) {
+        uint32_t x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+        w[i] = ROL(x, 1);
+    }
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+    for (int i = 0; i < 80; i++) {
+        uint32_t f = i < 20 ? ((b & c) | (~b & d)) : i < 40 ? (b ^ c ^ d) : i < 60 ? ((b & c) | (b & d) | (c & d)) : (b ^ c ^ d);
+        uint32_t k = i < 20 ? 0x5a827999 : i < 40 ? 0x6ed9eba1 : i < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+        uint32_t x = ROL(a, 5) + f + e + k + w[i];
+        e = d;
+        d = c;
+        c = ROL(b, 30);
+        b = a;
+        a = x;
+    }
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+}
+
+bool kb_sha1(const void *data, size_t len, uint8_t out[KB_SHA1_LEN])
+{
+    uint32_t h[5] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0};
+    uint8_t tail[128];
+    for (size_t i = 0; i + 64 <= len; i += 64) {
+        sha1_block(h, (const uint8_t *)data + i);
+    }
+    size_t n = tail_of(data, len, true, tail);
+    for (size_t i = 0; i < n; i += 64) {
+        sha1_block(h, tail + i);
+    }
+    for (int i = 0; i < KB_SHA1_LEN; i++) {
+        out[i] = (uint8_t)(h[i / 4] >> (24 - 8 * (i % 4)));
+    }
+    return true;
+}
+
+static void md5_block(uint32_t h[4], const uint8_t *p)
+{
+    static const uint8_t R[16] = {7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21};
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3];
+    for (int i = 0; i < 64; i++) {
+        uint32_t f;
+        int g;
+        if (i < 16) {
+            f = (b & c) | (~b & d);
+            g = i;
+        } else if (i < 32) {
+            f = (d & b) | (~d & c);
+            g = (5 * i + 1) % 16;
+        } else if (i < 48) {
+            f = b ^ c ^ d;
+            g = (3 * i + 5) % 16;
+        } else {
+            f = c ^ (b | ~d);
+            g = (7 * i) % 16;
+        }
+        uint32_t w = (uint32_t)p[4 * g] | (uint32_t)p[4 * g + 1] << 8 | (uint32_t)p[4 * g + 2] << 16 |
+                     (uint32_t)p[4 * g + 3] << 24;
+        uint32_t k = (uint32_t)(int64_t)floor(fabs(sin(i + 1)) * 4294967296.0);
+        uint32_t x = a + f + k + w;
+        int r = R[(i / 16) * 4 + i % 4];
+        a = d;
+        d = c;
+        c = b;
+        b += ROL(x, r);
+    }
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+}
+
+bool kb_md5(const void *data, size_t len, uint8_t out[KB_MD5_LEN])
+{
+    uint32_t h[4] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476};
+    uint8_t tail[128];
+    for (size_t i = 0; i + 64 <= len; i += 64) {
+        md5_block(h, (const uint8_t *)data + i);
+    }
+    size_t n = tail_of(data, len, false, tail);
+    for (size_t i = 0; i < n; i += 64) {
+        md5_block(h, tail + i);
+    }
+    for (int i = 0; i < KB_MD5_LEN; i++) {
+        out[i] = (uint8_t)(h[i / 4] >> (8 * (i % 4)));
+    }
+    return true;
 }

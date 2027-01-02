@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+menu "KazeBridge32 Xiaomi Home"
+
+    config KB_INT_MIHOME
+        bool "Air devices of a Xiaomi Home account"
+        depends on !KB_REDUCED_ONLY
+        default y
+        help
+            Official images include every integration. Turn this off only in
+            a custom build, for example to save flash.
+
+    config KB_INT_MIHOME_SESSION_STACK
+        int "Stack of the cloud task (bytes)"
+        depends on KB_INT_MIHOME
+        default 8192
+        help
+            The cloud task talks to Xiaomi's servers and reads device
+            specifications over HTTPS, TLS handshakes included. It exists
+            only while requests come, and logs its unused stack once, after
+            its first request.
+
+    config KB_INT_MIHOME_MAX_DEVICES
+        int "Most air devices of one account listed"
+        depends on KB_INT_MIHOME
+        range 1 64
+        default 32
+
+endmenu

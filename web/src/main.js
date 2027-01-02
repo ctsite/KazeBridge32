@@ -58,6 +58,7 @@ function route() {
     if ((s === 'pair' || s === 'done') && !i.platform) s = 'choose';
     if (s === 'choose' && onePlat()) s = 'discover';
     go(s);
+    lkResume();
   } else if (i.via === 'hotspot') wifiRoute('wifi');
   else hashRoute();
 }
@@ -109,6 +110,7 @@ function hashRoute() {
   if (hs && hsKind()) A.hs();
   if (navAt) S.focusId = navAt;
   navAt = '';
+  lkResume();
   usAuto();
 }
 // The page nav() was called on, until the browser has moved to the next,

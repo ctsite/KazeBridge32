@@ -157,6 +157,12 @@ a.r.lnk { text-decoration: none; }
 .sk i + i { width: 34%; margin-top: 9px; }
 .mid .note { margin: 0; }
 .mid.sk { min-height: 110px; justify-content: center; }
+/* The service's sign-in page as a QR code, for a phone: of no use on one.
+   Its room is kept while the address is on its way. */
+.mid.lkq { display: none; gap: 10px; margin-top: 16px; }
+.lkq.sk i { width: 188px; height: 188px; border-radius: 12px; }
+.live.lkw { margin-top: 16px; }
+.lkw.wt { visibility: hidden; }
 .dock { position: sticky; bottom: 0; z-index: 4; margin: 16px -20px 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
 .tabbed .dock { bottom: calc(67px + env(safe-area-inset-bottom)); }
 .priv { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; }
@@ -171,7 +177,7 @@ a.r.lnk { text-decoration: none; }
 .b + .b { margin-top: 10px; }
 .b.sm { min-height: 48px; font-size: 16px; }
 .row2 { display: flex; gap: 10px; margin-top: 16px; }
-.row2 .b { flex: 1; margin: 0; }
+.row2 .b { flex: 1; margin: 0; padding: 0 8px; }
 .pill { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; min-width: 44px; padding: 0 14px; border-radius: 17px; border: 0; background: var(--fill); color: var(--ink); font-size: 15px; font-weight: 600; position: relative; }
 .pill::after, .sw::after { content: ""; position: absolute; top: -7px; bottom: -7px; left: -2px; right: -2px; }
 .tl { border: 0; background: transparent; color: var(--accent); font-size: 15px; padding: 8px 10px; min-height: 44px; }
@@ -389,6 +395,7 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
 .sheet { width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 6px 24px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; animation: up .32s cubic-bezier(.2,.8,.2,1); }
 .sheet .card { background: var(--bg); }
 .sheet > .lead + .card { margin-top: 16px; }
+.sheet > .card + .card { margin-top: 12px; }
 .sheet .tips { padding: 8px 0 0; }
 .sheet .row2 { margin-top: 22px; }
 /* A sheet taller than the screen scrolls; its cards never shrink and clip their rows. */
@@ -433,4 +440,5 @@ textarea.in { height: 220px; padding: 10px 12px; font: 12px/1.5 ui-monospace, Me
   .dock { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px; }
   .sheet { border-radius: 22px; margin-bottom: 24px; }
   .scrim { justify-content: center; }
+  .mid.lkq { display: flex; }
 }

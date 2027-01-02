@@ -173,15 +173,16 @@ function facts(u) {
 }
 function join(a) { return a.filter(function (x) { return x; }).join(t('factSep')); }
 // The mode of a climate unit, as the texts name it. Some units' cool mode
-// only moves air (Dyson's Hot+Cool): "air", which has no target.
-function modeKey(u, m) { return m === 'cool' && u.cool_air ? 'air' : m; }
+// only moves air (Dyson's Hot+Cool): "air", which has no target. A
+// bathroom heater dries the room and draws its air out.
+function modeKey(u, m) { return m === 'cool' && u.cool_air ? 'air' : u.bath && m === 'dry' ? 'room' : u.bath && m === 'fan' ? 'vent' : m; }
 // What a unit is doing: "Cooling to 26°", "Off", the other kinds' mode.
 function doing(u, s) {
   var k = u.kind;
   if (s.power === false) return t('actOff');
-  if (k === 'dehumidifier') return s.target_humidity != null ? t('dryTo', {n: num(s.target_humidity)}) : s.mode_name || t('actOn');
-  if (k === 'air_purifier') return s.mode_name || t('actOn');
-  if (k === 'ventilator' || k === 'fan') return join([s.mode_name || t('actOn'), s.fan != null ? fanText(s.fan) : '']);
+  if (k === 'dehumidifier') return s.target_humidity != null ? t('dryTo', {n: num(s.target_humidity)}) : modeText(s.mode_name) || t('actOn');
+  if (k === 'air_purifier') return modeText(s.mode_name) || t('actOn');
+  if (k === 'ventilator' || k === 'fan') return join([modeText(s.mode_name) || t('actOn'), s.fan != null ? fanText(s.fan) : '']);
   var m = modeKey(u, s.mode), sp = s.setpoint;
   if (!m) return t('actOff');
   return sp != null && (m === 'cool' || m === 'heat' || m === 'auto') ? te('to.', m, {t: num(sp)}) : te('doing.', m);
@@ -462,7 +463,7 @@ function controls(u) {
     '<span class="tx"><span class="t1">' + esc(u.state ? doing(u, s) : t('noState')) + '</span><span class="t2' + (cf ? ' ok' : '') + '" aria-live="' + (cf || pend(u.id) ? 'polite' : 'off') + '">' + sub + '</span></span>' +
     '<button type="button" class="pwr" role="switch" data-a="power" aria-label="' + T('st.power') + '" aria-checked="' + (u.state ? s.power !== false : false) + '"' +
     dis(!live) + '>' + ic('power', 24) + '</button></div>';
-  if (cl) {
+  if (cl && c.target !== false) {
     var m = s.mode, sp = m === 'dry' || m === 'fan' || modeKey(u, m) === 'air' ? null : s.setpoint, can = on && sp != null, rg = c.setpoint_max > c.setpoint_min;
     h += '<div class="cs spr' + (can ? '' : ' dim') + '">' + stepBtn(-1, 'minus', 'spDown', !can || rg && sp <= c.setpoint_min) +
       '<span class="spv m-' + esc(m) + '"><b aria-live="polite">' + (sp != null ? deg(sp) : '—') + '</b><span>' + T('spLbl') + '</span></span>' +
@@ -470,7 +471,7 @@ function controls(u) {
   }
   var modes = (cl ? c.modes : c.mode_names) || [];
   if (u.mode_by != null) h += modeByRow(u, s);
-  else if (modes.length) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl && function (x) { return te('mode.', modeKey(u, x)); });
+  else if (modes.length > (cl ? 1 : 0)) h += segRow('st.mode', 'mode', modes, cl ? s.mode : s.mode_name, !on, cl ? function (x) { return te('mode.', modeKey(u, x)); } : modeText);
   if (fanSteps(c.fan).length) h += fanRow(c.fan, s.fan, on, cl && run);
   if (c.swing_v || c.swing_h) h += swingRow(c, s, !on, k === 'fan' || k === 'air_purifier');
   if (airList(c).length > 1) h += airRow(s, c);
@@ -551,11 +552,17 @@ function stepBtn(d, icon, label, off) {
 }
 // A row of choices. name gives a choice's label; without it the choices
 // are the unit's own mode names, shown as they are.
+// A mode a device names itself. Names that many devices share, in English,
+// are in the tables (mn.<name>); the others stay as the device says them.
+function modeText(x) {
+  var k = 'mn.' + String(x || '').toLowerCase().replace(/\W+/g, '_');
+  return k in BASE ? t(k) : x;
+}
 function segRow(label, act, list, cur, off, name) {
   var h = '<div class="cs"><div class="cap">' + T(label) + '</div><div class="seg" role="group" aria-label="' + T(label) + '">';
   list.forEach(function (x) {
     h += '<button type="button" data-a="' + act + '" data-v="' + esc(x) + '" aria-pressed="' + (x === cur) + '"' +
-      (name ? '' : langAttr(x)) + dis(off) + '>' + esc(name ? name(x) : x) + '</button>';
+      (name(x) === x ? langAttr(x) : '') + dis(off) + '>' + esc(name(x)) + '</button>';
   });
   return h + '</div></div>';
 }

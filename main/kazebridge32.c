@@ -64,6 +64,9 @@
 #if CONFIG_KB_INT_AIRMON
 #include "kb_int_airmon.h"
 #endif
+#if CONFIG_KB_INT_MIHOME
+#include "kb_int_mihome.h"
+#endif
 #if CONFIG_KB_INT_MELECTW
 #include "kb_int_melectw.h"
 #endif
@@ -298,6 +301,11 @@ void app_main(void)
         kb_core_register(kb_int_dyson());
     }
 #endif
+#if CONFIG_KB_INT_MIHOME
+    if (full) {
+        kb_core_register(kb_int_mihome());
+    }
+#endif
 #if CONFIG_KB_INT_MELECTW
     if (full) {
         kb_core_register(kb_int_melectw());
@@ -326,6 +334,7 @@ void app_main(void)
         kb_core_skip_integration("airzone");
         kb_core_skip_integration("airmon");
         kb_core_skip_integration("dyson");
+        kb_core_skip_integration("mihome");
         kb_core_skip_integration("melectw");
         kb_core_skip_integration("melec");
         kb_core_skip_integration("kumo");

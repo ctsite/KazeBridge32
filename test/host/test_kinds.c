@@ -100,6 +100,13 @@ static void test_names(void)
     caps.setpoint_step = 1;
     CHECK_FLOAT(kb_caps_clamp_setpoint(&caps, 25.4f), 25);
     CHECK_FLOAT(kb_caps_clamp_setpoint(&caps, 12), 18);
+    kb_caps_t air = caps;
+    air.modes = 0;
+    CHECK(!kb_caps_air_only(&air));
+    air.modes = KB_MODE_BIT(KB_MODE_FAN) | KB_MODE_BIT(KB_MODE_DRY);
+    CHECK(kb_caps_air_only(&air));
+    air.modes |= KB_MODE_BIT(KB_MODE_HEAT);
+    CHECK(!kb_caps_air_only(&air));
 }
 
 // A unit with no choice stored shows what 0.5.0 showed, so accessories

@@ -16,9 +16,12 @@ extern "C" {
 #endif
 
 #define KB_MD5_LEN 16
+#define KB_SHA1_LEN 20
 #define KB_SHA256_LEN 32
 
 bool kb_md5(const void *data, size_t len, uint8_t out[KB_MD5_LEN]);
+// For services that sign their requests with it; never for a secret.
+bool kb_sha1(const void *data, size_t len, uint8_t out[KB_SHA1_LEN]);
 bool kb_sha256(const void *data, size_t len, uint8_t out[KB_SHA256_LEN]);
 
 // HMAC-SHA256 with a key set once, for many messages (PBKDF2).

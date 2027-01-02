@@ -13,7 +13,7 @@ const vm = require('vm');
 const file = process.argv[2] || path.join(__dirname, '../../web/dist/index.html');
 const page = fs.readFileSync(file, 'utf8');
 const js = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
-const NAMES = ['macRow', 'setTitle', 'hsBtn', 'hashRoute', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'tl', 'esc', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto', 'bridgeName'];
+const NAMES = ['macRow', 'setTitle', 'hsBtn', 'hashRoute', 'S', 'A', 'I', 'V', 'SHEETS', 'POLL', 'ENTER', 'candRow', 'netCard', 'cands', 'loadDisc', 'view', 't', 'T', 'tl', 'esc', 'Tn', 'BASE', 'EV', 'go', 'loadLogs', 'onVisible', 'rest', 'tick', 'wsStart', 'settle', 'boot', 'api', 'usAuto', 'bridgeName', 'modeKey', 'doing'];
 const end = /start\(\);\s*\}\)\(\);\s*$/;
 if (!end.test(js)) throw new Error('the page no longer ends with start();');
 
@@ -22,6 +22,7 @@ if (!end.test(js)) throw new Error('the page no longer ends with start();');
 function load(routes) {
   const calls = [];
   const store = {};
+  const tab = {};
   const timers = []; // the long ones, which a test runs itself
   const box = {
     console, Promise, Date, JSON, Math, Intl, encodeURIComponent, calls,
@@ -30,6 +31,7 @@ function load(routes) {
     location: {hash: '', href: 'http://bridge/', host: 'bridge', protocol: 'http:', hostname: 'bridge', reload: () => calls.push(['reload']),
       replace: (h) => { calls.push(['replace', h]); box.location.hash = h; }},
     history: {state: null, replaceState: (st, _, url) => { box.history.state = st; if (url) box.history.url = url; }, back: () => calls.push(['back'])},
+    sessionStorage: {getItem: (k) => (k in tab ? tab[k] : null), setItem: (k, v) => { tab[k] = v; }, removeItem: (k) => { delete tab[k]; }},
     localStorage: {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; }},
     document: {title: '', documentElement: {}, getElementById: () => null, querySelectorAll: (q) => (q === '.hsn' ? box.icons : []), addEventListener: () => {}},
     fetch: (url, init) => {
@@ -53,7 +55,7 @@ function load(routes) {
   vm.runInNewContext(js.replace(end, 'window.T_ = {' + NAMES.map((n) => n + ':' + n).join(',') + '};})();'), box);
   // What start() sets up before the first screen.
   Object.assign(box.T_.S, {v: {}, show: {}, sel: {}, wifi: {}, disc: {candidates: []}});
-  return Object.assign({calls, timers, document: box.document, location: box.location, history: box.history, heard: box.heard, sockets: box.sockets,
+  return Object.assign({calls, tab, timers, document: box.document, location: box.location, history: box.history, heard: box.heard, sockets: box.sockets,
     navigator: box.navigator, icons: box.icons, window: box, fetching: (f) => { box.fetch = f; }}, box.T_);
 }
 
@@ -222,6 +224,117 @@ async function codeSources() {
   p.A.acctIn();
   await settle();
   ok(p.S.sheet.err === p.t('acctTerms', {brand: 'Hitachi'}) && !p.S.sheet.bad, 'new terms are named as such');
+}
+
+// An account signed in to on the service's own page: the sheet opens that
+// page, hears from the bridge when somebody signed in there, and goes on to
+// the devices. The region can be chosen before and after.
+async function onItsPage() {
+  const LINK = '/api/accounts/mihome/link', PAGE = 'https://account.example/login?ticket=1';
+  const SEL = {getAttribute: () => 'lkr', id: 'lkr'};
+  const waiting = {state: 'waiting', url: PAGE, left_s: 300, qr: null};
+  const start = (answers, state, more) => {
+    const inf = info(), acct = {state: state || 'none', link: true, cloud: false, regions: ['TW', 'CN', 'EU'], user: state ? '1000001' : ''};
+    inf.integrations.push({id: 'mihome', brand: 'Xiaomi Home', account: acct});
+    const p = load(Object.assign({'GET /api/info': inf, ['POST ' + LINK]: () => [202, answers[0].url ? answers[0] : {state: 'opening'}], ['DELETE ' + LINK]: {},
+      ['GET ' + LINK]: () => (answers.length > 1 ? answers.shift() : answers[0]), 'PUT /api/accounts/mihome': {},
+      'GET /api/units/discovered': {running: false, candidates: [], failed: [], probe: null}, 'POST /api/units/discover': {}}, more));
+    p.S.info = inf;
+    p.acct = acct;
+    return p;
+  };
+  const links = (p) => p.calls.filter((c) => c[0].endsWith('/link')).map((c) => c[0].split(' ')[0]);
+  const html = (p) => p.SHEETS.acct(p.S.sheet);
+
+  let p = start([{state: 'opening'}, waiting]);
+  p.A.acct('mihome', null);
+  let h = html(p);
+  ok(!/href="https/.test(h) && h.includes(p.T('lkPrep')), 'the button waits for the page\'s address');
+  ok(!/type="password"/.test(h) && h.includes(p.T('lkPriv', {brand: 'Xiaomi Home'})), 'no password is asked for, and it says so');
+  ok(['', 'TW', 'CN', 'EU'].every((r) => h.includes('<option value="' + r + '"')) && h.includes(p.T('region.EU')), 'a region can be chosen, or found');
+  ok(p.tab['kb.link'] === 'mihome', 'the tab remembers the sheet');
+  for (let i = 0; i < 100 && !/href="https/.test(html(p)); i++) await new Promise((r) => setTimeout(r, 1));
+  h = html(p);
+  ok(h.includes('<a class="b" href="' + PAGE + '" target="_blank" rel="noopener">'), 'then it opens the page in a tab of its own');
+  p.S.v.lkr = 'TW';
+  p.I.lkr('TW', SEL);
+  await later();
+  ok(p.calls.some((c) => c[0] === 'POST ' + LINK && c[1].region === 'TW') && /href="https/.test(html(p)), 'a region chosen meanwhile goes along, and the page stays');
+  p.S.sheet = null;
+  await later();
+  await later();
+  const gone = links(p).length;
+  ok(links(p).filter((m) => m === 'DELETE').length === 1 && !('kb.link' in p.tab), 'closing the sheet gives it up, once');
+  await later();
+  ok(links(p).length === gone, 'and nothing asks any more');
+
+  // Signed in: the devices, and the region that was found.
+  p = start([{state: 'opening'}, waiting, {state: 'done'}]);
+  p.A.acct('mihome', null);
+  p.acct.state = 'connected';
+  p.acct.user = '1000001';
+  p.acct.region = 'TW';
+  for (let i = 0; i < 5; i++) await later();
+  ok(p.S.sheet.step === 'devs' && !('kb.link' in p.tab), 'signed in there: on to the devices');
+  p.S.sheet.loaded = true;
+  ok(html(p).includes(p.T('acctNone.mihome', {brand: 'Xiaomi Home'})) && /id="lkr"/.test(html(p)), 'none there: says so, and the region can be changed');
+  p.calls.length = 0;
+  p.I.lkr('EU', SEL);
+  await later();
+  ok(p.calls.some((c) => c[0] === 'PUT /api/accounts/mihome' && c[1].region === 'EU'), 'another region is asked for at once');
+
+  // What can go wrong there, in words that help.
+  for (const error of ['other_account', 'unreachable']) {
+    p = start([{state: 'failed', error}], error === 'other_account' ? 'error' : '');
+    p.A.acct('mihome', null);
+    for (let i = 0; i < 3; i++) await later();
+    h = html(p);
+    ok(p.S.sheet.err && h.includes(p.esc(p.S.sheet.err)) && buttons(h).includes('lkAgain') && !/href="https/.test(h), error + ': said, with a way to try again');
+    ok(!/undefined|\{\w+\}/.test(p.S.sheet.err), error + ': "' + p.S.sheet.err + '"');
+  }
+  // Another region after that is another try: no button may stay dead.
+  p.calls.length = 0;
+  p.S.v.lkr = 'TW';
+  p.I.lkr('TW', SEL);
+  ok(p.calls.some((c) => c[0] === 'POST ' + LINK && c[1].region === 'TW') && !p.S.sheet.err, 'a region chosen after a failure asks again');
+  // A page that ran out is replaced while somebody is there, not forever.
+  p = start([{state: 'failed', error: 'code_expired'}]);
+  p.A.acct('mihome', null);
+  for (let i = 0; i < 10; i++) await later();
+  ok(links(p).filter((m) => m === 'POST').length === 3 && p.S.sheet.err === p.t('lkExpired'), 'an old page is replaced twice, then it asks');
+
+  // The page's own session ended: the login, and back to the sheet.
+  p = start([[401, {error: 'unauthorized'}]]);
+  p.S.info.admin = 'set';
+  p.S.scr = 'settings';
+  p.A.acct('mihome', null);
+  for (let i = 0; i < 3; i++) await later();
+  ok(p.S.scr === 'login' && p.tab['kb.link'] === 'mihome', 'signed out of the bridge meanwhile: the login comes first');
+  p.S.info.logged_in = true;
+  p.S.sheet = null;
+  p.location.hash = '#settings';
+  p.hashRoute();
+  ok(p.S.sheet && p.S.sheet.k === 'acct' && p.S.sheet.id === 'mihome', 'and then the sheet again');
+}
+
+// A bathroom heater dries the room and draws its air out; an air conditioner
+// takes moisture out and moves the air.
+function bathHeater() {
+  const p = load({}), heater = {kind: 'climate', bath: true, cool_air: true}, ac = {kind: 'climate'};
+  ok(['cool', 'heat', 'dry', 'fan'].map((m) => p.modeKey(heater, m)).join() === 'air,heat,room,vent', 'a bathroom heater\'s modes');
+  ok(['cool', 'heat', 'dry', 'fan'].map((m) => p.modeKey(ac, m)).join() === 'cool,heat,dry,fan', 'an air conditioner\'s are its own');
+  ok(p.doing(heater, {power: true, mode: 'fan', setpoint: null}) === p.t('doing.vent'), 'and what it does');
+  const show = (caps, state) => {
+    p.S.info = info();
+    p.S.scr = 'unit';
+    p.S.arg = 'mihome:1';
+    p.S.ud = Object.assign({id: 'mihome:1', integration: 'mihome', name: 'Heater', health: 'online', supported: true, caps, state}, heater);
+    return p.V.unit();
+  };
+  const on = {power: true, mode: 'heat', setpoint: null};
+  ok(!show({modes: ['heat', 'fan'], target: false}, on).includes('spUp') && !/data-a="step"/.test(p.V.unit()), 'no target where it has none');
+  ok(!/data-a="mode"/.test(show({modes: ['heat'], setpoint_min: 16, setpoint_max: 28}, on)), 'no choice of one mode');
+  ok(/data-a="mode"/.test(show({modes: ['heat', 'fan']}, on)), 'a choice of two');
 }
 
 async function codes() {
@@ -1558,6 +1671,8 @@ async function homeScreen() {
   await codes();
   await locked();
   await codeSources();
+  await onItsPage();
+  bathHeater();
   await adding();
   await forgotten();
   await searches();

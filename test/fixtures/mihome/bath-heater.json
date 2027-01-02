@@ -1,0 +1,219 @@
+{
+ "type": "urn:miot-spec-v2:device:bath-heater:0000A028:example-a1:1",
+ "description": "Bath Heater",
+ "services": [
+  {
+   "iid": 2,
+   "type": "urn:miot-spec-v2:service:light:00007800:example-a1:1",
+   "description": "Light",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:on:00000008:example-a1:1",
+     "description": "Switch Status",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 3,
+   "type": "urn:miot-spec-v2:service:ptc-bath-heater:00007800:example-a1:1",
+   "description": "PTC Bath Heater",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:mode:00000008:example-a1:1",
+     "description": "Mode",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 0,
+       "description": "Idle"
+      },
+      {
+       "value": 1,
+       "description": "Dry"
+      },
+      {
+       "value": 2,
+       "description": "Defog"
+      },
+      {
+       "value": 3,
+       "description": "Quick Defog"
+      },
+      {
+       "value": 4,
+       "description": "Sterilization"
+      }
+     ]
+    },
+    {
+     "iid": 2,
+     "type": "urn:miot-spec-v2:property:blow:00000008:example-a1:1",
+     "description": "Blow",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    },
+    {
+     "iid": 3,
+     "type": "urn:miot-spec-v2:property:heating:00000008:example-a1:1",
+     "description": "Heating",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    },
+    {
+     "iid": 4,
+     "type": "urn:miot-spec-v2:property:ventilation:00000008:example-a1:1",
+     "description": "Ventilation",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    },
+    {
+     "iid": 5,
+     "type": "urn:miot-spec-v2:property:heat-level:00000008:example-a1:1",
+     "description": "Heat Level",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 1,
+       "description": "Low"
+      },
+      {
+       "value": 2,
+       "description": "High"
+      },
+      {
+       "value": 3,
+       "description": "Auto"
+      }
+     ]
+    },
+    {
+     "iid": 6,
+     "type": "urn:miot-spec-v2:property:target-temperature:00000008:example-a1:1",
+     "description": "Target Temperature",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "unit": "celsius",
+     "value-range": [
+      25,
+      45,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 4,
+   "type": "urn:miot-spec-v2:service:fan-control:00007800:example-a1:1",
+   "description": "Fan Control",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:vertical-swing:00000008:example-a1:1",
+     "description": "Vertical Swing",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    },
+    {
+     "iid": 3,
+     "type": "urn:miot-spec-v2:property:fan-level:00000008:example-a1:1",
+     "description": "Fan Level",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 1,
+       "description": "Low"
+      },
+      {
+       "value": 3,
+       "description": "High"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 7,
+   "type": "urn:miot-spec-v2:service:alarm:00007800:example-a1:1",
+   "description": "Alarm",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:alarm:00000008:example-a1:1",
+     "description": "Alarm",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 10,
+   "type": "urn:miot-spec-v2:service:environment:00007800:example-a1:1",
+   "description": "Environment",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:temperature:00000008:example-a1:1",
+     "description": "Temperature",
+     "format": "int8",
+     "access": [
+      "read",
+      "notify"
+     ],
+     "unit": "celsius",
+     "value-range": [
+      -10,
+      50,
+      1
+     ]
+    }
+   ]
+  }
+ ]
+}

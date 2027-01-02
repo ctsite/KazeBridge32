@@ -29,6 +29,11 @@ bool kb_md5(const void *data, size_t len, uint8_t out[KB_MD5_LEN])
     return digest(MBEDTLS_MD_MD5, data, len, out);
 }
 
+bool kb_sha1(const void *data, size_t len, uint8_t out[KB_SHA1_LEN])
+{
+    return digest(MBEDTLS_MD_SHA1, data, len, out);
+}
+
 bool kb_sha256(const void *data, size_t len, uint8_t out[KB_SHA256_LEN])
 {
     return digest(MBEDTLS_MD_SHA256, data, len, out);

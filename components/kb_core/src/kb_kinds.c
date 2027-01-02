@@ -368,6 +368,12 @@ kb_activity_t kb_activity(kb_kind_t kind, const kb_state_t *st)
     }
 }
 
+bool kb_caps_air_only(const kb_caps_t *caps)
+{
+    // No modes at all: the unit hasn't said which.
+    return caps->modes && !(caps->modes & (KB_MODE_BIT(KB_MODE_AUTO) | KB_MODE_BIT(KB_MODE_HEAT) | KB_MODE_BIT(KB_MODE_COOL)));
+}
+
 float kb_caps_clamp_setpoint(const kb_caps_t *caps, float value)
 {
     if (isnan(value)) {

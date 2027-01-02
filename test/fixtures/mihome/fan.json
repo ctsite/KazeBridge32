@@ -1,0 +1,148 @@
+{
+ "type": "urn:miot-spec-v2:device:fan:0000A005:example-a1:1",
+ "description": "Fan",
+ "services": [
+  {
+   "iid": 2,
+   "type": "urn:miot-spec-v2:service:fan:00007808:example-a1:1",
+   "description": "Fan",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:on:00000006:example-a1:1",
+     "description": "Switch Status",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    },
+    {
+     "iid": 2,
+     "type": "urn:miot-spec-v2:property:fan-level:00000016:example-a1:1",
+     "description": "Fan Level",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 1,
+       "description": "Level1"
+      },
+      {
+       "value": 2,
+       "description": "Level2"
+      },
+      {
+       "value": 3,
+       "description": "Level3"
+      },
+      {
+       "value": 4,
+       "description": "Level4"
+      }
+     ]
+    },
+    {
+     "iid": 3,
+     "type": "urn:miot-spec-v2:property:mode:00000008:example-a1:1",
+     "description": "Mode",
+     "format": "uint8",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ],
+     "value-list": [
+      {
+       "value": 0,
+       "description": "Straight Wind"
+      },
+      {
+       "value": 1,
+       "description": "Natural Wind"
+      },
+      {
+       "value": 2,
+       "description": "Sleep"
+      }
+     ]
+    },
+    {
+     "iid": 4,
+     "type": "urn:miot-spec-v2:property:horizontal-swing:00000017:example-a1:1",
+     "description": "Horizontal Swing",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 4,
+   "type": "urn:miot-spec-v2:service:indicator-light:00007803:example-a1:1",
+   "description": "Indicator Light",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:on:00000006:example-a1:1",
+     "description": "Switch Status",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 5,
+   "type": "urn:miot-spec-v2:service:alarm:00007804:example-a1:1",
+   "description": "Alarm",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:miot-spec-v2:property:alarm:00000012:example-a1:1",
+     "description": "Alarm",
+     "format": "bool",
+     "access": [
+      "read",
+      "write",
+      "notify"
+     ]
+    }
+   ]
+  },
+  {
+   "iid": 8,
+   "type": "urn:dmaker-spec:service:dm-service:00007802:example-a1:1",
+   "description": "dm-service",
+   "properties": [
+    {
+     "iid": 1,
+     "type": "urn:dmaker-spec:property:speed-level:00000001:example-a1:1",
+     "description": "",
+     "format": "uint8",
+     "access": [
+      "read",
+      "notify",
+      "write"
+     ],
+     "value-range": [
+      1,
+      100,
+      1
+     ]
+    }
+   ]
+  }
+ ]
+}
