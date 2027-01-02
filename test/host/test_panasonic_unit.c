@@ -58,6 +58,13 @@ esp_err_t kb_unit_save_cfg(kb_unit_t *u)
     return ESP_OK;
 }
 
+static uint32_t g_net_ups = 1;
+
+uint32_t kb_core_network_ups(void)
+{
+    return g_net_ups;
+}
+
 void kb_unit_set_poll_interval(kb_unit_t *u, uint32_t ms)
 {
     (void)u;
@@ -161,6 +168,17 @@ static esp_err_t poll(void)
     return e;
 }
 
+// Poll until one counts as an error; no longer than an hour.
+static esp_err_t until_error(void)
+{
+    esp_err_t e;
+    int64_t t = stub_now_us;
+    do {
+        e = poll();
+    } while ((e == ESP_OK || e == KB_POLL_SKIPPED) && stub_now_us - t < 60 * MINUTE);
+    return e;
+}
+
 static esp_err_t switch_off(void)
 {
     kb_change_t c;
@@ -194,15 +212,15 @@ static void test_lost_answers(void)
     CHECK(!g_via_cloud); // and with the next poll
     CHECK_INT(ssdp_searches, 0);
 
-    // The cloud being out at that moment isn't five minutes of errors.
+    // The cloud being out at that moment isn't an error, let alone five
+    // minutes of them.
     modules[0].lose = 2;
     g_cloud = ESP_ERR_NOT_FOUND;
-    int failed = 0;
+    CHECK_INT(poll(), KB_POLL_SKIPPED);
     for (int i = 0; i < 12; i++) {
-        failed += poll() != ESP_OK;
+        CHECK_INT(poll(), ESP_OK);
     }
-    CHECK_INT(failed, 1);
-    CHECK_STR(g_error, "Cloud: the cloud reports the device offline; local: no answer from " IP_A);
+    CHECK_STR(g_error, "");
 
     g_cloud = ESP_OK;
     modules[0].way = MOD_MUTE;
@@ -217,6 +235,170 @@ static void test_lost_answers(void)
         poll();
     }
     CHECK(!g_via_cloud);
+    stop();
+}
+
+// A module that goes silent when it is asked too often, and answers again
+// after a rest: the unit finds a pace it copes with, and stays with it.
+static void test_tiring_module(void)
+{
+    start(IP_A);
+    modules[0].copes = 3;
+    int64_t t = stub_now_us;
+    while (stub_now_us - t < 60 * MINUTE) {
+        CHECK_INT(poll(), ESP_OK);
+    }
+    CHECK(modules[0].silences >= 1 && modules[0].silences <= 2);
+    int before = modules[0].silences;
+    g_cloud_reads = 0;
+    t = stub_now_us;
+    while (stub_now_us - t < 24 * 60 * MINUTE) {
+        CHECK_INT(poll(), ESP_OK);
+        CHECK(!g_via_cloud);
+    }
+    CHECK_INT(modules[0].silences, before);
+    CHECK_INT(g_cloud_reads, 0);
+
+    // Nothing useful from it nor from the cloud: not asked sooner for that.
+    modules[0].way = MOD_REFUSING;
+    g_cloud = ESP_FAIL;
+    CHECK_INT(poll(), KB_POLL_SKIPPED);
+    CHECK_INT(g_poll_ms, 60000);
+    CHECK(until_error() != ESP_OK);
+    CHECK_INT(modules[0].silences, before);
+    modules[0].way = MOD_FINE;
+    g_cloud = ESP_OK;
+    CHECK_INT(poll(), ESP_OK);
+
+    // Its address changes: found again, and still asked gently.
+    modules[0].ip = IP_B;
+    for (int i = 0; i < 10; i++) {
+        CHECK_INT(poll(), ESP_OK);
+    }
+    CHECK(!g_via_cloud);
+    CHECK_STR(saved_ip(), IP_B);
+    CHECK_INT(g_poll_ms, 60000);
+    stop();
+}
+
+// A module that copes is asked every 20 s all day, also after it was away.
+static void test_steady_module(void)
+{
+    start(IP_A);
+    for (int day = 0; day < 2; day++) {
+        modules[0].reads = 0;
+        int64_t t = stub_now_us;
+        while (stub_now_us - t < 24 * 60 * MINUTE) {
+            CHECK_INT(poll(), ESP_OK);
+            CHECK(!g_via_cloud);
+        }
+        CHECK(modules[0].reads > 4200);
+        // Switched off at the wall for ten minutes.
+        modules[0].ip = NULL;
+        for (int i = 0; i < 10; i++) {
+            CHECK_INT(poll(), ESP_OK);
+        }
+        modules[0].ip = IP_A;
+        for (int i = 0; i < 10; i++) {
+            CHECK_INT(poll(), ESP_OK);
+        }
+    }
+    stop();
+}
+
+// The router restarts a few times: that is no module's fault.
+static void test_network_away(void)
+{
+    start(IP_A);
+    for (int i = 0; i < 6; i++) {
+        for (int j = 0; j < 10; j++) {
+            CHECK_INT(poll(), ESP_OK);
+        }
+        CHECK_INT(g_poll_ms, 20000);
+        modules[0].ip = NULL;
+        g_cloud = ESP_FAIL;
+        for (int j = 0; j < 6; j++) {
+            CHECK(poll() != ESP_OK);
+        }
+        g_net_ups++;
+        modules[0].ip = IP_A;
+        g_cloud = ESP_OK;
+        for (int j = 0; j < 10; j++) {
+            CHECK_INT(poll(), ESP_OK);
+        }
+    }
+    stop();
+}
+
+// A module that takes four seconds to answer is no silent one.
+static void test_slow_module(void)
+{
+    start(IP_A);
+    modules[0].delay_ms = 4000;
+    for (int i = 0; i < 100; i++) {
+        CHECK_INT(poll(), ESP_OK);
+        CHECK(!g_via_cloud);
+    }
+    CHECK_INT(g_poll_ms, 20000);
+    stop();
+}
+
+// The module is silent and the cloud gives nothing: an error only when that
+// lasts, and the unit is asked again soon meanwhile.
+static void test_sure_of_an_error(void)
+{
+    for (int account = 0; account < 2; account++) {
+        start(IP_A);
+        g_account = account;
+        CHECK_INT(poll(), ESP_OK);
+        for (int round = 0; round < 3; round++) {
+            modules[0].ip = NULL;
+            g_cloud = ESP_FAIL;
+            g_error[0] = '\0';
+            s_state.power = true;
+            CHECK_INT(poll(), KB_POLL_SKIPPED);
+            CHECK(s_state.power);
+            CHECK_STR(g_error, "");
+            CHECK(g_poll_ms <= 20000);
+            int64_t t = stub_now_us;
+            CHECK_INT(until_error(), account ? ESP_FAIL : ESP_ERR_NOT_FOUND);
+            CHECK(stub_now_us - t >= MINUTE && stub_now_us - t <= 2 * MINUTE);
+            CHECK(g_error[0]);
+            CHECK_INT(g_poll_ms, 20000); // so that kb_core soon finds it offline
+            for (int i = 0; i < 20; i++) {
+                esp_err_t e = poll();
+                CHECK(e != ESP_OK && e != KB_POLL_SKIPPED);
+            }
+            CHECK_INT(g_poll_ms, account ? 60000 : 20000);
+            g_net_ups++; // the network was away, so the module isn't blamed
+            modules[0].ip = IP_A;
+            g_cloud = ESP_OK;
+            for (int i = 0; i < 20; i++) {
+                poll();
+            }
+            CHECK_INT(poll(), ESP_OK);
+        }
+        stop();
+    }
+
+    // Nothing is known yet after a start, so there is nothing to keep.
+    start(IP_A);
+    modules[0].ip = NULL;
+    g_cloud = ESP_FAIL;
+    CHECK_INT(poll(), ESP_FAIL);
+    stop();
+
+    // The cloud's limit: no request sooner because of it.
+    start("");
+    modules[0].ip = NULL;
+    CHECK_INT(poll(), ESP_OK);
+    g_cloud = ESP_ERR_NOT_FINISHED;
+    for (int i = 0; i < 3; i++) {
+        CHECK_INT(poll(), KB_POLL_SKIPPED);
+        CHECK_INT(g_poll_ms, 60000);
+    }
+    CHECK_INT(poll(), ESP_ERR_TIMEOUT);
+    CHECK_INT(g_poll_ms, 60000);
     stop();
 }
 
@@ -334,7 +516,8 @@ static void test_empty_cloud(void)
     modules[0].ip = NULL;
     CHECK_INT(poll(), ESP_OK);
     g_cloud_empty = true;
-    CHECK(poll() != ESP_OK);
+    CHECK_INT(poll(), KB_POLL_SKIPPED);
+    CHECK_INT(until_error(), ESP_ERR_INVALID_RESPONSE);
     CHECK_STR(g_error, "Cloud: the cloud reports none of the values; local: module not found on the network");
     g_cloud_empty = false;
     CHECK_INT(poll(), ESP_OK);
@@ -345,6 +528,11 @@ int main(void)
 {
     s_int = kb_int_panasonic();
     test_lost_answers();
+    test_tiring_module();
+    test_steady_module();
+    test_network_away();
+    test_slow_module();
+    test_sure_of_an_error();
     test_another_module();
     test_something_else();
     test_no_account();

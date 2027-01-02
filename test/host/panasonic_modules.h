@@ -18,9 +18,18 @@ typedef struct {
     const char *mac; // what /device.xml gives; NULL: it has none
     mod_way_t way;
     int lose;        // this many status requests get no answer
+    // Connections it takes in a short time before it goes silent, for
+    // QUIET_US; it gets over one in RECOVER_US. 0: it copes with any number.
+    int copes;
+    int delay_ms;    // how long a status request waits for its answer
     uint8_t power;   // register 0x00
-    int reads, writes, xmls;
+    int reads, writes, xmls, silences;
+    double load;     // connections it hasn't got over
+    int64_t load_us, silent_until_us;
 } module_t;
+
+#define QUIET_US (4LL * 60 * 1000 * 1000)
+#define RECOVER_US (30LL * 1000 * 1000)
 
 extern module_t modules[2];
 extern int ssdp_searches;

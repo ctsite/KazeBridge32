@@ -22,6 +22,27 @@ static module_t *s_at;  // whose connection is open
 static int s_peer = -1; // and its end of it
 static int s_ssdp_next = 2;
 
+// Whether the module takes another connection now.
+static bool takes(module_t *m)
+{
+    if (!m->copes) {
+        return true;
+    }
+    if (stub_now_us < m->silent_until_us) {
+        return false;
+    }
+    m->load -= (double)(stub_now_us - m->load_us) / RECOVER_US;
+    m->load = (m->load < 0 ? 0 : m->load) + 1;
+    m->load_us = stub_now_us;
+    if (m->load <= m->copes) {
+        return true;
+    }
+    m->silences++;
+    m->load = 0;
+    m->silent_until_us = stub_now_us + QUIET_US;
+    return false;
+}
+
 static int net_connect(int s, const struct sockaddr *to, socklen_t len)
 {
     (void)len;
@@ -29,7 +50,8 @@ static int net_connect(int s, const struct sockaddr *to, socklen_t len)
     inet_ntop(AF_INET, &((const struct sockaddr_in *)to)->sin_addr, ip, sizeof(ip));
     for (int i = 0; i < 2; i++) {
         int pair[2];
-        if (modules[i].ip && strcmp(modules[i].ip, ip) == 0 && socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0) {
+        if (modules[i].ip && strcmp(modules[i].ip, ip) == 0 && takes(&modules[i]) &&
+            socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0) {
             dup2(pair[0], s);
             close(pair[0]);
             s_at = &modules[i];
@@ -53,7 +75,6 @@ static void answer(const char *status, const char *body)
 
 static ssize_t net_send(int s, const void *buf, size_t len, int flags)
 {
-    (void)s;
     (void)flags;
     const char *req = buf;
     module_t *m = s_at;
@@ -67,8 +88,16 @@ static ssize_t net_send(int s, const void *buf, size_t len, int flags)
     } else {
         bool read = strstr(req, "060008FFFF0E") || strstr(req, "060008ffff0e");
         *(read ? &m->reads : &m->writes) += 1;
-        if (m->way == MOD_MUTE || (read && m->lose > 0 && m->lose--)) {
-            stub_now_us += 3000000;
+        struct timeval tv = {0};
+        socklen_t tl = sizeof(tv);
+        getsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, &tl);
+        int64_t patience_us = (int64_t)tv.tv_sec * 1000000 + tv.tv_usec;
+        int64_t delay_us = m->delay_ms * 1000LL;
+        stub_now_us += delay_us < patience_us ? delay_us : patience_us;
+        if (delay_us >= patience_us) {
+            // given up on before it answers
+        } else if (m->way == MOD_MUTE || (read && m->lose > 0 && m->lose--)) {
+            stub_now_us += patience_us - delay_us;
         } else if (m->way == MOD_WEB_PAGE) {
             answer("404 Not Found", "<html>Not here</html>");
         } else if (m->way == MOD_REFUSING) {

@@ -373,6 +373,14 @@ Decided by the user on 2026-12-26: the project needs to know how many bridges ru
 | Panasonic modules' addresses | The MAC at an address is checked before it is used and every 5 minutes, and an address that something else has leads to a search | Found in the same review: after the router swapped two modules' addresses, each unit showed and controlled the other one |
 | Panasonic account | A device the cloud refuses no longer ends the session of the others, and an answer without values is an error ([panasonic-protocols.md](panasonic-protocols.md#session-behaviour)) | Found in the same review |
 
+## 1.0.7
+
+| Topic | Decision | Why |
+|---|---|---|
+| Panasonic modules that tire | One that goes silent soon after each rest, twice in a row, is asked every 60 s and more gently until the bridge restarts; the others keep 20 s ([panasonic-protocols.md](panasonic-protocols.md#discovery-and-matching)) | The owner of a heat exchanger reports that its module answers after each rest and stops after a few polls. Whether the pace is the cause isn't known yet |
+| Time a Panasonic module has to answer a status request | 5 s instead of 3 s | The reference gives it that long, and a module that is only slow looks silent otherwise |
+| When a Panasonic unit has an error | Only when it surely is one (user's decision, 2027-01-02): every poll has failed for a minute. The unit keeps its state and is asked again every 20 s meanwhile ([panasonic-protocols.md](panasonic-protocols.md#polling)). The minute, the 20 s and doing this for Panasonic (Taiwan) only are proposed | One lost request, with the cloud out at that moment, marked a working unit as having errors for an hour |
+
 ## Open questions
 
 - **Bootloader for new installs** (from the move to ESP-IDF 6, 2026-12-21): an update never replaces the bootloader, and ESP-IDF's bootloader boots apps from its own or newer versions only. Bridges installed before keep their 5.5 bootloader and boot both; a bridge installed with a 6.0 bootloader may not boot a version built on 5.5 (0.6.x and earlier), so a downgrade there takes serial flashing. Either the installer and the factory images keep a 5.5 bootloader, or the guide says that downgrades below the first 6.0 version need the web installer.

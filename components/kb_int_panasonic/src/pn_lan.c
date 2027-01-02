@@ -27,7 +27,8 @@
 
 #define LOCAL_PORT 57223
 #define CONNECT_TIMEOUT_MS 2000
-#define REQUEST_TIMEOUT_MS 3000
+#define ANSWER_MS 3000
+#define READ_ANSWER_MS 5000 // to a status request, as in the reference
 #define BUF_SIZE 2048
 #define XML_BUF_SIZE 3072
 #define SSDP_ADDR "239.255.255.250"
@@ -61,7 +62,7 @@ void pn_lan_init(void)
 
 // ---- HTTP over a raw socket ----------------------------------------------------
 
-static int connect_to(const char *ip, uint32_t timeout_ms)
+static int connect_to(const char *ip, uint32_t timeout_ms, uint32_t answer_ms)
 {
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
@@ -94,18 +95,19 @@ static int connect_to(const char *ip, uint32_t timeout_ms)
         }
     }
     fcntl(s, F_SETFL, flags & ~O_NONBLOCK);
-    struct timeval tv = {.tv_sec = REQUEST_TIMEOUT_MS / 1000, .tv_usec = (REQUEST_TIMEOUT_MS % 1000) * 1000};
+    struct timeval tv = {.tv_sec = answer_ms / 1000, .tv_usec = (answer_ms % 1000) * 1000};
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
     return s;
 }
 
 // Send `req_len` bytes of `buf` and read the response into the same buffer.
-// Returns false on a transport failure.
+// Returns false on a transport failure, with `connected` telling which.
 static bool http_exchange(const char *ip, char *buf, size_t req_len, size_t cap, uint32_t connect_ms,
-                          pn_http_resp_t *resp)
+                          uint32_t answer_ms, pn_http_resp_t *resp, bool *connected)
 {
-    int s = connect_to(ip, connect_ms);
+    int s = connect_to(ip, connect_ms, answer_ms);
+    *connected = s >= 0;
     if (s < 0) {
         ESP_LOGD(TAG, "%s:%d: no connection", ip, LOCAL_PORT);
         return false;
@@ -150,8 +152,8 @@ static bool http_exchange(const char *ip, char *buf, size_t req_len, size_t cap,
 
 // ---- TaiSEIA --------------------------------------------------------------------
 
-static pn_local_t saanet(const char *ip, const uint8_t pdu[PN_PDU_LEN], uint8_t *raw, size_t cap, size_t *raw_len,
-                         char *why, size_t why_len)
+static pn_local_t saanet(const char *ip, uint32_t answer_ms, const uint8_t pdu[PN_PDU_LEN], uint8_t *raw, size_t cap,
+                         size_t *raw_len, char *why, size_t why_len)
 {
     char *buf = malloc(BUF_SIZE);
     if (!buf) {
@@ -169,12 +171,13 @@ static pn_local_t saanet(const char *ip, const uint8_t pdu[PN_PDU_LEN], uint8_t 
                      "Connection: close\r\n\r\n%s",
                      ip, LOCAL_PORT, (unsigned)blen, body);
     pn_http_resp_t resp;
+    bool connected;
     pn_local_t res;
     if (!blen || n <= 0 || n >= BUF_SIZE) {
         snprintf(why, why_len, "request too long");
         res = PN_LOCAL_REFUSED;
-    } else if (!http_exchange(ip, buf, (size_t)n, BUF_SIZE, CONNECT_TIMEOUT_MS, &resp)) {
-        snprintf(why, why_len, "no answer from %s", ip);
+    } else if (!http_exchange(ip, buf, (size_t)n, BUF_SIZE, CONNECT_TIMEOUT_MS, answer_ms, &resp, &connected)) {
+        snprintf(why, why_len, connected ? "no answer from %s" : "no connection to %s", ip);
         res = PN_LOCAL_TRANSPORT;
     } else {
         pn_ret_t r = pn_ret_parse(resp.body, resp.body_len, raw, cap, raw_len);
@@ -209,7 +212,7 @@ pn_local_t pn_lan_read(const char *ip, pn_status_t *st, char *why, size_t why_le
     uint8_t pdu[PN_PDU_LEN], raw[400];
     size_t rl;
     pn_pdu_make(0x00, PN_SVC_ALL_STATES, 0xFFFF, false, pdu);
-    pn_local_t r = saanet(ip, pdu, raw, sizeof(raw), &rl, why, why_len);
+    pn_local_t r = saanet(ip, READ_ANSWER_MS, pdu, raw, sizeof(raw), &rl, why, why_len);
     if (r == PN_LOCAL_OK) {
         pn_all_states_parse(raw, rl, st);
     }
@@ -221,7 +224,7 @@ pn_local_t pn_lan_write(const char *ip, uint8_t type, uint8_t code, uint16_t val
     uint8_t pdu[PN_PDU_LEN], raw[32];
     size_t rl;
     pn_pdu_make(type, code, value, true, pdu);
-    return saanet(ip, pdu, raw, sizeof(raw), &rl, why, why_len);
+    return saanet(ip, ANSWER_MS, pdu, raw, sizeof(raw), &rl, why, why_len);
 }
 
 bool pn_lan_device_xml(const char *ip, uint32_t timeout_ms, pn_module_info_t *out)
@@ -233,8 +236,9 @@ bool pn_lan_device_xml(const char *ip, uint32_t timeout_ms, pn_module_info_t *ou
     int n = snprintf(buf, XML_BUF_SIZE,
                      "GET /device.xml HTTP/1.1\r\nHost: %s:%d\r\nConnection: close\r\n\r\n", ip, LOCAL_PORT);
     pn_http_resp_t resp;
-    bool ok = http_exchange(ip, buf, (size_t)n, XML_BUF_SIZE, timeout_ms, &resp) && resp.status == 200 &&
-              pn_device_xml_parse(resp.body, resp.body_len, out);
+    bool connected;
+    bool ok = http_exchange(ip, buf, (size_t)n, XML_BUF_SIZE, timeout_ms, ANSWER_MS, &resp, &connected) &&
+              resp.status == 200 && pn_device_xml_parse(resp.body, resp.body_len, out);
     free(buf);
     return ok;
 }

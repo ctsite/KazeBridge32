@@ -25,11 +25,20 @@
 #define LOCAL_POLL_MS 20000
 #define CLOUD_POLL_MS 60000
 #define WRITE_GAP_MS 150
+// A module that goes silent again soon after it began to answer, this many
+// times in a row, is asked more gently (drv_t.gentle).
+#define SOON_US (30LL * 60 * 1000 * 1000)
+#define MAX_RELAPSES 2
+#define GENTLE_POLL_MS 60000
+#define GENTLE_GAP_MS 2000
 #define LOCATE_SOON_US (60LL * 1000 * 1000)       // a module that answered before, the first times
 #define LOCATE_AGAIN_US (5LL * 60 * 1000 * 1000)  // and from the MAX_MISSES-th time on
 #define LOCATE_NEVER_US (15LL * 60 * 1000 * 1000) // never seen on the network
 #define CHECK_US (5LL * 60 * 1000 * 1000) // whether the address still is the module's
 #define MAX_MISSES 3
+#define RETRY_MS 20000
+#define SURE_US (60LL * 1000 * 1000)       // how long polls fail before that is an error
+#define SLOWER_US (3LL * 60 * 1000 * 1000) // and before the unit is asked less often again
 #define XML_MS 1500
 #define SCAN_BUDGET_MS 3500
 #define MAX_WRITES 12
@@ -46,7 +55,14 @@ typedef struct {
     int64_t next_check_us;
     int64_t next_locate_us;
     int misses;          // times in a row the module didn't answer or wasn't found
+    int64_t answering_us; // since when it answers; 0: it doesn't
+    int answers;         // how often since then
+    uint32_t net_ups;    // kb_core_network_ups() then
+    bool short_run;      // the last time, it went silent again soon
+    int relapses;        // and how many times in a row that happened
+    bool gentle;         // asked less often, and never twice at once
     bool have_state;
+    int64_t failing_us; // since when every poll fails; 0: the last one didn't
     int dropped; // polls skipped in a row because the cloud was busy
     char refused[64]; // why the module's answer was no use, as last logged
     int64_t refused_us;
@@ -90,10 +106,10 @@ typedef enum {
 // read and control them, so only this tells two of them apart.
 static at_t who_is_at(const drv_t *d, const char *ip, pn_module_info_t *info)
 {
-    if (!pn_lan_device_xml(ip, XML_MS, info)) {
-        return AT_SILENT;
-    }
-    return strcmp(info->mac, d->cfg.mac) == 0 ? AT_OURS : AT_OTHER;
+    bool gave = pn_lan_device_xml(ip, XML_MS, info);
+    // Mostly the next request to it follows.
+    vTaskDelay(pdMS_TO_TICKS(d->gentle ? GENTLE_GAP_MS : WRITE_GAP_MS));
+    return !gave ? AT_SILENT : strcmp(info->mac, d->cfg.mac) == 0 ? AT_OURS : AT_OTHER;
 }
 
 static int64_t locate_wait(const drv_t *d)
@@ -176,6 +192,48 @@ static bool address_ready(kb_unit_t *unit, drv_t *d)
     return locate(unit, d);
 }
 
+static uint32_t local_poll_ms(const drv_t *d)
+{
+    return d->gentle ? GENTLE_POLL_MS : LOCAL_POLL_MS;
+}
+
+// Some modules answer after a rest and go silent after a few more requests.
+// Such a one is asked gently from then on, until the bridge restarts: going
+// back to the usual pace would only make it silent again.
+static void note_answer(kb_unit_t *unit, drv_t *d)
+{
+    d->answers++;
+    if (d->answering_us) {
+        return;
+    }
+    // A silence during which the bridge itself lost its network says
+    // nothing about the module.
+    uint32_t ups = kb_core_network_ups();
+    if (ups == d->net_ups) {
+        d->relapses = d->short_run ? d->relapses + 1 : 0;
+    }
+    if (!d->gentle && d->relapses >= MAX_RELAPSES) {
+        d->gentle = true;
+        ESP_LOGW(TAG, "%s: Panasonic module goes silent soon after each rest, asked every %d s from now on",
+                 kb_unit_id(unit), GENTLE_POLL_MS / 1000);
+    }
+    d->answering_us = esp_timer_get_time();
+    d->answers = 1;
+    d->net_ups = ups;
+}
+
+static void note_silence(kb_unit_t *unit, drv_t *d)
+{
+    if (!d->answering_us) {
+        return;
+    }
+    int64_t lasted = esp_timer_get_time() - d->answering_us;
+    ESP_LOGW(TAG, "%s: Panasonic module silent after %d answers in %d s", kb_unit_id(unit), d->answers,
+             (int)(lasted / 1000000));
+    d->short_run = lasted < SOON_US;
+    d->answering_us = 0;
+}
+
 // ---- Units ---------------------------------------------------------------------------
 
 static esp_err_t pn_open(kb_unit_t *unit, cJSON *cfg, void **drv)
@@ -198,7 +256,7 @@ static esp_err_t pn_open(kb_unit_t *unit, cJSON *cfg, void **drv)
 
 // Read the unit on the local network. ESP_OK with a useful status, else
 // a reason in `why` and the caller asks the cloud.
-static esp_err_t read_local(kb_unit_t *unit, drv_t *d, pn_status_t *st, char *why, size_t why_len)
+static esp_err_t ask_module(kb_unit_t *unit, drv_t *d, pn_status_t *st, char *why, size_t why_len)
 {
     if (!d->cfg.mac[0]) {
         snprintf(why, why_len, "no local module");
@@ -210,20 +268,22 @@ static esp_err_t read_local(kb_unit_t *unit, drv_t *d, pn_status_t *st, char *wh
     }
     pn_local_t r = pn_lan_read(d->cfg.ip, st, why, why_len);
     if (r == PN_LOCAL_TRANSPORT) {
+        ESP_LOGW(TAG, "%s: Panasonic module at %s not answering: %s", kb_unit_id(unit), d->cfg.ip, why);
+    }
+    if (r == PN_LOCAL_TRANSPORT && !d->gentle) {
         // No answer: the module is off, it moved (DHCP), or it was busy.
         // Find it, and ask it once more.
-        ESP_LOGW(TAG, "%s: Panasonic module at %s not answering", kb_unit_id(unit), d->cfg.ip);
         d->next_locate_us = 0;
         if (!locate(unit, d)) {
             return ESP_ERR_TIMEOUT;
         }
-        vTaskDelay(pdMS_TO_TICKS(WRITE_GAP_MS));
         r = pn_lan_read(d->cfg.ip, st, why, why_len);
     }
     if (r == PN_LOCAL_TRANSPORT) {
         // A module that is there is asked again with the next poll. After a
-        // few misses it rests, as each of them holds the poll up for seconds.
-        if (++d->misses >= MAX_MISSES) {
+        // few misses it rests, as each of them holds the poll up for seconds;
+        // one that needs it gently rests after each.
+        if (++d->misses >= MAX_MISSES || d->gentle) {
             d->ip_ok = false;
             d->next_locate_us = esp_timer_get_time() + locate_wait(d);
         }
@@ -241,7 +301,50 @@ static esp_err_t read_local(kb_unit_t *unit, drv_t *d, pn_status_t *st, char *wh
         snprintf(why, why_len, "module reported none of the values");
         return ESP_ERR_INVALID_RESPONSE;
     }
+    note_answer(unit, d);
     return ESP_OK;
+}
+
+static esp_err_t read_local(kb_unit_t *unit, drv_t *d, pn_status_t *st, char *why, size_t why_len)
+{
+    esp_err_t err = ask_module(unit, d, st, why, why_len);
+    if (!d->ip_ok) {
+        note_silence(unit, d);
+    }
+    return err;
+}
+
+// Neither the module nor the cloud gave a reading. Each of them loses a
+// request now and then, so that alone is no error yet: the last state stays,
+// with its age, and the unit is asked again soon. What still fails after a
+// minute is one. `cloud`: the cloud's reason, NULL without an account.
+static esp_err_t poll_failed(kb_unit_t *unit, drv_t *d, esp_err_t err, const char *cloud, const char *local)
+{
+    char why[160];
+    if (!cloud) {
+        snprintf(why, sizeof(why), "%s, and no Panasonic account", local);
+    } else if (d->cfg.mac[0]) {
+        // The cloud's reason first: the unit's last error has room for
+        // little more than one.
+        snprintf(why, sizeof(why), "Cloud: %s; local: %s", cloud, local);
+    } else {
+        snprintf(why, sizeof(why), "Cloud: %s", cloud);
+    }
+    int64_t now = esp_timer_get_time();
+    if (!d->failing_us) {
+        d->failing_us = now;
+    }
+    // Dropped by a busy or paused cloud: too often by now to go on showing
+    // the old state, and no reason to ask it sooner.
+    bool dropped = err == ESP_ERR_NOT_FINISHED;
+    bool soon = !dropped && now - d->failing_us < SLOWER_US && !(d->gentle && d->ip_ok);
+    kb_unit_set_poll_interval(unit, soon ? RETRY_MS : pn_cloud_available() ? CLOUD_POLL_MS : local_poll_ms(d));
+    if (d->have_state && !dropped && now - d->failing_us < SURE_US) {
+        ESP_LOGW(TAG, "%s: no answer, no error yet: %s", kb_unit_id(unit), why);
+        return KB_POLL_SKIPPED;
+    }
+    kb_unit_set_error(unit, "%s", why);
+    return dropped ? ESP_ERR_TIMEOUT : err;
 }
 
 static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_t *caps)
@@ -262,8 +365,7 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
     }
     if (err != ESP_OK) {
         if (!pn_cloud_available()) {
-            kb_unit_set_error(unit, "%s, and no Panasonic account", why);
-            return err;
+            return poll_failed(unit, d, err, NULL, why);
         }
         uint8_t codes[16];
         int n = pn_status_codes(&d->cfg.prof, codes, 16);
@@ -280,23 +382,16 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
             return KB_POLL_SKIPPED;
         }
         if (err != ESP_OK) {
-            if (d->cfg.mac[0]) {
-                // The cloud's reason first: the text has room for little
-                // more than one, and the module's is in the log.
-                kb_unit_set_error(unit, "Cloud: %s; local: %s", cerr, why);
-            } else {
-                kb_unit_set_error(unit, "Cloud: %s", cerr);
-            }
-            // Dropped too often by now to go on showing the old state.
-            return err == ESP_ERR_NOT_FINISHED ? ESP_ERR_TIMEOUT : err;
+            return poll_failed(unit, d, err, cerr, why);
         }
         via_cloud = true;
     }
     pn_caps(&d->cfg.prof, &st, caps);
     pn_state(&d->cfg.prof, &st, state);
     kb_unit_set_via_cloud(unit, via_cloud);
-    kb_unit_set_poll_interval(unit, via_cloud ? CLOUD_POLL_MS : LOCAL_POLL_MS);
+    kb_unit_set_poll_interval(unit, via_cloud ? CLOUD_POLL_MS : local_poll_ms(d));
     d->have_state = true;
+    d->failing_us = 0;
     d->dropped = 0;
     return ESP_OK;
 }

@@ -112,7 +112,7 @@ The reply carries the answer PDU in `<RetSaanetValue>`:
 
 ### HTTP quirks
 
-The module's server ends header lines with a **bare LF** (`\n`). The reference had to tolerate that, and whether `esp_http_client` accepts it hasn't been tested, so the firmware speaks HTTP over a plain socket with a small parser (`pn_http_parse`) that accepts LF and CRLF line ends, `Content-Length`, chunked bodies, and bodies that end when the connection closes. Requests send `Connection: close`. Timeouts: 2 s to connect, 3 s for the reply. The module serves one request at a time, so writes to it are spaced 150 ms apart and every unit keeps a 300 ms gap between requests.
+The module's server ends header lines with a **bare LF** (`\n`). The reference had to tolerate that, and whether `esp_http_client` accepts it hasn't been tested, so the firmware speaks HTTP over a plain socket with a small parser (`pn_http_parse`) that accepts LF and CRLF line ends, `Content-Length`, chunked bodies, and bodies that end when the connection closes. Requests send `Connection: close`. Timeouts: 2 s to connect, then 5 s for the reply to a status request and 3 s for any other. The module serves one request at a time, so writes to it are spaced 150 ms apart and every unit keeps a 300 ms gap between requests.
 
 ### Discovery and matching
 
@@ -127,6 +127,8 @@ A module's address may change (DHCP), and another module may get it. Modules ans
 - **Whose address it is** is asked with `/device.xml`: before the address is used for the first time after a start, every 5 minutes while it is in use, and for every address a scan gives. Another module's MAC there, or an answer that is no TaiSEIA reply from something without a `/device.xml`, starts the search below. Until the module is found, the unit is read and controlled through the cloud, never at that address.
 - **When a status request gets no answer**, the unit asks `/device.xml` at the same address. If its module is there, the request is repeated at once, and if that fails too, again with the next poll. If it isn't, the unit scans, and uses the address the module has now.
 - **How often it looks**: after a minute the first two times, then every 5 minutes; a module that gives its `/device.xml` but missed three status requests in a row rests as long, because each miss holds the poll up for seconds. A unit that was never seen locally looks every 15 minutes.
+
+- **A module that tires**: some answer after a rest and go silent again a few requests later. One that went silent within 30 minutes of starting to answer, twice in a row, is asked gently until the bridge restarts: every 60 s instead of 20 s, with 2 s between its `/device.xml` and the request that follows, and no second request right after one it didn't answer; it rests a minute instead. A silence during which the bridge itself lost its network doesn't count. Modules that cope keep the usual pace. The log says when this starts, and for every silence after how many answers and seconds it came (`silent after`), and whether the module took no connection or gave no answer.
 
 A new address is saved in the unit's document.
 
@@ -227,10 +229,11 @@ One `kb_core` change can become several codes. They are sent in this order: powe
 
 ## Polling
 
-- A unit reached locally is polled every 20 s with one read-all request. A unit reached through the cloud is polled every 60 s with a status request for the codes its profile uses.
+- A unit reached locally is polled every 20 s (60 s when its module [tires](#discovery-and-matching)) with one read-all request. A unit reached through the cloud is polled every 60 s with a status request for the codes its profile uses.
 - A local reply that holds none of those codes, a refused request, or a module that can't be reached sends that poll to the cloud. The unit is then shown as reached through the cloud until the module answers again. The log says why: a module that doesn't answer each time it is tried, an answer of no use once an hour for the same reason.
 - An answer of the cloud that holds none of those codes is no reading either: the poll fails, so that an old state isn't shown as a new one.
-- A poll counts as an error only when the cloud fails too. The unit's last error then gives the cloud's reason first, then as much of the module's as fits.
+- A poll fails only when the cloud fails too, and that isn't an error at once: the module, the Wi-Fi and the cloud each lose a request now and then. The unit keeps its last state, whose age the page shows, and is asked again every 20 s. When every poll has failed for a minute, it is an error, and so is each failed poll after that; after three minutes the unit is asked every 60 s. A module that tires isn't asked sooner for this. The log has a line for every failed poll, so nothing is hidden. A unit that hasn't answered since the bridge started has no state to keep: there, the first failure counts. A command that fails is always an error.
+- The unit's last error gives the cloud's reason first, then as much of the module's as fits.
 - Codes the reply doesn't mention keep their last value.
 - Without a signed-in account, units with a known module keep working locally; only the cloud fallback is gone (proposed).
 

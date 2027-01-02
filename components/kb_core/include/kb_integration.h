@@ -222,7 +222,8 @@ typedef struct kb_integration {
     // values passed in, which are the last known ones). Return ESP_OK on
     // success; otherwise set the reason with kb_unit_set_error().
     // KB_POLL_SKIPPED means the poll was not made for a reason outside the
-    // unit (a shared cloud busy): health and state stay as they were.
+    // unit (a shared cloud busy), or failed without being an error yet (one
+    // lost request): health and state stay as they were.
     esp_err_t (*poll)(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_t *caps);
 
     // Apply a change. `current` is the last known state. Return ESP_OK
