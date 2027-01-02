@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "esp_err.h"
+#define ESP_ERR_HTTP_EAGAIN 0x7007
 typedef enum { HTTP_METHOD_GET, HTTP_METHOD_POST } esp_http_client_method_t;
 typedef struct {
     const char *url;

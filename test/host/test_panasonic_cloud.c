@@ -62,6 +62,8 @@ void kb_core_account_set_state(const char *integration, kb_account_state_t state
 static int g_session;       // the one that counts is "t<g_session>"
 static int g_signins;
 static int g_signin_status;
+static esp_err_t g_open;   // what connecting comes to
+static int64_t g_headers;  // below 0: no answer after the request, and why
 static struct fake_client {
     char path[64], token[16], auth[16], body[128];
     int status;
@@ -89,6 +91,9 @@ esp_err_t esp_http_client_open(esp_http_client_handle_t c, int write_len)
 {
     (void)write_len;
     stub_now_us += 300000;
+    if (g_open != ESP_OK) {
+        return g_open;
+    }
     char now[16];
     if (strcmp(c->path, "/userlogin1") == 0) {
         g_signins++;
@@ -117,6 +122,10 @@ int esp_http_client_write(esp_http_client_handle_t c, const char *data, int len)
 
 int64_t esp_http_client_fetch_headers(esp_http_client_handle_t c)
 {
+    if (g_headers < 0) {
+        stub_now_us += 15000000;
+        return g_headers;
+    }
     return (int64_t)strlen(c->body);
 }
 
@@ -166,12 +175,16 @@ static void start(bool with_session)
     }
 }
 
+static char g_why[64]; // the last request's reason
+
 static esp_err_t read_unit(const char *gwid, const char *auth)
 {
     static const uint8_t codes[] = {0x00};
     pn_status_t st;
     job_t job = {.type = JOB_READ, .gwid = gwid, .auth = auth, .codes = codes, .ncodes = 1, .status = &st};
-    return device_request(&job);
+    esp_err_t e = device_request(&job);
+    snprintf(g_why, sizeof(g_why), "%s", job.err);
+    return e;
 }
 
 // A device whose Auth the cloud refuses, beside one that is fine, polled
@@ -252,6 +265,27 @@ static void test_unreachable(void)
     CHECK_INT(g_state, KB_ACCOUNT_CONNECTED);
 }
 
+// A cloud that can't be reached, and one that takes the request and gives no
+// answer: two reasons, and the session stays in both.
+static void test_no_answer(void)
+{
+    start(true);
+    g_open = ESP_FAIL;
+    CHECK_INT(read_unit("A", "good"), ESP_FAIL);
+    CHECK_STR(g_why, "cloud unreachable");
+    g_open = ESP_OK;
+    g_headers = -ESP_ERR_HTTP_EAGAIN;
+    CHECK_INT(read_unit("A", "good"), ESP_FAIL);
+    CHECK_STR(g_why, "no answer in time");
+    g_headers = ESP_FAIL; // the cloud closed the connection
+    CHECK_INT(read_unit("A", "good"), ESP_FAIL);
+    CHECK_STR(g_why, "cloud unreachable");
+    g_headers = 0;
+    CHECK_INT(read_unit("A", "good"), ESP_OK);
+    CHECK_INT(g_signins, 0);
+    CHECK_INT(g_state, KB_ACCOUNT_CONNECTED);
+}
+
 int main(void)
 {
     pn_cloud_init();
@@ -261,6 +295,7 @@ int main(void)
     test_expired_session();
     test_rejected_password();
     test_unreachable();
+    test_no_answer();
     pn_cloud_stop();
     return check_done();
 }

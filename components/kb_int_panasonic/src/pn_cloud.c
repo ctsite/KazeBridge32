@@ -271,12 +271,17 @@ static esp_err_t https(esp_http_client_method_t method, const char *path, const 
     }
     int blen = body ? (int)strlen(body) : 0;
     g.last_us = esp_timer_get_time();
+    bool late = false; // the cloud took the request and gave no answer in time
     esp_err_t e = esp_http_client_open(c, blen);
     if (e == ESP_OK && blen && esp_http_client_write(c, body, blen) != blen) {
         e = ESP_FAIL;
     }
-    if (e == ESP_OK && esp_http_client_fetch_headers(c) < 0) {
-        e = ESP_FAIL;
+    if (e == ESP_OK) {
+        int64_t got = esp_http_client_fetch_headers(c);
+        if (got < 0) {
+            late = got == -ESP_ERR_HTTP_EAGAIN;
+            e = ESP_FAIL;
+        }
     }
     resp->len = 0;
     if (e == ESP_OK) {
@@ -310,8 +315,14 @@ static esp_err_t https(esp_http_client_method_t method, const char *path, const 
     kb_core_tls_release();
     g.last_us = esp_timer_get_time();
     if (e != ESP_OK) {
-        ESP_LOGW(TAG_HTTP, "Panasonic cloud %s: %s", path, esp_err_to_name(e));
-        snprintf(err, err_len, "cloud unreachable");
+        // Told apart, since a request about a device that is away ends this way
+        // while the cloud answers those about other devices.
+        if (late) {
+            ESP_LOGW(TAG_HTTP, "Panasonic cloud %s: no answer in %d s", path, HTTP_TIMEOUT_MS / 1000);
+        } else {
+            ESP_LOGW(TAG_HTTP, "Panasonic cloud %s: %s", path, esp_err_to_name(e));
+        }
+        snprintf(err, err_len, late ? "no answer in time" : "cloud unreachable");
         return ESP_FAIL;
     }
     if (resp->status == 429) {

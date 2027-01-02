@@ -37,12 +37,15 @@
 #define CHECK_US (5LL * 60 * 1000 * 1000) // whether the address still is the module's
 #define MAX_MISSES 3
 #define RETRY_MS 20000
-#define SURE_US (60LL * 1000 * 1000)       // how long polls fail before that is an error
-#define SLOWER_US (3LL * 60 * 1000 * 1000) // and before the unit is asked less often again
+// Polls that fail: after this long the unit is asked less often again. Each
+// one can hold the cloud up for as long as it waits for an answer.
+#define SLOWER_US (3LL * 60 * 1000 * 1000)
+// And after this long that is an error. Modules have been seen to leave the
+// network for two minutes and come back by themselves, several times a day.
+#define SURE_US (5LL * 60 * 1000 * 1000)
 #define XML_MS 1500
 #define SCAN_BUDGET_MS 3500
 #define MAX_WRITES 12
-#define MAX_DROPPED 3
 #define REFUSED_LOG_US (60LL * 60 * 1000 * 1000)
 
 static const char *TAG = "poll";
@@ -63,7 +66,6 @@ typedef struct {
     bool gentle;         // asked less often, and never twice at once
     bool have_state;
     int64_t failing_us; // since when every poll fails; 0: the last one didn't
-    int dropped; // polls skipped in a row because the cloud was busy
     char refused[64]; // why the module's answer was no use, as last logged
     int64_t refused_us;
 } drv_t;
@@ -315,9 +317,10 @@ static esp_err_t read_local(kb_unit_t *unit, drv_t *d, pn_status_t *st, char *wh
 }
 
 // Neither the module nor the cloud gave a reading. Each of them loses a
-// request now and then, so that alone is no error yet: the last state stays,
-// with its age, and the unit is asked again soon. What still fails after a
-// minute is one. `cloud`: the cloud's reason, NULL without an account.
+// request now and then, and a module can be away for minutes, so that alone is
+// no error yet: the last state stays, with its age, and the unit is asked again
+// soon. What still fails after SURE_US is one. `cloud`: the cloud's reason,
+// NULL without an account.
 static esp_err_t poll_failed(kb_unit_t *unit, drv_t *d, esp_err_t err, const char *cloud, const char *local)
 {
     char why[160];
@@ -334,12 +337,15 @@ static esp_err_t poll_failed(kb_unit_t *unit, drv_t *d, esp_err_t err, const cha
     if (!d->failing_us) {
         d->failing_us = now;
     }
-    // Dropped by a busy or paused cloud: too often by now to go on showing
-    // the old state, and no reason to ask it sooner.
+    // Dropped by a busy or paused cloud, which says nothing about this unit:
+    // no reason to ask it sooner than before.
     bool dropped = err == ESP_ERR_NOT_FINISHED;
-    bool soon = !dropped && now - d->failing_us < SLOWER_US && !(d->gentle && d->ip_ok);
-    kb_unit_set_poll_interval(unit, soon ? RETRY_MS : pn_cloud_available() ? CLOUD_POLL_MS : local_poll_ms(d));
-    if (d->have_state && !dropped && now - d->failing_us < SURE_US) {
+    bool early = now - d->failing_us < SLOWER_US;
+    bool soon = early && !(d->gentle && d->ip_ok);
+    if (!dropped || !early) {
+        kb_unit_set_poll_interval(unit, soon ? RETRY_MS : pn_cloud_available() ? CLOUD_POLL_MS : local_poll_ms(d));
+    }
+    if (d->have_state && now - d->failing_us < SURE_US) {
         ESP_LOGW(TAG, "%s: no answer, no error yet: %s", kb_unit_id(unit), why);
         return KB_POLL_SKIPPED;
     }
@@ -375,12 +381,6 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
             snprintf(cerr, sizeof(cerr), "the cloud reports none of the values");
             err = ESP_ERR_INVALID_RESPONSE;
         }
-        if (err == ESP_ERR_NOT_FINISHED && d->have_state && ++d->dropped <= MAX_DROPPED) {
-            // Dropped for a bridge-wide reason (cloud busy or rate limited),
-            // not this unit's fault: keep the last known state, a few times.
-            ESP_LOGD(TAG, "%s: %s", kb_unit_id(unit), cerr);
-            return KB_POLL_SKIPPED;
-        }
         if (err != ESP_OK) {
             return poll_failed(unit, d, err, cerr, why);
         }
@@ -392,7 +392,6 @@ static esp_err_t pn_poll(kb_unit_t *unit, void *drv, kb_state_t *state, kb_caps_
     kb_unit_set_poll_interval(unit, via_cloud ? CLOUD_POLL_MS : local_poll_ms(d));
     d->have_state = true;
     d->failing_us = 0;
-    d->dropped = 0;
     return ESP_OK;
 }
 

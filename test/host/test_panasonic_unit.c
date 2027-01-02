@@ -212,8 +212,7 @@ static void test_lost_answers(void)
     CHECK(!g_via_cloud); // and with the next poll
     CHECK_INT(ssdp_searches, 0);
 
-    // The cloud being out at that moment isn't an error, let alone five
-    // minutes of them.
+    // The cloud being out at that moment isn't an error.
     modules[0].lose = 2;
     g_cloud = ESP_ERR_NOT_FOUND;
     CHECK_INT(poll(), KB_POLL_SKIPPED);
@@ -362,9 +361,10 @@ static void test_sure_of_an_error(void)
             CHECK(g_poll_ms <= 20000);
             int64_t t = stub_now_us;
             CHECK_INT(until_error(), account ? ESP_FAIL : ESP_ERR_NOT_FOUND);
-            CHECK(stub_now_us - t >= MINUTE && stub_now_us - t <= 2 * MINUTE);
+            // Asked less often after three minutes, so the poll that finds
+            // five of them over can come a minute late.
+            CHECK(stub_now_us - t >= 5 * MINUTE && stub_now_us - t <= 7 * MINUTE);
             CHECK(g_error[0]);
-            CHECK_INT(g_poll_ms, 20000); // so that kb_core soon finds it offline
             for (int i = 0; i < 20; i++) {
                 esp_err_t e = poll();
                 CHECK(e != ESP_OK && e != KB_POLL_SKIPPED);
@@ -393,13 +393,47 @@ static void test_sure_of_an_error(void)
     modules[0].ip = NULL;
     CHECK_INT(poll(), ESP_OK);
     g_cloud = ESP_ERR_NOT_FINISHED;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 5; i++) {
         CHECK_INT(poll(), KB_POLL_SKIPPED);
         CHECK_INT(g_poll_ms, 60000);
     }
     CHECK_INT(poll(), ESP_ERR_TIMEOUT);
     CHECK_INT(g_poll_ms, 60000);
     stop();
+}
+
+// A module that leaves the network for two minutes now and then, which the
+// cloud can't reach either meanwhile, or has no time for because it waits for
+// another unit's module: never an error, and the state is kept.
+static void test_short_absences(void)
+{
+    for (int busy = 0; busy < 2; busy++) {
+        start(IP_A);
+        CHECK_INT(poll(), ESP_OK);
+        for (int round = 0; round < 6; round++) {
+            modules[0].ip = NULL;
+            g_cloud = busy ? ESP_ERR_NOT_FINISHED : ESP_FAIL;
+            int skipped = 0;
+            int64_t t = stub_now_us;
+            while (stub_now_us - t < 2 * MINUTE) {
+                CHECK_INT(poll(), KB_POLL_SKIPPED);
+                CHECK_INT(g_poll_ms, 20000);
+                skipped++;
+            }
+            CHECK(skipped >= 4);
+            CHECK_STR(g_error, "");
+            modules[0].ip = IP_A;
+            g_cloud = ESP_OK;
+            CHECK_INT(poll(), ESP_OK);
+            t = stub_now_us;
+            while (stub_now_us - t < 40 * MINUTE) {
+                CHECK_INT(poll(), ESP_OK);
+            }
+            CHECK(!g_via_cloud);
+        }
+        CHECK_INT(g_poll_ms, 20000); // and it isn't taken for one that tires
+        stop();
+    }
 }
 
 // DHCP gave the address to another Panasonic module, which answers just as
@@ -533,6 +567,7 @@ int main(void)
     test_network_away();
     test_slow_module();
     test_sure_of_an_error();
+    test_short_absences();
     test_another_module();
     test_something_else();
     test_no_account();
