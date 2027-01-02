@@ -5,7 +5,8 @@
 // whole and, unless somebody switched Official Versions Only off, signed by
 // the project. The new image boots on
 // trial and is kept only when its self-test passes: Wi-Fi up, and the
-// units that answered on the local network before the update answer again.
+// units that answered on the local network before the update answer again,
+// there or through their cloud.
 
 #include "kb_ota.h"
 
@@ -527,7 +528,9 @@ static bool units_back(const char *ids)
         // A unit this version doesn't run can't answer: one it no longer
         // knows, or one that needs a full bridge when this one is reduced.
         bool found = kb_core_unit_find(id, u);
-        bool ok = !found || !u->supported || u->health.answered_locally;
+        // An answer through the cloud counts as well: a module can be off the
+        // network for minutes, which is no fault of this version's.
+        bool ok = !found || !u->supported || u->health.last_ok_ms > 0;
         free(u);
         if (!ok) {
             return false;

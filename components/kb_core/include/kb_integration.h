@@ -302,8 +302,8 @@ void kb_unit_set_gap(kb_unit_t *unit, uint32_t min_gap_ms);
 void kb_unit_set_poll_interval(kb_unit_t *unit, uint32_t poll_ms);
 
 // Mark whether the last answer came through a vendor cloud (true) or the
-// local network (false). Units that answered locally count for the OTA
-// self-test; cloud ones never do.
+// local network (false). The OTA self-test waits only for units that answered
+// locally before the update.
 void kb_unit_set_via_cloud(kb_unit_t *unit, bool via_cloud);
 
 // Save the unit's integration object (as changed by the integration) to

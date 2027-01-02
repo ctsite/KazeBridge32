@@ -49,9 +49,9 @@ Versions before the switch (up to 0.9.1) keep the old rule: they take official i
 The new version is marked valid only when, within a time limit:
 
 1. Wi-Fi is connected and has an IP address, and
-2. the units on the local network answer: at least those that answered over the local network before the update.
+2. the units answer that answered over the local network before the update, there or, where the integration has one, through their cloud.
 
-Units reached through a vendor's cloud don't count, so an internet or vendor outage during the self-test can't roll back a working image. A Panasonic unit counts when it answered locally before the update. Units the new version doesn't run don't count either: a unit of an integration it doesn't have, or, on a reduced bridge, one that needs a full bridge. Otherwise a board without PSRAM that ran a BRP069 or Panasonic unit on 0.1.0 would roll back from every later version ([architecture.md](architecture.md#full-and-reduced-bridges)).
+Units that were reached only through a vendor's cloud before the update aren't waited for, so an internet or vendor outage during the self-test can't roll back a working image. A Panasonic unit is waited for when it answered locally before the update. Until 1.1.0-beta.2 it also had to answer locally afterwards, and an update that worked went back because one module was off the network for a while (seen on hardware, 2027-01-02). The price: a version that had lost only its local way to such a unit would pass. Units the new version doesn't run don't count either: a unit of an integration it doesn't have, or, on a reduced bridge, one that needs a full bridge. Otherwise a board without PSRAM that ran a BRP069 or Panasonic unit on 0.1.0 would roll back from every later version ([architecture.md](architecture.md#full-and-reduced-bridges)).
 
 A crash during the self-test also rolls back, so the self-test must never be the thing that fails. 0.2.0 gave its task 3 KB of stack, which overflowed on a classic ESP32 on the first boot after every update to it, so no bridge could move to 0.2.0 over the network (found on hardware, 2026-12-18). The task now has 6 KB and logs how much was left when it passes. A real update must be run on hardware before each release.
 
